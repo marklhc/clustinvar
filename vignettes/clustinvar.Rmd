@@ -1,0 +1,165 @@
+---
+title: "Cluster-Level Measurement Invariance with clustinvar"
+author: "Mark Lai"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+vignette: >
+  %\VignetteIndexEntry{Cluster-Level Measurement Invariance}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.path = "images/"
+)
+```
+
+## Introduction
+
+Multilevel confirmatory factor analysis (MCFA) is a common approach for evaluating measurement invariance across clusters (e.g., schools, clinics, time points). While MCFA provides an overall test of fit, and lavaan has provided level-specific fit as discussed in Ryu & West (2009) since version 0.7-2, it does not test whether the chosen model fits well across all clusters. Indeed, the within-level fit only evaluates the model fit after pooling across clusters, which may mask poor fit in some clusters (or all clusters when the misfit in some clusters is offset by misfit in others in a different direction).
+
+The **clustinvar** package provides two main functions:
+
+- `fit_cluster_mcfa()`: Fits the same MCFA model separately within each cluster, supporting configural (no constraints), metric (fixed loadings), or implied-fit (no re-fitting) constraint levels.
+- `pool_cluster_chisq()`: Combines per-cluster chi-square statistics into a single omnibus test, handling both standard and robust (e.g., MLR/Yuan-Bentler) estimators.
+
+Because the cluster size can be small, the package, by default, also uses a Swain correction for small sample sizes to adjust the chi-square statistic, as well as the RMSEA fit index. Currently, the correction does not apply to other fit indices.
+
+## Setup
+
+```{r setup, message = FALSE}
+library(lavaan)
+library(clustinvar)
+
+# Use the built-in Demo.twolevel dataset
+data(Demo.twolevel)
+```
+
+## Step 1: Fit an Overall MCFA Model
+
+First, fit a random-intercepts CFA model using `lavaan::cfa()` with the `cluster` argument.
+
+```{r mcfa_fit, message = FALSE}
+# Use a subset with fewer clusters for faster computation
+demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 10, ]
+
+model <- '
+  level: 1
+    fw =~ y1 + y2 + y3 + y4
+  level: 2
+    y1 ~~ y2 + y3 + y4
+    y2 ~~ y3 + y4
+    y3 ~~ y4
+'
+
+fit <- cfa(
+  model,
+  data = demo_subset,
+  cluster = "cluster"
+)
+
+summary(fit, fit.measures = TRUE)
+```
+
+## Step 2: Evaluate Cluster-Specific Fit
+
+### Configural Invariance (No Constraints)
+
+By default, the Swain correction for small sample is applied to the chi-square statistic.
+
+```{r config_fit, message = FALSE}
+config_results <- fit_cluster_mcfa(
+  fit,
+  fit_measures = c("chisq", "df", "pvalue", "rmsea", "cfi", "srmr"),
+  constraint = "none",
+  check.gradient = FALSE,
+  warn = FALSE
+)
+
+head(config_results)
+```
+
+The returned data frame contains:
+- `cluster`: Cluster identifier
+- `n_j`: Sample size in that cluster
+- Fit measure columns (e.g., `chisq`, `df`, `pvalue`)
+- `note`: Warnings (e.g., `"n_j <= P"` for clusters too small to estimate the model)
+
+### Metric Invariance (Loadings Fixed)
+
+```{r metric_fit, message = FALSE}
+metric_results <- fit_cluster_mcfa(
+  fit,
+  fit_measures = c("chisq", "df", "pvalue", "rmsea", "srmr"),
+  constraint = "loadings",
+  check.gradient = FALSE,
+  warn = FALSE
+)
+
+head(metric_results)
+```
+
+## Step 3: Pool Chi-Square Statistics
+
+For robust estimators (e.g., MLR with `test = "yuan.bentler"`), the per-cluster chi-square statistics are scaled. The `pool_cluster_chisq()` function handles both scaled and unscaled cases.
+
+### Unscaled Estimator Example
+
+If you used a standard maximum likelihood estimator, pooling is straightforward:
+
+```{r pool_unscaled_example}
+pool_cluster_chisq(config_results)
+```
+
+### Scaled Estimator Example
+
+For MLR (robust) fits, the function automatically back-calculates unadjusted chi-squares and reconstructs a global scaled statistic:
+
+```{r pool_scaled_example}
+# First, re-fit with MLR estimator (using the same subset for speed)
+fit_robust <- cfa(
+  model,
+  data = demo_subset,
+  cluster = "cluster",
+  estimator = "MLR"
+)
+
+# Fit cluster models (will return chisq.scaled and chisq.scaling.factor)
+scaled_results <- fit_cluster_mcfa(
+  fit_robust,
+  constraint = "none",
+  check.gradient = FALSE,
+  warn = FALSE
+)
+
+head(scaled_results)
+
+# Pool the scaled chi-squares
+omnibus_result <- pool_cluster_chisq(scaled_results)
+print(omnibus_result)
+```
+
+The output includes:
+- `n_clusters`: Number of valid clusters used in pooling
+- `chisq.scaled`: Pooled (omnibus) scaled chi-square statistic
+- `df`: Total degrees of freedom (summed across clusters)
+- `scaling.factor`: Mean scaling factor across clusters
+- `p.value`: Omnibus p-value
+
+## Notes on Constraint Levels
+
+| Constraint | What it means | Use case |
+|-----------|---------------|----------|
+| `"none"` | Configural invariance: each cluster estimate freely | Initial exploration of cluster-level fit |
+| `"loadings"` | Metric invariance: loadings fixed to MCFA estimates | Test whether factor loadings generalize across clusters |
+| `"all"` | Implied fit: no re-fitting, uses ML estimates directly | Evaluate implied fit at the overall solution |
+
+## References
+
+- Ryu, E., & West, S. G. (2009). Level-specific evaluation of model fit in multilevel structural equation modeling. Structural equation modeling, 16(4), 583-601.

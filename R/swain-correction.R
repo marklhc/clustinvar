@@ -1,0 +1,166 @@
+#' Swain (1975) small-sample correction factor for chi-square statistics
+#'
+#' Computes the correction factor `c_swain` used to adjust a chi-square
+#' statistic for the finite-sample bias that arises when testing hypotheses
+#' about a covariance structure with a small sample size. The factor depends
+#' only on the degrees of freedom, sample size, and number of observed
+#' variables; it does not depend on the chi-square value itself.
+#'
+#' @param df Numeric vector of degrees of freedom (recycled against `n`
+#'   and `p`).
+#' @param n Numeric vector of sample sizes (recycled against `df` and `p`).
+#' @param p Numeric vector giving the number of observed variables (recycled
+#'   against `df` and `n`).
+#'
+#' @return Numeric vector of correction factors, with length equal to the
+#'   longest of `df`, `n`, and `p`. `NA` is returned wherever `df` is missing
+#'   or `df <= 0` (saturated/just-identified models).
+#'
+#' @keywords internal
+.swain_correction_factor <- function(df, n, p) {
+    len <- max(length(df), length(n), length(p))
+    df <- rep_len(df, len)
+    n <- rep_len(n, len)
+    p <- rep_len(p, len)
+
+    c_swain <- rep(NA_real_, len)
+    valid <- !is.na(df) & df > 0
+
+    cov_moments <- p[valid] * (p[valid] + 1) / 2
+    q_cov <- cov_moments - df[valid]
+    h_q <- (sqrt(1 + 8 * q_cov) - 1) / 2
+
+    num_term_p <- p[valid] * (2 * p[valid]^2 + 3 * p[valid] - 1)
+    num_term_q <- h_q * (2 * h_q^2 + 3 * h_q - 1)
+
+    c_swain[valid] <- 1 - (num_term_p - num_term_q) / (12 * df[valid] * n[valid])
+
+    c_swain
+}
+
+#' Compute Swain-corrected RMSEA
+#'
+#' The Swain correction adjusts chi-square for small samples; this function
+#' computes the corresponding RMSEA value. When `c_hat != 1`, the corrected
+#' chi-square is divided by `c_hat` before computing RMSEA, allowing robust
+#' RMSEA (e.g., for MLR estimators).
+#'
+#' @param chisq_swain Numeric vector of Swain-corrected chi-square values.
+#' @param df Numeric vector of degrees of freedom.
+#' @param n Numeric vector of sample sizes.
+#' @param c_hat Correction factor. Default `1` gives standard RMSEA; for robust
+#'   estimators, use the scaling factor (e.g., `chisq.scaling.factor`) to
+#'   compute a Swain-corrected *robust* RMSEA.
+#'
+#' @return Numeric vector of Swain-corrected RMSEA values.
+#' @keywords internal
+.swain_rmsea <- function(chisq_swain, df, n, c_hat = 1) {
+    len <- max(length(chisq_swain), length(df), length(n), length(c_hat))
+    chisq_swain <- rep_len(chisq_swain, len)
+    df <- rep_len(df, len)
+    n <- rep_len(n, len)
+    c_hat <- rep_len(c_hat, len)
+
+    res <- rep(NA_real_, len)
+    valid <- !is.na(df) & df > 0 & !is.na(chisq_swain) & !is.na(n) & !is.na(c_hat)
+
+    # RMSEA formula uses the unadjusted chi-square:
+    # RMSEA = sqrt( max(0, (chi2 / c_hat - df) / (df * N)) )
+    res[valid] <- sqrt(pmax(
+        0,
+        (chisq_swain[valid] / c_hat[valid] - df[valid]) / (df[valid] * n[valid])
+    ))
+
+    res
+}
+
+#' Apply Swain correction to fit measures for all clusters
+#'
+#' Vectorized post-loop step that updates chi-square, p-value, and RMSEA
+#' columns with their Swain-corrected values, and renames the corrected
+#' columns with a `_swain`/`.swain` suffix.
+#'
+#' @param results Data frame with one row per cluster, containing raw lavaan
+#'   fit-measure columns (before any Swain-related renaming).
+#' @param chisq_family List as returned by `.detect_chisq_family()`, indicating
+#'   which chi-square family is active (`"ml"` or `"scaled"`) and the raw names.
+#' @param P Number of observed variables.
+#'
+#' @return Data frame with Swain-corrected values in place of the base
+#'   chisq/pvalue/rmsea columns, and those columns renamed with a
+#'   `_swain`/`.swain` suffix. A new `c_swain` column holds the correction
+#'   factor.
+#' @keywords internal
+.apply_swain_correction <- function(results, chisq_family, P) {
+    chisq_raw <- chisq_family$chisq
+    df_raw <- chisq_family$df
+
+    if (is.null(chisq_raw) || is.null(df_raw)) {
+        return(results)
+    }
+    if (!(chisq_raw %in% names(results)) || !(df_raw %in% names(results))) {
+        return(results)
+    }
+
+    chisq_vec <- results[[chisq_raw]]
+    df_vec <- results[[df_raw]]
+    n_vec <- results[["n_j"]]
+
+    c_swain_vec <- .swain_correction_factor(df_vec, n_vec, P)
+    chisq_swain_vec <- chisq_vec * c_swain_vec
+
+    results[[chisq_raw]] <- chisq_swain_vec
+    results[["c.swain"]] <- c_swain_vec
+
+    if (!is.null(chisq_family$pvalue) && chisq_family$pvalue %in% names(results)) {
+        results[[chisq_family$pvalue]] <- pchisq(
+            chisq_swain_vec,
+            df = df_vec,
+            lower.tail = FALSE
+        )
+    }
+
+    # Plain Swain-corrected RMSEA (c_hat = 1)
+    if (!is.null(chisq_family$rmsea) && chisq_family$rmsea %in% names(results)) {
+        results[[chisq_family$rmsea]] <- .swain_rmsea(
+            chisq_swain_vec,
+            df_vec,
+            n_vec,
+            c_hat = 1
+        )
+    }
+
+    # Robust Swain-corrected RMSEA (c_hat = scaling factor)
+    if (
+        !is.null(chisq_family$rmsea.robust) &&
+            chisq_family$rmsea.robust %in% names(results) &&
+            !is.null(chisq_family$scaling.factor) &&
+            chisq_family$scaling.factor %in% names(results)
+    ) {
+        c_hat_vec <- results[[chisq_family$scaling.factor]]
+        results[[chisq_family$rmsea.robust]] <- .swain_rmsea(
+            chisq_swain_vec,
+            df_vec,
+            n_vec,
+            c_hat = c_hat_vec
+        )
+    }
+
+    # Rename corrected columns with a ".swain" suffix (dot-style, matching
+    # lavaan's own naming convention)
+    rename_cols <- c(
+        chisq_raw,
+        chisq_family$pvalue,
+        chisq_family$rmsea,
+        chisq_family$rmsea.robust
+    )
+    rename_cols <- rename_cols[!is.null(rename_cols) & rename_cols %in% names(results)]
+
+    cnames <- colnames(results)
+    for (col in rename_cols) {
+        cnames[cnames == col] <- paste0(col, ".swain")
+    }
+    colnames(results) <- cnames
+
+    results
+}

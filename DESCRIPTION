@@ -1,0 +1,24 @@
+Package: clustinvar
+Title: Cluster-Level Measurement Invariance Testing
+Version: 0.0.0.9000
+Authors@R: 
+    person("Hok Chio (Mark)", "Lai", , "marklhc@gmail.com", role = c("aut", "cre"))
+Description: Functions to evaluate measurement invariance across clusters in multilevel confirmatory factor analysis (MCFA). Includes tools for fitting cluster-specific models with various constraint levels and pooling chi-square statistics from robust estimators.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Imports:
+    lavaan
+Suggests:
+    testthat (>= 3.0.0),
+    knitr,
+    rmarkdown
+VignetteBuilder:
+    knitr
+URL: https://github.com/marklhc/clustinvar
+BugReports: https://github.com/marklhc/clustinvar/issues
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 8.0.0
+Config/testthat/edition: 3
+Depends: 
+    R (>= 3.5)
+LazyData: true

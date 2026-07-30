@@ -1,0 +1,10 @@
+^clustinvar\.Rproj$
+^\.Rproj\.user$
+^LICENSE\.md$
+^mcfa_test_fun\.R$
+^test-config\.R$
+^test-config-esm\.R$
+^sim-cluster-fit\.R$
+^sim-cluster-fit\.out$
+^sim-cluster-fit\.rds$
+^data-raw$

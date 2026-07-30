@@ -1,0 +1,226 @@
+#' Fit Cluster-Specific MCFA Models with Optional Constraint Levels
+#'
+#' This function fits the same multilevel confirmatory factor analysis (MCFA)
+#' model separately within each cluster, applying different constraint levels
+#' to evaluate measurement invariance across clusters.
+#'
+#' @param fit A fitted `lavaan` multilevel CFA object (typically from
+#'   [lavaan::cfa()] with a `cluster` argument).
+#' @param fit_measures Character vector of fit measures to extract. If `NULL`,
+#'   defaults to unscaled measures (`chisq`, `df`, `pvalue`) for standard
+#'   estimators, or scaled measures (`chisq.scaled`, `df.scaled`, `pvalue.scaled`,
+#'   `chisq.scaling.factor`) for robust (MLR/Yuan-Bentler) estimators.
+#' @param constraint One of `"none"` (configural invariance: no constraints),
+#'   `"loadings"` (metric invariance: loadings fixed to MCFA estimates), or
+#'   `"all"` (implied MCFA fit: use ML estimates directly without re-fitting).
+#' @param swain_correction Logical. If `TRUE` (default), applies Swain's (1975)
+#'   small-sample correction to chi-square statistics for each cluster and
+#'   adds the corrected values as new columns, alongside the always-present
+#'   uncorrected statistics. For unscaled fit measures this adds `chisq.swain`,
+#'   `pvalue.swain`, and `c.swain`; for scaled fit measures it adds
+#'   `chisq.scaled.swain`, `pvalue.scaled.swain`, and `c.swain`. If RMSEA
+#'   (`rmsea`/`rmsea.scaled`) or robust RMSEA (`rmsea.robust`) is requested,
+#'   Swain-corrected versions (`rmsea.swain`, `rmsea.scaled.swain`,
+#'   `rmsea.robust.swain`) are added too. The base columns (`chisq`,
+#'   `chisq.scaled`, etc.) are never overwritten. If `FALSE`, no correction
+#'   columns are added.
+#' @param ... Additional arguments passed to [lavaan::lavaan()], e.g.
+#'   `check.gradient = FALSE`, `warn = FALSE` for speed.
+#'
+#' @return A data frame with one row per cluster containing:
+#'   * `cluster`: Cluster ID
+#'   * `n_j`: Sample size in that cluster
+#'   * Fit measure columns as requested, using lavaan's native (dot-style)
+#'     naming, e.g. `chisq`, `df`, `pvalue`, `rmsea` for unscaled measures, or
+#'     `chisq.scaled`, `df.scaled`, `pvalue.scaled`, `rmsea.scaled`,
+#'     `chisq.scaling.factor` for scaled measures. These columns are always
+#'     the uncorrected statistics.
+#'   * When `swain_correction = TRUE`, additional `chisq.swain` /
+#'     `chisq.scaled.swain`, `pvalue.swain` / `pvalue.scaled.swain`,
+#'     `rmsea.swain` / `rmsea.scaled.swain` / `rmsea.robust.swain` (as
+#'     applicable), and `c.swain` columns. When `df <= 0` (saturated cluster
+#'     model), the Swain correction is not applied and `c.swain = NA` for
+#'     that row.
+#'   * `note`: Any warnings (e.g., `"n_j <= P"`, `"Fit failed"`)
+#'
+#' @details
+#' The function extracts the within-level parameter table from the MCFA model,
+#' applies the requested constraint level, and then fits the local model to each
+#' cluster separately.
+#'
+#' * **Configural (`"none"`)**: Strips all estimates and frees all parameters.
+#' * **Metric (`"loadings"`)**: Fixes loadings to MCFA estimates while freeing
+#'   factor variances/covariances (necessary because the scale is fixed by the
+#'   MCFA loadings).
+#' * **Implied fit (`"all"`)**: Does not re-fit; evaluates the model at the
+#'   MCFA estimates directly using `do.fit = FALSE`.
+#'
+#' For robust estimators (e.g., MLR), the function automatically includes scaled
+#' fit measures and their scaling factors so they can be pooled across clusters.
+#'
+#' When robust RMSEA (`rmsea.robust`) is requested along with scaled measures,
+#' a Swain-corrected *robust* RMSEA is computed using the per-cluster scaling
+#' factor (`chisq.scaling.factor`) in place of `c_hat`. This is an
+#' approximation for `satorra.bentler`/`yuan.bentler.mplus`-type robust tests;
+#' it will not exactly reproduce lavaan's `rmsea.robust` for `scaled.shifted`
+#' tests, which also apply a shift-parameter correction to `c_hat`.
+#'
+#' @examples
+#' if (requireNamespace("lavaan", quietly = TRUE)) {
+#'   # Fit a random-intercepts MCFA model
+#'   model <- '
+#'     level: 1
+#'       fw =~ y1 + y2 + y3 + y4
+#'     level: 2
+#'       y1 ~~ y2 + y3 + y4
+#'       y2 ~~ y3 + y4
+#'       y3 ~~ y4
+#'   '
+#'   fit <- lavaan::cfa(
+#'     model,
+#'     data = lavaan::Demo.twolevel,
+#'     cluster = "cluster",
+#'     missing = "fiml"
+#'   )
+#'
+#'   # Configural invariance (no constraints)
+#'   config_results <- fit_cluster_mcfa(
+#'     fit,
+#'     constraint = "none",
+#'     check.gradient = FALSE,
+#'     warn = FALSE
+#'   )
+#'
+#'   # Metric invariance (loadings fixed to MCFA estimates)
+#'   metric_results <- fit_cluster_mcfa(
+#'     fit,
+#'     constraint = "loadings",
+#'     check.gradient = FALSE,
+#'     warn = FALSE
+#'   )
+#' }
+#'
+#' @export
+fit_cluster_mcfa <- function(
+    fit,
+    fit_measures = NULL,
+    constraint = c("none", "loadings", "all"),
+    swain_correction = TRUE,
+    ...
+) {
+    constraint <- match.arg(constraint)
+
+    # 1. Extract data, cluster info, and variables
+    data <- lavaan::lavInspect(fit, "data")
+    cluster_idx <- lavaan::lavInspect(fit, "cluster.idx")
+    vars <- lavaan::lavNames(fit, type = "ov")
+    lv_names <- lavaan::lavNames(fit, type = "lv")
+    P <- length(vars)
+
+    # 2. Inherit and clean lavaan options
+    lav_opts <- .clean_lavaan_options(fit)
+
+    robust_tests <- c(
+        "yuan.bentler.mplus",
+        "satorra.bentler",
+        "mean.var.adjusted",
+        "scaled.shifted"
+    )
+    is_scaled <- any(robust_tests %in% lav_opts$test)
+
+    # 3. Dynamic fit measures logic
+    if (is.null(fit_measures)) {
+        fit_measures <- .default_fit_measures(is_scaled)
+    } else {
+        fit_measures <- .inject_dependent_fit_measures(fit_measures, is_scaled)
+    }
+
+    if (.needs_baseline_measures(fit_measures)) {
+        lav_opts$baseline <- TRUE
+    } else if (is.null(lav_opts$baseline)) {
+        lav_opts$baseline <- FALSE
+    }
+
+    # Detect chi-square family (which raw names to correct via Swain)
+    chisq_family <- .detect_chisq_family(fit_measures)
+
+    swain_enabled <- swain_correction &&
+        !is.null(chisq_family$chisq) &&
+        !is.null(chisq_family$df)
+    if (swain_correction && !swain_enabled) {
+        warning(
+            "Swain correction requested but neither 'chisq'/'df' nor ",
+            "'chisq.scaled'/'df.scaled' found in fit_measures. ",
+            "Correction will not be applied."
+        )
+    }
+
+    # Build fast-fit options, then let user-supplied ... override them
+    fast_opts <- .fast_lavaan_options(fit_measures)
+    for (opt in names(fast_opts)) {
+        lav_opts[[opt]] <- fast_opts[[opt]]
+    }
+    dots <- list(...)
+    for (opt in names(dots)) {
+        lav_opts[[opt]] <- dots[[opt]]
+    }
+
+    # 4. Prepare within-level parameter table according to constraint level
+    partable_result <- .prepare_within_partable(fit, constraint, vars, lv_names)
+    pta_within <- partable_result$pta_within
+    run_do_fit <- partable_result$run_do_fit
+    int_idx <- partable_result$int_idx
+
+    # 5. Loop over clusters
+    clusters <- unique(cluster_idx)
+    n_clusters <- length(clusters)
+
+    result_rows <- vector("list", n_clusters)
+
+    for (i in seq_along(clusters)) {
+        cl <- clusters[i]
+        data_j <- data[which(cluster_idx == cl), vars, drop = FALSE]
+        n_j <- nrow(data_j)
+
+        cluster_result <- .fit_one_cluster(
+            data_j = data_j,
+            pta_within = pta_within,
+            lav_opts = lav_opts,
+            run_do_fit = run_do_fit,
+            int_idx = int_idx,
+            is_scaled = is_scaled,
+            fit_measures = fit_measures,
+            P = P
+        )
+
+        row <- c(list(cluster = cl, n_j = n_j), as.list(cluster_result$fm))
+        row$note <- cluster_result$note
+        result_rows[[i]] <- row
+    }
+
+    # Combine per-cluster rows into a single data frame, preserving column
+    # order and filling missing fit measures with NA where a cluster's fit
+    # failed.
+    all_cols <- c("cluster", "n_j", fit_measures, "note")
+    results <- as.data.frame(matrix(
+        NA,
+        nrow = n_clusters,
+        ncol = length(all_cols),
+        dimnames = list(NULL, all_cols)
+    ))
+    results$note <- ""
+
+    for (i in seq_len(n_clusters)) {
+        row <- result_rows[[i]]
+        for (col in names(row)) {
+            results[i, col] <- row[[col]]
+        }
+    }
+
+    # 6. Apply Swain correction (vectorized across clusters)
+    if (swain_enabled) {
+        results <- .apply_swain_correction(results, chisq_family, P)
+    }
+
+    results
+}

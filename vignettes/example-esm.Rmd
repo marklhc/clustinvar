@@ -1,0 +1,76 @@
+---
+title: "Example with Real Intensive Longitudinal Data"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Example with Real Intensive Longitudinal Data}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+```{r setup}
+library(clustinvar)
+library(lavaan)
+```
+
+```{r}
+westhoff_dat <- openesm::get_dataset("0008_westhoff")$data
+# Drop rows with missing id
+westhoff_dat <- westhoff_dat[!is.na(westhoff_dat$id), ]
+# Rescale the items by dividing by 20 to bring them close to the 0-5 range
+westhoff_dat[, c("depressed", "anxious", "stressed", "angry")] <-
+  westhoff_dat[, c("depressed", "anxious", "stressed", "angry")] / 20
+```
+
+```{r mcfa_fit, message = FALSE}
+model <- '
+  level: 1
+    fw =~ depressed + anxious + stressed + angry
+  level: 2
+    depressed ~~ anxious + stressed + angry
+    anxious ~~ stressed + angry
+    stressed ~~ angry
+'
+fit <- cfa(model, data = westhoff_dat, cluster = "id", missing = "fiml", estimator = "MLR")
+
+summary(fit, fit.measures = TRUE)
+```
+
+### Configural Invariance (No Constraints)
+
+By default, the Swain correction for small sample is applied to the chi-square statistic.
+
+```{r config_fit, message = FALSE}
+config_results <- fit_cluster_mcfa(
+  fit,
+  fit_measures = c("chisq.scaled", "rmsea.robust", "cfi.robust", "srmr"),
+  constraint = "none",
+  check.gradient = FALSE,
+  warn = FALSE
+)
+
+head(config_results)
+```
+
+Check cluster 6
+
+```{r}
+config_fit_6 <- cfa(
+    " fw =~ depressed + anxious + stressed + angry ",
+    data = subset(westhoff_dat, id == unique(id)[6]),
+    missing = "fiml",
+    estimator = "MLR",
+    information = "expected",
+    se = "none",
+)
+```
+
+```{r pool_unscaled_example}
+pool_cluster_chisq(config_results)
+```
