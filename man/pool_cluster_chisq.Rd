@@ -7,7 +7,7 @@
 pool_cluster_chisq(cluster_results, use_swain = TRUE)
 }
 \arguments{
-\item{cluster_results}{A data frame returned by \code{\link[=fit_cluster_mcfa]{fit_cluster_mcfa()}}
+\item{cluster_results}{A data frame returned by \code{\link[=cluster_fit]{cluster_fit()}}
 containing per-cluster fit statistics. Expected columns include
 \code{chisq}/\code{df} or \code{chisq.scaled}/\code{df.scaled} (or their \code{.swain}-corrected
 equivalents, \code{chisq.swain}/\code{chisq.scaled.swain}), and optionally a

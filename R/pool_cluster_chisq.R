@@ -3,7 +3,7 @@
 #' Combines cluster-specific chi-square test statistics into a single omnibus
 #' test, handling both scaled (robust) and unscaled estimators.
 #'
-#' @param cluster_results A data frame returned by [fit_cluster_mcfa()]
+#' @param cluster_results A data frame returned by [cluster_fit()]
 #'   containing per-cluster fit statistics. Expected columns include
 #'   `chisq`/`df` or `chisq.scaled`/`df.scaled` (or their `.swain`-corrected
 #'   equivalents, `chisq.swain`/`chisq.scaled.swain`), and optionally a

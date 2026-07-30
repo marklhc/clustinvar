@@ -90,13 +90,13 @@ test_that("chisq/df are always present and always uncorrected", {
         cluster = "cluster"
     )
 
-    result_corrected <- fit_cluster_mcfa(
+    result_corrected <- cluster_fit(
         fit,
         constraint = "none",
         swain_correction = TRUE,
         warn = FALSE
     )
-    result_uncorrected <- fit_cluster_mcfa(
+    result_uncorrected <- cluster_fit(
         fit,
         constraint = "none",
         swain_correction = FALSE,
@@ -131,7 +131,7 @@ test_that("swain_correction = TRUE adds chisq.swain/pvalue.swain/c.swain", {
         cluster = "cluster"
     )
 
-    result <- fit_cluster_mcfa(
+    result <- cluster_fit(
         fit,
         constraint = "none",
         warn = FALSE
@@ -143,8 +143,8 @@ test_that("swain_correction = TRUE adds chisq.swain/pvalue.swain/c.swain", {
     expect_true(any(valid_rows))
 
     # chisq.swain == chisq_uncorrected * c.swain; recover the uncorrected
-    # value from an independent fit_cluster_mcfa(swain_correction = FALSE) call
-    result_uncorrected <- fit_cluster_mcfa(
+    # value from an independent cluster_fit(swain_correction = FALSE) call
+    result_uncorrected <- cluster_fit(
         fit,
         constraint = "none",
         swain_correction = FALSE,
@@ -188,7 +188,7 @@ test_that("swain_correction = FALSE omits the .swain columns", {
         cluster = "cluster"
     )
 
-    result_no_correction <- fit_cluster_mcfa(
+    result_no_correction <- cluster_fit(
         fit,
         constraint = "none",
         swain_correction = FALSE,
@@ -227,7 +227,7 @@ test_that("Swain correction with scaled (MLR) estimator", {
         estimator = "MLR",
     )
 
-    result <- fit_cluster_mcfa(
+    result <- cluster_fit(
         fit,
         constraint = "none",
         warn = FALSE
@@ -271,7 +271,7 @@ test_that("Saturated cluster model does not apply Swain correction", {
         cluster = "cluster"
     )
 
-    result <- fit_cluster_mcfa(
+    result <- cluster_fit(
         fit,
         constraint = "none",
         warn = FALSE
@@ -304,7 +304,7 @@ test_that("Swain correction warns when chisq/df unavailable", {
 
     # Request fit measures that don't include chisq or chisq.scaled
     expect_warning(
-        fit_cluster_mcfa(
+        cluster_fit(
             fit,
             fit_measures = c("rmsea", "cfi"),
             swain_correction = TRUE,
@@ -335,7 +335,7 @@ test_that("Swain correction with metric constraint", {
         cluster = "cluster"
     )
 
-    result_metric <- fit_cluster_mcfa(
+    result_metric <- cluster_fit(
         fit,
         constraint = "loadings",
         warn = FALSE
@@ -370,7 +370,7 @@ test_that("Robust RMSEA gets a Swain correction when requested", {
     )
 
     # Request rmsea.robust along with scaled measures
-    result <- fit_cluster_mcfa(
+    result <- cluster_fit(
         fit,
         fit_measures = c("chisq.scaled", "df.scaled", "rmsea.scaled", "rmsea.robust"),
         constraint = "none",

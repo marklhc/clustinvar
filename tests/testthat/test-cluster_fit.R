@@ -1,4 +1,4 @@
-test_that("fit_cluster_mcfa returns data frame with correct structure", {
+test_that("cluster_fit returns data frame with correct structure", {
     skip_if_not_installed("lavaan")
     library(lavaan)
 
@@ -22,7 +22,7 @@ test_that("fit_cluster_mcfa returns data frame with correct structure", {
     )
 
     # Test configural invariance (no constraints)
-    result <- fit_cluster_mcfa(fit, constraint = "none", warn = FALSE)
+    result <- cluster_fit(fit, constraint = "none", warn = FALSE)
 
     expect_s3_class(result, "data.frame")
     expect_gt(nrow(result), 0)
@@ -34,7 +34,7 @@ test_that("fit_cluster_mcfa returns data frame with correct structure", {
     expect_equal(nrow(result), length(unique_clusters))
 })
 
-test_that("fit_cluster_mcfa works with metric constraints", {
+test_that("cluster_fit works with metric constraints", {
     skip_if_not_installed("lavaan")
     library(lavaan)
 
@@ -57,13 +57,13 @@ test_that("fit_cluster_mcfa works with metric constraints", {
     )
 
     # Test metric invariance (loadings fixed)
-    result <- fit_cluster_mcfa(fit, constraint = "loadings", warn = FALSE)
+    result <- cluster_fit(fit, constraint = "loadings", warn = FALSE)
 
     expect_s3_class(result, "data.frame")
     expect_gt(nrow(result), 0)
 })
 
-test_that("fit_cluster_mcfa returns note for small clusters", {
+test_that("cluster_fit returns note for small clusters", {
     skip_if_not_installed("lavaan")
     library(lavaan)
 
@@ -91,13 +91,13 @@ test_that("fit_cluster_mcfa returns note for small clusters", {
         cluster = "cluster"
     )
 
-    result <- fit_cluster_mcfa(fit, constraint = "none", warn = FALSE)
+    result <- cluster_fit(fit, constraint = "none", warn = FALSE)
 
     # At least one row should have a note about small n (cluster 1 has n=3 < P=4)
     expect_true(any(grepl("n_j <= P", result$note, ignore.case = TRUE)))
 })
 
-test_that("fit_cluster_mcfa works with custom fit measures", {
+test_that("cluster_fit works with custom fit measures", {
     skip_if_not_installed("lavaan")
     library(lavaan)
 
@@ -121,7 +121,7 @@ test_that("fit_cluster_mcfa works with custom fit measures", {
 
     custom_measures <- c("chisq", "df", "pvalue", "rmsea", "cfi")
 
-    result <- fit_cluster_mcfa(
+    result <- cluster_fit(
         fit,
         fit_measures = custom_measures,
         constraint = "none",

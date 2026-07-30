@@ -1,4 +1,4 @@
-#' Fit Cluster-Specific MCFA Models with Optional Constraint Levels
+#' Evaluate Cluster-Specific Fit with Optional Constraint Levels
 #'
 #' This function fits the same multilevel confirmatory factor analysis (MCFA)
 #' model separately within each cluster, applying different constraint levels
@@ -84,7 +84,7 @@
 #'   )
 #'
 #'   # Configural invariance (no constraints)
-#'   config_results <- fit_cluster_mcfa(
+#'   config_results <- cluster_fit(
 #'     fit,
 #'     constraint = "none",
 #'     check.gradient = FALSE,
@@ -92,7 +92,7 @@
 #'   )
 #'
 #'   # Metric invariance (loadings fixed to MCFA estimates)
-#'   metric_results <- fit_cluster_mcfa(
+#'   metric_results <- cluster_fit(
 #'     fit,
 #'     constraint = "loadings",
 #'     check.gradient = FALSE,
@@ -101,7 +101,7 @@
 #' }
 #'
 #' @export
-fit_cluster_mcfa <- function(
+cluster_fit <- function(
     fit,
     fit_measures = NULL,
     constraint = c("none", "loadings", "all"),
@@ -222,5 +222,8 @@ fit_cluster_mcfa <- function(
         results <- .apply_swain_correction(results, chisq_family, P)
     }
 
-    results
+    # Reorder so c.swain comes before note
+    col_order <- names(results)[names(results) != "note"]
+    col_order <- c(col_order, "note")
+    results[, col_order, drop = FALSE]
 }

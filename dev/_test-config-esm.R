@@ -28,7 +28,7 @@ my_measures <- c(
 )
 
 # Call the function, pushing all speed overrides into the `...` argument
-config_results <- fit_cluster_mcfa(
+config_results <- cluster_fit(
     fit = fit,
     fit_measures = my_measures,
     constraint = "none",
@@ -39,7 +39,7 @@ config_results <- fit_cluster_mcfa(
 )
 
 # Metric invariance
-metric_results <- fit_cluster_mcfa(
+metric_results <- cluster_fit(
     fit = fit,
     fit_measures = my_measures,
     constraint = "loadings",

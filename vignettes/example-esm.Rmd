@@ -47,7 +47,7 @@ summary(fit, fit.measures = TRUE)
 By default, the Swain correction for small sample is applied to the chi-square statistic.
 
 ```{r config_fit, message = FALSE}
-config_results <- fit_cluster_mcfa(
+config_results <- cluster_fit(
   fit,
   fit_measures = c("chisq.scaled", "rmsea.robust", "cfi.robust", "srmr"),
   constraint = "none",

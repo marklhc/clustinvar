@@ -6,7 +6,7 @@ library(lavaan)
 # -------------------------------------------------------------------
 # 1. Provide the custom function to the simulation environment
 # -------------------------------------------------------------------
-# (Ensure your optimized fit_cluster_mcfa() is loaded in the environment)
+# (Ensure your optimized cluster_fit() is loaded in the environment)
 
 # -------------------------------------------------------------------
 # 2. Define the Simulation Design
@@ -177,8 +177,8 @@ Analyze <- function(condition, dat, fixed_objects = NULL) {
     ))
   }
   
-  res_config <- fit_cluster_mcfa(fit, constraint = "none")
-  res_metric <- fit_cluster_mcfa(fit, constraint = "loadings")
+  res_config <- cluster_fit(fit, constraint = "none")
+  res_metric <- cluster_fit(fit, constraint = "loadings")
   
   out_config <- pool_stats(res_config)
   out_metric <- pool_stats(res_metric)

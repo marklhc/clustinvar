@@ -1,4 +1,4 @@
-fit_cluster_mcfa <- function(
+cluster_fit <- function(
     fit,
     fit_measures = NULL,
     constraint = c("none", "loadings", "all"),

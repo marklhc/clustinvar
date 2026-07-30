@@ -26,7 +26,7 @@ Multilevel confirmatory factor analysis (MCFA) is a common approach for evaluati
 
 The **clustinvar** package provides two main functions:
 
-- `fit_cluster_mcfa()`: Fits the same MCFA model separately within each cluster, supporting configural (no constraints), metric (fixed loadings), or implied-fit (no re-fitting) constraint levels.
+- `cluster_fit()`: Fits the same MCFA model separately within each cluster, supporting configural (no constraints), metric (fixed loadings), or implied-fit (no re-fitting) constraint levels.
 - `pool_cluster_chisq()`: Combines per-cluster chi-square statistics into a single omnibus test, handling both standard and robust (e.g., MLR/Yuan-Bentler) estimators.
 
 Because the cluster size can be small, the package, by default, also uses a Swain correction for small sample sizes to adjust the chi-square statistic, as well as the RMSEA fit index. Currently, the correction does not apply to other fit indices.
@@ -74,7 +74,7 @@ summary(fit, fit.measures = TRUE)
 By default, the Swain correction for small sample is applied to the chi-square statistic.
 
 ```{r config_fit, message = FALSE}
-config_results <- fit_cluster_mcfa(
+config_results <- cluster_fit(
   fit,
   fit_measures = c("chisq", "df", "pvalue", "rmsea", "cfi", "srmr"),
   constraint = "none",
@@ -94,7 +94,7 @@ The returned data frame contains:
 ### Metric Invariance (Loadings Fixed)
 
 ```{r metric_fit, message = FALSE}
-metric_results <- fit_cluster_mcfa(
+metric_results <- cluster_fit(
   fit,
   fit_measures = c("chisq", "df", "pvalue", "rmsea", "srmr"),
   constraint = "loadings",
@@ -131,7 +131,7 @@ fit_robust <- cfa(
 )
 
 # Fit cluster models (will return chisq.scaled and chisq.scaling.factor)
-scaled_results <- fit_cluster_mcfa(
+scaled_results <- cluster_fit(
   fit_robust,
   constraint = "none",
   check.gradient = FALSE,
