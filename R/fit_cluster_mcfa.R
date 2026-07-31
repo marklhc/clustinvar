@@ -1,11 +1,11 @@
 #' Evaluate Cluster-Specific Fit with Optional Constraint Levels
 #'
-#' This function fits the same multilevel confirmatory factor analysis (MCFA)
-#' model separately within each cluster, applying different constraint levels
-#' to evaluate measurement invariance across clusters.
+#' This function fits the same model separately within each cluster, applying
+#' different constraint levels to evaluate measurement invariance across clusters.
 #'
-#' @param fit A fitted `lavaan` multilevel CFA object (typically from
-#'   [lavaan::cfa()] with a `cluster` argument).
+#' @param x A fitted `lavaan` object (typically from [lavaan::cfa()] with a
+#'   `cluster` argument for multilevel CFA), or a `data.frame` when using the
+#'   [cluster_fit.data.frame] method.
 #' @param fit_measures Character vector of fit measures to extract. If `NULL`,
 #'   defaults to unscaled measures (`chisq`, `df`, `pvalue`) for standard
 #'   estimators, or scaled measures (`chisq.scaled`, `df.scaled`, `pvalue.scaled`,
@@ -24,23 +24,27 @@
 #'   `rmsea.robust.swain`) are added too. The base columns (`chisq`,
 #'   `chisq.scaled`, etc.) are never overwritten. If `FALSE`, no correction
 #'   columns are added.
+#' @param adjust P-value adjustment method passed to [stats::p.adjust()].
+#'   Default is `"BH"` (Benjamini-Hochberg). Set to `"none"` or `NULL` to skip
+#'   adjustment. When applied, adjusted p-values are added as new columns with
+#'   an `.adj` suffix alongside the original p-value columns.
 #' @param ... Additional arguments passed to [lavaan::lavaan()], e.g.
 #'   `check.gradient = FALSE`, `warn = FALSE` for speed.
 #'
-#' @return A data frame with one row per cluster containing:
+#' @return A data frame with class `"cluster_fit"` (inherits `"data.frame"`)
+#'   with one row per cluster containing:
 #'   * `cluster`: Cluster ID
 #'   * `n_j`: Sample size in that cluster
 #'   * Fit measure columns as requested, using lavaan's native (dot-style)
 #'     naming, e.g. `chisq`, `df`, `pvalue`, `rmsea` for unscaled measures, or
-#'     `chisq.scaled`, `df.scaled`, `pvalue.scaled`, `rmsea.scaled`,
-#'     `chisq.scaling.factor` for scaled measures. These columns are always
-#'     the uncorrected statistics.
 #'   * When `swain_correction = TRUE`, additional `chisq.swain` /
 #'     `chisq.scaled.swain`, `pvalue.swain` / `pvalue.scaled.swain`,
 #'     `rmsea.swain` / `rmsea.scaled.swain` / `rmsea.robust.swain` (as
 #'     applicable), and `c.swain` columns. When `df <= 0` (saturated cluster
 #'     model), the Swain correction is not applied and `c.swain = NA` for
 #'     that row.
+#'   * When `adjust` is not `"none"` or `NULL`, adjusted p-value columns with
+#'     an `.adj` suffix (e.g., `pvalue.adj`, `pvalue.scaled.swain.adj`).
 #'   * `note`: Any warnings (e.g., `"n_j <= P"`, `"Fit failed"`)
 #'
 #' @details
@@ -101,24 +105,29 @@
 #' }
 #'
 #' @export
-cluster_fit <- function(
-    fit,
+cluster_fit <- function(x, ...) UseMethod("cluster_fit")
+
+#' @rdname cluster_fit
+#' @export
+cluster_fit.lavaan <- function(
+    x,
     fit_measures = NULL,
     constraint = c("none", "loadings", "all"),
     swain_correction = TRUE,
+    adjust = "BH",
     ...
 ) {
     constraint <- match.arg(constraint)
 
     # 1. Extract data, cluster info, and variables
-    data <- lavaan::lavInspect(fit, "data")
-    cluster_idx <- lavaan::lavInspect(fit, "cluster.idx")
-    vars <- lavaan::lavNames(fit, type = "ov")
-    lv_names <- lavaan::lavNames(fit, type = "lv")
+    data <- lavaan::lavInspect(x, "data")
+    cluster_idx <- lavaan::lavInspect(x, "cluster.idx")
+    vars <- lavaan::lavNames(x, type = "ov")
+    lv_names <- lavaan::lavNames(x, type = "lv")
     P <- length(vars)
 
     # 2. Inherit and clean lavaan options
-    lav_opts <- .clean_lavaan_options(fit)
+    lav_opts <- .clean_lavaan_options(x)
 
     robust_tests <- c(
         "yuan.bentler.mplus",
@@ -166,8 +175,8 @@ cluster_fit <- function(
     }
 
     # 4. Prepare within-level parameter table according to constraint level
-    partable_result <- .prepare_within_partable(fit, constraint, vars, lv_names)
-    pta_within <- partable_result$pta_within
+    partable_result <- .prepare_cluster_partable(x, constraint, vars, lv_names)
+    pta_within <- partable_result$pta
     run_do_fit <- partable_result$run_do_fit
     int_idx <- partable_result$int_idx
 
@@ -184,13 +193,14 @@ cluster_fit <- function(
 
         cluster_result <- .fit_one_cluster(
             data_j = data_j,
-            pta_within = pta_within,
+            model_input = pta_within,
             lav_opts = lav_opts,
             run_do_fit = run_do_fit,
             int_idx = int_idx,
             is_scaled = is_scaled,
             fit_measures = fit_measures,
-            P = P
+            P = P,
+            fit_function = lavaan::lavaan
         )
 
         row <- c(list(cluster = cl, n_j = n_j), as.list(cluster_result$fm))
@@ -222,8 +232,29 @@ cluster_fit <- function(
         results <- .apply_swain_correction(results, chisq_family, P)
     }
 
-    # Reorder so c.swain comes before note
-    col_order <- names(results)[names(results) != "note"]
-    col_order <- c(col_order, "note")
-    results[, col_order, drop = FALSE]
+    # 7. Apply p-value adjustment (handles column ordering internally)
+    results <- .adjust_cluster_pvalues(results, adjust)
+
+    # 8. Wrap in cluster_fit class with metadata
+    new_cluster_fit(
+        df = results,
+        constraint = constraint,
+        fit_measures = fit_measures,
+        is_scaled = is_scaled,
+        chisq_family = chisq_family,
+        swain_correction = swain_enabled,
+        adjust = adjust,
+        P = P
+    )
+}
+
+#' @export
+cluster_fit.default <- function(x, ...) {
+    stop(
+        "No 'cluster_fit' method for input of class '",
+        paste(class(x), collapse = ", "),
+        "'. Supported inputs: a fitted lavaan object (two-level MCFA fit), ",
+        "or a data.frame (with 'cluster', 'model', and optionally ",
+        "'fit_function' arguments)."
+    )
 }

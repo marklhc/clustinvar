@@ -27,7 +27,7 @@ A list with:
 }
 }
 \description{
-Given a fitted MCFA model, prepares the within-level parameter table and
-applies constraint logic based on the requested invariance level.
+Thin wrapper around \code{.prepare_cluster_partable()} for backward compatibility.
+This is the original function name used in earlier versions of the package.
 }
 \keyword{internal}

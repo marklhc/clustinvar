@@ -7,7 +7,8 @@ Description: Functions to evaluate measurement invariance across clusters in mul
 License: MIT + file LICENSE
 Encoding: UTF-8
 Imports:
-    lavaan
+    lavaan,
+    stats
 Suggests:
     testthat (>= 3.0.0),
     knitr,

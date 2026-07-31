@@ -8,3 +8,5 @@
 ^sim-cluster-fit\.out$
 ^sim-cluster-fit\.rds$
 ^data-raw$
+^data-local$
+^dev$

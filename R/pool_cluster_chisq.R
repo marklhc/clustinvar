@@ -4,17 +4,14 @@
 #' test, handling both scaled (robust) and unscaled estimators.
 #'
 #' @param cluster_results A data frame returned by [cluster_fit()]
-#'   containing per-cluster fit statistics. Expected columns include
-#'   `chisq`/`df` or `chisq.scaled`/`df.scaled` (or their `.swain`-corrected
-#'   equivalents, `chisq.swain`/`chisq.scaled.swain`), and optionally a
-#'   scaling factor (`chisq.scaling.factor`). Rows with a missing (`NA`)
-#'   chi-square or df value are excluded from pooling.
+#'   containing per-cluster fit statistics, or a `cluster_fit` object.
 #' @param use_swain Logical. If `TRUE` (default) and a Swain-corrected column
 #'   (`chisq.swain` / `chisq.scaled.swain`) is present, it is pooled instead
 #'   of the uncorrected base column. Degrees of freedom are unaffected by the
 #'   Swain correction and are always taken from the base `df`/`df.scaled`
 #'   column. If `FALSE`, or if no `.swain` column is present, the uncorrected
 #'   base column is pooled.
+#' @param ... Additional arguments (not used).
 #'
 #' @return A one-row data frame containing:
 #'   * `n_clusters`: Number of valid clusters used in pooling
@@ -24,8 +21,17 @@
 #'     estimator, otherwise `NA`
 #'   * `p.value`: Omnibus p-value from the pooled chi-square test
 #'
+#' When called on a `cluster_fit` object, the result additionally has class
+#' `"cluster_fit_pooled"` and metadata attributes.
+#'
 #' @export
-pool_cluster_chisq <- function(cluster_results, use_swain = TRUE) {
+pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, ...) {
+    UseMethod("pool_cluster_chisq")
+}
+
+#' @rdname pool_cluster_chisq
+#' @export
+pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE, ...) {
     # 1. Determine input type by checking for either base OR .swain columns
     is_scaled_input <- any(
         c("chisq.scaled", "chisq.scaled.swain") %in% names(cluster_results)
@@ -161,3 +167,70 @@ pool_cluster_chisq <- function(cluster_results, use_swain = TRUE) {
 
     result_df
 }
+
+#' @rdname pool_cluster_chisq
+#' @export
+pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ...) {
+    pooled <- pool_cluster_chisq.default(cluster_results, use_swain = use_swain)
+
+    # Wrap with class and metadata from the original cluster_fit object
+    structure(
+        pooled,
+        class = c("cluster_fit_pooled", "data.frame"),
+        n_clusters = attr(cluster_results, "n_clusters") %||% nrow(cluster_results),
+        chisq_col = names(pooled)[names(pooled) != "n_clusters" &
+                                   names(pooled) != "df" &
+                                   names(pooled) != "scaling.factor" &
+                                   names(pooled) != "p.value"],
+        df = pooled$df,
+        constraint = attr(cluster_results, "constraint"),
+        adjust = attr(cluster_results, "adjust")
+    )
+}
+
+#' Print a cluster_fit_pooled object
+#'
+#' @param x A `cluster_fit_pooled` object.
+#' @param digits Number of significant digits for numeric columns.
+#' @param ... Unused.
+#'
+#' @return Invisibly returns `x`.
+#' @export
+#' @method print cluster_fit_pooled
+print.cluster_fit_pooled <- function(x, digits = 3, ...) {
+    chisq_col <- names(x)[names(x) != "n_clusters" &
+                           names(x) != "df" &
+                           names(x) != "scaling.factor" &
+                           names(x) != "p.value"]
+
+    cat(
+        "Pooled chi-square(", x$df, ") = ",
+        format(x[[chisq_col]], digits = digits, scientific = FALSE),
+        ", p = ",
+        format.pval(x$p.value, digits = digits, eps = 10^-digits),
+        "\n",
+        sep = ""
+    )
+
+    # Print underlying data frame with rounded digits; p-value columns use format.pval()
+    formatted <- x
+    num_cols <- vapply(formatted, is.numeric, logical(1))
+    if (any(num_cols)) {
+        num_names <- names(formatted)[num_cols]
+        formatted_num <- as.data.frame(Map(
+            .format_cluster_fit_column,
+            formatted[num_cols],
+            num_names,
+            MoreArgs = list(digits = digits)
+        ), stringsAsFactors = FALSE)
+        colnames(formatted_num) <- num_names
+        formatted[num_cols] <- formatted_num
+    }
+
+    print.data.frame(formatted, row.names = FALSE, quote = FALSE)
+
+    invisible(x)
+}
+
+# Helper for null coalescing (used in pool_cluster_chisq.cluster_fit)
+`%||%` <- function(a, b) if (!is.null(a)) a else b

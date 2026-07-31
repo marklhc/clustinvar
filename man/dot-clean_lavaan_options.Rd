@@ -10,10 +10,26 @@
 \item{fit}{A fitted lavaan object.}
 }
 \value{
-List of cleaned options (without dot-prefixed keys).
+List of cleaned options (without dot-prefixed keys, \code{"cmd"},
+\code{"model.type"}, or \code{"optim.bounds"}).
 }
 \description{
 Extracts the option list from a fitted model and removes internal dot-prefixed
-options that should not be passed to subsequent \code{lavaan()} calls.
+options that should not be passed to subsequent \code{lavaan()} calls, along with
+\code{"cmd"}, \code{"model.type"}, and \code{"optim.bounds"}.
+}
+\details{
+\itemize{
+\item \code{"cmd"}/\code{"model.type"} record how the reference model was originally fit
+(e.g., \code{cmd = "cfa"}, \code{model.type = "efa"}); wrapper functions like
+\code{lavaan::cfa()}/\code{lavaan::sem()} overwrite these by name when re-fitting,
+but \code{lavaan::efa()} does not, so passing them through causes a "duplicated
+snake_cased name" error for per-cluster EFA fits.
+\item \code{"optim.bounds"} is the internal, expanded form of the user-facing
+\code{"bounds"} option (populated automatically e.g. when \code{bounds = "pos.var"},
+the default for \code{lavaan::efa()}). Supplying both simultaneously to a new
+fit call raises a "bounds and optim.bounds arguments can not be used
+together" error; \code{"bounds"} alone is sufficient to re-derive it.
+}
 }
 \keyword{internal}

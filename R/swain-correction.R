@@ -91,6 +91,7 @@
 #'   `_swain`/`.swain` suffix. A new `c_swain` column holds the correction
 #'   factor.
 #' @keywords internal
+#' @importFrom stats pchisq
 .apply_swain_correction <- function(results, chisq_family, P) {
     chisq_raw <- chisq_family$chisq
     df_raw <- chisq_family$df

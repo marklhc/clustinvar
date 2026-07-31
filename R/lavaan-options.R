@@ -1,15 +1,29 @@
 #' Clean lavaan options for cluster-level fitting
 #'
 #' Extracts the option list from a fitted model and removes internal dot-prefixed
-#' options that should not be passed to subsequent `lavaan()` calls.
+#' options that should not be passed to subsequent `lavaan()` calls, along with
+#' `"cmd"`, `"model.type"`, and `"optim.bounds"`.
+#'
+#' * `"cmd"`/`"model.type"` record how the reference model was originally fit
+#'   (e.g., `cmd = "cfa"`, `model.type = "efa"`); wrapper functions like
+#'   `lavaan::cfa()`/`lavaan::sem()` overwrite these by name when re-fitting,
+#'   but `lavaan::efa()` does not, so passing them through causes a "duplicated
+#'   snake_cased name" error for per-cluster EFA fits.
+#' * `"optim.bounds"` is the internal, expanded form of the user-facing
+#'   `"bounds"` option (populated automatically e.g. when `bounds = "pos.var"`,
+#'   the default for `lavaan::efa()`). Supplying both simultaneously to a new
+#'   fit call raises a "bounds and optim.bounds arguments can not be used
+#'   together" error; `"bounds"` alone is sufficient to re-derive it.
 #'
 #' @param fit A fitted lavaan object.
 #'
-#' @return List of cleaned options (without dot-prefixed keys).
+#' @return List of cleaned options (without dot-prefixed keys, `"cmd"`,
+#'   `"model.type"`, or `"optim.bounds"`).
 #' @keywords internal
 .clean_lavaan_options <- function(fit) {
     lav_opts <- lavaan::lavInspect(fit, "options")
-    lav_opts[!grepl("^\\.", names(lav_opts))]
+    lav_opts <- lav_opts[!grepl("^\\.", names(lav_opts))]
+    lav_opts[!names(lav_opts) %in% c("cmd", "model.type", "optim.bounds")]
 }
 
 #' Build fast-fit option list for cluster-level fitting

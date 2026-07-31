@@ -188,3 +188,298 @@ test_that(".is_valid_cluster_fit rejects try-error objects", {
     err <- try(stop("boom"), silent = TRUE)
     expect_false(clustinvar:::.is_valid_cluster_fit(err, is_scaled = FALSE))
 })
+
+# --- Step 2: cluster_fit.data.frame() method ---
+
+test_that("cluster_fit.data.frame works with CFA and constraint = 'none'", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    set.seed(4872)
+    n_per <- 50
+    n_clusters <- 10
+    df <- data.frame(
+        cluster = rep(1:n_clusters, each = n_per),
+        y1 = rnorm(n_clusters * n_per),
+        y2 = rnorm(n_clusters * n_per),
+        y3 = rnorm(n_clusters * n_per),
+        y4 = rnorm(n_clusters * n_per),
+        y5 = rnorm(n_clusters * n_per)
+    )
+
+    model <- 'factor =~ y1 + y2 + y3 + y4 + y5'
+
+    result <- cluster_fit(
+        df,
+        cluster = "cluster",
+        model = model,
+        fit_function = lavaan::cfa,
+        constraint = "none",
+        warn = FALSE,
+        check.gradient = FALSE
+    )
+
+    expect_s3_class(result, "cluster_fit")
+    expect_s3_class(result, "data.frame")
+    expect_equal(nrow(result), n_clusters)
+    # Adjustment adds .adj column for whichever pvalue variant is present
+    adj_cols <- grep("\\.adj$", names(result), value = TRUE)
+    expect_true(length(adj_cols) > 0)
+})
+
+test_that("cluster_fit.data.frame works with constraint = 'loadings'", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    set.seed(6219)
+    n_per <- 80
+    n_clusters <- 5
+    df <- data.frame(
+        cluster = rep(1:n_clusters, each = n_per),
+        y1 = rnorm(n_clusters * n_per),
+        y2 = rnorm(n_clusters * n_per),
+        y3 = rnorm(n_clusters * n_per),
+        y4 = rnorm(n_clusters * n_per),
+        y5 = rnorm(n_clusters * n_per)
+    )
+
+    model <- 'factor =~ y1 + y2 + y3 + y4 + y5'
+
+    result <- cluster_fit(
+        df,
+        cluster = "cluster",
+        model = model,
+        fit_function = lavaan::cfa,
+        constraint = "loadings",
+        warn = FALSE,
+        check.gradient = FALSE
+    )
+
+    expect_s3_class(result, "cluster_fit")
+    expect_equal(nrow(result), n_clusters)
+})
+
+test_that("cluster_fit.data.frame errors for loadings + efa", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    set.seed(3841)
+    df <- data.frame(
+        cluster = rep(1:5, each = 50),
+        y1 = rnorm(250),
+        y2 = rnorm(250),
+        y3 = rnorm(250)
+    )
+
+    expect_error(
+        cluster_fit(
+            df,
+            cluster = "cluster",
+            fit_function = lavaan::efa,
+            constraint = "loadings",
+            fit_function_args = list(nfactors = 1),
+            warn = FALSE
+        ),
+        "not supported for non-CFA/SEM"
+    )
+})
+
+test_that("cluster_fit.data.frame accepts pre-fitted lavaan model", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    set.seed(5173)
+    n_per <- 60
+    n_clusters <- 5
+    df <- data.frame(
+        cluster = rep(1:n_clusters, each = n_per),
+        y1 = rnorm(n_clusters * n_per),
+        y2 = rnorm(n_clusters * n_per),
+        y3 = rnorm(n_clusters * n_per)
+    )
+
+    model <- 'factor =~ y1 + y2 + y3'
+    ref_fit <- lavaan::cfa(model, data = df)
+
+    result <- cluster_fit(
+        df,
+        cluster = "cluster",
+        model = ref_fit,
+        fit_function = lavaan::cfa,
+        constraint = "loadings",
+        warn = FALSE,
+        check.gradient = FALSE
+    )
+
+    expect_s3_class(result, "cluster_fit")
+})
+
+# --- Step 3: p-value adjustment tests ---
+
+test_that("adjust = 'BH' produces .adj columns matching stats::p.adjust()", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+
+    model <- '
+      level: 1
+        fw =~ y1 + y2 + y3 + y4
+      level: 2
+        y1 ~~ y2 + y3 + y4
+        y2 ~~ y3 + y4
+        y3 ~~ y4
+    '
+
+    fit <- cfa(model, data = demo_subset, cluster = "cluster")
+
+    result <- cluster_fit(fit, constraint = "none", warn = FALSE)
+
+    if ("pvalue.adj" %in% names(result)) {
+        expected <- stats::p.adjust(result$pvalue, method = "BH")
+        expect_equal(result$pvalue.adj, expected, tolerance = 1e-10)
+    } else if ("pvalue.swain.adj" %in% names(result)) {
+        expected <- stats::p.adjust(result$pvalue.swain, method = "BH")
+        expect_equal(result$pvalue.swain.adj, expected, tolerance = 1e-10)
+    }
+})
+
+test_that("adjust = 'none' adds no .adj columns", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+
+    model <- '
+      level: 1
+        fw =~ y1 + y2 + y3 + y4
+      level: 2
+        y1 ~~ y2 + y3 + y4
+        y2 ~~ y3 + y4
+        y3 ~~ y4
+    '
+
+    fit <- cfa(model, data = demo_subset, cluster = "cluster")
+
+    result <- cluster_fit(fit, constraint = "none", warn = FALSE, adjust = "none")
+
+    adj_cols <- grep("\\.adj$", names(result), value = TRUE)
+    expect_equal(length(adj_cols), 0)
+})
+
+# --- Step 4: print and summary tests ---
+
+test_that("print.cluster_fit runs without error", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+
+    model <- '
+      level: 1
+        fw =~ y1 + y2 + y3 + y4
+      level: 2
+        y1 ~~ y2 + y3 + y4
+        y2 ~~ y3 + y4
+        y3 ~~ y4
+    '
+
+    fit <- cfa(model, data = demo_subset, cluster = "cluster")
+
+    result <- cluster_fit(fit, constraint = "none", warn = FALSE)
+
+    expect_output(print(result))
+})
+
+test_that("summary.cluster_fit returns pooled chi-square matching pool_cluster_chisq()", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+
+    model <- '
+      level: 1
+        fw =~ y1 + y2 + y3 + y4
+      level: 2
+        y1 ~~ y2 + y3 + y4
+        y2 ~~ y3 + y4
+        y3 ~~ y4
+    '
+
+    fit <- cfa(model, data = demo_subset, cluster = "cluster")
+
+    result <- cluster_fit(fit, constraint = "none", warn = FALSE)
+
+    summary_result <- summary(result)
+    direct_result <- pool_cluster_chisq(result)
+
+    expect_s3_class(summary_result, "cluster_fit_pooled")
+    expect_s3_class(direct_result, "cluster_fit_pooled")
+
+    # Both should give the same chi-square and p-value
+    chisq_col <- names(summary_result)[names(summary_result) != "n_clusters" &
+                                      names(summary_result) != "df" &
+                                      names(summary_result) != "scaling.factor" &
+                                      names(summary_result) != "p.value"]
+    expect_equal(summary_result[[chisq_col]], direct_result[[chisq_col]])
+    expect_equal(summary_result$p.value, direct_result$p.value)
+})
+
+test_that("pool_cluster_chisq on cluster_fit object has correct class", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+
+    model <- '
+      level: 1
+        fw =~ y1 + y2 + y3 + y4
+      level: 2
+        y1 ~~ y2 + y3 + y4
+        y2 ~~ y3 + y4
+        y3 ~~ y4
+    '
+
+    fit <- cfa(model, data = demo_subset, cluster = "cluster")
+    result <- cluster_fit(fit, constraint = "none", warn = FALSE)
+
+    pooled <- pool_cluster_chisq(result)
+
+    expect_s3_class(pooled, "cluster_fit_pooled")
+    expect_s3_class(pooled, "data.frame")
+})
+
+test_that("print.cluster_fit_pooled runs without error", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+
+    model <- '
+      level: 1
+        fw =~ y1 + y2 + y3 + y4
+      level: 2
+        y1 ~~ y2 + y3 + y4
+        y2 ~~ y3 + y4
+        y3 ~~ y4
+    '
+
+    fit <- cfa(model, data = demo_subset, cluster = "cluster")
+    result <- cluster_fit(fit, constraint = "none", warn = FALSE)
+    pooled <- pool_cluster_chisq(result)
+
+    expect_output(print(pooled))
+})
+
+test_that("pool_cluster_chisq on plain data.frame still works (backward compat)", {
+    plain_df <- data.frame(
+        cluster = c(1, 2, 3),
+        chisq = c(10.5, 12.3, 8.7),
+        df = c(5, 5, 5)
+    )
+
+    result <- pool_cluster_chisq(plain_df)
+
+    expect_s3_class(result, "data.frame")
+    expect_equal(result$chisq, 31.5)
+})

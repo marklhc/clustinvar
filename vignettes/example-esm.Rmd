@@ -19,7 +19,7 @@ library(clustinvar)
 library(lavaan)
 ```
 
-```{r}
+```{r eval = FALSE}
 westhoff_dat <- openesm::get_dataset("0008_westhoff")$data
 # Drop rows with missing id
 westhoff_dat <- westhoff_dat[!is.na(westhoff_dat$id), ]
@@ -28,7 +28,11 @@ westhoff_dat[, c("depressed", "anxious", "stressed", "angry")] <-
   westhoff_dat[, c("depressed", "anxious", "stressed", "angry")] / 20
 ```
 
-```{r mcfa_fit, message = FALSE}
+```{r eval = FALSE, include = FALSE}
+saveRDS(westhoff_dat, file = "data-local/westhoff_dat.rda", compress = "xz")
+```
+
+```{r mcfa_fit, message = FALSE, eval = FALSE}
 model <- '
   level: 1
     fw =~ depressed + anxious + stressed + angry
@@ -38,7 +42,17 @@ model <- '
     stressed ~~ angry
 '
 fit <- cfa(model, data = westhoff_dat, cluster = "id", missing = "fiml", estimator = "MLR")
+```
 
+```{r eval = FALSE, include = FALSE}
+saveRDS(fit, file = "westhoff_fit.rda", compress = "xz")
+```
+
+```{r include = FALSE}
+fit <- readRDS("westhoff_fit.rda")
+```
+
+```{r}
 summary(fit, fit.measures = TRUE)
 ```
 
@@ -58,17 +72,29 @@ config_results <- cluster_fit(
 head(config_results)
 ```
 
-Check cluster 6
+Check cluster 6, which has problem with the scaled chi-square statistic with observed information, but the scaled chi-square statistic with expected information is fine.
 
 ```{r}
 config_fit_6 <- cfa(
     " fw =~ depressed + anxious + stressed + angry ",
-    data = subset(westhoff_dat, id == unique(id)[6]),
+    data = subset(lavInspect(fit, "data"), lavInspect(fit, "cluster.idx") == 6),
+    missing = "fiml",
+    estimator = "MLR",
+    se = "none",
+)
+config_fit_6
+```
+
+```{r}
+config_fit_6 <- cfa(
+    " fw =~ depressed + anxious + stressed + angry ",
+    data = subset(lavInspect(fit, "data"), lavInspect(fit, "cluster.idx") == 6),
     missing = "fiml",
     estimator = "MLR",
     information = "expected",
     se = "none",
 )
+config_fit_6
 ```
 
 ```{r pool_unscaled_example}

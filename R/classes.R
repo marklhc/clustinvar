@@ -1,0 +1,110 @@
+# S3 class for cluster_fit output and pooled chi-square results
+
+#' Format a single column for cluster_fit printing
+#'
+#' Uses [format.pval()] for p-value columns (so very small values display as
+#' `"< 0.001"` rather than expanding to many decimal places), and [format()]
+#' with significant digits for all other numeric columns.
+#'
+#' @param col A numeric vector.
+#' @param colname Column name (character).
+#' @param digits Number of significant digits.
+#'
+#' @return A character vector suitable for printing.
+#'
+#' @keywords internal
+.format_cluster_fit_column <- function(col, colname, digits) {
+    if (grepl("pvalue|^p\\.value$", colname)) {
+        format.pval(col, digits = digits, eps = 10^-digits)
+    } else {
+        format(col, digits = digits, scientific = FALSE)
+    }
+}
+
+#' Create a cluster_fit object
+#'
+#' Wraps a data frame of per-cluster fit results with metadata attributes
+#' for printing and summary methods.
+#'
+#' @param df Data frame with one row per cluster.
+#' @param constraint Character. Constraint level used (`"none"`, `"loadings"`,
+#'   or `"all"`).
+#' @param fit_measures Character vector of fit measure names.
+#' @param is_scaled Logical. Whether scaled (robust) fit measures are included.
+#' @param chisq_family Named list with `chisq` and `df` column names.
+#' @param swain_correction Logical. Whether Swain correction was applied.
+#' @param adjust Character. P-value adjustment method used.
+#' @param P Integer. Number of observed variables.
+#' @param call Optional. Call to capture for diagnostics.
+#'
+#' @return A `data.frame` with additional class `"cluster_fit"` and metadata attributes.
+#'
+#' @keywords internal
+new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_family,
+                            swain_correction, adjust, P, call = NULL) {
+    structure(
+        df,
+        class = c("cluster_fit", "data.frame"),
+        constraint = constraint,
+        fit_measures = fit_measures,
+        is_scaled = is_scaled,
+        chisq_family = chisq_family,
+        swain_correction = swain_correction,
+        adjust = adjust,
+        P = P,
+        call = call
+    )
+}
+
+#' Print a cluster_fit object
+#'
+#' @param x A `cluster_fit` object.
+#' @param digits Number of significant digits for numeric columns.
+#' @param ... Unused.
+#'
+#' @return Invisibly returns `x`.
+#' @export
+#' @method print cluster_fit
+print.cluster_fit <- function(x, digits = 3, ...) {
+    cat(
+        "<cluster_fit> ",
+        nrow(x), " clusters, constraint = '", attr(x, "constraint"), "'\n", sep = ""
+    )
+
+    # Format numeric columns with fewer digits; p-value columns use format.pval()
+    formatted <- x
+    num_cols <- vapply(formatted, is.numeric, logical(1))
+    if (any(num_cols)) {
+        num_names <- names(formatted)[num_cols]
+        formatted_num <- as.data.frame(Map(
+            .format_cluster_fit_column,
+            formatted[num_cols],
+            num_names,
+            MoreArgs = list(digits = digits)
+        ), stringsAsFactors = FALSE)
+        colnames(formatted_num) <- num_names
+        formatted[num_cols] <- formatted_num
+    }
+
+    print.data.frame(formatted, row.names = FALSE, quote = FALSE)
+
+    invisible(x)
+}
+
+#' Summary of a cluster_fit object
+#'
+#' Delegates to [pool_cluster_chisq()] to compute an omnibus pooled chi-square
+#' test.
+#'
+#' @param object A `cluster_fit` object.
+#' @param use_swain Logical. If `TRUE` (default), use Swain-corrected columns
+#'   when available. Passed to [pool_cluster_chisq()].
+#' @param ... Unused.
+#'
+#' @return The result of [pool_cluster_chisq()], typically a one-row data frame
+#'   with class `"cluster_fit_pooled"`.
+#' @export
+#' @method summary cluster_fit
+summary.cluster_fit <- function(object, use_swain = TRUE, ...) {
+    pool_cluster_chisq(object, use_swain = use_swain)
+}

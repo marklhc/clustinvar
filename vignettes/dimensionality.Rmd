@@ -1,0 +1,97 @@
+---
+title: "Cluster-Specific Dimensionality Testing"
+author: "Mark Lai"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+vignette: >
+  %\VignetteIndexEntry{Cluster-Specific Dimensionality Testing}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.path = "images/"
+)
+```
+
+## Introduction
+
+This vignette demonstrates how to evaluate cluster-specific dimensionality using the `clustinvar` package. The example uses the built-in `Demo.twolevel` dataset, which contains simulated two-level data with a continuous outcome variable and a clustering variable.
+
+## Setup
+
+```{r setup, message = FALSE}
+library(lavaan)
+library(clustinvar)
+
+# Use the built-in Demo.twolevel dataset
+data(Demo.twolevel)
+```
+
+## Cluster-Specific Fit of 1-Factor Model
+
+The same model can be fit with `cluster_fit(..., constraint = "none")` after specifying a one-factor model, but we use the `fit_function = lavaan::efa` argument to fit the model using exploratory factor analysis (EFA) instead of confirmatory factor analysis (CFA), which does not require a pre-specified multilevel factor model.
+
+```{r efa_1factor, message = FALSE}
+efa_1 <- cluster_fit(
+  Demo.twolevel[, c("cluster", "y1", "y2", "y3", "y4", "y5", "y6")],
+  cluster = "cluster",
+  fit_function = lavaan::efa,
+  fit_function_args = list(nfactors = 1),
+  constraint = "none",
+  swain_correction = TRUE,
+  adjust = "BH",
+  check.gradient = FALSE,
+  warn = FALSE
+)
+```
+
+Here is the overall test:
+
+```{r}
+summary(efa_1)
+```
+
+And the clusters with poor fit (by $\chi^2$ test and by RMSEA):
+
+```{r}
+subset(efa_1, pvalue.swain.adj < .05)
+subset(efa_1, rmsea.swain > .08)
+```
+
+## Cluster-Specific Fit of 2-Factor Model
+
+For comparison, a 2-factor solution:
+
+```{r efa_2factor, message = FALSE}
+efa_2 <- cluster_fit(
+  Demo.twolevel[, c("cluster", "y1", "y2", "y3", "y4", "y5", "y6")],
+  cluster = "cluster",
+  fit_function = lavaan::efa,
+  fit_function_args = list(nfactors = 2),
+  constraint = "none",
+  swain_correction = TRUE,
+  adjust = "BH",
+  check.gradient = FALSE,
+  warn = FALSE
+)
+
+head(efa_2)
+summary(efa_2)
+```
+
+We can compare the two solutions by looking at the median RMSEA across clusters:
+
+```{r efa_compare}
+c(
+  "1-factor (median RMSEA)"   = median(efa_1$rmsea.swain, na.rm = TRUE),
+  "2-factor (median RMSEA)"   = median(efa_2$rmsea.swain, na.rm = TRUE)
+)
+```
+

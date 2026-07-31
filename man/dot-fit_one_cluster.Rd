@@ -6,28 +6,32 @@
 \usage{
 .fit_one_cluster(
   data_j,
-  pta_within,
+  model_input,
   lav_opts,
   run_do_fit,
   int_idx,
   is_scaled,
   fit_measures,
-  P
+  P,
+  fit_function = lavaan::lavaan,
+  fit_function_args = list()
 )
 }
 \arguments{
 \item{data_j}{Data frame for this cluster (only the observed variables).}
 
-\item{pta_within}{Prepared within-level parameter table from
-\code{.prepare_within_partable()}.}
+\item{model_input}{Model specification: a parameter table (for constraint
+\code{"loadings"} or \code{"all"}) or original model syntax/partable (for
+constraint \code{"none"}).}
 
 \item{lav_opts}{Cleaned lavaan options from \code{.clean_lavaan_options()} plus
 fast-fit options.}
 
-\item{run_do_fit}{Logical. If \code{FALSE}, evaluate at MCFA estimates without
-re-fitting (\code{do.fit = FALSE}).}
+\item{run_do_fit}{Logical. If \code{FALSE}, evaluate at reference estimates
+without re-fitting (\code{do.fit = FALSE}).}
 
-\item{int_idx}{Indices of intercept parameters (for FIML bypass).}
+\item{int_idx}{Indices of intercept parameters (for FIML bypass). May be
+empty or \code{NULL} when not needed.}
 
 \item{is_scaled}{Logical indicating if estimator is robust/scaled.}
 
@@ -35,6 +39,14 @@ re-fitting (\code{do.fit = FALSE}).}
 
 \item{P}{Number of observed variables in the model (used for the small
 cluster size check \code{n_j <= P}).}
+
+\item{fit_function}{The lavaan fitting function to call. Defaults to
+\code{lavaan::lavaan}. Set to other functions like \code{lavaan::cfa} or
+\code{lavaan::efa} for non-standard model types.}
+
+\item{fit_function_args}{Named list of additional arguments passed to
+\code{fit_function} for each cluster (e.g., \code{nfactors} and \code{rotation} for
+\code{lavaan::efa}). Defaults to an empty list.}
 }
 \value{
 A list with:
@@ -44,8 +56,9 @@ A list with:
 }
 }
 \description{
-Fits the MCFA model to one cluster's data with the prepared parameter table
-and options. Handles FIML intercept injection bypass and expected-information
-fallback.
+Fits the model to one cluster's data with the prepared model input and
+options. Handles FIML intercept injection bypass and expected-information
+fallback. Generalized to work with any lavaan fitting function (e.g.,
+\code{lavaan::cfa}, \code{lavaan::sem}, \code{lavaan::efa}).
 }
 \keyword{internal}

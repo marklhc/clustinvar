@@ -1,0 +1,68 @@
+# P-value adjustment for cluster-level tests
+# Called from both cluster_fit.lavaan() and cluster_fit.data.frame()
+
+#' Adjust p-values across clusters using multiple testing correction
+#'
+#' @param results Data frame of per-cluster fit results.
+#' @param method Adjustment method passed to [stats::p.adjust()]. If `"none"` or
+#'   `NULL`, returns `results` unchanged.
+#'
+#' @return Data frame with additional `.adj` columns for each p-value column found.
+#'
+#' @keywords internal
+.adjust_cluster_pvalues <- function(results, method) {
+    if (is.null(method) || method == "none") {
+        return(results)
+    }
+
+    # Find all pvalue-like columns
+    pval_pattern <- "^pvalue(\\.scaled)?(\\.swain)?$"
+    pval_cols <- grep(pval_pattern, names(results), value = TRUE)
+
+    if (length(pval_cols) == 0) {
+        return(results)
+    }
+
+    for (col in pval_cols) {
+        adj_name <- paste0(col, ".adj")
+        if (adj_name %in% names(results)) {
+            # Already exists (shouldn't happen, but be safe)
+            next
+        }
+        results[[adj_name]] <- stats::p.adjust(results[[col]], method = method)
+    }
+
+    # Reorder: place each *.adj immediately after its source column
+    results <- .reorder_pval_adj_columns(results, pval_cols)
+
+    results
+}
+
+#' Reorder columns so adjusted p-values appear next to their source columns
+#'
+#' @param results Data frame with p-value and adjusted p-value columns.
+#' @param pval_cols Character vector of base p-value column names.
+#'
+#' @return Data frame with reordered columns.
+#'
+#' @keywords internal
+.reorder_pval_adj_columns <- function(results, pval_cols) {
+    adj_cols <- vapply(pval_cols, function(col) paste0(col, ".adj"), character(1))
+
+    # Build paired ordering: source then .adj
+    paired <- unlist(
+        mapply(function(src, adj) c(src, adj), pval_cols, adj_cols, SIMPLIFY = FALSE),
+        use.names = FALSE
+    )
+
+    # Remaining columns (minus note which goes last)
+    all_names <- names(results)
+    remaining <- setdiff(all_names, c(paired, "note"))
+
+    col_order <- c(remaining, paired)
+    if ("note" %in% all_names) {
+        col_order <- c(col_order, "note")
+    }
+
+    results[, col_order, drop = FALSE]
+}
