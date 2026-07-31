@@ -1,6 +1,6 @@
 #' Prepare cluster-level parameter table for per-cluster fitting
 #'
-#' Generalized version of `.prepare_within_partable()` that works with both
+#' Generalized wrapper that works with both
 #' two-level MCFA fits (has a `level` column in the partable) and single-level
 #' fits. If the partable has a `level` column, it filters to level == 1;
 #' otherwise uses the whole table.
@@ -77,28 +77,4 @@
     )
 }
 
-#' Prepare within-level parameter table for cluster-specific fitting
-#'
-#' Thin wrapper around `.prepare_cluster_partable()` for backward compatibility.
-#' This is the original function name used in earlier versions of the package.
-#'
-#' @param fit A fitted lavaan multilevel CFA object.
-#' @param constraint One of `"none"`, `"loadings"`, or `"all"` indicating the
-#'   level of invariance to impose. Must already be resolved to a single
-#'   string (e.g. via `match.arg()` in the caller); this function does not
-#'   perform argument matching itself.
-#' @param vars Character vector of observed variable names (level-1).
-#' @param lv_names Character vector of latent variable names.
-#'
-#' @return A list with:
-#'   * `pta_within`: The cleaned within-level parameter table ready for fitting.
-#'   * `run_do_fit`: Logical. If `FALSE`, use `do.fit = FALSE` (evaluating at MCFA estimates).
-#'   * `int_idx`: Indices of intercept parameters in the parameter table.
-#' @keywords internal
-.prepare_within_partable <- function(fit, constraint, vars, lv_names) {
-    res <- .prepare_cluster_partable(fit, constraint, vars, lv_names)
-    # Preserve original return name for any downstream callers
-    res$pta_within <- res$pta
-    res[["pta"]] <- NULL
-    res
-}
+

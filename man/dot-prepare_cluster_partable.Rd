@@ -27,7 +27,7 @@ A list with:
 }
 }
 \description{
-Generalized version of \code{.prepare_within_partable()} that works with both
+Generalized wrapper that works with both
 two-level MCFA fits (has a \code{level} column in the partable) and single-level
 fits. If the partable has a \code{level} column, it filters to level == 1;
 otherwise uses the whole table.

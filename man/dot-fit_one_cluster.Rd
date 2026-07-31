@@ -52,6 +52,7 @@ cluster size check \code{n_j <= P}).}
 A list with:
 \itemize{
 \item \code{fm}: Named numeric vector of fit measures (or \code{NULL} if fitting failed).
+\item \code{fit}: The fitted lavaan object (or \code{NULL} if fitting failed).
 \item \code{note}: Character string describing any issues, or empty string if none.
 }
 }

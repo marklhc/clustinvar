@@ -28,6 +28,9 @@
 #'   Default is `"BH"` (Benjamini-Hochberg). Set to `"none"` or `NULL` to skip
 #'   adjustment. When applied, adjusted p-values are added as new columns with
 #'   an `.adj` suffix alongside the original p-value columns.
+#' @param return_lavaan Logical. If `TRUE`, stores the per-cluster fitted lavaan
+#'   objects as a `"lavaan_fits"` attribute on the result. Access via
+#'   [cluster_lavaan_fits()] or `attr(x, "lavaan_fits")`. Default is `FALSE`.
 #' @param ... Additional arguments passed to [lavaan::lavaan()], e.g.
 #'   `check.gradient = FALSE`, `warn = FALSE` for speed.
 #'
@@ -115,6 +118,7 @@ cluster_fit.lavaan <- function(
     constraint = c("none", "loadings", "all"),
     swain_correction = TRUE,
     adjust = "BH",
+    return_lavaan = FALSE,
     ...
 ) {
     constraint <- match.arg(constraint)
@@ -186,6 +190,9 @@ cluster_fit.lavaan <- function(
 
     result_rows <- vector("list", n_clusters)
 
+    lavaan_objects <- vector("list", n_clusters)
+    names(lavaan_objects) <- as.character(clusters)
+
     for (i in seq_along(clusters)) {
         cl <- clusters[i]
         data_j <- data[which(cluster_idx == cl), vars, drop = FALSE]
@@ -206,6 +213,10 @@ cluster_fit.lavaan <- function(
         row <- c(list(cluster = cl, n_j = n_j), as.list(cluster_result$fm))
         row$note <- cluster_result$note
         result_rows[[i]] <- row
+
+        if (return_lavaan) {
+            lavaan_objects[[as.character(cl)]] <- cluster_result$fit
+        }
     }
 
     # Combine per-cluster rows into a single data frame, preserving column
@@ -244,7 +255,8 @@ cluster_fit.lavaan <- function(
         chisq_family = chisq_family,
         swain_correction = swain_enabled,
         adjust = adjust,
-        P = P
+        P = P,
+        lavaan_fits = if (return_lavaan) lavaan_objects else NULL
     )
 }
 

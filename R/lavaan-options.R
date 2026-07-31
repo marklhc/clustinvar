@@ -43,7 +43,8 @@
         check.post = FALSE,
         check.vcov = FALSE,
         store.vcov = FALSE,
-        warn = FALSE
+        warn = FALSE,
+        rotation = "none"
     )
 
     # Omit log-likelihood if not requested (speeds up MLR fitting)

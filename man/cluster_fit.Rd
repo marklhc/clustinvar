@@ -15,6 +15,7 @@
   constraint = c("none", "loadings", "all"),
   swain_correction = TRUE,
   adjust = "BH",
+  return_lavaan = FALSE,
   fit_function_args = list(),
   ...
 )
@@ -27,6 +28,7 @@ cluster_fit(x, ...)
   constraint = c("none", "loadings", "all"),
   swain_correction = TRUE,
   adjust = "BH",
+  return_lavaan = FALSE,
   ...
 )
 }
@@ -71,6 +73,10 @@ columns are added.}
 Default is \code{"BH"} (Benjamini-Hochberg). Set to \code{"none"} or \code{NULL} to skip
 adjustment. When applied, adjusted p-values are added as new columns with
 an \code{.adj} suffix alongside the original p-value columns.}
+
+\item{return_lavaan}{Logical. If \code{TRUE}, stores the per-cluster fitted lavaan
+objects as a \code{"lavaan_fits"} attribute on the result. Access via
+\code{\link[=cluster_lavaan_fits]{cluster_lavaan_fits()}} or \code{attr(x, "lavaan_fits")}. Default is \code{FALSE}.}
 
 \item{fit_function_args}{Named list of additional arguments passed to
 \code{fit_function} for each cluster fit (e.g., \code{nfactors} and \code{rotation} for

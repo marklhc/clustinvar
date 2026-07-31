@@ -93,6 +93,7 @@
 #'
 #' @return A list with:
 #'   * `fm`: Named numeric vector of fit measures (or `NULL` if fitting failed).
+#'   * `fit`: The fitted lavaan object (or `NULL` if fitting failed).
 #'   * `note`: Character string describing any issues, or empty string if none.
 #' @keywords internal
 .fit_one_cluster <- function(
@@ -111,7 +112,7 @@
 
     # Small cluster check
     if (n_j <= P) {
-        return(list(fm = NULL, note = "n_j <= P"))
+        return(list(fm = NULL, fit = NULL, note = "n_j <= P (covariance matrix would be singular)"))
     }
 
     # FIML intercept injection bypass for evaluate-only fits
@@ -133,7 +134,7 @@
             )
             h1_fit <- try(do.call(lavaan::lavaan, h1_args), silent = TRUE)
             if (inherits(h1_fit, "try-error")) {
-                return(list(fm = NULL, note = "H1 fit failed"))
+                return(list(fm = NULL, fit = NULL, note = "H1 fit failed"))
             }
             model_input$start[int_idx] <- lavaan::lavInspect(
                 h1_fit,
@@ -173,6 +174,7 @@
     if (!.is_valid_cluster_fit(cluster_result, is_scaled)) {
         return(list(
             fm = NULL,
+            fit = NULL,
             note = "Fit failed (Singular information matrices)"
         ))
     }
@@ -181,7 +183,7 @@
     fm <- try(lavaan::fitMeasures(cluster_result, fit_measures), silent = TRUE)
 
     if (inherits(fm, "try-error")) {
-        return(list(fm = NULL, note = "fitMeasures failed"))
+        return(list(fm = NULL, fit = NULL, note = "fitMeasures failed"))
     }
 
     # Build note about fallback
@@ -190,5 +192,5 @@
         note <- "FIML: Fallback to Expected Info"
     }
 
-    list(fm = fm[fit_measures], note = note)
+    list(fm = fm[fit_measures], fit = cluster_result, note = note)
 }

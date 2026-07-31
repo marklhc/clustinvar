@@ -483,3 +483,118 @@ test_that("pool_cluster_chisq on plain data.frame still works (backward compat)"
     expect_s3_class(result, "data.frame")
     expect_equal(result$chisq, 31.5)
 })
+
+# --- Step 6: return_lavaan tests ---
+
+test_that("return_lavaan = TRUE stores lavaan objects as attribute", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+
+    model <- '
+      level: 1
+        fw =~ y1 + y2 + y3 + y4
+      level: 2
+        y1 ~~ y2 + y3 + y4
+        y2 ~~ y3 + y4
+        y3 ~~ y4
+    '
+
+    fit <- cfa(model, data = demo_subset, cluster = "cluster")
+    result <- cluster_fit(fit, constraint = "none", warn = FALSE, return_lavaan = TRUE)
+
+    fits <- attr(result, "lavaan_fits")
+    expect_false(is.null(fits))
+    expect_true(is.list(fits))
+    # Names should match cluster IDs
+    expect_equal(sort(names(fits)), as.character(sort(unique(demo_subset$cluster))))
+    # Each element should be a lavaan object (or NULL for failed fits)
+    for (f in fits) {
+        expect_true(inherits(f, "lavaan") || is.null(f))
+    }
+})
+
+test_that("return_lavaan = FALSE stores no attribute", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+
+    model <- '
+      level: 1
+        fw =~ y1 + y2 + y3 + y4
+      level: 2
+        y1 ~~ y2 + y3 + y4
+        y2 ~~ y3 + y4
+        y3 ~~ y4
+    '
+
+    fit <- cfa(model, data = demo_subset, cluster = "cluster")
+    result <- cluster_fit(fit, constraint = "none", warn = FALSE, return_lavaan = FALSE)
+
+    expect_null(attr(result, "lavaan_fits"))
+})
+
+test_that("return_lavaan works with data.frame method", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    set.seed(7391)
+    n_per <- 50
+    n_clusters <- 5
+    df <- data.frame(
+        cluster = rep(1:n_clusters, each = n_per),
+        y1 = rnorm(n_clusters * n_per),
+        y2 = rnorm(n_clusters * n_per),
+        y3 = rnorm(n_clusters * n_per),
+        y4 = rnorm(n_clusters * n_per)
+    )
+
+    model <- 'factor =~ y1 + y2 + y3 + y4'
+
+    result <- cluster_fit(
+        df,
+        cluster = "cluster",
+        model = model,
+        fit_function = lavaan::cfa,
+        constraint = "none",
+        return_lavaan = TRUE,
+        warn = FALSE,
+        check.gradient = FALSE
+    )
+
+    fits <- attr(result, "lavaan_fits")
+    expect_false(is.null(fits))
+    expect_equal(length(fits), n_clusters)
+})
+
+test_that("cluster_lavaan_fits accessor works and errors on missing attribute", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+
+    model <- '
+      level: 1
+        fw =~ y1 + y2 + y3 + y4
+      level: 2
+        y1 ~~ y2 + y3 + y4
+        y2 ~~ y3 + y4
+        y3 ~~ y4
+    '
+
+    fit <- cfa(model, data = demo_subset, cluster = "cluster")
+    result_with_fits <- cluster_fit(fit, constraint = "none", warn = FALSE, return_lavaan = TRUE)
+    result_without_fits <- cluster_fit(fit, constraint = "none", warn = FALSE, return_lavaan = FALSE)
+
+    # Accessor should succeed when fits are stored
+    fits <- cluster_lavaan_fits(result_with_fits)
+    expect_true(is.list(fits))
+
+    # Accessor should error when no fits stored
+    expect_error(
+        cluster_lavaan_fits(result_without_fits),
+        "No lavaan objects stored"
+    )
+})

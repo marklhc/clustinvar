@@ -35,14 +35,16 @@
 #' @param swain_correction Logical. Whether Swain correction was applied.
 #' @param adjust Character. P-value adjustment method used.
 #' @param P Integer. Number of observed variables.
+#' @param lavaan_fits Optional. Named list of per-cluster fitted lavaan objects
+#'   (when `return_lavaan = TRUE`). Stored as an attribute if non-`NULL`.
 #' @param call Optional. Call to capture for diagnostics.
 #'
 #' @return A `data.frame` with additional class `"cluster_fit"` and metadata attributes.
 #'
 #' @keywords internal
 new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_family,
-                            swain_correction, adjust, P, call = NULL) {
-    structure(
+                            swain_correction, adjust, P, lavaan_fits = NULL, call = NULL) {
+    df <- structure(
         df,
         class = c("cluster_fit", "data.frame"),
         constraint = constraint,
@@ -51,9 +53,15 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
         chisq_family = chisq_family,
         swain_correction = swain_correction,
         adjust = adjust,
-        P = P,
-        call = call
+        P = P
     )
+    if (!is.null(lavaan_fits)) {
+        attr(df, "lavaan_fits") <- lavaan_fits
+    }
+    if (!is.null(call)) {
+        attr(df, "call") <- call
+    }
+    df
 }
 
 #' Print a cluster_fit object
@@ -88,6 +96,12 @@ print.cluster_fit <- function(x, digits = 3, ...) {
 
     print.data.frame(formatted, row.names = FALSE, quote = FALSE)
 
+    if (!is.null(attr(x, "lavaan_fits"))) {
+        cat(
+            "\n  (lavaan objects stored; access via attr(x, 'lavaan_fits') or cluster_lavaan_fits(x))\n"
+        )
+    }
+
     invisible(x)
 }
 
@@ -107,4 +121,47 @@ print.cluster_fit <- function(x, digits = 3, ...) {
 #' @method summary cluster_fit
 summary.cluster_fit <- function(object, use_swain = TRUE, ...) {
     pool_cluster_chisq(object, use_swain = use_swain)
+}
+
+#' Access Stored Per-Cluster Lavaan Objects
+#'
+#' Retrieves the named list of per-cluster fitted lavaan objects stored as an
+#' attribute on a `cluster_fit` object. Only available when
+#' `return_lavaan = TRUE` was passed to [cluster_fit()].
+#'
+#' @param x A `cluster_fit` object produced with `return_lavaan = TRUE`.
+#'
+#' @return A named list of lavaan objects keyed by cluster ID, or an error if
+#'   no lavaan objects were stored.
+#'
+#' @examples
+#' if (requireNamespace("lavaan", quietly = TRUE)) {
+#'   model <- '
+#'     level: 1
+#'       fw =~ y1 + y2 + y3 + y4
+#'     level: 2
+#'       y1 ~~ y2 + y3 + y4
+#'       y2 ~~ y3 + y4
+#'       y3 ~~ y4
+#'   '
+#'   fit <- lavaan::cfa(
+#'     model,
+#'     data = lavaan::Demo.twolevel,
+#'     cluster = "cluster",
+#'     missing = "fiml"
+#'   )
+#'   cf <- cluster_fit(fit, return_lavaan = TRUE)
+#'   cluster_lavaan_fits(cf)
+#' }
+#'
+#' @export
+cluster_lavaan_fits <- function(x) {
+    fits <- attr(x, "lavaan_fits")
+    if (is.null(fits)) {
+        stop(
+            "No lavaan objects stored. Re-run cluster_fit() with ",
+            "`return_lavaan = TRUE` to store per-cluster fits."
+        )
+    }
+    fits
 }

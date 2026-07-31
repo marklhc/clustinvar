@@ -20,6 +20,7 @@ cluster_fit.data.frame <- function(
     constraint = c("none", "loadings", "all"),
     swain_correction = TRUE,
     adjust = "BH",
+    return_lavaan = FALSE,
     fit_function_args = list(),
     ...
 ) {
@@ -172,6 +173,8 @@ cluster_fit.data.frame <- function(
     n_clusters <- length(unique_clusters)
 
     result_rows <- vector("list", n_clusters)
+    lavaan_objects <- vector("list", n_clusters)
+    names(lavaan_objects) <- as.character(unique_clusters)
 
     for (i in seq_along(unique_clusters)) {
         cl <- unique_clusters[i]
@@ -194,6 +197,10 @@ cluster_fit.data.frame <- function(
         row <- c(list(cluster = cl, n_j = n_j), as.list(cluster_result$fm))
         row$note <- cluster_result$note
         result_rows[[i]] <- row
+
+        if (return_lavaan) {
+            lavaan_objects[[as.character(cl)]] <- cluster_result$fit
+        }
     }
 
     # Assemble results data frame
@@ -230,6 +237,7 @@ cluster_fit.data.frame <- function(
         chisq_family = chisq_family,
         swain_correction = swain_enabled,
         adjust = adjust,
-        P = P
+        P = P,
+        lavaan_fits = if (return_lavaan) lavaan_objects else NULL
     )
 }

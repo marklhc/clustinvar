@@ -13,6 +13,7 @@ new_cluster_fit(
   swain_correction,
   adjust,
   P,
+  lavaan_fits = NULL,
   call = NULL
 )
 }
@@ -33,6 +34,9 @@ or \code{"all"}).}
 \item{adjust}{Character. P-value adjustment method used.}
 
 \item{P}{Integer. Number of observed variables.}
+
+\item{lavaan_fits}{Optional. Named list of per-cluster fitted lavaan objects
+(when \code{return_lavaan = TRUE}). Stored as an attribute if non-\code{NULL}.}
 
 \item{call}{Optional. Call to capture for diagnostics.}
 }
