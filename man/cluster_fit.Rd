@@ -132,6 +132,7 @@ it will not exactly reproduce lavaan's \code{rmsea.robust} for \code{scaled.shif
 tests, which also apply a shift-parameter correction to \code{c_hat}.
 }
 \examples{
+\donttest{
 if (requireNamespace("lavaan", quietly = TRUE)) {
   # Fit a random-intercepts MCFA model
   model <- '
@@ -164,6 +165,7 @@ if (requireNamespace("lavaan", quietly = TRUE)) {
     check.gradient = FALSE,
     warn = FALSE
   )
+}
 }
 
 }

@@ -38,6 +38,35 @@
     c_swain
 }
 
+#' Compute standard RMSEA from chi-square, degrees of freedom, and sample size
+#'
+#' Applies the standard RMSEA formula. When `c_hat != 1`, the corrected
+#' chi-square is divided by `c_hat` first (e.g., for robust estimators).
+#'
+#' @param chisq Numeric. Chi-square statistic (may be Swain-corrected or pooled).
+#' @param df Numeric. Degrees of freedom.
+#' @param n Numeric. Total sample size.
+#' @param c_hat Numeric. Scaling/correction factor. Default `1` gives standard
+#'   RMSEA; for robust estimators, use the scaling factor.
+#'
+#' @return Numeric RMSEA value (single value or NA if inputs are invalid).
+#' @keywords internal
+.pooled_rmsea <- function(chisq, df, n, c_hat = 1) {
+    if (!all(c(
+        is.numeric(chisq),
+        is.numeric(df),
+        is.numeric(n),
+        is.numeric(c_hat)
+    )) || any(is.na(c(chisq, df, n, c_hat)))) {
+        return(NA_real_)
+    }
+    if (df <= 0) {
+        return(NA_real_)
+    }
+
+    sqrt(pmax(0, (chisq / c_hat - df) / (df * n)))
+}
+
 #' Compute Swain-corrected RMSEA
 #'
 #' The Swain correction adjusts chi-square for small samples; this function

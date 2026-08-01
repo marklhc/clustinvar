@@ -110,14 +110,7 @@ cluster_fit.data.frame <- function(
 
     # 4. Fit measures / options resolution (same logic as .lavaan method)
     lav_opts <- .clean_lavaan_options(ref_fit)
-
-    robust_tests <- c(
-        "yuan.bentler.mplus",
-        "satorra.bentler",
-        "mean.var.adjusted",
-        "scaled.shifted"
-    )
-    is_scaled <- any(robust_tests %in% lav_opts$test)
+    is_scaled <- .is_scaled_estimator(lav_opts)
 
     if (is.null(fit_measures)) {
         fit_measures <- .default_fit_measures(is_scaled)

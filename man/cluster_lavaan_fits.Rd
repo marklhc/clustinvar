@@ -19,6 +19,7 @@ attribute on a \code{cluster_fit} object. Only available when
 \code{return_lavaan = TRUE} was passed to \code{\link[=cluster_fit]{cluster_fit()}}.
 }
 \examples{
+\donttest{
 if (requireNamespace("lavaan", quietly = TRUE)) {
   model <- '
     level: 1
@@ -36,6 +37,7 @@ if (requireNamespace("lavaan", quietly = TRUE)) {
   )
   cf <- cluster_fit(fit, return_lavaan = TRUE)
   cluster_lavaan_fits(cf)
+}
 }
 
 }

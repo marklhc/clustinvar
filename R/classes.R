@@ -1,5 +1,22 @@
 # S3 class for cluster_fit output and pooled chi-square results
 
+#' Detect if a fit uses a scaled/robust estimator
+#'
+#' Checks the lavaan options for any robust test specification.
+#'
+#' @param lav_opts A list of lavaan options (from `.clean_lavaan_options()` or similar).
+#' @return Logical. `TRUE` if a robust (scaled) estimator is detected.
+#' @keywords internal
+.is_scaled_estimator <- function(lav_opts) {
+    robust_tests <- c(
+        "yuan.bentler.mplus",
+        "satorra.bentler",
+        "mean.var.adjusted",
+        "scaled.shifted"
+    )
+    any(robust_tests %in% lav_opts$test)
+}
+
 #' Format a single column for cluster_fit printing
 #'
 #' Uses [format.pval()] for p-value columns (so very small values display as
@@ -135,6 +152,7 @@ summary.cluster_fit <- function(object, use_swain = TRUE, ...) {
 #'   no lavaan objects were stored.
 #'
 #' @examples
+#' \donttest{
 #' if (requireNamespace("lavaan", quietly = TRUE)) {
 #'   model <- '
 #'     level: 1
@@ -153,6 +171,7 @@ summary.cluster_fit <- function(object, use_swain = TRUE, ...) {
 #'   cf <- cluster_fit(fit, return_lavaan = TRUE)
 #'   cluster_lavaan_fits(cf)
 #' }
+#' }
 #'
 #' @export
 cluster_lavaan_fits <- function(x) {
@@ -164,4 +183,64 @@ cluster_lavaan_fits <- function(x) {
         )
     }
     fits
+}
+
+
+#' Print a cluster_lrt object
+#'
+#' @param x A `cluster_lrt` object.
+#' @param digits Number of significant digits for numeric columns.
+#' @param ... Unused.
+#'
+#' @return Invisibly returns `x`.
+#' @export
+#' @method print cluster_lrt
+print.cluster_lrt <- function(x, digits = 3, ...) {
+    cat(
+        "<cluster_lrt> ",
+        nrow(x), " clusters"
+    )
+
+    if (!is.null(attr(x, "swain_correction"))) {
+        cat(", Swain correction =", attr(x, "swain_correction"))
+    }
+    if (!is.null(attr(x, "adjust"))) {
+        cat(", adjust = '", attr(x, "adjust"), "'", sep = "")
+    }
+    cat("\n")
+
+    # Format numeric columns with fewer digits; p-value columns use format.pval()
+    formatted <- x
+    num_cols <- vapply(formatted, is.numeric, logical(1))
+    if (any(num_cols)) {
+        num_names <- names(formatted)[num_cols]
+        formatted_num <- as.data.frame(Map(
+            .format_cluster_fit_column,
+            formatted[num_cols],
+            num_names,
+            MoreArgs = list(digits = digits)
+        ), stringsAsFactors = FALSE)
+        colnames(formatted_num) <- num_names
+        formatted[num_cols] <- formatted_num
+    }
+
+    print.data.frame(formatted, row.names = FALSE, quote = FALSE)
+
+    invisible(x)
+}
+
+#' Summary of a cluster_lrt object
+#'
+#' Delegates to [pool_cluster_chisq()] to compute an omnibus pooled chi-square
+#' test across clusters.
+#'
+#' @param object A `cluster_lrt` object.
+#' @param ... Unused.
+#'
+#' @return The result of [pool_cluster_chisq()], typically a one-row data frame
+#'   with class `"cluster_fit_pooled"`.
+#' @export
+#' @method summary cluster_lrt
+summary.cluster_lrt <- function(object, ...) {
+    pool_cluster_chisq(object)
 }

@@ -73,6 +73,7 @@
 #' tests, which also apply a shift-parameter correction to `c_hat`.
 #'
 #' @examples
+#' \donttest{
 #' if (requireNamespace("lavaan", quietly = TRUE)) {
 #'   # Fit a random-intercepts MCFA model
 #'   model <- '
@@ -106,6 +107,7 @@
 #'     warn = FALSE
 #'   )
 #' }
+#' }
 #'
 #' @export
 cluster_fit <- function(x, ...) UseMethod("cluster_fit")
@@ -132,14 +134,7 @@ cluster_fit.lavaan <- function(
 
     # 2. Inherit and clean lavaan options
     lav_opts <- .clean_lavaan_options(x)
-
-    robust_tests <- c(
-        "yuan.bentler.mplus",
-        "satorra.bentler",
-        "mean.var.adjusted",
-        "scaled.shifted"
-    )
-    is_scaled <- any(robust_tests %in% lav_opts$test)
+    is_scaled <- .is_scaled_estimator(lav_opts)
 
     # 3. Dynamic fit measures logic
     if (is.null(fit_measures)) {

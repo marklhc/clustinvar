@@ -4,6 +4,7 @@
 \alias{pool_cluster_chisq}
 \alias{pool_cluster_chisq.default}
 \alias{pool_cluster_chisq.cluster_fit}
+\alias{pool_cluster_chisq.cluster_lrt}
 \title{Pool Cluster-Level Chi-Square Statistics into an Omnibus Test}
 \usage{
 pool_cluster_chisq(cluster_results, use_swain = TRUE, ...)
@@ -11,6 +12,8 @@ pool_cluster_chisq(cluster_results, use_swain = TRUE, ...)
 \method{pool_cluster_chisq}{default}(cluster_results, use_swain = TRUE, ...)
 
 \method{pool_cluster_chisq}{cluster_fit}(cluster_results, use_swain = TRUE, ...)
+
+\method{pool_cluster_chisq}{cluster_lrt}(cluster_results, use_swain = TRUE, ...)
 }
 \arguments{
 \item{cluster_results}{A data frame returned by \code{\link[=cluster_fit]{cluster_fit()}}
@@ -34,6 +37,8 @@ A one-row data frame containing:
 \item \code{scaling.factor}: df-weighted mean scaling factor if using a scaled
 estimator, otherwise \code{NA}
 \item \code{p.value}: Omnibus p-value from the pooled chi-square test
+\item \code{rmsea}: Pooled RMSEA (computed when \code{n_j} column is available), or \code{NA}
+\item \code{n_total}: Total sample size across valid clusters (from summing \code{n_j})
 }
 
 When called on a \code{cluster_fit} object, the result additionally has class

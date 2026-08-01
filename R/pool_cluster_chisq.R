@@ -20,6 +20,8 @@
 #'   * `scaling.factor`: df-weighted mean scaling factor if using a scaled
 #'     estimator, otherwise `NA`
 #'   * `p.value`: Omnibus p-value from the pooled chi-square test
+#'   * `rmsea`: Pooled RMSEA (computed when `n_j` column is available), or `NA`
+#'   * `n_total`: Total sample size across valid clusters (from summing `n_j`)
 #'
 #' When called on a `cluster_fit` object, the result additionally has class
 #' `"cluster_fit_pooled"` and metadata attributes.
@@ -120,7 +122,14 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE, ...) {
         )
     }
 
-    # 6. Compute pooled chi-square
+    # 6. Compute total sample size for RMSEA (if n_j column available)
+    if ("n_j" %in% names(valid_results)) {
+        total_n <- sum(valid_results[["n_j"]])
+    } else {
+        total_n <- NA_real_
+    }
+
+    # 7. Compute pooled chi-square
     if (is_scaled_input) {
         # Scaled robust pooling
         chisq_scaled_j <- valid_results[[chisq_col]]
@@ -165,6 +174,32 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE, ...) {
     # pooled (e.g., 'chisq.scaled.swain' or 'chisq')
     names(result_df)[names(result_df) == "chisq"] <- chisq_col
 
+    # 8. Compute pooled RMSEA using corrected sample size (N - J)
+    # This accounts for the loss of df from estimating cluster means at between level
+    rmsea_n <- if (!is.na(total_n)) total_n - J else NA_real_
+
+    if (!is.na(rmsea_n) && global_df > 0) {
+        if (is_scaled_input) {
+            result_df$rmsea <- .pooled_rmsea(
+                chisq = global_chisq,
+                df = global_df,
+                n = rmsea_n,
+                c_hat = global_scale_factor
+            )
+        } else {
+            result_df$rmsea <- .pooled_rmsea(
+                chisq = global_chisq,
+                df = global_df,
+                n = rmsea_n,
+                c_hat = 1
+            )
+        }
+        result_df$n_total <- total_n
+    } else {
+        result_df$rmsea <- NA_real_
+        result_df$n_total <- total_n
+    }
+
     result_df
 }
 
@@ -173,17 +208,88 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE, ...) {
 pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ...) {
     pooled <- pool_cluster_chisq.default(cluster_results, use_swain = use_swain)
 
+    # Identify chi-square column by matching the pattern used in .default method
+    chisq_col <- .identify_chisq_col(pooled)
+
     # Wrap with class and metadata from the original cluster_fit object
     structure(
         pooled,
         class = c("cluster_fit_pooled", "data.frame"),
         n_clusters = attr(cluster_results, "n_clusters") %||% nrow(cluster_results),
-        chisq_col = names(pooled)[names(pooled) != "n_clusters" &
-                                   names(pooled) != "df" &
-                                   names(pooled) != "scaling.factor" &
-                                   names(pooled) != "p.value"],
+        chisq_col = chisq_col,
         df = pooled$df,
         constraint = attr(cluster_results, "constraint"),
+        adjust = attr(cluster_results, "adjust")
+    )
+}
+
+#' @rdname pool_cluster_chisq
+#' @export
+pool_cluster_chisq.cluster_lrt <- function(cluster_results, use_swain = TRUE, ...) {
+    # Determine which chi-square column to use
+    if (use_swain && "chisq.diff.swain" %in% names(cluster_results)) {
+        chisq_col <- "chisq.diff.swain"
+    } else if ("chisq.diff" %in% names(cluster_results)) {
+        chisq_col <- "chisq.diff"
+    } else {
+        stop("No chi-square difference column found in cluster_lrt object.")
+    }
+
+    df_col <- "df.diff"
+    if (!df_col %in% names(cluster_results)) {
+        stop("No degrees of freedom column (", df_col, ") found in cluster_lrt object.")
+    }
+
+    # Filter to valid rows (non-NA chi-square and df)
+    valid <- !is.na(cluster_results[[chisq_col]]) & !is.na(cluster_results[[df_col]])
+
+    if (sum(valid) == 0) {
+        stop("No valid clusters available for pooling.")
+    }
+
+    J <- sum(valid)
+    global_chisq <- sum(cluster_results[[chisq_col]][valid])
+    global_df <- sum(cluster_results[[df_col]][valid])
+
+    # Compute total sample size for RMSEA (if n_j column available)
+    if ("n_j" %in% names(cluster_results)) {
+        total_n <- sum(cluster_results[["n_j"]][valid], na.rm = TRUE)
+    } else {
+        total_n <- NA_real_
+    }
+
+    # Use corrected sample size (N - J) for within-cluster RMSEA
+    rmsea_n <- if (!is.na(total_n)) total_n - J else NA_real_
+
+    result_df <- data.frame(
+        n_clusters = J,
+        chisq.diff.pooled = global_chisq,
+        df = global_df,
+        scaling.factor = NA_real_,
+        p.value = pchisq(global_chisq, df = global_df, lower.tail = FALSE)
+    )
+
+    # Compute pooled RMSEA if we have total sample size and valid df
+    if (!is.na(rmsea_n) && rmsea_n > 0 && global_df > 0) {
+        result_df$rmsea <- .pooled_rmsea(
+            chisq = global_chisq,
+            df = global_df,
+            n = rmsea_n,
+            c_hat = 1
+        )
+        result_df$n_total <- total_n
+    } else {
+        result_df$rmsea <- NA_real_
+        result_df$n_total <- ifelse(is.na(total_n), NA_integer_, total_n)
+    }
+
+    # Wrap with class and metadata from the original cluster_lrt object
+    structure(
+        result_df,
+        class = c("cluster_fit_pooled", "data.frame"),
+        n_clusters = J,
+        chisq_col = "chisq.diff.pooled",
+        df = global_df,
         adjust = attr(cluster_results, "adjust")
     )
 }
@@ -198,19 +304,20 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ..
 #' @export
 #' @method print cluster_fit_pooled
 print.cluster_fit_pooled <- function(x, digits = 3, ...) {
-    chisq_col <- names(x)[names(x) != "n_clusters" &
-                           names(x) != "df" &
-                           names(x) != "scaling.factor" &
-                           names(x) != "p.value"]
+    chisq_col <- attr(x, "chisq_col") %||% .identify_chisq_col(x)
 
-    cat(
-        "Pooled chi-square(", x$df, ") = ",
+    header_parts <- sprintf(
+        "Pooled chi-square(%g) = %s, p = %s",
+        x$df,
         format(x[[chisq_col]], digits = digits, scientific = FALSE),
-        ", p = ",
-        format.pval(x$p.value, digits = digits, eps = 10^-digits),
-        "\n",
-        sep = ""
+        format.pval(x$p.value, digits = digits, eps = 10^-digits)
     )
+
+    if (!is.na(x$rmsea)) {
+        header_parts <- paste0(header_parts, ", RMSEA = ", format(x$rmsea, digits = digits, scientific = FALSE))
+    }
+
+    cat(header_parts, "\n", sep = "")
 
     # Print underlying data frame with rounded digits; p-value columns use format.pval()
     formatted <- x
@@ -232,5 +339,44 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
     invisible(x)
 }
 
-# Helper for null coalescing (used in pool_cluster_chisq.cluster_fit)
-`%||%` <- function(a, b) if (!is.null(a)) a else b
+#' Identify the chi-square column name in a pooled results data frame
+#'
+#' Looks for chi-square columns by pattern matching. Prioritizes:
+#' 1. Swain-corrected columns (chisq.scaled.swain, chisq.diff.swain, chisq.swain)
+#' 2. Scaled columns (chisq.scaled, chisq.diff.pooled)
+#' 3. Unscaled columns (chisq)
+#'
+#' @param df A data frame from pool_cluster_chisq().
+#' @return Character string naming the chi-square column.
+#' @keywords internal
+.identify_chisq_col <- function(df) {
+    # Priority order for pattern matching
+    patterns <- c(
+        "chisq\\.scaled\\.swain", "chisq\\.diff\\.swain", "chisq\\.swain",
+        "chisq\\.scaled", "chisq\\.diff\\.pooled",
+        "chisq"
+    )
+
+    for (pattern in patterns) {
+        match_cols <- grep(paste0("^", pattern, "$"), names(df), value = TRUE)
+        if (length(match_cols) > 0) {
+            return(match_cols[1])
+        }
+    }
+
+    # Fallback: return first numeric column that isn't a known non-chisq column
+    non_chisq_cols <- c("n_clusters", "df", "scaling.factor", "p.value", "rmsea", "n_total")
+    numeric_cols <- names(df)[vapply(df, is.numeric, logical(1))]
+    chisq_candidates <- setdiff(numeric_cols, non_chisq_cols)
+    if (length(chisq_candidates) > 0) {
+        return(chisq_candidates[1])
+    }
+
+    stop("Could not identify chi-square column in pooled results.")
+}
+
+# Helper for null coalescing
+# (Base R has had %||% since R 4.4.0, but we define it for compatibility)
+if (!exists("%||%", where = asNamespace("base"))) {
+    `%||%` <- function(a, b) if (!is.null(a)) a else b
+}

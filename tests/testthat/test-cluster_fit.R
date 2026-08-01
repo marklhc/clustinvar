@@ -420,7 +420,9 @@ test_that("summary.cluster_fit returns pooled chi-square matching pool_cluster_c
     chisq_col <- names(summary_result)[names(summary_result) != "n_clusters" &
                                       names(summary_result) != "df" &
                                       names(summary_result) != "scaling.factor" &
-                                      names(summary_result) != "p.value"]
+                                      names(summary_result) != "p.value" &
+                                      names(summary_result) != "rmsea" &
+                                      names(summary_result) != "n_total"]
     expect_equal(summary_result[[chisq_col]], direct_result[[chisq_col]])
     expect_equal(summary_result$p.value, direct_result$p.value)
 })

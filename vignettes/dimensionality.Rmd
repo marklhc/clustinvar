@@ -48,7 +48,8 @@ efa_1 <- cluster_fit(
   swain_correction = TRUE,
   adjust = "BH",
   check.gradient = FALSE,
-  warn = FALSE
+  warn = FALSE,
+  return_lavaan = TRUE
 )
 ```
 
@@ -79,7 +80,8 @@ efa_2 <- cluster_fit(
   swain_correction = TRUE,
   adjust = "BH",
   check.gradient = FALSE,
-  warn = FALSE
+  warn = FALSE,
+  return_lavaan = TRUE
 )
 
 head(efa_2)
@@ -95,3 +97,9 @@ c(
 )
 ```
 
+## Comparing the 1-Factor and 2-Factor Models using Likelihood Ratio Test
+
+```{r}
+cluster_lrt(efa_1, efa_2) |>
+  subset(pvalue.adj < 0.05)
+```
