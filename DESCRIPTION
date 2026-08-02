@@ -15,7 +15,7 @@ Suggests:
     rmarkdown
 VignetteBuilder:
     knitr
-URL: https://github.com/marklhc/clustinvar
+URL: https://github.com/marklhc/clustinvar, https://marklhc.github.io/clustinvar/
 BugReports: https://github.com/marklhc/clustinvar/issues
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 8.0.0
