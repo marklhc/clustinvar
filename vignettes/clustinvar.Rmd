@@ -26,7 +26,7 @@ Multilevel confirmatory factor analysis (MCFA) is a common approach for evaluati
 
 The **clustinvar** package provides two main functions:
 
-- `cluster_fit()`: Fits the same MCFA model separately within each cluster, supporting configural (no constraints), metric (fixed loadings), or implied-fit (no re-fitting) constraint levels.
+- `cluster_fit()`: Fits the same MCFA model separately within each cluster, supporting five constraint levels: configural (`"none"`), metric (`"loadings"`), fixed latent variances (`"lv.variances"`), fixed residuals (`"residuals"`), and implied-fit (`"all"`).
 - `pool_cluster_chisq()`: Combines per-cluster chi-square statistics into a single omnibus test, handling both standard and robust (e.g., MLR/Yuan-Bentler) estimators.
 
 Because the cluster size can be small, the package, by default, also uses a Swain correction for small sample sizes to adjust the chi-square statistic, as well as the RMSEA fit index. Currently, the correction does not apply to other fit indices.
@@ -105,6 +105,38 @@ metric_results <- cluster_fit(
 head(metric_results)
 ```
 
+### Equal Loadings and Equal Latent Variances
+
+This constraint level fixes both factor loadings and latent variances to the MCFA estimates, while allowing latent covariances and residual variances to vary freely across clusters. This is useful for testing whether the variance of the latent factor is invariant across clusters, beyond metric invariance.
+
+```{r lv_variances_fit, message = FALSE}
+lv_variance_results <- cluster_fit(
+  fit,
+  fit_measures = c("chisq", "df", "pvalue", "rmsea", "srmr"),
+  constraint = "lv.variances",
+  check.gradient = FALSE,
+  warn = FALSE
+)
+
+head(lv_variance_results)
+```
+
+### Equal Loadings and Equal Residual Variances
+
+This constraint level fixes both factor loadings and residual (unique) variances to the MCFA estimates, while allowing latent variances and covariances to vary freely across clusters. This is useful for testing whether the unique variance of each indicator is invariant across clusters.
+
+```{r residuals_fit, message = FALSE}
+residuals_results <- cluster_fit(
+  fit,
+  fit_measures = c("chisq", "df", "pvalue", "rmsea", "srmr"),
+  constraint = "residuals",
+  check.gradient = FALSE,
+  warn = FALSE
+)
+
+head(residuals_results)
+```
+
 ### Homogeneity of Covariance
 
 The MCFA model, without random loadings, random latent variances, or random unique variances, places a very strong assumption that the covariance structure is homogeneous across clusters. This is achieved when the loadings, latent variances (and covariances), and unique variances (and covariances) are constrained to be equal across clusters. The `constraint = "all"` option evaluates the implied fit of the overall model to each cluster.
@@ -181,6 +213,8 @@ The output includes:
 |-----------|---------------|----------|
 | `"none"` | Configural invariance: each cluster estimate freely | Initial exploration of cluster-level fit |
 | `"loadings"` | Metric invariance: loadings fixed to MCFA estimates | Test whether factor loadings generalize across clusters |
+| `"lv.variances"` | Loadings and latent variances fixed, covariances free | Test latent variance equality beyond metric invariance |
+| `"residuals"` | Loadings and residual variances fixed, latents free | Test indicator unique variance equality across clusters |
 | `"all"` | Implied fit: no re-fitting, uses ML estimates directly | Evaluate implied fit at the overall solution |
 
 ## References

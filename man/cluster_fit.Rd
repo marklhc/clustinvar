@@ -12,7 +12,7 @@
   model = NULL,
   fit_function = lavaan::cfa,
   fit_measures = NULL,
-  constraint = c("none", "loadings", "all"),
+  constraint = c("none", "loadings", "lv.variances", "residuals", "all"),
   swain_correction = TRUE,
   adjust = "BH",
   return_lavaan = FALSE,
@@ -25,7 +25,7 @@ cluster_fit(x, ...)
 \method{cluster_fit}{lavaan}(
   x,
   fit_measures = NULL,
-  constraint = c("none", "loadings", "all"),
+  constraint = c("none", "loadings", "lv.variances", "residuals", "all"),
   swain_correction = TRUE,
   adjust = "BH",
   return_lavaan = FALSE,
@@ -54,8 +54,10 @@ estimators, or scaled measures (\code{chisq.scaled}, \code{df.scaled}, \code{pva
 \code{chisq.scaling.factor}) for robust (MLR/Yuan-Bentler) estimators.}
 
 \item{constraint}{One of \code{"none"} (configural invariance: no constraints),
-\code{"loadings"} (metric invariance: loadings fixed to MCFA estimates), or
-\code{"all"} (implied MCFA fit: use ML estimates directly without re-fitting).}
+\code{"loadings"} (metric invariance: loadings fixed to MCFA estimates),
+\code{"lv.variances"} (loadings and latent variances fixed, covariances free),
+\code{"residuals"} (loadings and residual variances fixed, latent covariances free),
+or \code{"all"} (implied MCFA fit: use ML estimates directly without re-fitting).}
 
 \item{swain_correction}{Logical. If \code{TRUE} (default), applies Swain's (1975)
 small-sample correction to chi-square statistics for each cluster and
@@ -117,6 +119,11 @@ cluster separately.
 \item \strong{Metric (\code{"loadings"})}: Fixes loadings to MCFA estimates while freeing
 factor variances/covariances (necessary because the scale is fixed by the
 MCFA loadings).
+\item \strong{Fixed latent variances (\code{"lv.variances"})}: Fixes loadings and latent
+variances to MCFA estimates while freeing latent covariances and residual
+variances.
+\item \strong{Fixed residuals (\code{"residuals"})}: Fixes loadings and residual (unique)
+variances to MCFA estimates while freeing latent variances/covariances.
 \item \strong{Implied fit (\code{"all"})}: Does not re-fit; evaluates the model at the
 MCFA estimates directly using \code{do.fit = FALSE}.
 }

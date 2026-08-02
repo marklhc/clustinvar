@@ -1,0 +1,138 @@
+---
+output: github_document
+---
+
+<!-- README.md is generated from README.Rmd. Please edit that file -->
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.path = "man/figures/README-",
+  out.width = "100%"
+)
+```
+
+# clustinvar
+
+<!-- badges: start -->
+<!-- badges: end -->
+
+The **clustinvar** package provides tools for evaluating measurement invariance at the cluster level in multilevel confirmatory factor analysis (MCFA). While MCFA gives an overall test of fit, it pools across clusters and can mask poor fit in individual clusters. This package fits the same model separately within each cluster, applies small-sample corrections, and pools chi-square statistics into an omnibus test.
+
+## Installation
+
+You can install the development version from GitHub:
+
+``` r
+# install.packages("pak")
+pak::pak("marklhc/clustinvar")
+```
+
+## Features
+
+| Function | What it does |
+|---|---|
+| `cluster_fit()` | Fits MCFA models separately within each cluster at five constraint levels: configural, metric, fixed latent variances, fixed residuals, and implied fit |
+| `pool_cluster_chisq()` | Pools per-cluster chi-square statistics into a single omnibus test, with support for both standard (ML) and robust (MLR) estimators |
+| `cluster_lrt()` | Performs cluster-level likelihood ratio tests comparing two nested models |
+
+Additional capabilities:
+
+- **Swain correction** for small-sample chi-square adjustment (default on)
+- **Multiple-testing p-value adjustment** across clusters using the Benjamini-Hochberg method
+- **Scaled estimator support** — automatic handling of MLR/Yuan-Bentler scaling factors
+- **Per-cluster lavaan objects** stored as attributes for downstream inspection
+
+## Example
+
+The example below uses `lavaan`'s built-in two-level dataset to evaluate cluster-specific fit at the configural and metric levels.
+
+### Setup
+
+```{r setup, message = FALSE}
+library(lavaan)
+library(clustinvar)
+
+data(Demo.twolevel)
+demo_data <- Demo.twolevel[Demo.twolevel$cluster <= 10, ]
+
+model <- '
+  level: 1
+    fw =~ y1 + y2 + y3 + y4
+  level: 2
+    y1 ~~ y2 + y3 + y4
+    y2 ~~ y3 + y4
+    y3 ~~ y4
+'
+```
+
+### Fit Overall MCFA Model
+
+```{r mcfa, message = FALSE}
+fit <- cfa(model, data = demo_data, cluster = "cluster")
+summary(fit, fit.measures = TRUE)
+```
+
+### Configural Fit (No Constraints)
+
+Each parameter is freely estimated within each cluster. This tests whether the basic factor structure holds in every cluster.
+
+```{r configural, message = FALSE}
+config_fit <- cluster_fit(
+  fit,
+  fit_measures = c("chisq", "df", "pvalue", "rmsea", "cfi", "srmr"),
+  constraint = "none",
+  check.gradient = FALSE,
+  warn = FALSE
+)
+
+head(config_fit)
+```
+
+### Metric Fit (Fixed Loadings)
+
+Factor loadings are fixed to the MCFA estimates, testing whether the measurement scale is comparable across clusters.
+
+```{r metric, message = FALSE}
+metric_fit <- cluster_fit(
+  fit,
+  fit_measures = c("chisq", "df", "pvalue", "rmsea", "cfi", "srmr"),
+  constraint = "loadings",
+  check.gradient = FALSE,
+  warn = FALSE
+)
+
+head(metric_fit)
+```
+
+### Pool Chi-Square Statistics
+
+Combine per-cluster chi-squares into an omnibus test. The pooled result also reports a pooled RMSEA.
+
+```{r pool, message = FALSE}
+pool_cluster_chisq(config_fit)
+```
+
+## Constraint Levels
+
+`cluster_fit()` supports five constraint levels, arranged from least to most restrictive:
+
+| Level | Constraints | Typical use |
+|---|---|---|
+| `"none"` | Configural — all parameters free | Does the factor structure hold in each cluster? |
+| `"loadings"` | Metric — loadings fixed to MCFA estimates | Are factor loadings generalizable across clusters? |
+| `"lv.variances"` | Metric + latent variances fixed | Is the latent variance invariant beyond metric invariance? |
+| `"residuals"` | Metric + residual variances fixed | Are indicator unique variances equal across clusters? |
+| `"all"` | Implied fit — no re-fitting, uses overall solution | Does the assumed homogeneity of covariance hold? |
+
+## Data
+
+The package includes one bundled dataset:
+
+- `sim_res` — Simulation results comparing chi-square statistics under ML vs MLR with and without Swain correction, across balanced and unbalanced cluster sizes.
+
+## References
+
+- Ryu, E., & West, S. G. (2009). Level-specific evaluation of model fit in multilevel structural equation modeling. *Structural Equation Modeling, 16*(4), 583-601.
+- Swain, A. J. (1975). Analysis of parametric structures for variance matrices. Unpublished doctoral dissertation, Department of Statistics, University of Adelaide, Australia.

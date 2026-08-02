@@ -60,7 +60,7 @@ if (requireNamespace("lavaan", quietly = TRUE)) {
   data(Demo.twolevel)
 
   efa_1 <- cluster_fit(
-    Demo.twolevel[, c("cluster", "y1:y6")],
+    Demo.twolevel[, c("cluster", "y1", "y2", "y3", "y4", "y5", "y6")],
     cluster = "cluster",
     fit_function = lavaan::efa,
     fit_function_args = list(nfactors = 1),
@@ -69,7 +69,7 @@ if (requireNamespace("lavaan", quietly = TRUE)) {
     warn = FALSE
   )
   efa_2 <- cluster_fit(
-    Demo.twolevel[, c("cluster", "y1:y6")],
+    Demo.twolevel[, c("cluster", "y1", "y2", "y3", "y4", "y5", "y6")],
     cluster = "cluster",
     fit_function = lavaan::efa,
     fit_function_args = list(nfactors = 2),

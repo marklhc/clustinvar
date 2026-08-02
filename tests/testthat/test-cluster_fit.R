@@ -600,3 +600,138 @@ test_that("cluster_lavaan_fits accessor works and errors on missing attribute", 
         "No lavaan objects stored"
     )
 })
+
+# --- Step 7: New constraint levels (lv.variances, residuals) ---
+
+test_that("cluster_fit works with lv.variances constraint", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+
+    model <- '
+      level: 1
+        fw =~ y1 + y2 + y3 + y4
+      level: 2
+        y1 ~~ y2 + y3 + y4
+        y2 ~~ y3 + y4
+        y3 ~~ y4
+    '
+
+    fit <- cfa(model, data = demo_subset, cluster = "cluster")
+
+    result_lvvar <- cluster_fit(fit, constraint = "lv.variances", warn = FALSE)
+    result_loadings <- cluster_fit(fit, constraint = "loadings", warn = FALSE)
+
+    expect_s3_class(result_lvvar, "cluster_fit")
+    expect_equal(nrow(result_lvvar), nrow(result_loadings))
+    # lv.variances fixes more params than loadings → higher df
+    expect_true(all(result_lvvar$df >= result_loadings$df))
+})
+
+test_that("cluster_fit works with residuals constraint", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+
+    model <- '
+      level: 1
+        fw =~ y1 + y2 + y3 + y4
+      level: 2
+        y1 ~~ y2 + y3 + y4
+        y2 ~~ y3 + y4
+        y3 ~~ y4
+    '
+
+    fit <- cfa(model, data = demo_subset, cluster = "cluster")
+
+    result_resid <- cluster_fit(fit, constraint = "residuals", warn = FALSE)
+    result_loadings <- cluster_fit(fit, constraint = "loadings", warn = FALSE)
+
+    expect_s3_class(result_resid, "cluster_fit")
+    expect_equal(nrow(result_resid), nrow(result_loadings))
+    # residuals fixes more params than loadings → higher df
+    expect_true(all(result_resid$df >= result_loadings$df))
+})
+
+test_that("cluster_fit.data.frame works with lv.variances and residuals constraints", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    set.seed(6219)
+    n_per <- 80
+    n_clusters <- 5
+    df <- data.frame(
+        cluster = rep(1:n_clusters, each = n_per),
+        y1 = rnorm(n_clusters * n_per),
+        y2 = rnorm(n_clusters * n_per),
+        y3 = rnorm(n_clusters * n_per),
+        y4 = rnorm(n_clusters * n_per),
+        y5 = rnorm(n_clusters * n_per)
+    )
+
+    model <- 'factor =~ y1 + y2 + y3 + y4 + y5'
+
+    result_lvvar <- cluster_fit(
+        df,
+        cluster = "cluster",
+        model = model,
+        fit_function = lavaan::cfa,
+        constraint = "lv.variances",
+        warn = FALSE,
+        check.gradient = FALSE
+    )
+
+    result_resid <- cluster_fit(
+        df,
+        cluster = "cluster",
+        model = model,
+        fit_function = lavaan::cfa,
+        constraint = "residuals",
+        warn = FALSE,
+        check.gradient = FALSE
+    )
+
+    expect_s3_class(result_lvvar, "cluster_fit")
+    expect_s3_class(result_resid, "cluster_fit")
+    expect_equal(nrow(result_lvvar), n_clusters)
+    expect_equal(nrow(result_resid), n_clusters)
+})
+
+test_that("cluster_fit.data.frame errors for new constraints + efa", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    set.seed(3841)
+    df <- data.frame(
+        cluster = rep(1:5, each = 50),
+        y1 = rnorm(250),
+        y2 = rnorm(250),
+        y3 = rnorm(250)
+    )
+
+    expect_error(
+        cluster_fit(
+            df,
+            cluster = "cluster",
+            fit_function = lavaan::efa,
+            constraint = "lv.variances",
+            fit_function_args = list(nfactors = 1),
+            warn = FALSE
+        ),
+        "not supported for non-CFA/SEM"
+    )
+
+    expect_error(
+        cluster_fit(
+            df,
+            cluster = "cluster",
+            fit_function = lavaan::efa,
+            constraint = "residuals",
+            fit_function_args = list(nfactors = 1),
+            warn = FALSE
+        ),
+        "not supported for non-CFA/SEM"
+    )
+})

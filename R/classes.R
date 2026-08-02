@@ -45,7 +45,7 @@
 #'
 #' @param df Data frame with one row per cluster.
 #' @param constraint Character. Constraint level used (`"none"`, `"loadings"`,
-#'   or `"all"`).
+#'   `"lv.variances"`, `"residuals"`, or `"all"`).
 #' @param fit_measures Character vector of fit measure names.
 #' @param is_scaled Logical. Whether scaled (robust) fit measures are included.
 #' @param chisq_family Named list with `chisq` and `df` column names.

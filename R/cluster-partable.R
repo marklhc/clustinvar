@@ -6,7 +6,7 @@
 #' otherwise uses the whole table.
 #'
 #' @param fit A fitted lavaan object.
-#' @param constraint One of `"none"`, `"loadings"`, or `"all"` indicating the
+#' @param constraint One of `"none"`, `"loadings"`, `"lv.variances"`, `"residuals"`, or `"all"` indicating the
 #'   level of invariance to impose. Must already be resolved to a single
 #'   string (e.g. via `match.arg()` in the caller); this function does not
 #'   perform argument matching itself.
@@ -48,6 +48,54 @@
             lv_cov_idx <- which(
                 pta$op == "~~" & pta$lhs %in% lv_names
             )
+            pta$free[lv_cov_idx] <- 1
+            pta$ustart[lv_cov_idx] <- NA
+        }
+
+        pta$est <- pta$start <- pta$se <- NULL
+    } else if (constraint == "lv.variances") {
+        # Fix loadings to MCFA estimates (same as "loadings")
+        load_idx <- which(pta$op == "=~")
+        pta$free[load_idx] <- 0
+        pta$ustart[load_idx] <- pta$est[load_idx]
+
+        if (!is.null(lv_names) && length(lv_names) > 0) {
+            # Fix latent VARIANCES to MCFA estimates
+            lv_var_idx <- which(
+                pta$op == "~~" & pta$lhs %in% lv_names &
+                pta$lhs == pta$rhs
+            )
+            pta$free[lv_var_idx] <- 0
+            pta$ustart[lv_var_idx] <- pta$est[lv_var_idx]
+
+            # Free latent COVARIANCES (allow to vary across clusters)
+            lv_cov_idx <- which(
+                pta$op == "~~" & pta$lhs %in% lv_names &
+                pta$rhs %in% lv_names & pta$lhs != pta$rhs
+            )
+            if (length(lv_cov_idx) > 0) {
+                pta$free[lv_cov_idx] <- 1
+                pta$ustart[lv_cov_idx] <- NA
+            }
+        }
+
+        pta$est <- pta$start <- pta$se <- NULL
+    } else if (constraint == "residuals") {
+        # Fix loadings to MCFA estimates (same as "loadings")
+        load_idx <- which(pta$op == "=~")
+        pta$free[load_idx] <- 0
+        pta$ustart[load_idx] <- pta$est[load_idx]
+
+        # Fix residual (unique) variances to MCFA estimates
+        resid_var_idx <- which(
+            pta$op == "~~" & pta$lhs %in% vars & pta$lhs == pta$rhs
+        )
+        pta$free[resid_var_idx] <- 0
+        pta$ustart[resid_var_idx] <- pta$est[resid_var_idx]
+
+        # Free latent variances/covariances (same as "loadings")
+        if (!is.null(lv_names) && length(lv_names) > 0) {
+            lv_cov_idx <- which(pta$op == "~~" & pta$lhs %in% lv_names)
             pta$free[lv_cov_idx] <- 1
             pta$ustart[lv_cov_idx] <- NA
         }

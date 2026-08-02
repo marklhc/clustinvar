@@ -11,8 +11,10 @@
 #'   estimators, or scaled measures (`chisq.scaled`, `df.scaled`, `pvalue.scaled`,
 #'   `chisq.scaling.factor`) for robust (MLR/Yuan-Bentler) estimators.
 #' @param constraint One of `"none"` (configural invariance: no constraints),
-#'   `"loadings"` (metric invariance: loadings fixed to MCFA estimates), or
-#'   `"all"` (implied MCFA fit: use ML estimates directly without re-fitting).
+#'   `"loadings"` (metric invariance: loadings fixed to MCFA estimates),
+#'   `"lv.variances"` (loadings and latent variances fixed, covariances free),
+#'   `"residuals"` (loadings and residual variances fixed, latent covariances free),
+#'   or `"all"` (implied MCFA fit: use ML estimates directly without re-fitting).
 #' @param swain_correction Logical. If `TRUE` (default), applies Swain's (1975)
 #'   small-sample correction to chi-square statistics for each cluster and
 #'   adds the corrected values as new columns, alongside the always-present
@@ -59,6 +61,11 @@
 #' * **Metric (`"loadings"`)**: Fixes loadings to MCFA estimates while freeing
 #'   factor variances/covariances (necessary because the scale is fixed by the
 #'   MCFA loadings).
+#' * **Fixed latent variances (`"lv.variances"`)**: Fixes loadings and latent
+#'   variances to MCFA estimates while freeing latent covariances and residual
+#'   variances.
+#' * **Fixed residuals (`"residuals"`)**: Fixes loadings and residual (unique)
+#'   variances to MCFA estimates while freeing latent variances/covariances.
 #' * **Implied fit (`"all"`)**: Does not re-fit; evaluates the model at the
 #'   MCFA estimates directly using `do.fit = FALSE`.
 #'
@@ -117,7 +124,7 @@ cluster_fit <- function(x, ...) UseMethod("cluster_fit")
 cluster_fit.lavaan <- function(
     x,
     fit_measures = NULL,
-    constraint = c("none", "loadings", "all"),
+    constraint = c("none", "loadings", "lv.variances", "residuals", "all"),
     swain_correction = TRUE,
     adjust = "BH",
     return_lavaan = FALSE,

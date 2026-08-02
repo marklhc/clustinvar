@@ -9,7 +9,7 @@
 \arguments{
 \item{fit}{A fitted lavaan object.}
 
-\item{constraint}{One of \code{"none"}, \code{"loadings"}, or \code{"all"} indicating the
+\item{constraint}{One of \code{"none"}, \code{"loadings"}, \code{"lv.variances"}, \code{"residuals"}, or \code{"all"} indicating the
 level of invariance to impose. Must already be resolved to a single
 string (e.g. via \code{match.arg()} in the caller); this function does not
 perform argument matching itself.}
