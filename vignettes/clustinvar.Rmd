@@ -105,6 +105,29 @@ metric_results <- cluster_fit(
 head(metric_results)
 ```
 
+### Homogeneity of Covariance
+
+The MCFA model, without random loadings, random latent variances, or random unique variances, places a very strong assumption that the covariance structure is homogeneous across clusters. This is achieved when the loadings, latent variances (and covariances), and unique variances (and covariances) are constrained to be equal across clusters. The `constraint = "all"` option evaluates the implied fit of the overall model to each cluster.
+
+```{r homogeneity_fit, message = FALSE}
+homogeneity_results <- cluster_fit(
+  fit,
+  fit_measures = c("chisq", "df", "pvalue", "rmsea", "srmr"),
+  constraint = "all",
+  check.gradient = FALSE,
+  warn = FALSE
+)
+
+head(homogeneity_results)
+```
+
+This assumption does not really hold in our data:
+
+```{r}
+# Only a couple of clusters with rmsea < 0.80
+subset(homogeneity_results, rmsea.swain < 0.80)
+```
+
 ## Step 3: Pool Chi-Square Statistics
 
 For robust estimators (e.g., MLR with `test = "yuan.bentler"`), the per-cluster chi-square statistics are scaled. The `pool_cluster_chisq()` function handles both scaled and unscaled cases.
