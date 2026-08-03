@@ -43,33 +43,30 @@
 #' @importFrom utils tail
 #' 
 #' @examples
-#' \donttest{
-#' if (requireNamespace("lavaan", quietly = TRUE)) {
-#'   library(lavaan)
-#'   data(Demo.twolevel)
+#' library(lavaan)
+#' data(Demo.twolevel)
+#' demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
 #'
-#'   efa_1 <- cluster_fit(
-#'     Demo.twolevel[, c("cluster", "y1", "y2", "y3", "y4", "y5", "y6")],
-#'     cluster = "cluster",
-#'     fit_function = lavaan::efa,
-#'     fit_function_args = list(nfactors = 1),
-#'     constraint = "none",
-#'     return_lavaan = TRUE,
-#'     warn = FALSE
-#'   )
-#'   efa_2 <- cluster_fit(
-#'     Demo.twolevel[, c("cluster", "y1", "y2", "y3", "y4", "y5", "y6")],
-#'     cluster = "cluster",
-#'     fit_function = lavaan::efa,
-#'     fit_function_args = list(nfactors = 2),
-#'     constraint = "none",
-#'     return_lavaan = TRUE,
-#'     warn = FALSE
-#'   )
+#' efa_1 <- cluster_fit(
+#'   demo_subset[, c("cluster", "y1", "y2", "y3", "y4", "y5", "y6")],
+#'   cluster = "cluster",
+#'   fit_function = lavaan::efa,
+#'   fit_function_args = list(nfactors = 1),
+#'   constraint = "none",
+#'   return_lavaan = TRUE,
+#'   warn = FALSE
+#' )
+#' efa_2 <- cluster_fit(
+#'   demo_subset[, c("cluster", "y1", "y2", "y3", "y4", "y5", "y6")],
+#'   cluster = "cluster",
+#'   fit_function = lavaan::efa,
+#'   fit_function_args = list(nfactors = 2),
+#'   constraint = "none",
+#'   return_lavaan = TRUE,
+#'   warn = FALSE
+#' )
 #'
-#'   cluster_lrt(efa_1, efa_2)
-#' }
-#' }
+#' cluster_lrt(efa_1, efa_2)
 #'
 #' @export
 cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {

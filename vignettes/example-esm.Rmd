@@ -28,10 +28,6 @@ westhoff_dat[, c("depressed", "anxious", "stressed", "angry")] <-
   westhoff_dat[, c("depressed", "anxious", "stressed", "angry")] / 20
 ```
 
-```{r eval = FALSE, include = FALSE}
-saveRDS(westhoff_dat, file = "data-local/westhoff_dat.rda", compress = "xz")
-```
-
 ```{r mcfa_fit, message = FALSE, eval = FALSE}
 model <- '
   level: 1
@@ -44,23 +40,23 @@ model <- '
 fit <- cfa(model, data = westhoff_dat, cluster = "id", missing = "fiml", estimator = "MLR")
 ```
 
-```{r eval = FALSE, include = FALSE}
-saveRDS(fit, file = "westhoff_fit.rda", compress = "xz")
-```
-
-```{r include = FALSE}
-fit <- readRDS("westhoff_fit.rda")
-```
-
-```{r}
+```r
 summary(fit, fit.measures = TRUE)
+```
+
+```{r eval = FALSE}
+saveRDS(summary(fit, fit.measures = TRUE), "westhoff_fit_summary.rds")
+```
+
+```{r echo = FALSE}
+readRDS("westhoff_fit_summary.rds")
 ```
 
 ### Configural Invariance (No Constraints)
 
 By default, the Swain correction for small sample is applied to the chi-square statistic.
 
-```{r config_fit, message = FALSE}
+```{r config_fit, message = FALSE, eval = FALSE}
 config_results <- cluster_fit(
   fit,
   fit_measures = c("chisq.scaled", "rmsea.robust", "cfi.robust", "srmr"),
@@ -72,27 +68,36 @@ config_results <- cluster_fit(
 head(config_results)
 ```
 
-Check cluster 6, which has problem with the scaled chi-square statistic with observed information, but the scaled chi-square statistic with expected information is fine.
+```{r eval = FALSE}
+saveRDS(config_results, "westhoff_config_results.rds")
+```
 
-```{r}
+```{r echo = FALSE}
+config_results <- readRDS("westhoff_config_results.rds")
+head(config_results)
+```
+
+You can check cluster 6, which has problem with the scaled chi-square statistic with observed information, but the scaled chi-square statistic with expected information is fine.
+
+```{r eval = FALSE}
 config_fit_6 <- cfa(
     " fw =~ depressed + anxious + stressed + angry ",
     data = subset(lavInspect(fit, "data"), lavInspect(fit, "cluster.idx") == 6),
     missing = "fiml",
     estimator = "MLR",
-    se = "none",
+    se = "none"
 )
 config_fit_6
 ```
 
-```{r}
+```{r eval = FALSE}
 config_fit_6 <- cfa(
     " fw =~ depressed + anxious + stressed + angry ",
     data = subset(lavInspect(fit, "data"), lavInspect(fit, "cluster.idx") == 6),
     missing = "fiml",
     estimator = "MLR",
     information = "expected",
-    se = "none",
+    se = "none"
 )
 config_fit_6
 ```

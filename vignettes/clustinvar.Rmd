@@ -26,7 +26,7 @@ Multilevel confirmatory factor analysis (MCFA) is a common approach for evaluati
 
 The **clustinvar** package provides two main functions:
 
-- `cluster_fit()`: Fits the same MCFA model separately within each cluster, supporting five constraint levels: configural (`"none"`), metric (`"loadings"`), fixed latent variances (`"lv.variances"`), fixed residuals (`"residuals"`), and implied-fit (`"all"`).
+- `cluster_fit()`: Fits the same MCFA model separately within each cluster, supporting five constraint levels: configural (`"none"`), metric (`"loadings"`), equal latent variances + loadings (`"lv.variances"`), equal residual/unique variances + loadings (`"residuals"`), and homogeneity of implied covariance (`"all"`).
 - `pool_cluster_chisq()`: Combines per-cluster chi-square statistics into a single omnibus test, handling both standard and robust (e.g., MLR/Yuan-Bentler) estimators.
 
 Because the cluster size can be small, the package, by default, also uses a Swain correction for small sample sizes to adjust the chi-square statistic, as well as the RMSEA fit index. Currently, the correction does not apply to other fit indices.
@@ -201,6 +201,7 @@ print(omnibus_result)
 ```
 
 The output includes:
+
 - `n_clusters`: Number of valid clusters used in pooling
 - `chisq.scaled`: Pooled (omnibus) scaled chi-square statistic
 - `df`: Total degrees of freedom (summed across clusters)

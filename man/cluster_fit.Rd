@@ -139,40 +139,38 @@ it will not exactly reproduce lavaan's \code{rmsea.robust} for \code{scaled.shif
 tests, which also apply a shift-parameter correction to \code{c_hat}.
 }
 \examples{
-\donttest{
-if (requireNamespace("lavaan", quietly = TRUE)) {
-  # Fit a random-intercepts MCFA model
-  model <- '
-    level: 1
-      fw =~ y1 + y2 + y3 + y4
-    level: 2
-      y1 ~~ y2 + y3 + y4
-      y2 ~~ y3 + y4
-      y3 ~~ y4
-  '
-  fit <- lavaan::cfa(
-    model,
-    data = lavaan::Demo.twolevel,
-    cluster = "cluster",
-    missing = "fiml"
-  )
+library(lavaan)
+demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+# Fit a random-intercepts MCFA model
+model <- '
+  level: 1
+    fw =~ y1 + y2 + y3 + y4
+  level: 2
+    y1 ~~ y2 + y3 + y4
+    y2 ~~ y3 + y4
+    y3 ~~ y4
+'
+fit <- lavaan::cfa(
+  model,
+  data = demo_subset,
+  cluster = "cluster"
+  # missing = "fiml"
+)
 
-  # Configural invariance (no constraints)
-  config_results <- cluster_fit(
-    fit,
-    constraint = "none",
-    check.gradient = FALSE,
-    warn = FALSE
-  )
+# Configural invariance (no constraints)
+config_results <- cluster_fit(
+  fit,
+  constraint = "none",
+  check.gradient = FALSE,
+  warn = FALSE
+)
 
-  # Metric invariance (loadings fixed to MCFA estimates)
-  metric_results <- cluster_fit(
-    fit,
-    constraint = "loadings",
-    check.gradient = FALSE,
-    warn = FALSE
-  )
-}
-}
+# Metric invariance (loadings fixed to MCFA estimates)
+metric_results <- cluster_fit(
+  fit,
+  constraint = "loadings",
+  check.gradient = FALSE,
+  warn = FALSE
+)
 
 }

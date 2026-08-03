@@ -152,26 +152,23 @@ summary.cluster_fit <- function(object, use_swain = TRUE, ...) {
 #'   no lavaan objects were stored.
 #'
 #' @examples
-#' \donttest{
-#' if (requireNamespace("lavaan", quietly = TRUE)) {
-#'   model <- '
-#'     level: 1
-#'       fw =~ y1 + y2 + y3 + y4
-#'     level: 2
-#'       y1 ~~ y2 + y3 + y4
-#'       y2 ~~ y3 + y4
-#'       y3 ~~ y4
-#'   '
-#'   fit <- lavaan::cfa(
-#'     model,
-#'     data = lavaan::Demo.twolevel,
-#'     cluster = "cluster",
-#'     missing = "fiml"
-#'   )
-#'   cf <- cluster_fit(fit, return_lavaan = TRUE)
-#'   cluster_lavaan_fits(cf)
-#' }
-#' }
+#' library(lavaan)
+#' demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+#' model <- '
+#'   level: 1
+#'     fw =~ y1 + y2 + y3 + y4
+#'   level: 2
+#'     y1 ~~ y2 + y3 + y4
+#'     y2 ~~ y3 + y4
+#'     y3 ~~ y4
+#' '
+#' fit <- lavaan::cfa(
+#'   model,
+#'   data = demo_subset,
+#'   cluster = "cluster"
+#' )
+#' cf <- cluster_fit(fit, return_lavaan = TRUE)
+#' cluster_lavaan_fits(cf)
 #'
 #' @export
 cluster_lavaan_fits <- function(x) {
