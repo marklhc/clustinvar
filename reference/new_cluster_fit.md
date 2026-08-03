@@ -1,0 +1,70 @@
+# Create a cluster_fit object
+
+Wraps a data frame of per-cluster fit results with metadata attributes
+for printing and summary methods.
+
+## Usage
+
+``` r
+new_cluster_fit(
+  df,
+  constraint,
+  fit_measures,
+  is_scaled,
+  chisq_family,
+  swain_correction,
+  adjust,
+  P,
+  lavaan_fits = NULL,
+  call = NULL
+)
+```
+
+## Arguments
+
+- df:
+
+  Data frame with one row per cluster.
+
+- constraint:
+
+  Character. Constraint level used (`"none"`, `"loadings"`,
+  `"lv.variances"`, `"residuals"`, or `"all"`).
+
+- fit_measures:
+
+  Character vector of fit measure names.
+
+- is_scaled:
+
+  Logical. Whether scaled (robust) fit measures are included.
+
+- chisq_family:
+
+  Named list with `chisq` and `df` column names.
+
+- swain_correction:
+
+  Logical. Whether Swain correction was applied.
+
+- adjust:
+
+  Character. P-value adjustment method used.
+
+- P:
+
+  Integer. Number of observed variables.
+
+- lavaan_fits:
+
+  Optional. Named list of per-cluster fitted lavaan objects (when
+  `return_lavaan = TRUE`). Stored as an attribute if non-`NULL`.
+
+- call:
+
+  Optional. Call to capture for diagnostics.
+
+## Value
+
+A `data.frame` with additional class `"cluster_fit"` and metadata
+attributes.

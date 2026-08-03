@@ -1,0 +1,231 @@
+# Evaluate Cluster-Specific Fit with Optional Constraint Levels
+
+This function fits the same model separately within each cluster,
+applying different constraint levels to evaluate measurement invariance
+across clusters.
+
+## Usage
+
+``` r
+# S3 method for class 'data.frame'
+cluster_fit(
+  x,
+  cluster,
+  model = NULL,
+  fit_function = lavaan::cfa,
+  fit_measures = NULL,
+  constraint = c("none", "loadings", "lv.variances", "residuals", "all"),
+  swain_correction = TRUE,
+  adjust = "BH",
+  return_lavaan = FALSE,
+  fit_function_args = list(),
+  ...
+)
+
+cluster_fit(x, ...)
+
+# S3 method for class 'lavaan'
+cluster_fit(
+  x,
+  fit_measures = NULL,
+  constraint = c("none", "loadings", "lv.variances", "residuals", "all"),
+  swain_correction = TRUE,
+  adjust = "BH",
+  return_lavaan = FALSE,
+  ...
+)
+```
+
+## Arguments
+
+- x:
+
+  A fitted `lavaan` object (typically from
+  [`lavaan::cfa()`](https://rdrr.io/pkg/lavaan/man/cfa.html) with a
+  `cluster` argument for multilevel CFA), or a `data.frame` when using
+  the cluster_fit.data.frame method.
+
+- cluster:
+
+  Name of the column in `x` identifying cluster membership, or a vector
+  (or factor) matching the rows of `x`.
+
+- model:
+
+  Model specification string (e.g., lavaan syntax for CFA/SEM), a
+  pre-fitted `lavaan` object to use as reference, or `NULL` to let the
+  `fit_function` infer the model from data (supported by
+  [`lavaan::efa`](https://rdrr.io/pkg/lavaan/man/efa.html)).
+
+- fit_function:
+
+  The lavaan fitting function to call. Defaults to
+  [`lavaan::cfa`](https://rdrr.io/pkg/lavaan/man/cfa.html). Also accepts
+  [`lavaan::sem`](https://rdrr.io/pkg/lavaan/man/sem.html),
+  [`lavaan::lavaan`](https://rdrr.io/pkg/lavaan/man/lavaan.html), or
+  [`lavaan::efa`](https://rdrr.io/pkg/lavaan/man/efa.html) for
+  exploratory factor analysis.
+
+- fit_measures:
+
+  Character vector of fit measures to extract. If `NULL`, defaults to
+  unscaled measures (`chisq`, `df`, `pvalue`) for standard estimators,
+  or scaled measures (`chisq.scaled`, `df.scaled`, `pvalue.scaled`,
+  `chisq.scaling.factor`) for robust (MLR/Yuan-Bentler) estimators.
+
+- constraint:
+
+  One of `"none"` (configural invariance: no constraints), `"loadings"`
+  (metric invariance: loadings fixed to MCFA estimates),
+  `"lv.variances"` (loadings and latent variances fixed, covariances
+  free), `"residuals"` (loadings and residual variances fixed, latent
+  covariances free), or `"all"` (implied MCFA fit: use ML estimates
+  directly without re-fitting).
+
+- swain_correction:
+
+  Logical. If `TRUE` (default), applies Swain's (1975) small-sample
+  correction to chi-square statistics for each cluster and adds the
+  corrected values as new columns, alongside the always-present
+  uncorrected statistics. For unscaled fit measures this adds
+  `chisq.swain`, `pvalue.swain`, and `c.swain`; for scaled fit measures
+  it adds `chisq.scaled.swain`, `pvalue.scaled.swain`, and `c.swain`. If
+  RMSEA (`rmsea`/`rmsea.scaled`) or robust RMSEA (`rmsea.robust`) is
+  requested, Swain-corrected versions (`rmsea.swain`,
+  `rmsea.scaled.swain`, `rmsea.robust.swain`) are added too. The base
+  columns (`chisq`, `chisq.scaled`, etc.) are never overwritten. If
+  `FALSE`, no correction columns are added.
+
+- adjust:
+
+  P-value adjustment method passed to
+  [`stats::p.adjust()`](https://rdrr.io/r/stats/p.adjust.html). Default
+  is `"BH"` (Benjamini-Hochberg). Set to `"none"` or `NULL` to skip
+  adjustment. When applied, adjusted p-values are added as new columns
+  with an `.adj` suffix alongside the original p-value columns.
+
+- return_lavaan:
+
+  Logical. If `TRUE`, stores the per-cluster fitted lavaan objects as a
+  `"lavaan_fits"` attribute on the result. Access via
+  [`cluster_lavaan_fits()`](https://marklhc.github.io/clustinvar/reference/cluster_lavaan_fits.md)
+  or `attr(x, "lavaan_fits")`. Default is `FALSE`.
+
+- fit_function_args:
+
+  Named list of additional arguments passed to `fit_function` for each
+  cluster fit (e.g., `nfactors` and `rotation` for
+  [`lavaan::efa`](https://rdrr.io/pkg/lavaan/man/efa.html)). Defaults to
+  an empty list.
+
+- ...:
+
+  Additional arguments passed to
+  [`lavaan::lavaan()`](https://rdrr.io/pkg/lavaan/man/lavaan.html), e.g.
+  `check.gradient = FALSE`, `warn = FALSE` for speed.
+
+## Value
+
+A data frame with class `"cluster_fit"` (inherits `"data.frame"`) with
+one row per cluster containing:
+
+- `cluster`: Cluster ID
+
+- `n_j`: Sample size in that cluster
+
+- Fit measure columns as requested, using lavaan's native (dot-style)
+  naming, e.g. `chisq`, `df`, `pvalue`, `rmsea` for unscaled measures,
+  or
+
+- When `swain_correction = TRUE`, additional `chisq.swain` /
+  `chisq.scaled.swain`, `pvalue.swain` / `pvalue.scaled.swain`,
+  `rmsea.swain` / `rmsea.scaled.swain` / `rmsea.robust.swain` (as
+  applicable), and `c.swain` columns. When `df <= 0` (saturated cluster
+  model), the Swain correction is not applied and `c.swain = NA` for
+  that row.
+
+- When `adjust` is not `"none"` or `NULL`, adjusted p-value columns with
+  an `.adj` suffix (e.g., `pvalue.adj`, `pvalue.scaled.swain.adj`).
+
+- `note`: Any warnings (e.g., `"n_j <= P"`, `"Fit failed"`)
+
+## Details
+
+The function extracts the within-level parameter table from the MCFA
+model, applies the requested constraint level, and then fits the local
+model to each cluster separately.
+
+- **Configural (`"none"`)**: Strips all estimates and frees all
+  parameters.
+
+- **Metric (`"loadings"`)**: Fixes loadings to MCFA estimates while
+  freeing factor variances/covariances (necessary because the scale is
+  fixed by the MCFA loadings).
+
+- **Fixed latent variances (`"lv.variances"`)**: Fixes loadings and
+  latent variances to MCFA estimates while freeing latent covariances
+  and residual variances.
+
+- **Fixed residuals (`"residuals"`)**: Fixes loadings and residual
+  (unique) variances to MCFA estimates while freeing latent
+  variances/covariances.
+
+- **Implied fit (`"all"`)**: Does not re-fit; evaluates the model at the
+  MCFA estimates directly using `do.fit = FALSE`.
+
+For robust estimators (e.g., MLR), the function automatically includes
+scaled fit measures and their scaling factors so they can be pooled
+across clusters.
+
+When robust RMSEA (`rmsea.robust`) is requested along with scaled
+measures, a Swain-corrected *robust* RMSEA is computed using the
+per-cluster scaling factor (`chisq.scaling.factor`) in place of `c_hat`.
+This is an approximation for `satorra.bentler`/`yuan.bentler.mplus`-type
+robust tests; it will not exactly reproduce lavaan's `rmsea.robust` for
+`scaled.shifted` tests, which also apply a shift-parameter correction to
+`c_hat`.
+
+## Examples
+
+``` r
+library(lavaan)
+#> This is lavaan 0.7-2
+#> lavaan is FREE software! Please report any bugs.
+demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+# Fit a random-intercepts MCFA model
+model <- '
+  level: 1
+    fw =~ y1 + y2 + y3 + y4
+  level: 2
+    y1 ~~ y2 + y3 + y4
+    y2 ~~ y3 + y4
+    y3 ~~ y4
+'
+fit <- lavaan::cfa(
+  model,
+  data = demo_subset,
+  cluster = "cluster"
+  # missing = "fiml"
+)
+#> Warning: lavaan->lav_model_vcov():  
+#>    The variance-covariance matrix of the estimated parameters (vcov) does not 
+#>    appear to be positive definite! The smallest eigenvalue (= -5.318029e-03) 
+#>    is smaller than zero. This may be a symptom that the model is not 
+#>    identified.
+
+# Configural invariance (no constraints)
+config_results <- cluster_fit(
+  fit,
+  constraint = "none",
+  check.gradient = FALSE,
+  warn = FALSE
+)
+
+# Metric invariance (loadings fixed to MCFA estimates)
+metric_results <- cluster_fit(
+  fit,
+  constraint = "loadings",
+  check.gradient = FALSE,
+  warn = FALSE
+)
+```
