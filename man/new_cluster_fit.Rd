@@ -13,6 +13,7 @@ new_cluster_fit(
   swain_correction,
   adjust,
   P,
+  n_constrained = 0L,
   lavaan_fits = NULL,
   call = NULL
 )
@@ -34,6 +35,10 @@ new_cluster_fit(
 \item{adjust}{Character. P-value adjustment method used.}
 
 \item{P}{Integer. Number of observed variables.}
+
+\item{n_constrained}{Integer. Number of pooled parameters estimated once
+in the reference fit and reused across clusters (used for pooled df
+adjustment). Defaults to \code{0} for backward compatibility.}
 
 \item{lavaan_fits}{Optional. Named list of per-cluster fitted lavaan objects
 (when \code{return_lavaan = TRUE}). Stored as an attribute if non-\code{NULL}.}

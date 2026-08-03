@@ -17,6 +17,8 @@
 #'   * `pta`: The cleaned parameter table ready for fitting.
 #'   * `run_do_fit`: Logical. If `FALSE`, use `do.fit = FALSE` (evaluating at estimates).
 #'   * `int_idx`: Indices of intercept parameters in the parameter table.
+#'   * `n_constrained`: Integer count of distinct pooled free parameters fixed to
+#'     reference estimates and reused across clusters (for pooled df adjustment).
 #' @keywords internal
 .prepare_cluster_partable <- function(fit, constraint, vars, lv_names = NULL) {
     # Extract partable from fit object
@@ -37,12 +39,29 @@
 
     # Apply constraint logic
     run_do_fit <- TRUE
+
+    # Save original free parameter indices before any modifications.
+    # We need these for counting distinct constrained parameters, since
+    # the constraint logic zeroes out free values which would make
+    # post-hoc counting return 0.
+    orig_free <- pta$free
+
+    # Count of distinct pooled free parameters fixed to reference estimates
+    # and reused across clusters (for pooled df adjustment).
+    n_constrained <- 0L
+
     if (constraint == "none") {
         pta$est <- pta$start <- pta$se <- NULL
+        # n_constrained stays 0
     } else if (constraint == "loadings") {
         load_idx <- which(pta$op == "=~")
         pta$free[load_idx] <- 0
         pta$ustart[load_idx] <- pta$est[load_idx]
+
+        # Count distinct free loading parameters from reference model (excludes marker with free == 0)
+        if (any(load_idx)) {
+            n_constrained <- length(unique(orig_free[load_idx][orig_free[load_idx] > 0]))
+        }
 
         if (!is.null(lv_names) && length(lv_names) > 0) {
             lv_cov_idx <- which(
@@ -79,6 +98,21 @@
             }
         }
 
+        # Count constrained params: distinct free loadings + distinct free latent variances
+        constrained_ids <- integer(0)
+        if (any(load_idx)) {
+            constrained_ids <- c(constrained_ids, orig_free[load_idx][orig_free[load_idx] > 0])
+        }
+        # Add distinct free latent variance parameters estimated in reference model
+        if (!is.null(lv_names) && length(lv_names) > 0) {
+            lv_var_idx <- which(
+                pta$op == "~~" & pta$lhs %in% lv_names &
+                pta$lhs == pta$rhs & orig_free > 0
+            )
+            constrained_ids <- c(constrained_ids, orig_free[lv_var_idx])
+        }
+        n_constrained <- length(unique(constrained_ids))
+
         pta$est <- pta$start <- pta$se <- NULL
     } else if (constraint == "residuals") {
         # Fix loadings to MCFA estimates (same as "loadings")
@@ -95,16 +129,31 @@
 
         # Free latent variances/covariances (same as "loadings")
         if (!is.null(lv_names) && length(lv_names) > 0) {
-            lv_cov_idx <- which(pta$op == "~~" & pta$lhs %in% lv_names)
+            lv_cov_idx <- which(
+                pta$op == "~~" & pta$lhs %in% lv_names
+            )
             pta$free[lv_cov_idx] <- 1
             pta$ustart[lv_cov_idx] <- NA
         }
+
+        # Count constrained params: distinct free loadings + distinct free residual variances
+        constrained_ids <- integer(0)
+        if (any(load_idx)) {
+            constrained_ids <- c(constrained_ids, orig_free[load_idx][orig_free[load_idx] > 0])
+        }
+        # Add distinct free residual variance parameters estimated in reference model
+        if (any(resid_var_idx)) {
+            constrained_ids <- c(constrained_ids, orig_free[resid_var_idx][orig_free[resid_var_idx] > 0])
+        }
+        n_constrained <- length(unique(constrained_ids))
 
         pta$est <- pta$start <- pta$se <- NULL
     } else if (constraint == "all") {
         # Use reference estimates directly without refitting
         pta$start <- pta$est
         run_do_fit <- FALSE
+        # Count all distinct free within-level parameters in the reference model
+        n_constrained <- length(unique(pta$free[pta$free > 0]))
     }
 
     # Renumber free parameters for lavaan compatibility
@@ -121,8 +170,7 @@
     list(
         pta = pta,
         run_do_fit = run_do_fit,
-        int_idx = int_idx
+        int_idx = int_idx,
+        n_constrained = n_constrained
     )
 }
-
-

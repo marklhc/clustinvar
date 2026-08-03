@@ -183,6 +183,7 @@ cluster_fit.lavaan <- function(
     pta_within <- partable_result$pta
     run_do_fit <- partable_result$run_do_fit
     int_idx <- partable_result$int_idx
+    n_constrained <- partable_result$n_constrained
 
     # 5. Loop over clusters
     clusters <- unique(cluster_idx)
@@ -256,6 +257,7 @@ cluster_fit.lavaan <- function(
         swain_correction = swain_enabled,
         adjust = adjust,
         P = P,
+        n_constrained = n_constrained,
         lavaan_fits = if (return_lavaan) lavaan_objects else NULL
     )
 }

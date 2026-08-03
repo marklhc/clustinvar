@@ -146,6 +146,8 @@
                 na.rm = TRUE
             )[model_input$lhs[int_idx]]
         }
+        model_input$est[int_idx] <- model_input$start[int_idx]
+        model_input$free[model_input$op %in% c("=~", "~~")] <- 0
     }
 
     cluster_args <- c(lav_opts, fit_function_args)

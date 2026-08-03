@@ -31,6 +31,8 @@ The **clustinvar** package provides two main functions:
 
 Because the cluster size can be small, the package, by default, also uses a Swain correction for small sample sizes to adjust the chi-square statistic, as well as the RMSEA fit index. Currently, the correction does not apply to other fit indices.
 
+For details on the reasoning behind `clustinvar`'s algorithmic choices and the statistical formulas used (Swain correction, pooled chi-square reconstruction, pooled RMSEA), see the [How clustinvar Computes Cluster-Specific Fit](cluster-fit-details.html) vignette.
+
 ## Setup
 
 ```{r setup, message = FALSE}
@@ -172,6 +174,8 @@ If you used a standard maximum likelihood estimator, pooling is straightforward:
 pool_cluster_chisq(config_results)
 ```
 
+For constrained fits (`constraint != "none"`), the pooled degrees of freedom are adjusted downward to account for parameters that were estimated once in the pooled reference model and then reused across all clusters. Specifically, `pooled_df = sum(cluster_df) - q`, where `q` is the number of distinct within-level free parameters fixed to pooled estimates (e.g., factor loadings under metric invariance). This correction ensures the omnibus test reflects that those parameters were not fixed constants but rather estimated from the data. The adjusted `p.value` and `rmsea` are recomputed using the corrected degrees of freedom. See the [technical vignette](cluster-fit-details.html) for details on the adjustment.
+
 ### Scaled Estimator Example
 
 For MLR (robust) fits, the function automatically back-calculates unadjusted chi-squares and reconstructs a global scaled statistic:
@@ -204,9 +208,10 @@ The output includes:
 
 - `n_clusters`: Number of valid clusters used in pooling
 - `chisq.scaled`: Pooled (omnibus) scaled chi-square statistic
-- `df`: Total degrees of freedom (summed across clusters)
+- `df`: Total degrees of freedom (summed across clusters, adjusted downward by `n_constrained` for constrained fits)
 - `scaling.factor`: Mean scaling factor across clusters
 - `p.value`: Omnibus p-value
+- `n_constrained`: Number of pooled parameters subtracted from df (stored as attribute; 0 for `"none"`)
 
 ## Notes on Constraint Levels
 

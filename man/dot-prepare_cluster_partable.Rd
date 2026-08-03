@@ -24,6 +24,8 @@ A list with:
 \item \code{pta}: The cleaned parameter table ready for fitting.
 \item \code{run_do_fit}: Logical. If \code{FALSE}, use \code{do.fit = FALSE} (evaluating at estimates).
 \item \code{int_idx}: Indices of intercept parameters in the parameter table.
+\item \code{n_constrained}: Integer count of distinct pooled free parameters fixed to
+reference estimates and reused across clusters (for pooled df adjustment).
 }
 }
 \description{

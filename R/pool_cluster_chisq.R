@@ -211,6 +211,32 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ..
     # Identify chi-square column by matching the pattern used in .default method
     chisq_col <- .identify_chisq_col(pooled)
 
+    # Subtract df consumed by pooled parameters reused across clusters
+    n_constrained <- attr(cluster_results, "n_constrained") %||% 0L
+    if (n_constrained > 0) {
+        pooled$df <- pooled$df - n_constrained
+        if (pooled$df < 0) {
+            pooled$df <- 0L
+        }
+        # Recompute p-value with adjusted df
+        pooled$p.value <- pchisq(
+            pooled[[chisq_col]],
+            df = pooled$df,
+            lower.tail = FALSE
+        )
+
+        # Recompute RMSEA if it was present
+        if ("rmsea" %in% names(pooled) && !is.na(pooled$rmsea)) {
+            is_scaled <- "chisq.scaled" %in% chisq_col || "scaled" %in% chisq_col
+            pooled$rmsea <- .pooled_rmsea(
+                chisq = pooled[[chisq_col]],
+                df = pooled$df,
+                n = if ("n_total" %in% names(pooled)) pooled$n_total - pooled$n_clusters else NA_real_,
+                c_hat = if (is_scaled && "scaling.factor" %in% names(pooled)) pooled$scaling.factor else 1
+            )
+        }
+    }
+
     # Wrap with class and metadata from the original cluster_fit object
     structure(
         pooled,
@@ -219,7 +245,8 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ..
         chisq_col = chisq_col,
         df = pooled$df,
         constraint = attr(cluster_results, "constraint"),
-        adjust = attr(cluster_results, "adjust")
+        adjust = attr(cluster_results, "adjust"),
+        n_constrained = n_constrained
     )
 }
 

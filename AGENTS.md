@@ -7,7 +7,7 @@ R package for cluster-level measurement invariance testing using multilevel conf
 - `cluster_fit()` - Main function with two methods:
   - `cluster_fit.lavaan()` - Works with pre-fitted MCFA lavaan objects
   - `cluster_fit.data.frame()` - Works directly with data frames and model specifications
-- `pool_cluster_chisq()` - Pools chi-square statistics across clusters for omnibus tests; has methods for `cluster_fit` and `cluster_lrt` objects
+- `pool_cluster_chisq()` - Pools chi-square statistics across clusters for omnibus tests; has methods for `cluster_fit` and `cluster_lrt` objects. For constrained fits, adjusts pooled df downward by subtracting `n_constrained` (number of pooled parameters estimated once in reference fit and reused across clusters).
 - `cluster_lrt()` - Performs cluster-level likelihood ratio tests comparing two nested models fitted via `cluster_fit()`
 - `cluster_lavaan_fits()` - Accessor for per-cluster lavaan objects stored as attribute
 
@@ -22,7 +22,7 @@ R package for cluster-level measurement invariance testing using multilevel conf
 - `p-adjust.R` - Multiple testing p-value adjustments (BH method default)
 - `lavaan-options.R` - Lavaan option handling for fast fits (`.clean_lavaan_options()`, `.fast_lavaan_options()`)
 - `fit-measures.R` - Dynamic fit measure resolution logic (`.default_fit_measures()`, `.detect_chisq_family()`, etc.)
-- `cluster-partable.R` - Parameter table preparation for constraint levels (`.prepare_cluster_partable()`)
+- `cluster-partable.R` - Parameter table preparation for constraint levels (`.prepare_cluster_partable()`). Also computes `n_constrained` by counting distinct pooled free parameters from reference fit, using saved original `free` values before modifications.
 - `data.R` - Package data (`sim_res`)
 
 ## Dependencies
@@ -33,11 +33,12 @@ R package for cluster-level measurement invariance testing using multilevel conf
 - Uses testthat edition 3
 - Tests in `tests/testthat/` directory
 - Primary test file: `test-cluster_fit.R` with comprehensive coverage of both methods, constraint levels, Swain corrections, p-value adjustments, print/summary methods, return_lavaan functionality, and cluster LRT
+- `test-n_constrained.R` - Tests for pooled df adjustment: correct `n_constrained` counts per constraint level, df subtraction in pooling, p-value/RMSEA recomputation, backward compatibility with `"none"` and plain data frames
 - Tests use lavaan's `Demo.twolevel` dataset for MCFA models
 
 ## S3 Classes
-- `cluster_fit` - Per-cluster fit results data frame with attributes (constraint, fit_measures, is_scaled, chisq_family, swain_correction, adjust, P, lavaan_fits)
-- `cluster_fit_pooled` - One-row pooled result from `pool_cluster_chisq()`
+- `cluster_fit` - Per-cluster fit results data frame with attributes (constraint, fit_measures, is_scaled, chisq_family, swain_correction, adjust, P, n_constrained, lavaan_fits). The `n_constrained` attribute stores the count of distinct pooled within-level free parameters fixed to reference estimates (used for pooled df adjustment).
+- `cluster_fit_pooled` - One-row pooled result from `pool_cluster_chisq()`, with `n_constrained` forwarded as attribute. For constrained fits, pooled df equals sum of cluster dfs minus `n_constrained`, and p-value/RMSEA are recomputed using adjusted df.
 - `cluster_lrt` - Per-cluster LRT results data frame with attributes (swain_correction, adjust)
 
 ## Code Quality Improvements (August 2026 - Complete)
@@ -67,6 +68,13 @@ All 11 issues from the code review have been resolved:
 8. ✅ **Minor style improvements**: Cleaner variable removal in `swain_info` handling
 
 All tests pass without modification. See CODE_REVIEW_IMPLEMENTATION_SUMMARY.md for details.
+
+## Recent Changes (August 2026 - Latest)
+1. Added pooled df adjustment for constrained models: `pool_cluster_chisq.cluster_fit()` now subtracts `n_constrained` from pooled df, and recomputes p-value and RMSEA using adjusted df
+2. Added `n_constrained` attribute to `cluster_fit` objects, computed in `.prepare_cluster_partable()` by counting distinct pooled free parameters fixed to reference estimates
+3. Fixed bug in `.prepare_cluster_partable()`: saved original `pta$free` as `orig_free` before modifications, so constrained parameter counts use correct values instead of returning 0 after parameters were zeroed out
+4. Updated vignettes to document pooled df adjustment: added detailed section in technical vignette with formulas and constraint-level table; added practical example comparing configural vs metric pooling
+5. Added `test-n_constrained.R` with comprehensive coverage of the df correction feature
 
 ## Recent Changes (August 2026 - Earlier)
 1. Added `cluster_lrt()` function for cluster-level likelihood ratio tests with auto-detection of nesting order, Swain corrections, and BH p-value adjustments

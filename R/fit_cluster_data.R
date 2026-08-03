@@ -148,6 +148,7 @@ cluster_fit.data.frame <- function(
     }
 
     # 5. Build per-cluster model input
+    n_constrained <- 0L
     if (constraint == "none") {
         # Use original model spec directly for every cluster
         pta_within <- model
@@ -159,6 +160,7 @@ cluster_fit.data.frame <- function(
         pta_within <- partable_result$pta
         run_do_fit <- partable_result$run_do_fit
         int_idx <- partable_result$int_idx
+        n_constrained <- partable_result$n_constrained
     }
 
     # 6. Loop over clusters calling the shared .fit_one_cluster()
@@ -231,6 +233,7 @@ cluster_fit.data.frame <- function(
         swain_correction = swain_enabled,
         adjust = adjust,
         P = P,
+        n_constrained = n_constrained,
         lavaan_fits = if (return_lavaan) lavaan_objects else NULL
     )
 }

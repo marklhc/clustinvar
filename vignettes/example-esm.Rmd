@@ -102,6 +102,17 @@ config_fit_6 <- cfa(
 config_fit_6
 ```
 
+Before looking into specific clusters, we can test whether the pooled chi-square statistic is significant, which indicates that the one-factor model does not have exact fit for at least one cluster (i.e., configural invariance is violated).
+
 ```{r pool_unscaled_example}
 pool_cluster_chisq(config_results)
+```
+
+Here are the clusters with the largest chi-square statistics (significant after BH correction):
+
+```{r}
+subset(
+    config_results[order(config_results$chisq.scaled.swain, decreasing = TRUE), , drop = FALSE],
+    pvalue.scaled.swain.adj < 0.05
+)
 ```
