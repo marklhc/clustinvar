@@ -7,3 +7,12 @@ inst/doc
 .quarto
 /data-local/
 docs
+
+# Working docs
+_plan.md
+CODE_REVIEW_IMPLEMENTATION_SUMMARY.md
+IMPLEMENTATION_CHECKLIST.txt
+
+# Vignette build artifacts
+vignettes/westhoff_config_results2.rds
+vignettes/westhoff_within_cluster_fit.rds

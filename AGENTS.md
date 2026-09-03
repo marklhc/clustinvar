@@ -14,11 +14,13 @@ R package for cluster-level measurement invariance testing using multilevel conf
 ## Package Structure (R/)
 - `fit_cluster_mcfa.R` - `cluster_fit.lavaan()` method and generic, `cluster_fit.default()`
 - `fit_cluster_data.R` - `cluster_fit.data.frame()` method
-- `cluster-fit.R` - Core cluster fitting logic (`.fit_one_cluster()`, `.unwrap_efa_fit()`, `.is_valid_cluster_fit()`)
+- `cluster-fit.R` - Core cluster fitting logic (`.fit_one_cluster()`, `.unwrap_efa_fit()`, `.is_valid_cluster_fit()`, `.cluster_admissibility()`)
+- `cluster-fit-shared.R` - Shared post-loop helpers used by both `cluster_fit` methods: `.resolve_fit_measures()`, `.assemble_cluster_results()`, `.post_process_cluster_results()`
+- `filter-valid-clusters.R` - Exported helper `filter_clusters()` for filtering clusters by admissibility and fit thresholds (default `admissible = TRUE`; set to `FALSE` to skip admissibility check)
 - `cluster-lrt.R` - Likelihood ratio tests: `cluster_lrt()`, helper functions, `new_cluster_lrt()`
 - `pool_cluster_chisq.R` - Chi-square pooling implementation and `print.cluster_fit_pooled()`
 - `classes.R` - S3 classes (`cluster_fit`, `cluster_fit_pooled`, `cluster_lrt`) and print/summary methods
-- `swain-correction.R` - Small-sample chi-square corrections: `.swain_correction_factor()`, `.pooled_rmsea()`, `.swain_rmsea()`, `.apply_swain_correction()`
+- `swain-correction.R` - Small-sample chi-square corrections: `.swain_correction_factor()`, `.pooled_rmsea()`, `.swain_rmsea()`, `.apply_swain_correction()`. Swain correction ADDS `.swain`-suffixed columns alongside base columns (does not overwrite or rename).
 - `p-adjust.R` - Multiple testing p-value adjustments (BH method default)
 - `lavaan-options.R` - Lavaan option handling for fast fits (`.clean_lavaan_options()`, `.fast_lavaan_options()`)
 - `fit-measures.R` - Dynamic fit measure resolution logic (`.default_fit_measures()`, `.detect_chisq_family()`, etc.)
@@ -34,6 +36,8 @@ R package for cluster-level measurement invariance testing using multilevel conf
 - Tests in `tests/testthat/` directory
 - Primary test file: `test-cluster_fit.R` with comprehensive coverage of both methods, constraint levels, Swain corrections, p-value adjustments, print/summary methods, return_lavaan functionality, and cluster LRT
 - `test-n_constrained.R` - Tests for pooled df adjustment: correct `n_constrained` counts per constraint level, df subtraction in pooling, p-value/RMSEA recomputation, backward compatibility with `"none"` and plain data frames
+- `test-admissibility.R` - Tests for cluster admissibility diagnostics: admissible/admissibility_note columns, post-check integration (Check 6), pooling uses non-missing chi-square/df filter (not admissibility), and `filter_clusters()` helper functionality including `admissible = FALSE` parameter
+- `test-swain-columns.R` - Tests for Swain column coexistence: base and `.swain` columns both present, base columns unchanged, correction factor math, p-value adjustment on both, pooling with `use_swain` TRUE/FALSE
 - Tests use lavaan's `Demo.twolevel` dataset for MCFA models
 
 ## S3 Classes
@@ -68,6 +72,32 @@ All 11 issues from the code review have been resolved:
 8. ✅ **Minor style improvements**: Cleaner variable removal in `swain_info` handling
 
 All tests pass without modification. See CODE_REVIEW_IMPLEMENTATION_SUMMARY.md for details.
+
+## Recent Changes (August 2026 - Admissibility Diagnostics)
+1. Added `.cluster_admissibility()` function to evaluate cluster fit structural validity, returning `admissible` (logical) and `admissibility_note` (character) columns
+2. Extended `.fit_one_cluster()` to propagate admissibility info through early-return paths (small cluster, H1 fit failed, fit failed, fitMeasures failed)
+3. `pool_cluster_chisq.cluster_fit()` filters by non-missing chi-square/df before pooling (does not exclude inadmissible clusters); for Swain-corrected results, checks whichever chi-square column exists (`.swain` or base). Helper `.poolable_cluster_rows()` was removed as part of this reversion.
+4. Added exported helper with optional RMSEA/p-value cutoffs and verbose output; renamed from `filter_valid_clusters()` to `filter_clusters()` with `admissible = TRUE` parameter (set `FALSE` to skip admissibility filter)
+5. Integrated lavaan's `post.check` as Check 6 in `.cluster_admissibility()` — clusters with negative variances or Heywood cases are marked inadmissible; wrapped in `suppressWarnings()` since lavaan prints diagnostic warnings for post-check failures
+6. Fixed bug where post-check was never caught: `lavInspect("post.check")` returns a scalar TRUE/FALSE, but old code used `names(postcheck)[postcheck]` which always failed because the scalar has no names; corrected to test `!isTRUE(postcheck)` directly
+7. Updated `.reorder_pval_adj_columns()` to place diagnostic columns (`admissible`, `admissibility_note`) at end alongside `note`
+8. Added "Cluster Admissibility and Filtering" section to technical vignette explaining admissibility vs model fit concepts
+
+## Recent Changes (August 2026 - Pooling Reversion)
+1. Reverted `pool_cluster_chisq()` to filter by non-missing chi-square/df instead of admissibility: removed `.poolable_cluster_rows()` helper and updated `cluster_fit` method to check whichever chi-square column exists (`.swain` or base), since Swain-corrected results may only have `.swain` columns
+2. Updated technical vignette section on pooling/admissibility to reflect that inadmissible clusters with valid chi-square/df are included in pooling
+3. Updated test assertions and data used for admissibility tests
+
+## Recent Changes (September 2026 - Maintenance Pass)
+1. **Fixed Swain correction to preserve base columns**: `.apply_swain_correction()` now ADDS `.swain`-suffixed columns alongside the base columns instead of overwriting and renaming them. Both `chisq` and `chisq.swain` (etc.) now coexist in the result. This matches the documented behavior.
+2. **Fixed `cluster_lrt()` Swain documentation**: Roxygen now correctly states the formula as `chisq.diff.swain = chisq.diff * c_swain(df.diff, n_j, P)` instead of the incorrect `chisq0.swain - chisq1.swain`.
+3. **Fixed `filter_clusters()` documentation**: Documented the full column priority chains for RMSEA and p-value thresholds.
+4. **Extracted shared helpers** (`R/cluster-fit-shared.R`): `.resolve_fit_measures()`, `.assemble_cluster_results()`, `.post_process_cluster_results()` eliminate ~50 lines of duplication between `cluster_fit.lavaan()` and `cluster_fit.data.frame()`.
+5. **Pre-split cluster data**: Replaced O(n*J) `which()` scans with O(n+J) `split()`-based approach in both `cluster_fit` methods.
+6. **Fixed `fitMeasures()` edge case**: `.fit_one_cluster()` now normalizes `fitMeasures` output to a proper named numeric vector, preventing crashes when lavaan silently drops unavailable measures.
+7. **Fixed `rotation.args` deprecation warning**: Excluded deprecated `rotation.args` from `.clean_lavaan_options()` pass-through (inert since cluster fits always use `rotation = "none"`).
+8. **Added `test-swain-columns.R`**: 22 new assertions verifying column coexistence, base column preservation, correction math, p-adj on both columns, and pooling behavior.
+9. **Updated `.gitignore` and `.Rbuildignore`**: Excluded working docs and vignette build artifacts.
 
 ## Recent Changes (August 2026 - Latest)
 1. Added pooled df adjustment for constrained models: `pool_cluster_chisq.cluster_fit()` now subtracts `n_constrained` from pooled df, and recomputes p-value and RMSEA using adjusted df

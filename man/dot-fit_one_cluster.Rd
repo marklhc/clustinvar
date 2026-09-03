@@ -14,7 +14,8 @@
   fit_measures,
   P,
   fit_function = lavaan::lavaan,
-  fit_function_args = list()
+  fit_function_args = list(),
+  chisq_family = NULL
 )
 }
 \arguments{
@@ -47,6 +48,9 @@ cluster size check \code{n_j <= P}).}
 \item{fit_function_args}{Named list of additional arguments passed to
 \code{fit_function} for each cluster (e.g., \code{nfactors} and \code{rotation} for
 \code{lavaan::efa}). Defaults to an empty list.}
+
+\item{chisq_family}{Named list with \code{chisq} and \code{df} element names, or \code{NULL}.
+Used by the admissibility check to verify required pooling columns are present.}
 }
 \value{
 A list with:
@@ -54,6 +58,9 @@ A list with:
 \item \code{fm}: Named numeric vector of fit measures (or \code{NULL} if fitting failed).
 \item \code{fit}: The fitted lavaan object (or \code{NULL} if fitting failed).
 \item \code{note}: Character string describing any issues, or empty string if none.
+\item \code{admissible}: Logical. \code{TRUE} if the cluster fit is structurally valid.
+\item \code{admissibility_note}: Character string explaining why inadmissible, or
+empty string if admissible.
 }
 }
 \description{

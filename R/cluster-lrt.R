@@ -8,9 +8,11 @@
 #'   Typically the more restricted (e.g., fewer factors) model.
 #' @param fit1 A `cluster_fit` object produced with `return_lavaan = TRUE`.
 #'   Typically the less restricted (e.g., more factors) model.
-#' @param swain_correction Logical. If `TRUE` (default), apply Swain small-sample
-#'   correction to the difference chi-square using the degrees of freedom from
-#'   each model separately: `chisq.diff.swain = chisq0.swain - chisq1.swain`.
+#' @param swain_correction Logical. If `TRUE` (default), applies Swain's (1975)
+#'   small-sample correction to the difference chi-square. The correction factor
+#'   is computed from the difference degrees of freedom (`df.diff`), the cluster
+#'   sample size (`n_j`), and the number of observed variables (`P`):
+#'   `chisq.diff.swain = chisq.diff * c_swain(df.diff, n_j, P)`.
 #' @param adjust Character. Method for p-value adjustment across clusters,
 #'   passed to [stats::p.adjust()]. Defaults to `"BH"` (Benjamini-Hochberg).
 #'   Set to `NULL` to skip adjustment.
@@ -291,8 +293,9 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
 
 #' Apply Swain correction to LRT results
 #'
-#' Computes `chisq.diff.swain = chisq0.swain - chisq1.swain` where each
-#' Swain-corrected chi-square uses its own model's degrees of freedom.
+#' Computes `chisq.diff.swain = chisq.diff * c_swain(df.diff, n_j, P)` where
+#' the Swain correction factor is derived from the difference degrees of freedom,
+#' the cluster sample size, and the number of observed variables.
 #'
 #' @param result_df Data frame with LRT results.
 #' @param swain_info Data frame with `.df_r` and `.df_u` columns.

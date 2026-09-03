@@ -17,6 +17,7 @@ knitr::opts_chunk$set(
 ```{r setup}
 library(clustinvar)
 library(lavaan)
+library(sirt)
 ```
 
 ```{r eval = FALSE}
@@ -40,7 +41,7 @@ model <- '
 fit <- cfa(model, data = westhoff_dat, cluster = "id", missing = "fiml", estimator = "MLR")
 ```
 
-```r
+```{r eval = FALSE}
 summary(fit, fit.measures = TRUE)
 ```
 
@@ -116,3 +117,144 @@ subset(
     pvalue.scaled.swain.adj < 0.05
 )
 ```
+
+As one can see, the one-factor model does not fit well for many clusters/participants.
+
+## Cluster Fit with Full Constraints
+
+```{r eval = FALSE}
+within_cluster_fit <- cluster_fit(
+  fit,
+  fit_measures = c("chisq.scaled", "rmsea.robust", "cfi.robust", "srmr"),
+  constraint = "all",
+  check.gradient = FALSE,
+  warn = FALSE
+)
+
+head(within_cluster_fit)
+```
+
+
+```{r eval = FALSE}
+saveRDS(within_cluster_fit, "westhoff_within_cluster_fit.rds")
+```
+
+```{r echo = FALSE}
+within_cluster_fit <- readRDS("westhoff_within_cluster_fit.rds")
+head(within_cluster_fit)
+```
+
+```{r pool_full_within}
+pool_cluster_chisq(within_cluster_fit)
+```
+
+```{r}
+# Plot the distribution of RMSEA across clusters
+hist(within_cluster_fit$rmsea.robust.swain, main = "Distribution of RMSEA across clusters", xlab = "RMSEA", breaks = 41)
+```
+
+So, overall, the one-factor model with full constraints fit well for about half of the clusters, but not for the other half. Note that the results above only includes 104 clusters, as it results in nonconvergence for some clusters.
+
+## Alignment Optimization
+
+Alignment optimization (Asparouhov & Muthén, 2014) provides an alternative to traditional invariance testing by estimating group-specific factor means and variances under approximate invariance. Unlike stepwise constraint testing, it does not require full metric or scalar invariance — it simply searches for the optimal alignment of loadings and intercepts across groups.
+
+Here we use `sirt::invariance.alignment` on the per-cluster lavaan fits. We restrict the analysis to clusters that passed the configural invariance test (adjusted p-value > 0.10), since misfitting models should be inspected individually rather than aligned.
+
+```{r eval = FALSE}
+config_results2 <- cluster_fit(
+  fit,
+  fit_measures = c("chisq.scaled", "rmsea.robust", "cfi.robust", "srmr"),
+  constraint = "none",
+  check.gradient = FALSE,
+  warn = FALSE,
+  return_lavaan = TRUE
+)
+```
+
+```{r eval = FALSE}
+saveRDS(config_results2, "westhoff_config_results2.rds")
+```
+
+```{r echo = FALSE}
+config_results2 <- readRDS("westhoff_config_results2.rds")
+```
+
+```{r alignment}
+library(sirt)
+
+# --- 1. Identify well-fitting clusters --------------------------
+good_clusters <- filter_clusters(config_results2, rmsea_cutoff = .06)$cluster
+
+message(
+  "Using ", length(good_clusters),
+  " of ", nrow(config_results2),
+  " clusters (corrected RMSEA < 0.06)"
+)
+
+# --- 2. Extract per-cluster lavaan fits -------------------------
+fits <- attr(config_results2, "lavaan_fits")
+items <- c("depressed", "anxious", "stressed", "angry")
+G <- length(good_clusters)
+
+lambda <- matrix(NA_real_, nrow = G, ncol = 4)
+nu     <- matrix(NA_real_, nrow = G, ncol = 4)
+psi    <- numeric(G)                   # latent factor variance (fw ~~ fw)
+
+rownames(lambda) <- good_clusters
+rownames(nu)     <- good_clusters
+colnames(lambda) <- items
+colnames(nu)     <- items
+
+for (i in seq_along(good_clusters)) {
+  cl   <- good_clusters[i]
+  fit_i <- fits[[as.character(cl)]]
+  pa <- parameterEstimates(fit_i)
+
+  # Latent factor variance: fw ~~ fw
+  psi_row <- pa[pa$lhs == "fw" & pa$op == "~~" & pa$rhs == "fw", ]
+  if (psi_row$est[[1]] < 0) {
+    warning("Negative latent variance for cluster ", cl, ": ", psi_row$est[[1]])
+    next
+  }
+  psi[i] <- psi_row$est[[1]]
+
+  # Factor loadings: fw =~ item
+  for (j in seq_along(items)) {
+    row <- pa[pa$lhs == "fw" & pa$op == "=~" & pa$rhs == items[j], ]
+    lambda[i, j] <- row$est[[1]]
+  }
+
+  # Item intercepts: item ~1 (rhs is empty string in lavaan)
+  for (j in seq_along(items)) {
+    row <- pa[pa$lhs == items[j] & pa$op == "~1" & pa$rhs == "", ]
+    nu[i, j] <- row$est[[1]]
+  }
+}
+
+# --- 2b. Standardize loadings for alignment ----------------------
+# invariance.alignment expects loadings estimated under a standardized
+# factor (psi = 1). Since lavaan fixes the marker loading to 1, rescale
+# by multiplying each row by sqrt(psi_g).
+lambda_std <- lambda * sqrt(psi)
+
+# Intercepts stay unchanged: Y = ν + λF + ε  ⇒  Y = ν + (λ√ψ)F* + ε,
+# so only loadings need rescaling when the factor mean is fixed at 0.
+
+# --- 3. Run alignment optimization ------------------------------
+alignment <- invariance.alignment(lambda = lambda_std, nu = nu, meth = 3)
+
+# --- 4. Inspect results -----------------------------------------
+summary(alignment)
+
+# Aligned group-level factor variances (psi_g) and means (alpha_g)
+alignment$psi0
+alignment$alpha0
+```
+
+The alignment output provides:
+- **`psi0`** — estimated group-specific latent variances on the original scale, which can be compared to the per-cluster `fw ~~ fw` estimates extracted above.
+- **`alpha0`** — estimated group-specific factor means (location parameters).
+- **Aligned loadings and intercepts** — available as `alignment$lambda_aligned` and `alignment$nu_aligned`, representing the best-compromise parameter values across groups under approximate invariance.
+
+Clusters excluded from alignment (adjusted p ≤ 0.10) warrant individual inspection, as their misfit may indicate structural differences rather than measurement non-invariance.

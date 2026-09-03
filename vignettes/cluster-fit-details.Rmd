@@ -132,9 +132,9 @@ When `swain_correction = TRUE` (the default), the function:
 1. Computes $c_{\text{swain}}$ for each cluster using its $(df, n_j, P)$.
 2. Multiplies the raw chi-square by this factor to produce a corrected value.
 3. Recomputes p-values from the corrected chi-square and original degrees of freedom.
-4. Renames the corrected columns with a `.swain` suffix (e.g., `chisq.swain`, `pvalue.swain`).
+4. Adds the corrected values as new columns with a `.swain` suffix (e.g., `chisq.swain`, `pvalue.swain`), leaving the original columns untouched.
 
-The **original** uncorrected columns are always preserved. This means a `cluster_fit` object with Swain correction enabled contains both sets of columns, letting you compare results side by side.
+A `cluster_fit` object with Swain correction enabled therefore contains both the uncorrected and corrected columns, letting you compare results side by side.
 
 ### Swain correction and robust RMSEA
 
@@ -319,6 +319,80 @@ The `cluster_lrt()` function extends the same per-cluster logic to likelihood ra
 Unlike standard LRT workflows where you manually specify which model is restricted, `cluster_lrt()` determines nesting order automatically by comparing the median degrees of freedom across clusters. The difference chi-square and p-values are computed per cluster using `lavaan::lavTestLRT()`.
 
 Swain correction in this context applies to the *difference* degrees of freedom rather than each model's individual df. Pooled LRT chi-squares use simple summation (as there is no scaling-factor reconstruction for difference tests). A pooled RMSEA from the LRT output uses the same $N - J$ sample size adjustment.
+
+## Cluster Admissibility and Filtering
+
+### What admissibility means
+
+When you call `cluster_fit()`, the results now include two new columns:
+
+- **`admissible`**: A logical column (`TRUE`/`FALSE`) indicating whether each cluster's fit is *structurally valid*.
+- **`admissibility_note`**: A short text explanation of why a cluster is inadmissible (empty if admissible).
+
+Admissibility captures whether the cluster-level model converged and produced the chi-square and degrees-of-freedom values needed for downstream pooling. It reflects *structural validity*, not model fit quality.
+
+### Admissibility versus model fit
+
+These are distinct concepts:
+
+| | Structural validity | Model adequacy |
+|---|---|---|
+| **What it asks** | Did estimation succeed? | Does the model describe the data? |
+| **Indicator** | `admissible` column | p-value, RMSEA, CFI, etc. |
+| **Typical problems** | Non-convergence, Heywood cases, singular matrices | Large chi-square, high RMSEA, small p-value |
+
+A model can be admissible but fit poorly (converged with significant misfit), or inadmissible but theoretically sound (failed to converge due to small sample size). The package treats these separately.
+
+### How admissibility is determined
+
+A cluster is marked `admissible = TRUE` when all of the following hold:
+
+1. A valid lavaan fit object exists (not a `try-error`).
+2. The optimizer converged (`lavInspect(fit, "converged") == TRUE`).
+3. The requested fit measures (chi-square and df) are available and non-missing.
+4. For scaled estimators (MLR, Yuan-Bentler), the scaling factor is present and valid.
+5. Lavaan's post-check passes (no Heywood cases, negative variances, or non-positive-definite matrices).
+
+Clusters skipped due to small sample size ($n_j \leq P$) or that fail entirely remain `admissible = FALSE` with an explanatory note in `admissibility_note`.
+
+### How pooling handles admissibility
+
+When you call `pool_cluster_chisq()` on a `cluster_fit` object, the function filters to only clusters with non-missing chi-square and df values before summing. Clusters marked as inadmissible (e.g., post-check failures) are **not** excluded from pooling if they have valid chi-square and df values — admissibility reflects structural concerns that may be worth inspecting but do not automatically disqualify a cluster from the omnibus test. For plain data frames (without an `admissible` column), the same non-missing chi-square/df rule applies.
+
+### Using `filter_clusters()`
+
+The `filter_clusters()` helper provides a convenient way to keep only usable clusters before downstream analysis:
+
+```{r filter-example, message = FALSE}
+# Keep only admissible clusters
+valid_res <- filter_clusters(config_res)
+```
+
+You can also apply fit-quality thresholds on top of the admissibility filter:
+
+```{r filter-thresholds, message = FALSE, eval = FALSE}
+# Also drop clusters with RMSEA > 0.15 or p < 0.001
+strict_res <- filter_clusters(
+  config_res,
+  rmsea_cutoff = 0.15,
+  p_cutoff = 0.001
+)
+```
+
+By default, `filter_clusters()` filters out non-admissible clusters (those that failed to converge, had Heywood cases, or produced missing fit statistics). If you want to keep structurally invalid clusters and only apply fit-quality thresholds, set `admissible = FALSE`:
+
+```{r filter-no-adm, message = FALSE, eval = FALSE}
+# Skip admissibility filter, only check RMSEA threshold
+loose_res <- filter_clusters(
+  config_res,
+  admissible = FALSE,
+  rmsea_cutoff = 0.15
+)
+```
+
+When Swain correction is enabled, the function prefers corrected columns (`rmsea.swain`, `pvalue.swain`) for threshold comparisons. Setting `verbose = TRUE` (the default) prints a summary of how many clusters were dropped and why.
+
+**Recommended practice:** Apply `filter_clusters()` before running `pool_cluster_chisq()` or `cluster_lrt()` if you want to exclude clusters with structural validity concerns from the omnibus test. Without explicit filtering, `pool_cluster_chisq()` includes all clusters that have non-missing chi-square and df values, regardless of admissibility status.
 
 ## Practical interpretation guidance
 

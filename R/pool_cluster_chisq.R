@@ -203,10 +203,40 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE, ...) {
     result_df
 }
 
+
+
 #' @rdname pool_cluster_chisq
 #' @export
 pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ...) {
-    pooled <- pool_cluster_chisq.default(cluster_results, use_swain = use_swain)
+    # Identify chi-square family to determine which columns to check
+    chisq_family <- attr(cluster_results, "chisq_family")
+
+    # Determine base column names for fallback checking
+    if (!is.null(chisq_family) && !is.null(chisq_family$chisq)) {
+        base_chisq_col <- chisq_family$chisq
+        df_col <- chisq_family$df
+    } else {
+        # Fallback: try to detect
+        base_chisq_col <- if ("chisq.scaled" %in% names(cluster_results)) "chisq.scaled" else "chisq"
+        df_col <- if ("df.scaled" %in% names(cluster_results)) "df.scaled" else "df"
+    }
+
+    # Use whichever chi-square column exists (Swain-corrected or base) for NA checking.
+    # When Swain correction is applied, only .swain columns may be present.
+    swain_candidate <- paste0(base_chisq_col, ".swain")
+    chisq_check_col <- if (swain_candidate %in% names(cluster_results)) swain_candidate else base_chisq_col
+
+    # Filter to rows with non-missing chi-square and df
+    valid_idx <- !is.na(cluster_results[[chisq_check_col]]) &
+        !is.na(cluster_results[[df_col]])
+    n_total_before <- sum(valid_idx)
+    valid_results <- cluster_results[valid_idx, , drop = FALSE]
+
+    if (n_total_before == 0) {
+        stop("No clusters with non-missing chi-square and df available for pooling.")
+    }
+
+    pooled <- pool_cluster_chisq.default(valid_results, use_swain = use_swain)
 
     # Identify chi-square column by matching the pattern used in .default method
     chisq_col <- .identify_chisq_col(pooled)
@@ -241,7 +271,7 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ..
     structure(
         pooled,
         class = c("cluster_fit_pooled", "data.frame"),
-        n_clusters = attr(cluster_results, "n_clusters") %||% nrow(cluster_results),
+        n_clusters = n_total_before,
         chisq_col = chisq_col,
         df = pooled$df,
         constraint = attr(cluster_results, "constraint"),

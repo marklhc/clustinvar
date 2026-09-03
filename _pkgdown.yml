@@ -2,3 +2,20 @@ url: https://marklhc.github.io/clustinvar/
 template:
   bootstrap: 5
 
+articles:
+- title: Cluster-Level Measurement Invariance
+  desc: >
+    Practical workflows for cluster_fit and pool_cluster_chisq.
+  contents:
+  - clustinvar
+- title: How clustinvar Works
+  desc: >
+    Theory and implementation details behind the package's algorithms.
+  contents:
+  - cluster-fit-details
+- title: Real-Data Examples
+  contents:
+  - example-esm
+- title: Dimensionality Discovery
+  contents:
+  - dimensionality

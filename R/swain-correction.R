@@ -105,20 +105,26 @@
 
 #' Apply Swain correction to fit measures for all clusters
 #'
-#' Vectorized post-loop step that updates chi-square, p-value, and RMSEA
-#' columns with their Swain-corrected values, and renames the corrected
-#' columns with a `_swain`/`.swain` suffix.
+#' Vectorized post-loop step that adds Swain-corrected versions of the
+#' chi-square, p-value, and RMSEA columns as new columns with a `.swain`
+#' suffix (e.g., `chisq` gains a `chisq.swain` counterpart). The base
+#' columns are never overwritten or renamed, so uncorrected statistics
+#' remain available alongside their corrected values.
 #'
-#' @param results Data frame with one row per cluster, containing raw lavaan
-#'   fit-measure columns (before any Swain-related renaming).
+#' @param results Data frame with one row per cluster, containing the base
+#'   lavaan fit-measure columns.
 #' @param chisq_family List as returned by `.detect_chisq_family()`, indicating
 #'   which chi-square family is active (`"ml"` or `"scaled"`) and the raw names.
 #' @param P Number of observed variables.
 #'
-#' @return Data frame with Swain-corrected values in place of the base
-#'   chisq/pvalue/rmsea columns, and those columns renamed with a
-#'   `_swain`/`.swain` suffix. A new `c_swain` column holds the correction
-#'   factor.
+#' @return Data frame with the base columns unchanged and new columns added:
+#'   * `<chisq>.swain`: Swain-corrected chi-square
+#'   * `<pvalue>.swain`: p-value recomputed from the corrected chi-square
+#'   * `<rmsea>.swain`: Swain-corrected RMSEA (`c_hat = 1`)
+#'   * `<rmsea.robust>.swain`: Swain-corrected robust RMSEA (using the
+#'     scaling factor as `c_hat`), when robust RMSEA and the scaling factor
+#'     are available
+#'   * `c.swain`: the correction factor
 #' @keywords internal
 #' @importFrom stats pchisq
 .apply_swain_correction <- function(results, chisq_family, P) {
@@ -139,11 +145,13 @@
     c_swain_vec <- .swain_correction_factor(df_vec, n_vec, P)
     chisq_swain_vec <- chisq_vec * c_swain_vec
 
-    results[[chisq_raw]] <- chisq_swain_vec
+    # Add corrected values as new `.swain`-suffixed columns (dot-style,
+    # matching lavaan's own naming convention); base columns are untouched.
+    results[[paste0(chisq_raw, ".swain")]] <- chisq_swain_vec
     results[["c.swain"]] <- c_swain_vec
 
     if (!is.null(chisq_family$pvalue) && chisq_family$pvalue %in% names(results)) {
-        results[[chisq_family$pvalue]] <- pchisq(
+        results[[paste0(chisq_family$pvalue, ".swain")]] <- pchisq(
             chisq_swain_vec,
             df = df_vec,
             lower.tail = FALSE
@@ -152,7 +160,7 @@
 
     # Plain Swain-corrected RMSEA (c_hat = 1)
     if (!is.null(chisq_family$rmsea) && chisq_family$rmsea %in% names(results)) {
-        results[[chisq_family$rmsea]] <- .swain_rmsea(
+        results[[paste0(chisq_family$rmsea, ".swain")]] <- .swain_rmsea(
             chisq_swain_vec,
             df_vec,
             n_vec,
@@ -168,29 +176,13 @@
             chisq_family$scaling.factor %in% names(results)
     ) {
         c_hat_vec <- results[[chisq_family$scaling.factor]]
-        results[[chisq_family$rmsea.robust]] <- .swain_rmsea(
+        results[[paste0(chisq_family$rmsea.robust, ".swain")]] <- .swain_rmsea(
             chisq_swain_vec,
             df_vec,
             n_vec,
             c_hat = c_hat_vec
         )
     }
-
-    # Rename corrected columns with a ".swain" suffix (dot-style, matching
-    # lavaan's own naming convention)
-    rename_cols <- c(
-        chisq_raw,
-        chisq_family$pvalue,
-        chisq_family$rmsea,
-        chisq_family$rmsea.robust
-    )
-    rename_cols <- rename_cols[!is.null(rename_cols) & rename_cols %in% names(results)]
-
-    cnames <- colnames(results)
-    for (col in rename_cols) {
-        cnames[cnames == col] <- paste0(col, ".swain")
-    }
-    colnames(results) <- cnames
 
     results
 }
