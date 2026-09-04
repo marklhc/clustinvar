@@ -254,25 +254,30 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ..
     n_constrained <- attr(cluster_results, "n_constrained") %||% 0L
     if (n_constrained > 0) {
         pooled$df <- pooled$df - n_constrained
-        if (pooled$df < 0) {
+        if (pooled$df <= 0) {
             pooled$df <- 0L
-        }
-        # Recompute p-value with adjusted df
-        pooled$p.value <- pchisq(
-            pooled[[chisq_col]],
-            df = pooled$df,
-            lower.tail = FALSE
-        )
-
-        # Recompute RMSEA if it was present
-        if ("rmsea" %in% names(pooled) && !is.na(pooled$rmsea)) {
-            is_scaled <- grepl("scaled", chisq_col, fixed = TRUE)
-            pooled$rmsea <- .pooled_rmsea(
-                chisq = pooled[[chisq_col]],
+            pooled$p.value <- NA_real_
+            if ("rmsea" %in% names(pooled)) {
+                pooled$rmsea <- NA_real_
+            }
+        } else {
+            # Recompute p-value with adjusted df
+            pooled$p.value <- pchisq(
+                pooled[[chisq_col]],
                 df = pooled$df,
-                n = if ("n_total" %in% names(pooled)) pooled$n_total - pooled$n_clusters else NA_real_,
-                c_hat = if (is_scaled && "scaling.factor" %in% names(pooled)) pooled$scaling.factor else 1
+                lower.tail = FALSE
             )
+
+            # Recompute RMSEA if it was present
+            if ("rmsea" %in% names(pooled) && !is.na(pooled$rmsea)) {
+                is_scaled <- grepl("scaled", chisq_col, fixed = TRUE)
+                pooled$rmsea <- .pooled_rmsea(
+                    chisq = pooled[[chisq_col]],
+                    df = pooled$df,
+                    n = if ("n_total" %in% names(pooled)) pooled$n_total - pooled$n_clusters else NA_real_,
+                    c_hat = if (is_scaled && "scaling.factor" %in% names(pooled)) pooled$scaling.factor else 1
+                )
+            }
         }
     }
 
