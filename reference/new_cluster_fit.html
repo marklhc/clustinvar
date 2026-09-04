@@ -19,11 +19,7 @@ for printing and summary methods."></head><body>
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/clustinvar.html">Get started</a></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
-<li class="nav-item dropdown">
-  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/dimensionality.html">Cluster-Specific Dimensionality Testing</a></li>
-    <li><a class="dropdown-item" href="../articles/example-esm.html">Example with Real Intensive Longitudinal Data</a></li>
-  </ul></li>
+<li class="nav-item"><a class="nav-link" href="../articles/index.html">Articles</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -57,6 +53,7 @@ for printing and summary methods.</p>
 <span>  <span class="va">swain_correction</span>,</span>
 <span>  <span class="va">adjust</span>,</span>
 <span>  <span class="va">P</span>,</span>
+<span>  n_constrained <span class="op">=</span> <span class="fl">0L</span>,</span>
 <span>  lavaan_fits <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  call <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -97,6 +94,12 @@ for printing and summary methods.</p>
 
 <dt id="arg-p">P<a class="anchor" aria-label="anchor" href="#arg-p"></a></dt>
 <dd><p>Integer. Number of observed variables.</p></dd>
+
+
+<dt id="arg-n-constrained">n_constrained<a class="anchor" aria-label="anchor" href="#arg-n-constrained"></a></dt>
+<dd><p>Integer. Number of pooled parameters estimated once
+in the reference fit and reused across clusters (used for pooled df
+adjustment). Defaults to <code>0</code> for backward compatibility.</p></dd>
 
 
 <dt id="arg-lavaan-fits">lavaan_fits<a class="anchor" aria-label="anchor" href="#arg-lavaan-fits"></a></dt>

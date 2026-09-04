@@ -23,11 +23,7 @@ lavaan::cfa, lavaan::sem, lavaan::efa)."></head><body>
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/clustinvar.html">Get started</a></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
-<li class="nav-item dropdown">
-  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/dimensionality.html">Cluster-Specific Dimensionality Testing</a></li>
-    <li><a class="dropdown-item" href="../articles/example-esm.html">Example with Real Intensive Longitudinal Data</a></li>
-  </ul></li>
+<li class="nav-item"><a class="nav-link" href="../articles/index.html">Articles</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -64,7 +60,8 @@ fallback. Generalized to work with any lavaan fitting function (e.g.,
 <span>  <span class="va">fit_measures</span>,</span>
 <span>  <span class="va">P</span>,</span>
 <span>  fit_function <span class="op">=</span> <span class="fu">lavaan</span><span class="fu">::</span><span class="va"><a href="https://rdrr.io/pkg/lavaan/man/lavaan.html" class="external-link">lavaan</a></span>,</span>
-<span>  fit_function_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span></span>
+<span>  fit_function_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  chisq_family <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -121,12 +118,20 @@ cluster size check <code>n_j &lt;= P</code>).</p></dd>
 <code>fit_function</code> for each cluster (e.g., <code>nfactors</code> and <code>rotation</code> for
 <code><a href="https://rdrr.io/pkg/lavaan/man/efa.html" class="external-link">lavaan::efa</a></code>). Defaults to an empty list.</p></dd>
 
+
+<dt id="arg-chisq-family">chisq_family<a class="anchor" aria-label="anchor" href="#arg-chisq-family"></a></dt>
+<dd><p>Named list with <code>chisq</code> and <code>df</code> element names, or <code>NULL</code>.
+Used by the admissibility check to verify required pooling columns are present.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list with:</p><ul><li><p><code>fm</code>: Named numeric vector of fit measures (or <code>NULL</code> if fitting failed).</p></li>
 <li><p><code>fit</code>: The fitted lavaan object (or <code>NULL</code> if fitting failed).</p></li>
 <li><p><code>note</code>: Character string describing any issues, or empty string if none.</p></li>
+<li><p><code>admissible</code>: Logical. <code>TRUE</code> if the cluster fit is structurally valid.</p></li>
+<li><p><code>admissibility_note</code>: Character string explaining why inadmissible, or
+empty string if admissible.</p></li>
 </ul></div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

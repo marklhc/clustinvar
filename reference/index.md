@@ -8,6 +8,8 @@
   : Access Stored Per-Cluster Lavaan Objects
 - [`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md)
   : Cluster-Level Likelihood Ratio Tests
+- [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
+  : Filter Clusters by Admissibility and Fit Thresholds
 - [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
   : Pool Cluster-Level Chi-Square Statistics into an Omnibus Test
 - [`print(`*`<cluster_fit>`*`)`](https://marklhc.github.io/clustinvar/reference/print.cluster_fit.md)

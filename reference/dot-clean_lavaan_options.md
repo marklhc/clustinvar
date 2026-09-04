@@ -20,7 +20,7 @@ with `"cmd"`, `"model.type"`, and `"optim.bounds"`.
 ## Value
 
 List of cleaned options (without dot-prefixed keys, `"cmd"`,
-`"model.type"`, or `"optim.bounds"`).
+`"model.type"`, `"optim.bounds"`, and `"rotation.args"`).
 
 ## Details
 
@@ -34,9 +34,18 @@ List of cleaned options (without dot-prefixed keys, `"cmd"`,
   for per-cluster EFA fits.
 
 - `"optim.bounds"` is the internal, expanded form of the user-facing
-  `"bounds"` option (populated automatically e.g. when
+  `"bounds"` option (populated automatically e.g. by
   `bounds = "pos.var"`, the default for
   [`lavaan::efa()`](https://rdrr.io/pkg/lavaan/man/efa.html)). Supplying
   both simultaneously to a new fit call raises a "bounds and
   optim.bounds arguments can not be used together" error; `"bounds"`
   alone is sufficient to re-derive it.
+
+- `"rotation.args"` (from EFA reference fits) holds the reference fit's
+  rotation arguments. Per-cluster fits always rotate with
+  `rotation = "none"` (see
+  [`.fast_lavaan_options()`](https://marklhc.github.io/clustinvar/reference/dot-fast_lavaan_options.md)),
+  so these arguments are irrelevant for re-fits, and passing them
+  through makes
+  [`lavaan::efa()`](https://rdrr.io/pkg/lavaan/man/efa.html) warn that
+  `rotation_args` is deprecated (lavaan \>= 0.7-2).

@@ -19,11 +19,7 @@ different constraint levels to evaluate measurement invariance across clusters."
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/clustinvar.html">Get started</a></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
-<li class="nav-item dropdown">
-  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/dimensionality.html">Cluster-Specific Dimensionality Testing</a></li>
-    <li><a class="dropdown-item" href="../articles/example-esm.html">Example with Real Intensive Longitudinal Data</a></li>
-  </ul></li>
+<li class="nav-item"><a class="nav-link" href="../articles/index.html">Articles</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -173,6 +169,13 @@ that row.</p></li>
 <li><p>When <code>adjust</code> is not <code>"none"</code> or <code>NULL</code>, adjusted p-value columns with
 an <code>.adj</code> suffix (e.g., <code>pvalue.adj</code>, <code>pvalue.scaled.swain.adj</code>).</p></li>
 <li><p><code>note</code>: Any warnings (e.g., <code>"n_j &lt;= P"</code>, <code>"Fit failed"</code>)</p></li>
+<li><p><code>admissible</code>: Logical. <code>TRUE</code> if the cluster fit is structurally valid
+(converged, passed lavaan post-fit checks, has a valid scaling factor
+for robust fits, and produced non-missing chi-square/df when those
+measures are requested). See
+<code><a href="../articles/cluster-fit-details.html">vignette("cluster-fit-details", "clustinvar")</a></code> for details.</p></li>
+<li><p><code>admissibility_note</code>: Short character string explaining why the cluster is
+inadmissible, or empty if admissible.</p></li>
 </ul></div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

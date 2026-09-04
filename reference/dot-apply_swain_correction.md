@@ -1,8 +1,10 @@
 # Apply Swain correction to fit measures for all clusters
 
-Vectorized post-loop step that updates chi-square, p-value, and RMSEA
-columns with their Swain-corrected values, and renames the corrected
-columns with a `_swain`/`.swain` suffix.
+Vectorized post-loop step that adds Swain-corrected versions of the
+chi-square, p-value, and RMSEA columns as new columns with a `.swain`
+suffix (e.g., `chisq` gains a `chisq.swain` counterpart). The base
+columns are never overwritten or renamed, so uncorrected statistics
+remain available alongside their corrected values.
 
 ## Usage
 
@@ -14,8 +16,8 @@ columns with a `_swain`/`.swain` suffix.
 
 - results:
 
-  Data frame with one row per cluster, containing raw lavaan fit-measure
-  columns (before any Swain-related renaming).
+  Data frame with one row per cluster, containing the base lavaan
+  fit-measure columns.
 
 - chisq_family:
 
@@ -30,7 +32,16 @@ columns with a `_swain`/`.swain` suffix.
 
 ## Value
 
-Data frame with Swain-corrected values in place of the base
-chisq/pvalue/rmsea columns, and those columns renamed with a
-`_swain`/`.swain` suffix. A new `c_swain` column holds the correction
-factor.
+Data frame with the base columns unchanged and new columns added:
+
+- `<chisq>.swain`: Swain-corrected chi-square
+
+- `<pvalue>.swain`: p-value recomputed from the corrected chi-square
+
+- `<rmsea>.swain`: Swain-corrected RMSEA (`c_hat = 1`)
+
+- `<rmsea.robust>.swain`: Swain-corrected robust RMSEA (using the
+  scaling factor as `c_hat`), when robust RMSEA and the scaling factor
+  are available
+
+- `c.swain`: the correction factor

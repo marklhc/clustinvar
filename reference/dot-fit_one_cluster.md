@@ -21,7 +21,8 @@ fitting function (e.g.,
   fit_measures,
   P,
   fit_function = lavaan::lavaan,
-  fit_function_args = list()
+  fit_function_args = list(),
+  chisq_family = NULL
 )
 ```
 
@@ -81,6 +82,11 @@ fitting function (e.g.,
   [`lavaan::efa`](https://rdrr.io/pkg/lavaan/man/efa.html)). Defaults to
   an empty list.
 
+- chisq_family:
+
+  Named list with `chisq` and `df` element names, or `NULL`. Used by the
+  admissibility check to verify required pooling columns are present.
+
 ## Value
 
 A list with:
@@ -92,3 +98,9 @@ A list with:
 
 - `note`: Character string describing any issues, or empty string if
   none.
+
+- `admissible`: Logical. `TRUE` if the cluster fit is structurally
+  valid.
+
+- `admissibility_note`: Character string explaining why inadmissible, or
+  empty string if admissible.

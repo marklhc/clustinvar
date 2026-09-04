@@ -1,10 +1,25 @@
 # Articles
 
-### All vignettes
+### Cluster-Level Measurement Invariance
+
+Practical workflows for cluster_fit and pool_cluster_chisq.
 
 - [Cluster-Level Measurement Invariance with
   clustinvar](https://marklhc.github.io/clustinvar/articles/clustinvar.md):
-- [Cluster-Specific Dimensionality
-  Testing](https://marklhc.github.io/clustinvar/articles/dimensionality.md):
+
+### How clustinvar Works
+
+Theory and implementation details behind the package’s algorithms.
+
+- [How clustinvar Computes Cluster-Specific
+  Fit](https://marklhc.github.io/clustinvar/articles/cluster-fit-details.md):
+
+### Real-Data Examples
+
 - [Example with Real Intensive Longitudinal
   Data](https://marklhc.github.io/clustinvar/articles/example-esm.md):
+
+### Dimensionality Discovery
+
+- [Cluster-Specific Dimensionality
+  Testing](https://marklhc.github.io/clustinvar/articles/dimensionality.md):

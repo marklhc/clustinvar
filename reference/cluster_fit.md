@@ -149,6 +149,16 @@ one row per cluster containing:
 
 - `note`: Any warnings (e.g., `"n_j <= P"`, `"Fit failed"`)
 
+- `admissible`: Logical. `TRUE` if the cluster fit is structurally valid
+  (converged, passed lavaan post-fit checks, has a valid scaling factor
+  for robust fits, and produced non-missing chi-square/df when those
+  measures are requested). See
+  [`vignette("cluster-fit-details", "clustinvar")`](https://marklhc.github.io/clustinvar/articles/cluster-fit-details.md)
+  for details.
+
+- `admissibility_note`: Short character string explaining why the
+  cluster is inadmissible, or empty if admissible.
+
 ## Details
 
 The function extracts the within-level parameter table from the MCFA

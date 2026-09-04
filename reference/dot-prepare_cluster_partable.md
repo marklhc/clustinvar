@@ -43,3 +43,7 @@ A list with:
   estimates).
 
 - `int_idx`: Indices of intercept parameters in the parameter table.
+
+- `n_constrained`: Integer count of distinct pooled free parameters
+  fixed to reference estimates and reused across clusters (for pooled df
+  adjustment).

@@ -15,6 +15,7 @@ new_cluster_fit(
   swain_correction,
   adjust,
   P,
+  n_constrained = 0L,
   lavaan_fits = NULL,
   call = NULL
 )
@@ -54,6 +55,12 @@ new_cluster_fit(
 - P:
 
   Integer. Number of observed variables.
+
+- n_constrained:
+
+  Integer. Number of pooled parameters estimated once in the reference
+  fit and reused across clusters (used for pooled df adjustment).
+  Defaults to `0` for backward compatibility.
 
 - lavaan_fits:
 

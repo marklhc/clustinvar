@@ -21,11 +21,7 @@ created with return_lavaan = TRUE."></head><body>
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/clustinvar.html">Get started</a></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
-<li class="nav-item dropdown">
-  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/dimensionality.html">Cluster-Specific Dimensionality Testing</a></li>
-    <li><a class="dropdown-item" href="../articles/example-esm.html">Example with Real Intensive Longitudinal Data</a></li>
-  </ul></li>
+<li class="nav-item"><a class="nav-link" href="../articles/index.html">Articles</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -69,9 +65,11 @@ Typically the less restricted (e.g., more factors) model.</p></dd>
 
 
 <dt id="arg-swain-correction">swain_correction<a class="anchor" aria-label="anchor" href="#arg-swain-correction"></a></dt>
-<dd><p>Logical. If <code>TRUE</code> (default), apply Swain small-sample
-correction to the difference chi-square using the degrees of freedom from
-each model separately: <code>chisq.diff.swain = chisq0.swain - chisq1.swain</code>.</p></dd>
+<dd><p>Logical. If <code>TRUE</code> (default), applies Swain's (1975)
+small-sample correction to the difference chi-square. The correction factor
+is computed from the difference degrees of freedom (<code>df.diff</code>), the cluster
+sample size (<code>n_j</code>), and the number of observed variables (<code>P</code>):
+<code>chisq.diff.swain = chisq.diff * c_swain(df.diff, n_j, P)</code>.</p></dd>
 
 
 <dt id="arg-adjust">adjust<a class="anchor" aria-label="anchor" href="#arg-adjust"></a></dt>
@@ -137,8 +135,6 @@ with <code>NA</code> values and an appropriate note.</p>
 <span class="r-in"><span>  return_lavaan <span class="op">=</span> <span class="cn">TRUE</span>,</span></span>
 <span class="r-in"><span>  warn <span class="op">=</span> <span class="cn">FALSE</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>Argument 'rotation_args' is deprecated.</span>
-<span class="r-wrn co"><span class="r-pr">#&gt;</span> The arguments for 'rotation' can now be provided in 'rotation' itself.</span>
 <span class="r-in"><span><span class="va">efa_2</span> <span class="op">&lt;-</span> <span class="fu"><a href="cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="va">demo_subset</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cluster"</span>, <span class="st">"y1"</span>, <span class="st">"y2"</span>, <span class="st">"y3"</span>, <span class="st">"y4"</span>, <span class="st">"y5"</span>, <span class="st">"y6"</span><span class="op">)</span><span class="op">]</span>,</span></span>
 <span class="r-in"><span>  cluster <span class="op">=</span> <span class="st">"cluster"</span>,</span></span>

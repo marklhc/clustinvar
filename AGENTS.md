@@ -17,7 +17,10 @@ chi-square statistics.
     Works directly with data frames and model specifications
 - [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md) -
   Pools chi-square statistics across clusters for omnibus tests; has
-  methods for `cluster_fit` and `cluster_lrt` objects
+  methods for `cluster_fit` and `cluster_lrt` objects. For constrained
+  fits, adjusts pooled df downward by subtracting `n_constrained`
+  (number of pooled parameters estimated once in reference fit and
+  reused across clusters).
 - [`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md) -
   Performs cluster-level likelihood ratio tests comparing two nested
   models fitted via
@@ -36,7 +39,17 @@ chi-square statistics.
 - `cluster-fit.R` - Core cluster fitting logic
   ([`.fit_one_cluster()`](https://marklhc.github.io/clustinvar/reference/dot-fit_one_cluster.md),
   [`.unwrap_efa_fit()`](https://marklhc.github.io/clustinvar/reference/dot-unwrap_efa_fit.md),
-  [`.is_valid_cluster_fit()`](https://marklhc.github.io/clustinvar/reference/dot-is_valid_cluster_fit.md))
+  [`.is_valid_cluster_fit()`](https://marklhc.github.io/clustinvar/reference/dot-is_valid_cluster_fit.md),
+  [`.cluster_admissibility()`](https://marklhc.github.io/clustinvar/reference/dot-cluster_admissibility.md))
+- `cluster-fit-shared.R` - Shared post-loop helpers used by both
+  `cluster_fit` methods:
+  [`.resolve_fit_measures()`](https://marklhc.github.io/clustinvar/reference/dot-resolve_fit_measures.md),
+  [`.assemble_cluster_results()`](https://marklhc.github.io/clustinvar/reference/dot-assemble_cluster_results.md),
+  [`.post_process_cluster_results()`](https://marklhc.github.io/clustinvar/reference/dot-post_process_cluster_results.md)
+- `filter-valid-clusters.R` - Exported helper
+  [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
+  for filtering clusters by admissibility and fit thresholds (default
+  `admissible = TRUE`; set to `FALSE` to skip admissibility check)
 - `cluster-lrt.R` - Likelihood ratio tests:
   [`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md),
   helper functions,
@@ -49,7 +62,9 @@ chi-square statistics.
   [`.swain_correction_factor()`](https://marklhc.github.io/clustinvar/reference/dot-swain_correction_factor.md),
   [`.pooled_rmsea()`](https://marklhc.github.io/clustinvar/reference/dot-pooled_rmsea.md),
   [`.swain_rmsea()`](https://marklhc.github.io/clustinvar/reference/dot-swain_rmsea.md),
-  [`.apply_swain_correction()`](https://marklhc.github.io/clustinvar/reference/dot-apply_swain_correction.md)
+  [`.apply_swain_correction()`](https://marklhc.github.io/clustinvar/reference/dot-apply_swain_correction.md).
+  Swain correction ADDS `.swain`-suffixed columns alongside base columns
+  (does not overwrite or rename).
 - `p-adjust.R` - Multiple testing p-value adjustments (BH method
   default)
 - `lavaan-options.R` - Lavaan option handling for fast fits
@@ -61,7 +76,10 @@ chi-square statistics.
   etc.)
 - `cluster-partable.R` - Parameter table preparation for constraint
   levels
-  ([`.prepare_cluster_partable()`](https://marklhc.github.io/clustinvar/reference/dot-prepare_cluster_partable.md))
+  ([`.prepare_cluster_partable()`](https://marklhc.github.io/clustinvar/reference/dot-prepare_cluster_partable.md)).
+  Also computes `n_constrained` by counting distinct pooled free
+  parameters from reference fit, using saved original `free` values
+  before modifications.
 - `data.R` - Package data (`sim_res`)
 
 ## Dependencies
@@ -77,15 +95,34 @@ chi-square statistics.
   both methods, constraint levels, Swain corrections, p-value
   adjustments, print/summary methods, return_lavaan functionality, and
   cluster LRT
+- `test-n_constrained.R` - Tests for pooled df adjustment: correct
+  `n_constrained` counts per constraint level, df subtraction in
+  pooling, p-value/RMSEA recomputation, backward compatibility with
+  `"none"` and plain data frames
+- `test-admissibility.R` - Tests for cluster admissibility diagnostics:
+  admissible/admissibility_note columns, post-check integration (Check
+  6), pooling uses non-missing chi-square/df filter (not admissibility),
+  and
+  [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
+  helper functionality including `admissible = FALSE` parameter
+- `test-swain-columns.R` - Tests for Swain column coexistence: base and
+  `.swain` columns both present, base columns unchanged, correction
+  factor math, p-value adjustment on both, pooling with `use_swain`
+  TRUE/FALSE
 - Tests use lavaan’s `Demo.twolevel` dataset for MCFA models
 
 ## S3 Classes
 
 - `cluster_fit` - Per-cluster fit results data frame with attributes
   (constraint, fit_measures, is_scaled, chisq_family, swain_correction,
-  adjust, P, lavaan_fits)
+  adjust, P, n_constrained, lavaan_fits). The `n_constrained` attribute
+  stores the count of distinct pooled within-level free parameters fixed
+  to reference estimates (used for pooled df adjustment).
 - `cluster_fit_pooled` - One-row pooled result from
-  [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+  [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md),
+  with `n_constrained` forwarded as attribute. For constrained fits,
+  pooled df equals sum of cluster dfs minus `n_constrained`, and
+  p-value/RMSEA are recomputed using adjusted df.
 - `cluster_lrt` - Per-cluster LRT results data frame with attributes
   (swain_correction, adjust)
 
@@ -142,6 +179,124 @@ All 11 issues from the code review have been resolved:
 
 All tests pass without modification. See
 CODE_REVIEW_IMPLEMENTATION_SUMMARY.md for details.
+
+## Recent Changes (August 2026 - Admissibility Diagnostics)
+
+1.  Added
+    [`.cluster_admissibility()`](https://marklhc.github.io/clustinvar/reference/dot-cluster_admissibility.md)
+    function to evaluate cluster fit structural validity, returning
+    `admissible` (logical) and `admissibility_note` (character) columns
+2.  Extended
+    [`.fit_one_cluster()`](https://marklhc.github.io/clustinvar/reference/dot-fit_one_cluster.md)
+    to propagate admissibility info through early-return paths (small
+    cluster, H1 fit failed, fit failed, fitMeasures failed)
+3.  [`pool_cluster_chisq.cluster_fit()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+    filters by non-missing chi-square/df before pooling (does not
+    exclude inadmissible clusters); for Swain-corrected results, checks
+    whichever chi-square column exists (`.swain` or base). Helper
+    `.poolable_cluster_rows()` was removed as part of this reversion.
+4.  Added exported helper with optional RMSEA/p-value cutoffs and
+    verbose output; renamed from `filter_valid_clusters()` to
+    [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
+    with `admissible = TRUE` parameter (set `FALSE` to skip
+    admissibility filter)
+5.  Integrated lavaan’s `post.check` as Check 6 in
+    [`.cluster_admissibility()`](https://marklhc.github.io/clustinvar/reference/dot-cluster_admissibility.md)
+    — clusters with negative variances or Heywood cases are marked
+    inadmissible; wrapped in
+    [`suppressWarnings()`](https://rdrr.io/r/base/warning.html) since
+    lavaan prints diagnostic warnings for post-check failures
+6.  Fixed bug where post-check was never caught:
+    `lavInspect("post.check")` returns a scalar TRUE/FALSE, but old code
+    used `names(postcheck)[postcheck]` which always failed because the
+    scalar has no names; corrected to test `!isTRUE(postcheck)` directly
+7.  Updated
+    [`.reorder_pval_adj_columns()`](https://marklhc.github.io/clustinvar/reference/dot-reorder_pval_adj_columns.md)
+    to place diagnostic columns (`admissible`, `admissibility_note`) at
+    end alongside `note`
+8.  Added “Cluster Admissibility and Filtering” section to technical
+    vignette explaining admissibility vs model fit concepts
+
+## Recent Changes (August 2026 - Pooling Reversion)
+
+1.  Reverted
+    [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+    to filter by non-missing chi-square/df instead of admissibility:
+    removed `.poolable_cluster_rows()` helper and updated `cluster_fit`
+    method to check whichever chi-square column exists (`.swain` or
+    base), since Swain-corrected results may only have `.swain` columns
+2.  Updated technical vignette section on pooling/admissibility to
+    reflect that inadmissible clusters with valid chi-square/df are
+    included in pooling
+3.  Updated test assertions and data used for admissibility tests
+
+## Recent Changes (September 2026 - Maintenance Pass)
+
+1.  **Fixed Swain correction to preserve base columns**:
+    [`.apply_swain_correction()`](https://marklhc.github.io/clustinvar/reference/dot-apply_swain_correction.md)
+    now ADDS `.swain`-suffixed columns alongside the base columns
+    instead of overwriting and renaming them. Both `chisq` and
+    `chisq.swain` (etc.) now coexist in the result. This matches the
+    documented behavior.
+2.  **Fixed
+    [`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md)
+    Swain documentation**: Roxygen now correctly states the formula as
+    `chisq.diff.swain = chisq.diff * c_swain(df.diff, n_j, P)` instead
+    of the incorrect `chisq0.swain - chisq1.swain`.
+3.  **Fixed
+    [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
+    documentation**: Documented the full column priority chains for
+    RMSEA and p-value thresholds.
+4.  **Extracted shared helpers** (`R/cluster-fit-shared.R`):
+    [`.resolve_fit_measures()`](https://marklhc.github.io/clustinvar/reference/dot-resolve_fit_measures.md),
+    [`.assemble_cluster_results()`](https://marklhc.github.io/clustinvar/reference/dot-assemble_cluster_results.md),
+    [`.post_process_cluster_results()`](https://marklhc.github.io/clustinvar/reference/dot-post_process_cluster_results.md)
+    eliminate ~50 lines of duplication between
+    [`cluster_fit.lavaan()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+    and
+    [`cluster_fit.data.frame()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md).
+5.  **Pre-split cluster data**: Replaced O(n\*J)
+    [`which()`](https://rdrr.io/r/base/which.html) scans with O(n+J)
+    [`split()`](https://rdrr.io/r/base/split.html)-based approach in
+    both `cluster_fit` methods.
+6.  **Fixed `fitMeasures()` edge case**:
+    [`.fit_one_cluster()`](https://marklhc.github.io/clustinvar/reference/dot-fit_one_cluster.md)
+    now normalizes `fitMeasures` output to a proper named numeric
+    vector, preventing crashes when lavaan silently drops unavailable
+    measures.
+7.  **Fixed `rotation.args` deprecation warning**: Excluded deprecated
+    `rotation.args` from
+    [`.clean_lavaan_options()`](https://marklhc.github.io/clustinvar/reference/dot-clean_lavaan_options.md)
+    pass-through (inert since cluster fits always use
+    `rotation = "none"`).
+8.  **Added `test-swain-columns.R`**: 22 new assertions verifying column
+    coexistence, base column preservation, correction math, p-adj on
+    both columns, and pooling behavior.
+9.  **Updated `.gitignore` and `.Rbuildignore`**: Excluded working docs
+    and vignette build artifacts.
+
+## Recent Changes (August 2026 - Latest)
+
+1.  Added pooled df adjustment for constrained models:
+    [`pool_cluster_chisq.cluster_fit()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+    now subtracts `n_constrained` from pooled df, and recomputes p-value
+    and RMSEA using adjusted df
+2.  Added `n_constrained` attribute to `cluster_fit` objects, computed
+    in
+    [`.prepare_cluster_partable()`](https://marklhc.github.io/clustinvar/reference/dot-prepare_cluster_partable.md)
+    by counting distinct pooled free parameters fixed to reference
+    estimates
+3.  Fixed bug in
+    [`.prepare_cluster_partable()`](https://marklhc.github.io/clustinvar/reference/dot-prepare_cluster_partable.md):
+    saved original `pta$free` as `orig_free` before modifications, so
+    constrained parameter counts use correct values instead of returning
+    0 after parameters were zeroed out
+4.  Updated vignettes to document pooled df adjustment: added detailed
+    section in technical vignette with formulas and constraint-level
+    table; added practical example comparing configural vs metric
+    pooling
+5.  Added `test-n_constrained.R` with comprehensive coverage of the df
+    correction feature
 
 ## Recent Changes (August 2026 - Earlier)
 

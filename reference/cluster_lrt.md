@@ -26,9 +26,11 @@ cluster_lrt(fit0, fit1, swain_correction = TRUE, adjust = "BH")
 
 - swain_correction:
 
-  Logical. If `TRUE` (default), apply Swain small-sample correction to
-  the difference chi-square using the degrees of freedom from each model
-  separately: `chisq.diff.swain = chisq0.swain - chisq1.swain`.
+  Logical. If `TRUE` (default), applies Swain's (1975) small-sample
+  correction to the difference chi-square. The correction factor is
+  computed from the difference degrees of freedom (`df.diff`), the
+  cluster sample size (`n_j`), and the number of observed variables
+  (`P`): `chisq.diff.swain = chisq.diff * c_swain(df.diff, n_j, P)`.
 
 - adjust:
 
@@ -103,8 +105,6 @@ efa_1 <- cluster_fit(
   return_lavaan = TRUE,
   warn = FALSE
 )
-#> Warning: Argument 'rotation_args' is deprecated.
-#> The arguments for 'rotation' can now be provided in 'rotation' itself.
 efa_2 <- cluster_fit(
   demo_subset[, c("cluster", "y1", "y2", "y3", "y4", "y5", "y6")],
   cluster = "cluster",

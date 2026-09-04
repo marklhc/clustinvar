@@ -3,6 +3,7 @@
 <url><loc>https://marklhc.github.io/clustinvar/AGENTS.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/LICENSE-text.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/LICENSE.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/articles/cluster-fit-details.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/articles/clustinvar.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/articles/dimensionality.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/articles/example-esm.html</loc></url>
@@ -17,7 +18,9 @@
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-adjust_cluster_pvalues.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-apply_swain_correction.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-apply_swain_to_lrt.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/dot-assemble_cluster_results.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-clean_lavaan_options.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/dot-cluster_admissibility.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-default_fit_measures.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-detect_chisq_family.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-fast_lavaan_options.html</loc></url>
@@ -31,11 +34,14 @@
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-is_valid_cluster_fit.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-needs_baseline_measures.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-pooled_rmsea.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/dot-post_process_cluster_results.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-prepare_cluster_partable.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-reorder_pval_adj_columns.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/dot-resolve_fit_measures.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-swain_correction_factor.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-swain_rmsea.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-unwrap_efa_fit.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/filter_clusters.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/index.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/new_cluster_fit.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/new_cluster_lrt.html</loc></url>
