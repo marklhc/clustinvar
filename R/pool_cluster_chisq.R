@@ -221,10 +221,19 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ..
         df_col <- if ("df.scaled" %in% names(cluster_results)) "df.scaled" else "df"
     }
 
-    # Use whichever chi-square column exists (Swain-corrected or base) for NA checking.
-    # When Swain correction is applied, only .swain columns may be present.
+    # Choose which chi-square column to use for NA checking, respecting use_swain.
+    # If the user requests uncorrected pooling, check the base column so that
+    # clusters with valid base chisq but NA chisq.swain (e.g., df <= 0) are kept.
     swain_candidate <- paste0(base_chisq_col, ".swain")
-    chisq_check_col <- if (swain_candidate %in% names(cluster_results)) swain_candidate else base_chisq_col
+    if (isTRUE(use_swain) && swain_candidate %in% names(cluster_results)) {
+        chisq_check_col <- swain_candidate
+    } else if (base_chisq_col %in% names(cluster_results)) {
+        chisq_check_col <- base_chisq_col
+    } else if (swain_candidate %in% names(cluster_results)) {
+        chisq_check_col <- swain_candidate
+    } else {
+        chisq_check_col <- base_chisq_col
+    }
 
     # Filter to rows with non-missing chi-square and df
     valid_idx <- !is.na(cluster_results[[chisq_check_col]]) &
