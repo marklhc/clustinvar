@@ -152,5 +152,17 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
     result <- x[keep, , drop = FALSE]
     rownames(result) <- NULL
 
+    # Subset lavaan_fits attribute to match retained clusters
+    lavaan_fits <- attr(result, "lavaan_fits")
+    if (!is.null(lavaan_fits)) {
+        retained_ids <- as.character(result$cluster)
+        lavaan_fits <- lavaan_fits[intersect(names(lavaan_fits), retained_ids)]
+        if (length(lavaan_fits) > 0) {
+            attr(result, "lavaan_fits") <- lavaan_fits
+        } else {
+            attr(result, "lavaan_fits") <- NULL
+        }
+    }
+
     result
 }

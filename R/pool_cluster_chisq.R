@@ -266,7 +266,7 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ..
 
         # Recompute RMSEA if it was present
         if ("rmsea" %in% names(pooled) && !is.na(pooled$rmsea)) {
-            is_scaled <- "chisq.scaled" %in% chisq_col || "scaled" %in% chisq_col
+            is_scaled <- grepl("scaled", chisq_col, fixed = TRUE)
             pooled$rmsea <- .pooled_rmsea(
                 chisq = pooled[[chisq_col]],
                 df = pooled$df,
