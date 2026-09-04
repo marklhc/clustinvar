@@ -73,7 +73,14 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
     n_original <- nrow(x)
 
     # Start with admissibility filter (only when requested)
-    keep_adm <- if (isTRUE(admissible)) x[["admissible"]] else rep_len(TRUE, n_original)
+    # Backward compat: treat missing 'admissible' column as all TRUE (older objects)
+    keep_adm <- if (
+        isTRUE(admissible) && "admissible" %in% names(x)
+    ) {
+        x[["admissible"]]
+    } else {
+        rep_len(TRUE, n_original)
+    }
 
     # Optionally filter by RMSEA
     keep_rmsea <- rep_len(TRUE, n_original)

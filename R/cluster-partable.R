@@ -152,8 +152,11 @@
         # Use reference estimates directly without refitting
         pta$start <- pta$est
         run_do_fit <- FALSE
-        # Count all distinct free within-level parameters in the reference model
-        n_constrained <- length(unique(pta$free[pta$free > 0]))
+        # Count all distinct free within-level parameters, excluding intercepts
+        # (intercepts are re-injected per cluster and are not pooled)
+        non_int <- rep(TRUE, nrow(pta))
+        non_int[int_idx] <- FALSE
+        n_constrained <- length(unique(pta$free[pta$free > 0 & non_int]))
     }
 
     # Renumber free parameters for lavaan compatibility
