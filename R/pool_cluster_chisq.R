@@ -235,6 +235,15 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ..
         chisq_check_col <- base_chisq_col
     }
 
+    # Guard: ensure the selected columns actually exist
+    if (!chisq_check_col %in% names(cluster_results) || !df_col %in% names(cluster_results)) {
+        stop(
+            "Cannot pool: chi-square/df columns not found. ",
+            "Expected '", chisq_check_col, "' or '", df_col, "'. ",
+            "Available columns: ", paste(names(cluster_results), collapse = ", ")
+        )
+    }
+
     # Filter to rows with non-missing chi-square and df
     valid_idx <- !is.na(cluster_results[[chisq_check_col]]) &
         !is.na(cluster_results[[df_col]])
