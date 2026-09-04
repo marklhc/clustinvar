@@ -247,10 +247,10 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ..
     # Filter to rows with non-missing chi-square and df
     valid_idx <- !is.na(cluster_results[[chisq_check_col]]) &
         !is.na(cluster_results[[df_col]])
-    n_total_before <- sum(valid_idx)
+    n_valid <- sum(valid_idx)
     valid_results <- cluster_results[valid_idx, , drop = FALSE]
 
-    if (n_total_before == 0) {
+    if (n_valid == 0) {
         stop("No clusters with non-missing chi-square and df available for pooling.")
     }
 
@@ -294,7 +294,7 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ..
     structure(
         pooled,
         class = c("cluster_fit_pooled", "data.frame"),
-        n_clusters = n_total_before,
+        n_clusters = n_valid,
         chisq_col = chisq_col,
         df = pooled$df,
         constraint = attr(cluster_results, "constraint"),

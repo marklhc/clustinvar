@@ -52,7 +52,8 @@
 #'     an `.adj` suffix (e.g., `pvalue.adj`, `pvalue.scaled.swain.adj`).
 #'   * `note`: Any warnings (e.g., `"n_j <= P"`, `"Fit failed"`)
 #'   * `admissible`: Logical. `TRUE` if the cluster fit is structurally valid
-#'     (converged, has non-missing chi-square and df). See
+#'     (converged, passed post-checks, and has non-missing chi-square and df
+#'     when those measures are requested). See
 #'     `vignette("cluster-fit-details", "clustinvar")` for details.
 #'   * `admissibility_note`: Short character string explaining why the cluster is
 #'     inadmissible, or empty if admissible.
