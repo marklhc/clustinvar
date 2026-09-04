@@ -92,7 +92,7 @@
 
     if (inherits(fit, "try-error")) {
         msg <- attr(fit, "condition")
-        if (!is.null(msg) && inherits(msg, "message") || !is.null(msg) && inherits(msg, "error")) {
+        if (!is.null(msg) && inherits(msg, "condition")) {
             return(list(admissible = FALSE, reason = paste0("Fit failed: ", conditionMessage(msg))))
         }
         return(list(admissible = FALSE, reason = "Fit failed (try-error)"))
