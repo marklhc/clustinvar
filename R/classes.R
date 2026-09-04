@@ -52,6 +52,9 @@
 #' @param swain_correction Logical. Whether Swain correction was applied.
 #' @param adjust Character. P-value adjustment method used.
 #' @param P Integer. Number of observed variables.
+#' @param n_constrained Integer. Number of pooled parameters estimated once
+#'   in the reference fit and reused across clusters (used for pooled df
+#'   adjustment). Defaults to `0` for backward compatibility.
 #' @param lavaan_fits Optional. Named list of per-cluster fitted lavaan objects
 #'   (when `return_lavaan = TRUE`). Stored as an attribute if non-`NULL`.
 #' @param call Optional. Call to capture for diagnostics.
@@ -60,7 +63,8 @@
 #'
 #' @keywords internal
 new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_family,
-                            swain_correction, adjust, P, lavaan_fits = NULL, call = NULL) {
+                            swain_correction, adjust, P, n_constrained = 0L,
+                            lavaan_fits = NULL, call = NULL) {
     df <- structure(
         df,
         class = c("cluster_fit", "data.frame"),
@@ -70,7 +74,8 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
         chisq_family = chisq_family,
         swain_correction = swain_correction,
         adjust = adjust,
-        P = P
+        P = P,
+        n_constrained = n_constrained
     )
     if (!is.null(lavaan_fits)) {
         attr(df, "lavaan_fits") <- lavaan_fits

@@ -55,13 +55,16 @@
         use.names = FALSE
     )
 
-    # Remaining columns (minus note which goes last)
+    # Remaining columns (minus note and admissibility cols which go last)
     all_names <- names(results)
-    remaining <- setdiff(all_names, c(paired, "note"))
+    diagnostic_cols <- c("admissible", "admissibility_note", "note")
+    remaining <- setdiff(all_names, c(paired, diagnostic_cols))
 
     col_order <- c(remaining, paired)
-    if ("note" %in% all_names) {
-        col_order <- c(col_order, "note")
+    for (col in diagnostic_cols) {
+        if (col %in% all_names) {
+            col_order <- c(col_order, col)
+        }
     }
 
     results[, col_order, drop = FALSE]

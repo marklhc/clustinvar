@@ -7,8 +7,8 @@
 .apply_swain_correction(results, chisq_family, P)
 }
 \arguments{
-\item{results}{Data frame with one row per cluster, containing raw lavaan
-fit-measure columns (before any Swain-related renaming).}
+\item{results}{Data frame with one row per cluster, containing the base
+lavaan fit-measure columns.}
 
 \item{chisq_family}{List as returned by \code{.detect_chisq_family()}, indicating
 which chi-square family is active (\code{"ml"} or \code{"scaled"}) and the raw names.}
@@ -16,14 +16,22 @@ which chi-square family is active (\code{"ml"} or \code{"scaled"}) and the raw n
 \item{P}{Number of observed variables.}
 }
 \value{
-Data frame with Swain-corrected values in place of the base
-chisq/pvalue/rmsea columns, and those columns renamed with a
-\verb{_swain}/\code{.swain} suffix. A new \code{c_swain} column holds the correction
-factor.
+Data frame with the base columns unchanged and new columns added:
+\itemize{
+\item \verb{<chisq>.swain}: Swain-corrected chi-square
+\item \verb{<pvalue>.swain}: p-value recomputed from the corrected chi-square
+\item \verb{<rmsea>.swain}: Swain-corrected RMSEA (\code{c_hat = 1})
+\item \verb{<rmsea.robust>.swain}: Swain-corrected robust RMSEA (using the
+scaling factor as \code{c_hat}), when robust RMSEA and the scaling factor
+are available
+\item \code{c.swain}: the correction factor
+}
 }
 \description{
-Vectorized post-loop step that updates chi-square, p-value, and RMSEA
-columns with their Swain-corrected values, and renames the corrected
-columns with a \verb{_swain}/\code{.swain} suffix.
+Vectorized post-loop step that adds Swain-corrected versions of the
+chi-square, p-value, and RMSEA columns as new columns with a \code{.swain}
+suffix (e.g., \code{chisq} gains a \code{chisq.swain} counterpart). The base
+columns are never overwritten or renamed, so uncorrected statistics
+remain available alongside their corrected values.
 }
 \keyword{internal}

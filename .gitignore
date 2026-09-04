@@ -7,3 +7,10 @@ inst/doc
 .quarto
 /data-local/
 docs
+
+# Working docs
+_plan.md
+CODE_REVIEW_IMPLEMENTATION_SUMMARY.md
+IMPLEMENTATION_CHECKLIST.txt
+
+

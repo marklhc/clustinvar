@@ -14,7 +14,10 @@ S3method(summary,cluster_lrt)
 export(cluster_fit)
 export(cluster_lavaan_fits)
 export(cluster_lrt)
+export(filter_clusters)
 export(pool_cluster_chisq)
-importFrom(stats,median)
-importFrom(stats,pchisq)
+importFrom(stats,
+  median,
+  pchisq
+)
 importFrom(utils,tail)

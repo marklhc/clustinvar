@@ -16,3 +16,6 @@
 ^pkgdown$
 ^\.github$
 ^README\.Rmd$
+^CODE_REVIEW_IMPLEMENTATION_SUMMARY\.md$
+^IMPLEMENTATION_CHECKLIST\.txt$
+^_plan\.md$

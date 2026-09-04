@@ -12,14 +12,15 @@ Imports:
 Suggests:
     testthat (>= 3.0.0),
     knitr,
-    rmarkdown
+    rmarkdown,
+    sirt
 VignetteBuilder:
     knitr
 URL: https://github.com/marklhc/clustinvar, https://marklhc.github.io/clustinvar/
 BugReports: https://github.com/marklhc/clustinvar/issues
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 8.0.0
 Config/testthat/edition: 3
 Depends: 
     R (>= 3.5)
 LazyData: true
+Config/roxygen2/version: 8.1.0

@@ -17,7 +17,8 @@
 Data frame with added Swain-corrected difference columns.
 }
 \description{
-Computes \code{chisq.diff.swain = chisq0.swain - chisq1.swain} where each
-Swain-corrected chi-square uses its own model's degrees of freedom.
+Computes \code{chisq.diff.swain = chisq.diff * c_swain(df.diff, n_j, P)} where
+the Swain correction factor is derived from the difference degrees of freedom,
+the cluster sample size, and the number of observed variables.
 }
 \keyword{internal}

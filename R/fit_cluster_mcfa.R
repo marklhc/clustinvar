@@ -51,6 +51,13 @@
 #'   * When `adjust` is not `"none"` or `NULL`, adjusted p-value columns with
 #'     an `.adj` suffix (e.g., `pvalue.adj`, `pvalue.scaled.swain.adj`).
 #'   * `note`: Any warnings (e.g., `"n_j <= P"`, `"Fit failed"`)
+#'   * `admissible`: Logical. `TRUE` if the cluster fit is structurally valid
+#'     (converged, passed lavaan post-fit checks, has a valid scaling factor
+#'     for robust fits, and produced non-missing chi-square/df when those
+#'     measures are requested). See
+#'     `vignette("cluster-fit-details", "clustinvar")` for details.
+#'   * `admissibility_note`: Short character string explaining why the cluster is
+#'     inadmissible, or empty if admissible.
 #'
 #' @details
 #' The function extracts the within-level parameter table from the MCFA model,
@@ -141,52 +148,45 @@ cluster_fit.lavaan <- function(
     lav_opts <- .clean_lavaan_options(x)
     is_scaled <- .is_scaled_estimator(lav_opts)
 
-    # 3. Dynamic fit measures logic
-    if (is.null(fit_measures)) {
-        fit_measures <- .default_fit_measures(is_scaled)
-    } else {
-        fit_measures <- .inject_dependent_fit_measures(fit_measures, is_scaled)
-    }
-
-    if (.needs_baseline_measures(fit_measures)) {
-        lav_opts$baseline <- TRUE
-    } else if (is.null(lav_opts$baseline)) {
-        lav_opts$baseline <- FALSE
-    }
-
-    # Detect chi-square family (which raw names to correct via Swain)
-    chisq_family <- .detect_chisq_family(fit_measures)
-
-    swain_enabled <- swain_correction &&
-        !is.null(chisq_family$chisq) &&
-        !is.null(chisq_family$df)
-    if (swain_correction && !swain_enabled) {
-        warning(
-            "Swain correction requested but neither 'chisq'/'df' nor ",
-            "'chisq.scaled'/'df.scaled' found in fit_measures. ",
-            "Correction will not be applied."
-        )
-    }
-
-    # Build fast-fit options, then let user-supplied ... override them
-    fast_opts <- .fast_lavaan_options(fit_measures)
-    for (opt in names(fast_opts)) {
-        lav_opts[[opt]] <- fast_opts[[opt]]
-    }
-    dots <- list(...)
-    for (opt in names(dots)) {
-        lav_opts[[opt]] <- dots[[opt]]
-    }
+    # 3. Dynamic fit measures logic (shared with the .data.frame method)
+    resolved <- .resolve_fit_measures(
+        fit_measures = fit_measures,
+        is_scaled = is_scaled,
+        lav_opts = lav_opts,
+        swain_correction = swain_correction,
+        dots = list(...)
+    )
+    fit_measures <- resolved$fit_measures
+    lav_opts <- resolved$lav_opts
+    chisq_family <- resolved$chisq_family
+    swain_enabled <- resolved$swain_enabled
 
     # 4. Prepare within-level parameter table according to constraint level
     partable_result <- .prepare_cluster_partable(x, constraint, vars, lv_names)
     pta_within <- partable_result$pta
     run_do_fit <- partable_result$run_do_fit
     int_idx <- partable_result$int_idx
+    n_constrained <- partable_result$n_constrained
 
     # 5. Loop over clusters
     clusters <- unique(cluster_idx)
     n_clusters <- length(clusters)
+
+    # Pre-split the row indices once so each cluster's subsetting is an O(1)
+    # lookup instead of rescanning the full data (O(n*J) total). The grouping
+    # factor is keyed on positions (1..n_clusters) via match(), so cluster IDs
+    # need no string conversion. Row indices are split (not `data` itself,
+    # which is a matrix that split() would flatten) and subset afterwards.
+    # cluster.idx has no NAs and the same length as data (lavaan
+    # drops/reindexes NA-cluster rows before storing it).
+    cluster_rows <- split(
+        seq_len(nrow(data)),
+        factor(match(cluster_idx, clusters), levels = seq_len(n_clusters))
+    )
+    data_split <- lapply(
+        cluster_rows,
+        function(rows) data[rows, vars, drop = FALSE]
+    )
 
     result_rows <- vector("list", n_clusters)
 
@@ -195,7 +195,14 @@ cluster_fit.lavaan <- function(
 
     for (i in seq_along(clusters)) {
         cl <- clusters[i]
-        data_j <- data[which(cluster_idx == cl), vars, drop = FALSE]
+        # NA cluster IDs (which current lavaan never stores in cluster.idx)
+        # matched no rows in the original per-cluster scan
+        # (which(cluster_idx == NA) is always empty).
+        if (is.na(cl)) {
+            data_j <- data[0L, vars, drop = FALSE]
+        } else {
+            data_j <- data_split[[i]]
+        }
         n_j <- nrow(data_j)
 
         cluster_result <- .fit_one_cluster(
@@ -207,11 +214,14 @@ cluster_fit.lavaan <- function(
             is_scaled = is_scaled,
             fit_measures = fit_measures,
             P = P,
-            fit_function = lavaan::lavaan
+            fit_function = lavaan::lavaan,
+            chisq_family = chisq_family
         )
 
         row <- c(list(cluster = cl, n_j = n_j), as.list(cluster_result$fm))
         row$note <- cluster_result$note
+        row$admissible <- cluster_result$admissible
+        row$admissibility_note <- cluster_result$admissibility_note
         result_rows[[i]] <- row
 
         if (return_lavaan) {
@@ -219,34 +229,18 @@ cluster_fit.lavaan <- function(
         }
     }
 
-    # Combine per-cluster rows into a single data frame, preserving column
-    # order and filling missing fit measures with NA where a cluster's fit
-    # failed.
-    all_cols <- c("cluster", "n_j", fit_measures, "note")
-    results <- as.data.frame(matrix(
-        NA,
-        nrow = n_clusters,
-        ncol = length(all_cols),
-        dimnames = list(NULL, all_cols)
-    ))
-    results$note <- ""
+    # 6. Assemble per-cluster rows and apply post-processing
+    #    (shared with the .data.frame method)
+    results <- .assemble_cluster_results(result_rows, n_clusters, fit_measures)
+    results <- .post_process_cluster_results(
+        results = results,
+        swain_enabled = swain_enabled,
+        chisq_family = chisq_family,
+        P = P,
+        adjust = adjust
+    )
 
-    for (i in seq_len(n_clusters)) {
-        row <- result_rows[[i]]
-        for (col in names(row)) {
-            results[i, col] <- row[[col]]
-        }
-    }
-
-    # 6. Apply Swain correction (vectorized across clusters)
-    if (swain_enabled) {
-        results <- .apply_swain_correction(results, chisq_family, P)
-    }
-
-    # 7. Apply p-value adjustment (handles column ordering internally)
-    results <- .adjust_cluster_pvalues(results, adjust)
-
-    # 8. Wrap in cluster_fit class with metadata
+    # 7. Wrap in cluster_fit class with metadata
     new_cluster_fit(
         df = results,
         constraint = constraint,
@@ -256,6 +250,7 @@ cluster_fit.lavaan <- function(
         swain_correction = swain_enabled,
         adjust = adjust,
         P = P,
+        n_constrained = n_constrained,
         lavaan_fits = if (return_lavaan) lavaan_objects else NULL
     )
 }

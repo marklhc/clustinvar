@@ -13,9 +13,11 @@ Typically the more restricted (e.g., fewer factors) model.}
 \item{fit1}{A \code{cluster_fit} object produced with \code{return_lavaan = TRUE}.
 Typically the less restricted (e.g., more factors) model.}
 
-\item{swain_correction}{Logical. If \code{TRUE} (default), apply Swain small-sample
-correction to the difference chi-square using the degrees of freedom from
-each model separately: \code{chisq.diff.swain = chisq0.swain - chisq1.swain}.}
+\item{swain_correction}{Logical. If \code{TRUE} (default), applies Swain's (1975)
+small-sample correction to the difference chi-square. The correction factor
+is computed from the difference degrees of freedom (\code{df.diff}), the cluster
+sample size (\code{n_j}), and the number of observed variables (\code{P}):
+\code{chisq.diff.swain = chisq.diff * c_swain(df.diff, n_j, P)}.}
 
 \item{adjust}{Character. Method for p-value adjustment across clusters,
 passed to \code{\link[stats:p.adjust]{stats::p.adjust()}}. Defaults to \code{"BH"} (Benjamini-Hochberg).

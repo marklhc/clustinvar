@@ -11,7 +11,7 @@
 }
 \value{
 List of cleaned options (without dot-prefixed keys, \code{"cmd"},
-\code{"model.type"}, or \code{"optim.bounds"}).
+\code{"model.type"}, \code{"optim.bounds"}, and \code{"rotation.args"}).
 }
 \description{
 Extracts the option list from a fitted model and removes internal dot-prefixed
@@ -26,10 +26,15 @@ options that should not be passed to subsequent \code{lavaan()} calls, along wit
 but \code{lavaan::efa()} does not, so passing them through causes a "duplicated
 snake_cased name" error for per-cluster EFA fits.
 \item \code{"optim.bounds"} is the internal, expanded form of the user-facing
-\code{"bounds"} option (populated automatically e.g. when \code{bounds = "pos.var"},
+\code{"bounds"} option (populated automatically e.g. by \code{bounds = "pos.var"},
 the default for \code{lavaan::efa()}). Supplying both simultaneously to a new
 fit call raises a "bounds and optim.bounds arguments can not be used
 together" error; \code{"bounds"} alone is sufficient to re-derive it.
+\item \code{"rotation.args"} (from EFA reference fits) holds the reference fit's
+rotation arguments. Per-cluster fits always rotate with
+\code{rotation = "none"} (see \code{.fast_lavaan_options()}), so these arguments
+are irrelevant for re-fits, and passing them through makes
+\code{lavaan::efa()} warn that \code{rotation_args} is deprecated (lavaan >= 0.7-2).
 }
 }
 \keyword{internal}
