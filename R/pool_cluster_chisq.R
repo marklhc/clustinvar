@@ -212,7 +212,7 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ..
     chisq_family <- attr(cluster_results, "chisq_family")
 
     # Determine base column names for fallback checking
-    if (!is.null(chisq_family) && !is.null(chisq_family$chisq)) {
+    if (!is.null(chisq_family) && !is.null(chisq_family$chisq) && !is.null(chisq_family$df)) {
         base_chisq_col <- chisq_family$chisq
         df_col <- chisq_family$df
     } else {

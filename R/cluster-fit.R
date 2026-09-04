@@ -131,10 +131,14 @@
 
     # Check 5: for scaled estimators, scaling factor must be present
     if (is_scaled) {
-        c_hat <- try(
-            lavaan::fitMeasures(fit, "chisq.scaling.factor"),
-            silent = TRUE
-        )
+        c_hat <- if (!is.null(fm) && "chisq.scaling.factor" %in% names(fm)) {
+            fm[["chisq.scaling.factor"]]
+        } else {
+            try(
+                lavaan::fitMeasures(fit, "chisq.scaling.factor"),
+                silent = TRUE
+            )
+        }
         if (
             inherits(c_hat, "try-error") ||
                 (is.numeric(c_hat) && is.na(c_hat))
