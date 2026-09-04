@@ -105,7 +105,9 @@ that row.
 an \code{.adj} suffix (e.g., \code{pvalue.adj}, \code{pvalue.scaled.swain.adj}).
 \item \code{note}: Any warnings (e.g., \code{"n_j <= P"}, \code{"Fit failed"})
 \item \code{admissible}: Logical. \code{TRUE} if the cluster fit is structurally valid
-(converged, has non-missing chi-square and df). See
+(converged, passed lavaan post-fit checks, has a valid scaling factor
+for robust fits, and produced non-missing chi-square/df when those
+measures are requested). See
 \code{vignette("cluster-fit-details", "clustinvar")} for details.
 \item \code{admissibility_note}: Short character string explaining why the cluster is
 inadmissible, or empty if admissible.
