@@ -34,7 +34,13 @@
 #'   objects as a `"lavaan_fits"` attribute on the result. Access via
 #'   [cluster_lavaan_fits()] or `attr(x, "lavaan_fits")`. Default is `FALSE`.
 #' @param ... Additional arguments passed to [lavaan::lavaan()], e.g.
-#'   `check.gradient = FALSE`, `warn = FALSE` for speed.
+#'   `check.gradient = FALSE`, `warn = FALSE` for speed. The `likelihood`
+#'   option defaults to `"wishart"`, which makes lavaan report the
+#'   `(n_j - 1)`-based chi-square (the correct reference distribution for a
+#'   single cluster's covariance matrix); pass `likelihood = "normal"` (or
+#'   any other lavaan likelihood) to opt out. With the Wishart likelihood,
+#'   the Swain correction is applied coherently, using `n_j - 1` as the
+#'   effective sample size.
 #'
 #' @return A data frame with class `"cluster_fit"` (inherits `"data.frame"`)
 #'   with one row per cluster containing:
@@ -160,6 +166,7 @@ cluster_fit.lavaan <- function(
     lav_opts <- resolved$lav_opts
     chisq_family <- resolved$chisq_family
     swain_enabled <- resolved$swain_enabled
+    is_wishart <- resolved$is_wishart
 
     # 4. Prepare within-level parameter table according to constraint level
     partable_result <- .prepare_cluster_partable(x, constraint, vars, lv_names)
@@ -237,7 +244,8 @@ cluster_fit.lavaan <- function(
         swain_enabled = swain_enabled,
         chisq_family = chisq_family,
         P = P,
-        adjust = adjust
+        adjust = adjust,
+        n_minus = is_wishart
     )
 
     # 7. Wrap in cluster_fit class with metadata
@@ -251,7 +259,8 @@ cluster_fit.lavaan <- function(
         adjust = adjust,
         P = P,
         n_constrained = n_constrained,
-        lavaan_fits = if (return_lavaan) lavaan_objects else NULL
+        lavaan_fits = if (return_lavaan) lavaan_objects else NULL,
+        likelihood = lav_opts$likelihood
     )
 }
 

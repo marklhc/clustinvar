@@ -5,7 +5,10 @@
 #' `baseline` and fast-fit lavaan options (with user-supplied `...` arguments
 #' taking precedence), detects the chi-square family, and determines whether
 #' the Swain correction can be applied (warning if requested but not
-#' possible).
+#' possible). Unless the user explicitly sets `likelihood` via `...`, the
+#' per-cluster fits default to the Wishart likelihood
+#' (`likelihood = "wishart"`), whose reference chi-square is based on
+#' `n_j - 1` degrees of freedom.
 #'
 #' @param fit_measures Character vector of requested fit measure names, or
 #'   `NULL` to use the defaults for the estimator type.
@@ -25,6 +28,9 @@
 #'     families).
 #'   * `swain_enabled`: Logical. `TRUE` if the Swain correction will be
 #'     applied.
+#'   * `is_wishart`: Logical. `TRUE` if the per-cluster fits will use the
+#'     Wishart likelihood (`likelihood = "wishart"`), whose reference
+#'     chi-square is based on `n_j - 1` degrees of freedom.
 #' @keywords internal
 .resolve_fit_measures <- function(
     fit_measures,
@@ -54,6 +60,15 @@
         lav_opts[[opt]] <- dots[[opt]]
     }
 
+    # Default to Wishart likelihood unless user explicitly sets it. The
+    # Wishart likelihood makes lavaan natively report the (n_j - 1)-based
+    # chi-square, the correct reference for a single cluster's covariance
+    # matrix.
+    if (!"likelihood" %in% names(dots)) {
+        lav_opts$likelihood <- "wishart"
+    }
+    is_wishart <- identical(lav_opts$likelihood, "wishart")
+
     # Detect chi-square family (which raw names to correct via Swain)
     chisq_family <- .detect_chisq_family(fit_measures)
 
@@ -72,7 +87,8 @@
         fit_measures = fit_measures,
         lav_opts = lav_opts,
         chisq_family = chisq_family,
-        swain_enabled = swain_enabled
+        swain_enabled = swain_enabled,
+        is_wishart = is_wishart
     )
 }
 
@@ -132,6 +148,9 @@
 #' @param P Number of observed variables in the model (used by the Swain
 #'   correction).
 #' @param adjust P-value adjustment method passed to [stats::p.adjust()].
+#' @param n_minus Logical. If `TRUE`, the Swain correction uses `n_j - 1` as
+#'   the effective sample size (for coherence with the Wishart likelihood's
+#'   `(n_j - 1)`-based reference chi-square). Default `FALSE`.
 #'
 #' @return The processed results data frame.
 #' @keywords internal
@@ -140,10 +159,11 @@
     swain_enabled,
     chisq_family,
     P,
-    adjust
+    adjust,
+    n_minus = FALSE
 ) {
     if (swain_enabled) {
-        results <- .apply_swain_correction(results, chisq_family, P)
+        results <- .apply_swain_correction(results, chisq_family, P, n_minus = n_minus)
     }
 
     # Handles column ordering internally

@@ -390,7 +390,7 @@ test_that("Robust RMSEA gets a Swain correction when requested", {
         chi_corrected <- result$chisq.scaled.swain[i] / c_hat
         expected_rmsea <- sqrt(pmax(
             0,
-            (chi_corrected - result$df.scaled[i]) / (result$df.scaled[i] * result$n_j[i])
+            (chi_corrected - result$df.scaled[i]) / (result$df.scaled[i] * (result$n_j[i] - 1))
         ))
         expect_equal(result$rmsea.robust.swain[i], expected_rmsea, tolerance = 1e-8)
     }

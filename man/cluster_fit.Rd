@@ -85,7 +85,13 @@ objects as a \code{"lavaan_fits"} attribute on the result. Access via
 \code{lavaan::efa}). Defaults to an empty list.}
 
 \item{...}{Additional arguments passed to \code{\link[lavaan:lavaan]{lavaan::lavaan()}}, e.g.
-\code{check.gradient = FALSE}, \code{warn = FALSE} for speed.}
+\code{check.gradient = FALSE}, \code{warn = FALSE} for speed. The \code{likelihood}
+option defaults to \code{"wishart"}, which makes lavaan report the
+\code{(n_j - 1)}-based chi-square (the correct reference distribution for a
+single cluster's covariance matrix); pass \code{likelihood = "normal"} (or
+any other lavaan likelihood) to opt out. With the Wishart likelihood,
+the Swain correction is applied coherently, using \code{n_j - 1} as the
+effective sample size.}
 }
 \value{
 A data frame with class \code{"cluster_fit"} (inherits \code{"data.frame"})

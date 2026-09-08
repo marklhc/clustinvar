@@ -11,13 +11,17 @@
 #' @param n Numeric vector of sample sizes (recycled against `df` and `p`).
 #' @param p Numeric vector giving the number of observed variables (recycled
 #'   against `df` and `n`).
+#' @param n_minus Logical. If `TRUE`, the effective sample size is `n - 1`
+#'   instead of `n` in the denominator. Use `TRUE` when the chi-square
+#'   statistic is based on the Wishart likelihood (`likelihood = "wishart"`),
+#'   whose reference distribution uses `n_j - 1` degrees of freedom.
 #'
 #' @return Numeric vector of correction factors, with length equal to the
 #'   longest of `df`, `n`, and `p`. `NA` is returned wherever `df` is missing
 #'   or `df <= 0` (saturated/just-identified models).
 #'
 #' @keywords internal
-.swain_correction_factor <- function(df, n, p) {
+.swain_correction_factor <- function(df, n, p, n_minus = FALSE) {
     len <- max(length(df), length(n), length(p))
     df <- rep_len(df, len)
     n <- rep_len(n, len)
@@ -33,7 +37,8 @@
     num_term_p <- p[valid] * (2 * p[valid]^2 + 3 * p[valid] - 1)
     num_term_q <- h_q * (2 * h_q^2 + 3 * h_q - 1)
 
-    c_swain[valid] <- 1 - (num_term_p - num_term_q) / (12 * df[valid] * n[valid])
+    n_eff <- if (isTRUE(n_minus)) n[valid] - 1 else n[valid]
+    c_swain[valid] <- 1 - (num_term_p - num_term_q) / (12 * df[valid] * n_eff)
 
     c_swain
 }
@@ -80,10 +85,14 @@
 #' @param c_hat Correction factor. Default `1` gives standard RMSEA; for robust
 #'   estimators, use the scaling factor (e.g., `chisq.scaling.factor`) to
 #'   compute a Swain-corrected *robust* RMSEA.
+#' @param n_minus Logical. If `TRUE`, the effective sample size is `n - 1`
+#'   instead of `n` in the RMSEA denominator. Use `TRUE` when the chi-square
+#'   statistic is based on the Wishart likelihood (`likelihood = "wishart"`),
+#'   whose reference distribution uses `n_j - 1` degrees of freedom.
 #'
 #' @return Numeric vector of Swain-corrected RMSEA values.
 #' @keywords internal
-.swain_rmsea <- function(chisq_swain, df, n, c_hat = 1) {
+.swain_rmsea <- function(chisq_swain, df, n, c_hat = 1, n_minus = FALSE) {
     len <- max(length(chisq_swain), length(df), length(n), length(c_hat))
     chisq_swain <- rep_len(chisq_swain, len)
     df <- rep_len(df, len)
@@ -95,9 +104,10 @@
 
     # RMSEA formula uses the unadjusted chi-square:
     # RMSEA = sqrt( max(0, (chi2 / c_hat - df) / (df * N)) )
+    n_eff <- if (isTRUE(n_minus)) n[valid] - 1 else n[valid]
     res[valid] <- sqrt(pmax(
         0,
-        (chisq_swain[valid] / c_hat[valid] - df[valid]) / (df[valid] * n[valid])
+        (chisq_swain[valid] / c_hat[valid] - df[valid]) / (df[valid] * n_eff)
     ))
 
     res
@@ -116,6 +126,11 @@
 #' @param chisq_family List as returned by `.detect_chisq_family()`, indicating
 #'   which chi-square family is active (`"ml"` or `"scaled"`) and the raw names.
 #' @param P Number of observed variables.
+#' @param n_minus Logical. If `TRUE`, the Swain correction and the corrected
+#'   RMSEA use `n_j - 1` as the effective sample size instead of `n_j`. Use
+#'   `TRUE` when the per-cluster fits used the Wishart likelihood
+#'   (`likelihood = "wishart"`), so the correction is coherent with the
+#'   `(n_j - 1)`-based reference chi-square.
 #'
 #' @return Data frame with the base columns unchanged and new columns added:
 #'   * `<chisq>.swain`: Swain-corrected chi-square
@@ -127,7 +142,7 @@
 #'   * `c.swain`: the correction factor
 #' @keywords internal
 #' @importFrom stats pchisq
-.apply_swain_correction <- function(results, chisq_family, P) {
+.apply_swain_correction <- function(results, chisq_family, P, n_minus = FALSE) {
     chisq_raw <- chisq_family$chisq
     df_raw <- chisq_family$df
 
@@ -142,7 +157,7 @@
     df_vec <- results[[df_raw]]
     n_vec <- results[["n_j"]]
 
-    c_swain_vec <- .swain_correction_factor(df_vec, n_vec, P)
+    c_swain_vec <- .swain_correction_factor(df_vec, n_vec, P, n_minus = n_minus)
     chisq_swain_vec <- chisq_vec * c_swain_vec
 
     # Add corrected values as new `.swain`-suffixed columns (dot-style,
@@ -164,7 +179,8 @@
             chisq_swain_vec,
             df_vec,
             n_vec,
-            c_hat = 1
+            c_hat = 1,
+            n_minus = n_minus
         )
     }
 
@@ -180,7 +196,8 @@
             chisq_swain_vec,
             df_vec,
             n_vec,
-            c_hat = c_hat_vec
+            c_hat = c_hat_vec,
+            n_minus = n_minus
         )
     }
 

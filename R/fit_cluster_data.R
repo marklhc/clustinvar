@@ -123,6 +123,7 @@ cluster_fit.data.frame <- function(
     lav_opts <- resolved$lav_opts
     chisq_family <- resolved$chisq_family
     swain_enabled <- resolved$swain_enabled
+    is_wishart <- resolved$is_wishart
 
     # 5. Build per-cluster model input
     n_constrained <- 0L
@@ -214,7 +215,8 @@ cluster_fit.data.frame <- function(
         swain_enabled = swain_enabled,
         chisq_family = chisq_family,
         P = P,
-        adjust = adjust
+        adjust = adjust,
+        n_minus = is_wishart
     )
 
     # 8. Wrap in cluster_fit class with metadata
@@ -228,6 +230,7 @@ cluster_fit.data.frame <- function(
         adjust = adjust,
         P = P,
         n_constrained = n_constrained,
-        lavaan_fits = if (return_lavaan) lavaan_objects else NULL
+        lavaan_fits = if (return_lavaan) lavaan_objects else NULL,
+        likelihood = lav_opts$likelihood
     )
 }

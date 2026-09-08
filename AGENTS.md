@@ -7,6 +7,7 @@ R package for cluster-level measurement invariance testing using multilevel conf
 - `cluster_fit()` - Main function with two methods:
   - `cluster_fit.lavaan()` - Works with pre-fitted MCFA lavaan objects
   - `cluster_fit.data.frame()` - Works directly with data frames and model specifications
+  Defaults to `likelihood = "wishart"` (N−1-based chi-square, the correct reference for a single cluster's covariance matrix); pass `likelihood = "normal"` via `...` to opt out. Under Wishart the Swain correction uses (n_j − 1) as the effective sample size, otherwise n_j.
 - `pool_cluster_chisq()` - Pools chi-square statistics across clusters for omnibus tests; has methods for `cluster_fit` and `cluster_lrt` objects. For constrained fits, adjusts pooled df downward by subtracting `n_constrained` (number of pooled parameters estimated once in reference fit and reused across clusters).
 - `cluster_lrt()` - Performs cluster-level likelihood ratio tests comparing two nested models fitted via `cluster_fit()`
 - `cluster_lavaan_fits()` - Accessor for per-cluster lavaan objects stored as attribute
@@ -41,7 +42,7 @@ R package for cluster-level measurement invariance testing using multilevel conf
 - Tests use lavaan's `Demo.twolevel` dataset for MCFA models
 
 ## S3 Classes
-- `cluster_fit` - Per-cluster fit results data frame with attributes (constraint, fit_measures, is_scaled, chisq_family, swain_correction, adjust, P, n_constrained, lavaan_fits). The `n_constrained` attribute stores the count of distinct pooled within-level free parameters fixed to reference estimates (used for pooled df adjustment).
+- `cluster_fit` - Per-cluster fit results data frame with attributes (constraint, fit_measures, is_scaled, chisq_family, swain_correction, adjust, P, n_constrained, lavaan_fits, likelihood). The `n_constrained` attribute stores the count of distinct pooled within-level free parameters fixed to reference estimates (used for pooled df adjustment). The `likelihood` attribute records the lavaan `likelihood` option used (defaults to `"wishart"`).
 - `cluster_fit_pooled` - One-row pooled result from `pool_cluster_chisq()`, with `n_constrained` forwarded as attribute. For constrained fits, pooled df equals sum of cluster dfs minus `n_constrained`, and p-value/RMSEA are recomputed using adjusted df.
 - `cluster_lrt` - Per-cluster LRT results data frame with attributes (swain_correction, adjust)
 
@@ -87,6 +88,12 @@ All tests pass without modification. See CODE_REVIEW_IMPLEMENTATION_SUMMARY.md f
 1. Reverted `pool_cluster_chisq()` to filter by non-missing chi-square/df instead of admissibility: removed `.poolable_cluster_rows()` helper and updated `cluster_fit` method to check whichever chi-square column exists (`.swain` or base), since Swain-corrected results may only have `.swain` columns
 2. Updated technical vignette section on pooling/admissibility to reflect that inadmissible clusters with valid chi-square/df are included in pooling
 3. Updated test assertions and data used for admissibility tests
+
+## Recent Changes (September 2026 - Wishart Default)
+1. **Default `likelihood` is now `"wishart"` (N−1 chi-square)**: `cluster_fit()` now passes `likelihood = "wishart"` to the per-cluster lavaan fits by default, so lavaan natively reports the (N−1)-based chi-square — the correct reference distribution for testing a single cluster's covariance structure. Pass `likelihood = "normal"` via `...` to restore the previous N-based behavior.
+2. **Swain correction is coherent with the Wishart reference**: `.swain_correction_factor()`, `.swain_rmsea()`, and `.apply_swain_correction()` gained an `n_minus` argument; when the fits use the Wishart likelihood the effective sample size is (n_j − 1) instead of n_j.
+3. **`cluster_fit` object stores a `likelihood` attribute**: `new_cluster_fit()` records the `likelihood` option used, and `print.cluster_fit()` appends `", likelihood = wishart (N-1)"` to the header when the Wishart likelihood is active.
+4. **Documentation**: Added a "Behavior change" entry to `NEWS.md`, documented the Wishart default in `man/cluster_fit.Rd` (via roxygen), and added notes to both vignettes.
 
 ## Recent Changes (September 2026 - Maintenance Pass)
 1. **Fixed Swain correction to preserve base columns**: `.apply_swain_correction()` now ADDS `.swain`-suffixed columns alongside the base columns instead of overwriting and renaming them. Both `chisq` and `chisq.swain` (etc.) now coexist in the result. This matches the documented behavior.

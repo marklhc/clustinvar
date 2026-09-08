@@ -37,6 +37,9 @@ returned by \code{.detect_chisq_family()} (with \code{NULL} entries for absent
 families).
 \item \code{swain_enabled}: Logical. \code{TRUE} if the Swain correction will be
 applied.
+\item \code{is_wishart}: Logical. \code{TRUE} if the per-cluster fits will use the
+Wishart likelihood (\code{likelihood = "wishart"}), whose reference
+chi-square is based on \code{n_j - 1} degrees of freedom.
 }
 }
 \description{
@@ -45,6 +48,9 @@ Resolves the requested (or default) fit measures, configures the
 \code{baseline} and fast-fit lavaan options (with user-supplied \code{...} arguments
 taking precedence), detects the chi-square family, and determines whether
 the Swain correction can be applied (warning if requested but not
-possible).
+possible). Unless the user explicitly sets \code{likelihood} via \code{...}, the
+per-cluster fits default to the Wishart likelihood
+(\code{likelihood = "wishart"}), whose reference chi-square is based on
+\code{n_j - 1} degrees of freedom.
 }
 \keyword{internal}

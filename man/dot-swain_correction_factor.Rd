@@ -4,7 +4,7 @@
 \alias{.swain_correction_factor}
 \title{Swain (1975) small-sample correction factor for chi-square statistics}
 \usage{
-.swain_correction_factor(df, n, p)
+.swain_correction_factor(df, n, p, n_minus = FALSE)
 }
 \arguments{
 \item{df}{Numeric vector of degrees of freedom (recycled against \code{n}
@@ -14,6 +14,11 @@ and \code{p}).}
 
 \item{p}{Numeric vector giving the number of observed variables (recycled
 against \code{df} and \code{n}).}
+
+\item{n_minus}{Logical. If \code{TRUE}, the effective sample size is \code{n - 1}
+instead of \code{n} in the denominator. Use \code{TRUE} when the chi-square
+statistic is based on the Wishart likelihood (\code{likelihood = "wishart"}),
+whose reference distribution uses \code{n_j - 1} degrees of freedom.}
 }
 \value{
 Numeric vector of correction factors, with length equal to the

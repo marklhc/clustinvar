@@ -4,7 +4,7 @@
 \alias{.swain_rmsea}
 \title{Compute Swain-corrected RMSEA}
 \usage{
-.swain_rmsea(chisq_swain, df, n, c_hat = 1)
+.swain_rmsea(chisq_swain, df, n, c_hat = 1, n_minus = FALSE)
 }
 \arguments{
 \item{chisq_swain}{Numeric vector of Swain-corrected chi-square values.}
@@ -16,6 +16,11 @@
 \item{c_hat}{Correction factor. Default \code{1} gives standard RMSEA; for robust
 estimators, use the scaling factor (e.g., \code{chisq.scaling.factor}) to
 compute a Swain-corrected \emph{robust} RMSEA.}
+
+\item{n_minus}{Logical. If \code{TRUE}, the effective sample size is \code{n - 1}
+instead of \code{n} in the RMSEA denominator. Use \code{TRUE} when the chi-square
+statistic is based on the Wishart likelihood (\code{likelihood = "wishart"}),
+whose reference distribution uses \code{n_j - 1} degrees of freedom.}
 }
 \value{
 Numeric vector of Swain-corrected RMSEA values.
