@@ -106,7 +106,8 @@ print.cluster_fit <- function(x, digits = 3, ...) {
         "<cluster_fit> %d clusters, constraint = '%s'",
         nrow(x), attr(x, "constraint")
     )
-    if (!is.null(attr(x, "likelihood")) && attr(x, "likelihood") == "wishart") {
+    likelihood <- attr(x, "likelihood")
+    if (identical(likelihood, "wishart")) {
         header <- paste0(header, ", likelihood = wishart (N-1)")
     }
     cat(header, "\n", sep = "")

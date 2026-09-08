@@ -28,7 +28,8 @@
     p <- rep_len(p, len)
 
     c_swain <- rep(NA_real_, len)
-    valid <- !is.na(df) & df > 0
+    n_eff_full <- if (isTRUE(n_minus)) n - 1 else n
+    valid <- !is.na(df) & df > 0 & !is.na(n_eff_full) & n_eff_full > 0
 
     cov_moments <- p[valid] * (p[valid] + 1) / 2
     q_cov <- cov_moments - df[valid]
@@ -37,8 +38,7 @@
     num_term_p <- p[valid] * (2 * p[valid]^2 + 3 * p[valid] - 1)
     num_term_q <- h_q * (2 * h_q^2 + 3 * h_q - 1)
 
-    n_eff <- if (isTRUE(n_minus)) n[valid] - 1 else n[valid]
-    c_swain[valid] <- 1 - (num_term_p - num_term_q) / (12 * df[valid] * n_eff)
+    c_swain[valid] <- 1 - (num_term_p - num_term_q) / (12 * df[valid] * n_eff_full[valid])
 
     c_swain
 }
@@ -100,11 +100,13 @@
     c_hat <- rep_len(c_hat, len)
 
     res <- rep(NA_real_, len)
-    valid <- !is.na(df) & df > 0 & !is.na(chisq_swain) & !is.na(n) & !is.na(c_hat)
+    n_eff_full <- if (isTRUE(n_minus)) n - 1 else n
+    valid <- !is.na(df) & df > 0 & !is.na(chisq_swain) & !is.na(n_eff_full) &
+        n_eff_full > 0 & !is.na(c_hat)
 
     # RMSEA formula uses the unadjusted chi-square:
     # RMSEA = sqrt( max(0, (chi2 / c_hat - df) / (df * N)) )
-    n_eff <- if (isTRUE(n_minus)) n[valid] - 1 else n[valid]
+    n_eff <- n_eff_full[valid]
     res[valid] <- sqrt(pmax(
         0,
         (chisq_swain[valid] / c_hat[valid] - df[valid]) / (df[valid] * n_eff)
