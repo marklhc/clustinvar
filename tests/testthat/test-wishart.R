@@ -53,8 +53,9 @@ test_that("Default cluster_fit uses Wishart (N-1) likelihood", {
         !is.na(result_normal$chisq) & !is.na(result_normal$df) & result_normal$df > 0
     expect_true(any(valid))
 
-    # Ratio is approximately (n_j - 1) / n_j; a loose tolerance is used
-    # because the MLE estimates can shift slightly between likelihoods
+    # Ratio should be exactly (n_j - 1) / n_j since the MLE is invariant
+    # to the N vs N-1 likelihood multiplier; tolerance covers numerical
+    # optimization differences
     for (i in which(valid)) {
         expect_equal(
             result$chisq[i] / result_normal$chisq[i],
