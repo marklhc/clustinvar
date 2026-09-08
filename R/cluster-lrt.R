@@ -250,8 +250,20 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
 
     # Apply Swain correction if requested
     if (isTRUE(swain_correction) && !is.null(P)) {
-        n_minus <- identical(attr(fit0, "likelihood"), "wishart") ||
-            identical(attr(fit1, "likelihood"), "wishart")
+        likelihood0 <- attr(fit0, "likelihood")
+        likelihood1 <- attr(fit1, "likelihood")
+        if (
+            !is.null(likelihood0) && !is.null(likelihood1) &&
+                !identical(likelihood0, likelihood1)
+        ) {
+            stop(
+                "Cannot compute LRT: fits use different likelihoods (",
+                likelihood0, " vs ", likelihood1, "). ",
+                "Re-fit both with the same likelihood option."
+            )
+        }
+        n_minus <- identical(likelihood0, "wishart") ||
+            identical(likelihood1, "wishart")
         result_df <- .apply_swain_to_lrt(result_df, swain_info, P, n_minus = n_minus)
     }
 
