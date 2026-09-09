@@ -7,15 +7,16 @@
 .swain_rmsea(chisq_swain, df, n, c_hat = 1, n_minus = FALSE)
 }
 \arguments{
-\item{chisq_swain}{Numeric vector of Swain-corrected chi-square values.}
+\item{chisq_swain}{Numeric vector of Swain-corrected \emph{unscaled} chi-square
+values. For robust estimators, pass the unscaled (not scaled) chi-square.}
 
 \item{df}{Numeric vector of degrees of freedom.}
 
 \item{n}{Numeric vector of sample sizes.}
 
 \item{c_hat}{Correction factor. Default \code{1} gives standard RMSEA; for robust
-estimators, use the scaling factor (e.g., \code{chisq.scaling.factor}) to
-compute a Swain-corrected \emph{robust} RMSEA.}
+estimators, pass the scaling factor (e.g., \code{chisq.scaling.factor}) to
+compute a Swain-corrected \emph{robust} RMSEA, matching lavaan's \code{rmsea.robust}.}
 
 \item{n_minus}{Logical. If \code{TRUE}, the effective sample size is \code{n - 1}
 instead of \code{n} in the RMSEA denominator. Use \code{TRUE} when the chi-square
@@ -27,8 +28,9 @@ Numeric vector of Swain-corrected RMSEA values.
 }
 \description{
 The Swain correction adjusts chi-square for small samples; this function
-computes the corresponding RMSEA value. When \code{c_hat != 1}, the corrected
-chi-square is divided by \code{c_hat} before computing RMSEA, allowing robust
-RMSEA (e.g., for MLR estimators).
+computes the corresponding RMSEA value. The formula matches lavaan's
+\code{rmsea} / \code{rmsea.robust}: \code{sqrt(max(0, (chi2 - df * c_hat) / (df * N)))}
+where \code{chi2} is the (Swain-corrected) \emph{unscaled} chi-square and \code{c_hat} is
+the robust scaling factor (\code{1} for the plain RMSEA).
 }
 \keyword{internal}

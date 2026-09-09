@@ -75,16 +75,18 @@
 #' Compute Swain-corrected RMSEA
 #'
 #' The Swain correction adjusts chi-square for small samples; this function
-#' computes the corresponding RMSEA value. When `c_hat != 1`, the corrected
-#' chi-square is divided by `c_hat` before computing RMSEA, allowing robust
-#' RMSEA (e.g., for MLR estimators).
+#' computes the corresponding RMSEA value. The formula matches lavaan's
+#' `rmsea` / `rmsea.robust`: `sqrt(max(0, (chi2 - df * c_hat) / (df * N)))`
+#' where `chi2` is the (Swain-corrected) *unscaled* chi-square and `c_hat` is
+#' the robust scaling factor (`1` for the plain RMSEA).
 #'
-#' @param chisq_swain Numeric vector of Swain-corrected chi-square values.
+#' @param chisq_swain Numeric vector of Swain-corrected *unscaled* chi-square
+#'   values. For robust estimators, pass the unscaled (not scaled) chi-square.
 #' @param df Numeric vector of degrees of freedom.
 #' @param n Numeric vector of sample sizes.
 #' @param c_hat Correction factor. Default `1` gives standard RMSEA; for robust
-#'   estimators, use the scaling factor (e.g., `chisq.scaling.factor`) to
-#'   compute a Swain-corrected *robust* RMSEA.
+#'   estimators, pass the scaling factor (e.g., `chisq.scaling.factor`) to
+#'   compute a Swain-corrected *robust* RMSEA, matching lavaan's `rmsea.robust`.
 #' @param n_minus Logical. If `TRUE`, the effective sample size is `n - 1`
 #'   instead of `n` in the RMSEA denominator. Use `TRUE` when the chi-square
 #'   statistic is based on the Wishart likelihood (`likelihood = "wishart"`),
