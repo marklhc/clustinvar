@@ -39,6 +39,8 @@ R package for cluster-level measurement invariance testing using multilevel conf
 - `test-n_constrained.R` - Tests for pooled df adjustment: correct `n_constrained` counts per constraint level, df subtraction in pooling, p-value/RMSEA recomputation, backward compatibility with `"none"` and plain data frames
 - `test-admissibility.R` - Tests for cluster admissibility diagnostics: admissible/admissibility_note columns, post-check integration (Check 6), pooling uses non-missing chi-square/df filter (not admissibility), and `filter_clusters()` helper functionality including `admissible = FALSE` parameter
 - `test-swain-columns.R` - Tests for Swain column coexistence: base and `.swain` columns both present, base columns unchanged, correction factor math, p-value adjustment on both, pooling with `use_swain` TRUE/FALSE
+- `test-wishart.R` - Tests for Wishart default: likelihood attribute, N-1 vs N chi-square ratio, Swain `n_minus` coherence, RMSEA with N-1, pooling with Wishart, print indicator
+- `test-cluster-lrt.R` - Tests for `cluster_lrt()`: basic LRT correctness, nesting auto-detection, Swain correction math (Wishart N-1), BH p-value adjustment, Wishart vs Normal comparison, likelihood mismatch guard, `swain_correction=FALSE`, `adjust=NULL`
 - Tests use lavaan's `Demo.twolevel` dataset for MCFA models
 
 ## S3 Classes
@@ -88,6 +90,10 @@ All tests pass without modification. See CODE_REVIEW_IMPLEMENTATION_SUMMARY.md f
 1. Reverted `pool_cluster_chisq()` to filter by non-missing chi-square/df instead of admissibility: removed `.poolable_cluster_rows()` helper and updated `cluster_fit` method to check whichever chi-square column exists (`.swain` or base), since Swain-corrected results may only have `.swain` columns
 2. Updated technical vignette section on pooling/admissibility to reflect that inadmissible clusters with valid chi-square/df are included in pooling
 3. Updated test assertions and data used for admissibility tests
+
+## Recent Changes (September 2026 - RMSEA Fix + LRT Tests)
+1. **Fixed robust RMSEA formula in `.swain_rmsea()`**: The formula was dividing by `c_hat` twice (once because `chisq.scaled = chisq/c_hat`, and again in the formula). Correct formula matches lavaan's `rmsea.robust`: `sqrt(max(0, (chi2 - df*c_hat) / (df*N_eff)))` where `chi2` is the unscaled chi-square. Also fixed the robust block in `.apply_swain_correction()` to multiply `chisq_swain_vec` by `c_hat` to recover the unscaled chi-square before passing to `.swain_rmsea()`.
+2. **Added `test-cluster-lrt.R`**: 10 tests, 48 assertions covering `cluster_lrt()` — basic correctness, nesting auto-detection, Swain math (Wishart N-1), BH adjustment, Wishart vs Normal, likelihood mismatch guard, `swain_correction=FALSE`, `adjust=NULL`.
 
 ## Recent Changes (September 2026 - Wishart Default)
 1. **Default `likelihood` is now `"wishart"` (N−1 chi-square)**: `cluster_fit()` now passes `likelihood = "wishart"` to the per-cluster lavaan fits by default, so lavaan natively reports the (N−1)-based chi-square — the correct reference distribution for testing a single cluster's covariance structure. Pass `likelihood = "normal"` via `...` to restore the previous N-based behavior.
