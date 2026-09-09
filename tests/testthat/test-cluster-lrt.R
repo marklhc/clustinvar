@@ -211,6 +211,21 @@ test_that("cluster_lrt errors on mismatched likelihoods", {
     )
 })
 
+test_that("cluster_lrt errors on mismatched likelihoods even when swain_correction = FALSE", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    fx_w <- lrt_fixture()
+    fx_n <- lrt_fixture("normal")
+
+    # The guard must run unconditionally: comparing chi-squares on the
+    # Wishart (N-1) vs normal (N) basis is invalid regardless of Swain.
+    expect_error(
+        cluster_lrt(fx_w$fit_1f, fx_n$fit_2f, swain_correction = FALSE),
+        "different likelihoods"
+    )
+})
+
 test_that("cluster_lrt reports all clusters valid when both fits cover them", {
     skip_if_not_installed("lavaan")
     library(lavaan)

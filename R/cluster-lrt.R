@@ -248,19 +248,23 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
     result_df[[".df_r"]] <- NULL
     result_df[[".df_u"]] <- NULL
 
+    # Likelihood compatibility must hold regardless of Swain correction: an
+    # LRT compares chi-squares from the two fits, which are only comparable
+    # when both were computed on the same reference basis (Wishart N-1 vs
+    # normal N). Treat a missing attribute as "normal" (pre-Wishart objects).
+    likelihood0 <- attr(fit0, "likelihood") %||% "normal"
+    likelihood1 <- attr(fit1, "likelihood") %||% "normal"
+    if (!identical(likelihood0, likelihood1)) {
+        stop(
+            "Cannot compute LRT: fits use different likelihoods (",
+            likelihood0, " vs ", likelihood1, "). ",
+            "Re-fit both with the same likelihood option."
+        )
+    }
+    n_minus <- identical(likelihood0, "wishart")
+
     # Apply Swain correction if requested
     if (isTRUE(swain_correction) && !is.null(P)) {
-        # Treat missing attribute as "normal" (pre-Wishart objects)
-        likelihood0 <- attr(fit0, "likelihood") %||% "normal"
-        likelihood1 <- attr(fit1, "likelihood") %||% "normal"
-        if (!identical(likelihood0, likelihood1)) {
-            stop(
-                "Cannot compute LRT: fits use different likelihoods (",
-                likelihood0, " vs ", likelihood1, "). ",
-                "Re-fit both with the same likelihood option."
-            )
-        }
-        n_minus <- identical(likelihood0, "wishart")
         result_df <- .apply_swain_to_lrt(result_df, swain_info, P, n_minus = n_minus)
     }
 
