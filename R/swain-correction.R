@@ -104,12 +104,15 @@
     valid <- !is.na(df) & df > 0 & !is.na(chisq_swain) & !is.na(n_eff_full) &
         n_eff_full > 0 & !is.na(c_hat)
 
-    # RMSEA formula uses the unadjusted chi-square:
-    # RMSEA = sqrt( max(0, (chi2 / c_hat - df) / (df * N)) )
+    # RMSEA formula (matches lavaan's rmsea / rmsea.robust). `chisq_swain`
+    # must be the *unscaled* (standard) chi-square:
+    #   rmsea        = sqrt( max(0, (chi2 - df) / (df * N)) )
+    #   rmsea.robust = sqrt( max(0, (chi2 - df * c_hat) / (df * N)) )
+    # where c_hat is the robust scaling factor (1 for the plain rmsea).
     n_eff <- n_eff_full[valid]
     res[valid] <- sqrt(pmax(
         0,
-        (chisq_swain[valid] / c_hat[valid] - df[valid]) / (df[valid] * n_eff)
+        (chisq_swain[valid] - df[valid] * c_hat[valid]) / (df[valid] * n_eff)
     ))
 
     res
@@ -194,8 +197,13 @@
             chisq_family$scaling.factor %in% names(results)
     ) {
         c_hat_vec <- results[[chisq_family$scaling.factor]]
+        # rmsea.robust is defined from the *unscaled* chi-square with the
+        # scaling factor multiplying df. chisq_swain_vec holds the Swain-
+        # corrected *scaled* chi-square, so multiply back by c_hat to get the
+        # unscaled scale before passing it to .swain_rmsea().
+        chisq_std_swain_vec <- chisq_swain_vec * c_hat_vec
         results[[paste0(chisq_family$rmsea.robust, ".swain")]] <- .swain_rmsea(
-            chisq_swain_vec,
+            chisq_std_swain_vec,
             df_vec,
             n_vec,
             c_hat = c_hat_vec,

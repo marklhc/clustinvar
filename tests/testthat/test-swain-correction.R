@@ -60,7 +60,9 @@ test_that(".swain_rmsea computes robust RMSEA with c_hat != 1", {
     n <- 100
     c_hat <- 1.2
 
-    expected_rmsea <- sqrt(pmax(0, (chisq_swain / c_hat - df) / (df * n)))
+    # Matches lavaan's rmsea.robust: (chi2 - df * c_hat) / (df * n), where
+    # chi2 is the *unscaled* (standard) chi-square and c_hat is the scaling factor.
+    expected_rmsea <- sqrt(pmax(0, (chisq_swain - df * c_hat) / (df * n)))
 
     expect_equal(
         clustinvar:::.swain_rmsea(chisq_swain, df, n, c_hat = c_hat),
@@ -384,13 +386,15 @@ test_that("Robust RMSEA gets a Swain correction when requested", {
     valid_rows <- !is.na(result$chisq.scaled.swain) & !is.na(result$df.scaled) &
         result$df.scaled > 0
 
-    # Verify the robust RMSEA calculation uses the scaling factor as c_hat
+    # Verify the robust RMSEA calculation. lavaan's rmsea.robust is defined
+    # from the *unscaled* chi-square with c_hat multiplying df, so convert the
+    # Swain-corrected scaled chi-square back to the unscaled scale first.
     for (i in which(valid_rows)) {
         c_hat <- result$chisq.scaling.factor[i]
-        chi_corrected <- result$chisq.scaled.swain[i] / c_hat
+        chi_std_corrected <- result$chisq.scaled.swain[i] * c_hat
         expected_rmsea <- sqrt(pmax(
             0,
-            (chi_corrected - result$df.scaled[i]) / (result$df.scaled[i] * (result$n_j[i] - 1))
+            (chi_std_corrected - c_hat * result$df.scaled[i]) / (result$df.scaled[i] * (result$n_j[i] - 1))
         ))
         expect_equal(result$rmsea.robust.swain[i], expected_rmsea, tolerance = 1e-8)
     }
