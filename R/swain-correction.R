@@ -75,13 +75,16 @@
 #' Compute Swain-corrected RMSEA
 #'
 #' The Swain correction adjusts chi-square for small samples; this function
-#' computes the corresponding RMSEA value. The formula matches lavaan's
-#' `rmsea` / `rmsea.robust`: `sqrt(max(0, (chi2 - df * c_hat) / (df * N)))`
-#' where `chi2` is the (Swain-corrected) *unscaled* chi-square and `c_hat` is
-#' the robust scaling factor (`1` for the plain RMSEA).
+#' computes the corresponding RMSEA value. The formula is
+#' `sqrt(max(0, (chi2 - df * c_hat) / (df * N)))`, which matches lavaan's
+#' `rmsea` when `c_hat = 1` and `rmsea.robust` when `c_hat` is the scaling
+#' factor. In the robust case (`c_hat != 1`), `chi2` must be the *unscaled*
+#' (standard) chi-square, since `rmsea.robust` is defined in terms of the
+#' unscaled statistic. With `c_hat = 1` the chi-square is used as-is.
 #'
-#' @param chisq_swain Numeric vector of Swain-corrected *unscaled* chi-square
-#'   values. For robust estimators, pass the unscaled (not scaled) chi-square.
+#' @param chisq_swain Numeric vector of Swain-corrected chi-square values.
+#'   When `c_hat != 1`, this must be the *unscaled* (not scaled) chi-square;
+#'   when `c_hat = 1` the value is used as-is.
 #' @param df Numeric vector of degrees of freedom.
 #' @param n Numeric vector of sample sizes.
 #' @param c_hat Correction factor. Default `1` gives standard RMSEA; for robust
@@ -106,11 +109,10 @@
     valid <- !is.na(df) & df > 0 & !is.na(chisq_swain) & !is.na(n_eff_full) &
         n_eff_full > 0 & !is.na(c_hat)
 
-    # RMSEA formula (matches lavaan's rmsea / rmsea.robust). `chisq_swain`
-    # must be the *unscaled* (standard) chi-square:
-    #   rmsea        = sqrt( max(0, (chi2 - df) / (df * N)) )
-    #   rmsea.robust = sqrt( max(0, (chi2 - df * c_hat) / (df * N)) )
-    # where c_hat is the robust scaling factor (1 for the plain rmsea).
+    # RMSEA formula (matches lavaan's rmsea / rmsea.robust):
+    #   rmsea        = sqrt( max(0, (chi2 - df) / (df * N)) )        [c_hat = 1]
+    #   rmsea.robust = sqrt( max(0, (chi2 - df * c_hat) / (df * N)) ) [c_hat = scaling factor]
+    # In the robust case chi2 must be the *unscaled* chi-square.
     n_eff <- n_eff_full[valid]
     res[valid] <- sqrt(pmax(
         0,

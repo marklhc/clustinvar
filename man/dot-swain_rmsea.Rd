@@ -7,8 +7,9 @@
 .swain_rmsea(chisq_swain, df, n, c_hat = 1, n_minus = FALSE)
 }
 \arguments{
-\item{chisq_swain}{Numeric vector of Swain-corrected \emph{unscaled} chi-square
-values. For robust estimators, pass the unscaled (not scaled) chi-square.}
+\item{chisq_swain}{Numeric vector of Swain-corrected chi-square values.
+When \code{c_hat != 1}, this must be the \emph{unscaled} (not scaled) chi-square;
+when \code{c_hat = 1} the value is used as-is.}
 
 \item{df}{Numeric vector of degrees of freedom.}
 
@@ -28,9 +29,11 @@ Numeric vector of Swain-corrected RMSEA values.
 }
 \description{
 The Swain correction adjusts chi-square for small samples; this function
-computes the corresponding RMSEA value. The formula matches lavaan's
-\code{rmsea} / \code{rmsea.robust}: \code{sqrt(max(0, (chi2 - df * c_hat) / (df * N)))}
-where \code{chi2} is the (Swain-corrected) \emph{unscaled} chi-square and \code{c_hat} is
-the robust scaling factor (\code{1} for the plain RMSEA).
+computes the corresponding RMSEA value. The formula is
+\code{sqrt(max(0, (chi2 - df * c_hat) / (df * N)))}, which matches lavaan's
+\code{rmsea} when \code{c_hat = 1} and \code{rmsea.robust} when \code{c_hat} is the scaling
+factor. In the robust case (\code{c_hat != 1}), \code{chi2} must be the \emph{unscaled}
+(standard) chi-square, since \code{rmsea.robust} is defined in terms of the
+unscaled statistic. With \code{c_hat = 1} the chi-square is used as-is.
 }
 \keyword{internal}
