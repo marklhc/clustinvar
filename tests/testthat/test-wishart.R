@@ -65,6 +65,52 @@ test_that("Default cluster_fit uses Wishart (N-1) likelihood", {
     }
 })
 
+test_that("cluster_fit with likelihood = NULL still defaults to Wishart", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+
+    model <- '
+      level: 1
+        fw =~ y1 + y2 + y3 + y4
+      level: 2
+        y1 ~~ y2 + y3 + y4
+        y2 ~~ y3 + y4
+        y3 ~~ y4
+    '
+
+    fit <- cfa(
+        model,
+        data = demo_subset,
+        cluster = "cluster"
+    )
+
+    # A bare likelihood = NULL (common when piping through an optional
+    # argument) must be treated as "not specified", so the Wishart default
+    # still applies rather than falling back to lavaan's default likelihood.
+    result_null <- cluster_fit(
+        fit,
+        constraint = "none",
+        likelihood = NULL,
+        warn = FALSE
+    )
+    expect_equal(attr(result_null, "likelihood"), "wishart")
+
+    # The NULL result should match the no-argument result (both Wishart).
+    result_default <- cluster_fit(fit, constraint = "none", warn = FALSE)
+    valid <- !is.na(result_null$chisq) & !is.na(result_default$chisq) &
+        result_null$df > 0 & result_default$df > 0
+    expect_true(any(valid))
+    for (i in which(valid)) {
+        expect_equal(
+            result_null$chisq[i],
+            result_default$chisq[i],
+            tolerance = 1e-6
+        )
+    }
+})
+
 test_that("likelihood = 'normal' opt-out reproduces N-based output", {
     skip_if_not_installed("lavaan")
     library(lavaan)

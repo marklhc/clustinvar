@@ -60,11 +60,14 @@
         lav_opts[[opt]] <- dots[[opt]]
     }
 
-    # Default to Wishart likelihood unless user explicitly sets it. The
-    # Wishart likelihood makes lavaan natively report the (n_j - 1)-based
-    # chi-square, the correct reference for a single cluster's covariance
-    # matrix.
-    if (!"likelihood" %in% names(dots)) {
+    # Default to Wishart likelihood unless the user explicitly supplies a
+    # non-NULL likelihood via .... The Wishart likelihood makes lavaan
+    # natively report the (n_j - 1)-based chi-square, the correct reference
+    # for a single cluster's covariance matrix. A bare `likelihood = NULL`
+    # (e.g. from piping through an optional argument) counts as "not
+    # specified", so the default still applies.
+    user_likelihood <- if ("likelihood" %in% names(dots)) dots[["likelihood"]] else NULL
+    if (is.null(user_likelihood)) {
         lav_opts$likelihood <- "wishart"
     }
     is_wishart <- identical(lav_opts$likelihood, "wishart")
