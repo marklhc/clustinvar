@@ -209,21 +209,28 @@ config_fit <- cluster_fit(
 )
 
 head(config_fit)
-#> <cluster_fit> 6 clusters, constraint = 'none'
-#>  cluster n_j chisq.swain df rmsea.swain   cfi   srmr c.swain pvalue.swain
-#>        1   5       0.184  2       0.000 1.000 0.0708   0.583       0.9120
-#>        2  10       2.413  2       0.144 0.918 0.1122   0.791       0.2993
-#>        3  15       0.259  2       0.000 1.000 0.0142   0.861       0.8784
-#>        4  20       0.946  2       0.000 1.000 0.0670   0.896       0.6231
-#>        5   5       7.696  2       0.755 0.000 0.2180   0.583       0.0213
-#>        6  10       0.394  2       0.000 1.000 0.0621   0.791       0.8213
-#>  pvalue.swain.adj note
-#>             0.912     
-#>             0.583     
-#>             0.912     
-#>             0.890     
-#>             0.107     
-#>             0.912
+#> <cluster_fit> 6 clusters, constraint = 'none', likelihood = wishart (N-1)
+#>  cluster n_j  chisq df rmsea   cfi   srmr chisq.swain c.swain rmsea.swain
+#>        1   5  0.253  2 0.000 1.000 0.0708       0.121   0.478      0.0000
+#>        2  10  2.744  2 0.203 0.932 0.1122       2.108   0.768      0.0775
+#>        3  15  0.281  2 0.000 1.000 0.0142       0.239   0.851      0.0000
+#>        4  20  1.003  2 0.000 1.000 0.0670       0.893   0.890      0.0000
+#>        5   5 10.564  2 1.035 0.000 0.2180       5.055   0.478      0.6179
+#>        6  10  0.448  2 0.000 1.000 0.0621       0.344   0.768      0.0000
+#>   pvalue pvalue.adj pvalue.swain pvalue.swain.adj admissible
+#>  0.88120     0.8812       0.9413            0.941      FALSE
+#>  0.25359     0.5045       0.3485            0.666      FALSE
+#>  0.86885     0.8812       0.8872            0.941       TRUE
+#>  0.60547     0.8650       0.6398            0.914      FALSE
+#>  0.00508     0.0254       0.0799            0.201      FALSE
+#>  0.79936     0.8812       0.8419            0.941      FALSE
+#>                                     admissibility_note note
+#>  Post-check failed (negative variance or Heywood case)     
+#>  Post-check failed (negative variance or Heywood case)     
+#>                                                            
+#>  Post-check failed (negative variance or Heywood case)     
+#>  Post-check failed (negative variance or Heywood case)     
+#>  Post-check failed (negative variance or Heywood case)
 ```
 
 ### Metric Fit (Fixed Loadings)
@@ -242,21 +249,28 @@ metric_fit <- cluster_fit(
 )
 
 head(metric_fit)
-#> <cluster_fit> 6 clusters, constraint = 'loadings'
-#>  cluster n_j chisq.swain df rmsea.swain   cfi   srmr c.swain pvalue.swain
-#>        1   5        3.11  5       0.000 0.977 0.2425   0.622       0.6826
-#>        2  10        7.14  5       0.207 0.705 0.3962   0.811       0.2106
-#>        3  15        0.88  5       0.000 1.000 0.0823   0.874       0.9716
-#>        4  20        4.72  5       0.000 0.847 0.1228   0.906       0.4516
-#>        5   5       10.62  5       0.474 0.000 0.3181   0.622       0.0594
-#>        6  10        2.24  5       0.000 1.000 0.1942   0.811       0.8151
-#>  pvalue.swain.adj note
-#>             0.853     
-#>             0.507     
-#>             0.972     
-#>             0.753     
-#>             0.198     
-#>             0.906
+#> <cluster_fit> 6 clusters, constraint = 'loadings', likelihood = wishart (N-1)
+#>  cluster n_j chisq df rmsea   cfi   srmr chisq.swain c.swain rmsea.swain pvalue
+#>        1   5  4.00  5 0.000 1.000 0.2425       2.112   0.528       0.000 0.5489
+#>        2  10  7.92  5 0.255 0.734 0.3962       6.258   0.790       0.167 0.1607
+#>        3  15  0.94  5 0.000 1.000 0.0823       0.813   0.865       0.000 0.9673
+#>        4  20  4.95  5 0.000 1.000 0.1228       4.455   0.901       0.000 0.4224
+#>        5   5 13.66  5 0.658 0.000 0.3181       7.209   0.528       0.332 0.0179
+#>        6  10  2.49  5 0.000 1.000 0.1942       1.964   0.790       0.000 0.7787
+#>  pvalue.adj pvalue.swain pvalue.swain.adj admissible
+#>      0.7302        0.833            0.949      FALSE
+#>      0.4016        0.282            0.571      FALSE
+#>      0.9673        0.976            0.976       TRUE
+#>      0.7039        0.486            0.810       TRUE
+#>      0.0895        0.206            0.571       TRUE
+#>      0.8652        0.854            0.949      FALSE
+#>                                     admissibility_note note
+#>  Post-check failed (negative variance or Heywood case)     
+#>  Post-check failed (negative variance or Heywood case)     
+#>                                                            
+#>                                                            
+#>                                                            
+#>  Post-check failed (negative variance or Heywood case)
 ```
 
 ### Pool Chi-Square Statistics
@@ -267,9 +281,9 @@ also reports a pooled RMSEA.
 ``` r
 
 pool_cluster_chisq(config_fit)
-#> Pooled chi-square(20) = 36.7, p = 0.0126, RMSEA = 0.0893
+#> Pooled chi-square(20) = 28.8, p = 0.0925, RMSEA = 0.0646
 #>  n_clusters chisq.swain df scaling.factor p.value  rmsea n_total
-#>          10        36.7 20             NA  0.0126 0.0893     115
+#>          10        28.8 20             NA  0.0925 0.0646     115
 ```
 
 ## Constraint Levels
@@ -290,9 +304,11 @@ restrictive:
 
 The package includes one bundled dataset:
 
-- `sim_res` — Simulation results comparing chi-square statistics under
-  ML vs MLR with and without Swain correction, across balanced and
-  unbalanced cluster sizes.
+- `sim_res` — Simulation results for pooled omnibus
+  measurement-invariance tests, comparing the normal (N-based) and
+  Wishart (N-1-based) likelihoods at the configural and metric
+  invariance levels, with and without Swain correction, across 10 or 50
+  clusters with balanced and unbalanced sizes.
 
 ## References
 
@@ -324,7 +340,7 @@ The package includes one bundled dataset:
 - [`print(`*`<cluster_lrt>`*`)`](https://marklhc.github.io/clustinvar/reference/print.cluster_lrt.md)
   : Print a cluster_lrt object
 - [`sim_res`](https://marklhc.github.io/clustinvar/reference/sim_res.md)
-  : Simulation results of different overall chi-square statistics
+  : Simulation results for pooled omnibus measurement-invariance tests
 - [`summary(`*`<cluster_fit>`*`)`](https://marklhc.github.io/clustinvar/reference/summary.cluster_fit.md)
   : Summary of a cluster_fit object
 - [`summary(`*`<cluster_lrt>`*`)`](https://marklhc.github.io/clustinvar/reference/summary.cluster_lrt.md)

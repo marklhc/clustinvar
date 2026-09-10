@@ -19,7 +19,7 @@
 - [`print(`*`<cluster_lrt>`*`)`](https://marklhc.github.io/clustinvar/reference/print.cluster_lrt.md)
   : Print a cluster_lrt object
 - [`sim_res`](https://marklhc.github.io/clustinvar/reference/sim_res.md)
-  : Simulation results of different overall chi-square statistics
+  : Simulation results for pooled omnibus measurement-invariance tests
 - [`summary(`*`<cluster_fit>`*`)`](https://marklhc.github.io/clustinvar/reference/summary.cluster_fit.md)
   : Summary of a cluster_fit object
 - [`summary(`*`<cluster_lrt>`*`)`](https://marklhc.github.io/clustinvar/reference/summary.cluster_lrt.md)
