@@ -47,7 +47,7 @@
 <ul><li>
 <code><a href="reference/cluster_fit.html">cluster_fit.lavaan()</a></code> - Works with pre-fitted MCFA lavaan objects</li>
 <li>
-<code><a href="reference/cluster_fit.html">cluster_fit.data.frame()</a></code> - Works directly with data frames and model specifications</li>
+<code><a href="reference/cluster_fit.html">cluster_fit.data.frame()</a></code> - Works directly with data frames and model specifications Defaults to <code>likelihood = "wishart"</code> (N−1-based chi-square, the correct reference for a single cluster’s covariance matrix); pass <code>likelihood = "normal"</code> via <code>...</code> to opt out. Under Wishart the Swain correction uses (n_j − 1) as the effective sample size, otherwise n_j.</li>
 </ul></li>
 <li>
 <code><a href="reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> - Pools chi-square statistics across clusters for omnibus tests; has methods for <code>cluster_fit</code> and <code>cluster_lrt</code> objects. For constrained fits, adjusts pooled df downward by subtracting <code>n_constrained</code> (number of pooled parameters estimated once in reference fit and reused across clusters).</li>
@@ -110,12 +110,17 @@
 <code>test-admissibility.R</code> - Tests for cluster admissibility diagnostics: admissible/admissibility_note columns, post-check integration (Check 6), pooling uses non-missing chi-square/df filter (not admissibility), and <code><a href="reference/filter_clusters.html">filter_clusters()</a></code> helper functionality including <code>admissible = FALSE</code> parameter</li>
 <li>
 <code>test-swain-columns.R</code> - Tests for Swain column coexistence: base and <code>.swain</code> columns both present, base columns unchanged, correction factor math, p-value adjustment on both, pooling with <code>use_swain</code> TRUE/FALSE</li>
+<li>
+<code>test-wishart.R</code> - Tests for Wishart default: likelihood attribute, N-1 vs N chi-square ratio, Swain <code>n_minus</code> coherence, RMSEA with N-1, pooling with Wishart, print indicator</li>
+<li>
+<code>test-cluster-lrt.R</code> - Tests for <code><a href="reference/cluster_lrt.html">cluster_lrt()</a></code>: basic LRT correctness, nesting auto-detection, Swain correction math (Wishart N-1), BH p-value adjustment, Wishart vs Normal comparison, likelihood mismatch guard, <code>swain_correction=FALSE</code>, <code>adjust=NULL</code>
+</li>
 <li>Tests use lavaan’s <code>Demo.twolevel</code> dataset for MCFA models</li>
 </ul></div>
 <div class="section level2">
 <h2 id="s3-classes">S3 Classes<a class="anchor" aria-label="anchor" href="#s3-classes"></a></h2>
 <ul><li>
-<code>cluster_fit</code> - Per-cluster fit results data frame with attributes (constraint, fit_measures, is_scaled, chisq_family, swain_correction, adjust, P, n_constrained, lavaan_fits). The <code>n_constrained</code> attribute stores the count of distinct pooled within-level free parameters fixed to reference estimates (used for pooled df adjustment).</li>
+<code>cluster_fit</code> - Per-cluster fit results data frame with attributes (constraint, fit_measures, is_scaled, chisq_family, swain_correction, adjust, P, n_constrained, lavaan_fits, likelihood). The <code>n_constrained</code> attribute stores the count of distinct pooled within-level free parameters fixed to reference estimates (used for pooled df adjustment). The <code>likelihood</code> attribute records the lavaan <code>likelihood</code> option used (defaults to <code>"wishart"</code>).</li>
 <li>
 <code>cluster_fit_pooled</code> - One-row pooled result from <code><a href="reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code>, with <code>n_constrained</code> forwarded as attribute. For constrained fits, pooled df equals sum of cluster dfs minus <code>n_constrained</code>, and p-value/RMSEA are recomputed using adjusted df.</li>
 <li>
@@ -167,6 +172,24 @@
 <ol style="list-style-type: decimal"><li>Reverted <code><a href="reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> to filter by non-missing chi-square/df instead of admissibility: removed <code>.poolable_cluster_rows()</code> helper and updated <code>cluster_fit</code> method to check whichever chi-square column exists (<code>.swain</code> or base), since Swain-corrected results may only have <code>.swain</code> columns</li>
 <li>Updated technical vignette section on pooling/admissibility to reflect that inadmissible clusters with valid chi-square/df are included in pooling</li>
 <li>Updated test assertions and data used for admissibility tests</li>
+</ol></div>
+<div class="section level2">
+<h2 id="recent-changes-september-2026---rmsea-fix--lrt-tests">Recent Changes (September 2026 - RMSEA Fix + LRT Tests)<a class="anchor" aria-label="anchor" href="#recent-changes-september-2026---rmsea-fix--lrt-tests"></a></h2>
+<ol style="list-style-type: decimal"><li>
+<strong>Fixed robust RMSEA formula in <code><a href="reference/dot-swain_rmsea.html">.swain_rmsea()</a></code></strong>: The formula was dividing by <code>c_hat</code> twice (once because <code>chisq.scaled = chisq/c_hat</code>, and again in the formula). Correct formula matches lavaan’s <code>rmsea.robust</code>: <code>sqrt(max(0, (chi2 - df*c_hat) / (df*N_eff)))</code> where <code>chi2</code> is the unscaled chi-square. Also fixed the robust block in <code><a href="reference/dot-apply_swain_correction.html">.apply_swain_correction()</a></code> to multiply <code>chisq_swain_vec</code> by <code>c_hat</code> to recover the unscaled chi-square before passing to <code><a href="reference/dot-swain_rmsea.html">.swain_rmsea()</a></code>.</li>
+<li>
+<strong>Added <code>test-cluster-lrt.R</code></strong>: 10 tests, 48 assertions covering <code><a href="reference/cluster_lrt.html">cluster_lrt()</a></code> — basic correctness, nesting auto-detection, Swain math (Wishart N-1), BH adjustment, Wishart vs Normal, likelihood mismatch guard, <code>swain_correction=FALSE</code>, <code>adjust=NULL</code>.</li>
+</ol></div>
+<div class="section level2">
+<h2 id="recent-changes-september-2026---wishart-default">Recent Changes (September 2026 - Wishart Default)<a class="anchor" aria-label="anchor" href="#recent-changes-september-2026---wishart-default"></a></h2>
+<ol style="list-style-type: decimal"><li>
+<strong>Default <code>likelihood</code> is now <code>"wishart"</code> (N−1 chi-square)</strong>: <code><a href="reference/cluster_fit.html">cluster_fit()</a></code> now passes <code>likelihood = "wishart"</code> to the per-cluster lavaan fits by default, so lavaan natively reports the (N−1)-based chi-square — the correct reference distribution for testing a single cluster’s covariance structure. Pass <code>likelihood = "normal"</code> via <code>...</code> to restore the previous N-based behavior.</li>
+<li>
+<strong>Swain correction is coherent with the Wishart reference</strong>: <code><a href="reference/dot-swain_correction_factor.html">.swain_correction_factor()</a></code>, <code><a href="reference/dot-swain_rmsea.html">.swain_rmsea()</a></code>, and <code><a href="reference/dot-apply_swain_correction.html">.apply_swain_correction()</a></code> gained an <code>n_minus</code> argument; when the fits use the Wishart likelihood the effective sample size is (n_j − 1) instead of n_j.</li>
+<li>
+<strong><code>cluster_fit</code> object stores a <code>likelihood</code> attribute</strong>: <code><a href="reference/new_cluster_fit.html">new_cluster_fit()</a></code> records the <code>likelihood</code> option used, and <code><a href="reference/print.cluster_fit.html">print.cluster_fit()</a></code> appends <code>", likelihood = wishart (N-1)"</code> to the header when the Wishart likelihood is active.</li>
+<li>
+<strong>Documentation</strong>: Added a “Behavior change” entry to <code>NEWS.md</code>, documented the Wishart default in <code>man/cluster_fit.Rd</code> (via roxygen), and added notes to both vignettes.</li>
 </ol></div>
 <div class="section level2">
 <h2 id="recent-changes-september-2026---maintenance-pass">Recent Changes (September 2026 - Maintenance Pass)<a class="anchor" aria-label="anchor" href="#recent-changes-september-2026---maintenance-pass"></a></h2>

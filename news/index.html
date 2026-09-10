@@ -37,6 +37,15 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.0.0.9000" id="clustinvar-0009000-development-version">clustinvar 0.0.0.9000 (development version)<a class="anchor" aria-label="anchor" href="#clustinvar-0009000-development-version"></a></h2>
 <div class="section level3">
+<h3 id="behavior-change-default-likelihood-is-now-wishart-n1-0-0-0-9000">Behavior change: Default likelihood is now Wishart (N−1)<a class="anchor" aria-label="anchor" href="#behavior-change-default-likelihood-is-now-wishart-n1-0-0-0-9000"></a></h3>
+<p><code><a href="../reference/cluster_fit.html">cluster_fit()</a></code> now defaults to <code>likelihood = "wishart"</code>, which makes lavaan report the (N−1)-based chi-square statistic natively. This is the correct reference distribution for testing a single cluster’s covariance structure (Wishart with n_j − 1 degrees of freedom). The Swain small-sample correction coherently uses (n_j − 1) as the effective sample size under Wishart.</p>
+<p>To restore the previous N-based behavior, pass <code>likelihood = "normal"</code> via <code>...</code>:</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span><span class="va">fit</span>, likelihood <span class="op">=</span> <span class="st">"normal"</span><span class="op">)</span></span></code></pre></div>
+<p>This affects all <code><a href="../reference/cluster_fit.html">cluster_fit()</a></code> calls that don’t explicitly set <code>likelihood</code>. Pooled chi-square, p-value adjustments, and RMSEA all operate on the (N−1) values automatically.</p>
+<p>Note: for robust (MLR) references, each per-cluster fit is a single-level ML model, so the <em>robust</em> chi-square (<code>chisq.scaled</code>) under the Wishart likelihood is an approximation (typically within a few percent of a genuine <code>cfa(estimator = "MLR", likelihood = "wishart")</code> fit). The <em>unscaled</em> (N−1) chi-square and the Swain-corrected values are exact.</p>
+</div>
+<div class="section level3">
 <h3 id="new-features-0-0-0-9000">New features<a class="anchor" aria-label="anchor" href="#new-features-0-0-0-9000"></a></h3>
 <ul><li><p><code><a href="../reference/cluster_fit.html">cluster_fit()</a></code> is now an S3 generic. The existing behavior (accepting a fitted <code>lavaan</code> MCFA object) is available via <code><a href="../reference/cluster_fit.html">cluster_fit.lavaan()</a></code>.</p></li>
 <li><p>Added <code><a href="../reference/cluster_fit.html">cluster_fit.data.frame()</a></code> method for fitting cluster-specific models from raw data. Users can supply a <code>data.frame</code>, a cluster column name, and a model specification (or pre-fitted lavaan object), along with an arbitrary <code>fit_function</code> (<code>cfa</code>, <code>sem</code>, <code>lavaan</code>, <code>efa</code>, etc.). This enables EFA cluster fits and removes the requirement for a two-level MCFA fit. (#Step 2)</p></li>

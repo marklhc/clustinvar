@@ -122,7 +122,13 @@ cluster_fit(
 
   Additional arguments passed to
   [`lavaan::lavaan()`](https://rdrr.io/pkg/lavaan/man/lavaan.html), e.g.
-  `check.gradient = FALSE`, `warn = FALSE` for speed.
+  `check.gradient = FALSE`, `warn = FALSE` for speed. The `likelihood`
+  option defaults to `"wishart"`, which makes lavaan report the
+  `(n_j - 1)`-based chi-square (the correct reference distribution for a
+  single cluster's covariance matrix); pass `likelihood = "normal"` (or
+  any other lavaan likelihood) to opt out. With the Wishart likelihood,
+  the Swain correction is applied coherently, using `n_j - 1` as the
+  effective sample size.
 
 ## Value
 
@@ -186,6 +192,18 @@ model to each cluster separately.
 For robust estimators (e.g., MLR), the function automatically includes
 scaled fit measures and their scaling factors so they can be pooled
 across clusters.
+
+For robust (MLR/Yuan-Bentler) references, each per-cluster fit is run as
+a single-level ML model that inherits the reference's robust test, so
+the Satorra-Bentler scaling factor (`chisq.scaling.factor`) is computed
+from the ML fit rather than from a `lavaan::cfa(..., estimator = "MLR")`
+fit. As a result, under `likelihood = "wishart"` the *robust* chi-square
+(`chisq.scaled`) and its scaling factor are approximations (typically
+within a few percent of a genuine
+`estimator = "MLR", likelihood = "wishart"` fit). The *unscaled*
+`(n_j - 1)` chi-square (`chisq`) and all Swain-corrected columns are
+exact, and are the recommended basis for Wishart-based omnibus and
+per-cluster tests.
 
 When robust RMSEA (`rmsea.robust`) is requested along with scaled
 measures, a Swain-corrected *robust* RMSEA is computed using the

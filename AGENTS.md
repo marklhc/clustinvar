@@ -14,7 +14,12 @@ chi-square statistics.
   - [`cluster_fit.lavaan()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md) -
     Works with pre-fitted MCFA lavaan objects
   - [`cluster_fit.data.frame()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md) -
-    Works directly with data frames and model specifications
+    Works directly with data frames and model specifications Defaults to
+    `likelihood = "wishart"` (N−1-based chi-square, the correct
+    reference for a single cluster’s covariance matrix); pass
+    `likelihood = "normal"` via `...` to opt out. Under Wishart the
+    Swain correction uses (n_j − 1) as the effective sample size,
+    otherwise n_j.
 - [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md) -
   Pools chi-square statistics across clusters for omnibus tests; has
   methods for `cluster_fit` and `cluster_lrt` objects. For constrained
@@ -109,15 +114,25 @@ chi-square statistics.
   `.swain` columns both present, base columns unchanged, correction
   factor math, p-value adjustment on both, pooling with `use_swain`
   TRUE/FALSE
+- `test-wishart.R` - Tests for Wishart default: likelihood attribute,
+  N-1 vs N chi-square ratio, Swain `n_minus` coherence, RMSEA with N-1,
+  pooling with Wishart, print indicator
+- `test-cluster-lrt.R` - Tests for
+  [`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md):
+  basic LRT correctness, nesting auto-detection, Swain correction math
+  (Wishart N-1), BH p-value adjustment, Wishart vs Normal comparison,
+  likelihood mismatch guard, `swain_correction=FALSE`, `adjust=NULL`
 - Tests use lavaan’s `Demo.twolevel` dataset for MCFA models
 
 ## S3 Classes
 
 - `cluster_fit` - Per-cluster fit results data frame with attributes
   (constraint, fit_measures, is_scaled, chisq_family, swain_correction,
-  adjust, P, n_constrained, lavaan_fits). The `n_constrained` attribute
-  stores the count of distinct pooled within-level free parameters fixed
-  to reference estimates (used for pooled df adjustment).
+  adjust, P, n_constrained, lavaan_fits, likelihood). The
+  `n_constrained` attribute stores the count of distinct pooled
+  within-level free parameters fixed to reference estimates (used for
+  pooled df adjustment). The `likelihood` attribute records the lavaan
+  `likelihood` option used (defaults to `"wishart"`).
 - `cluster_fit_pooled` - One-row pooled result from
   [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md),
   with `n_constrained` forwarded as attribute. For constrained fits,
@@ -229,6 +244,51 @@ CODE_REVIEW_IMPLEMENTATION_SUMMARY.md for details.
     reflect that inadmissible clusters with valid chi-square/df are
     included in pooling
 3.  Updated test assertions and data used for admissibility tests
+
+## Recent Changes (September 2026 - RMSEA Fix + LRT Tests)
+
+1.  **Fixed robust RMSEA formula in
+    [`.swain_rmsea()`](https://marklhc.github.io/clustinvar/reference/dot-swain_rmsea.md)**:
+    The formula was dividing by `c_hat` twice (once because
+    `chisq.scaled = chisq/c_hat`, and again in the formula). Correct
+    formula matches lavaan’s `rmsea.robust`:
+    `sqrt(max(0, (chi2 - df*c_hat) / (df*N_eff)))` where `chi2` is the
+    unscaled chi-square. Also fixed the robust block in
+    [`.apply_swain_correction()`](https://marklhc.github.io/clustinvar/reference/dot-apply_swain_correction.md)
+    to multiply `chisq_swain_vec` by `c_hat` to recover the unscaled
+    chi-square before passing to
+    [`.swain_rmsea()`](https://marklhc.github.io/clustinvar/reference/dot-swain_rmsea.md).
+2.  **Added `test-cluster-lrt.R`**: 10 tests, 48 assertions covering
+    [`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md)
+    — basic correctness, nesting auto-detection, Swain math (Wishart
+    N-1), BH adjustment, Wishart vs Normal, likelihood mismatch guard,
+    `swain_correction=FALSE`, `adjust=NULL`.
+
+## Recent Changes (September 2026 - Wishart Default)
+
+1.  **Default `likelihood` is now `"wishart"` (N−1 chi-square)**:
+    [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+    now passes `likelihood = "wishart"` to the per-cluster lavaan fits
+    by default, so lavaan natively reports the (N−1)-based chi-square —
+    the correct reference distribution for testing a single cluster’s
+    covariance structure. Pass `likelihood = "normal"` via `...` to
+    restore the previous N-based behavior.
+2.  **Swain correction is coherent with the Wishart reference**:
+    [`.swain_correction_factor()`](https://marklhc.github.io/clustinvar/reference/dot-swain_correction_factor.md),
+    [`.swain_rmsea()`](https://marklhc.github.io/clustinvar/reference/dot-swain_rmsea.md),
+    and
+    [`.apply_swain_correction()`](https://marklhc.github.io/clustinvar/reference/dot-apply_swain_correction.md)
+    gained an `n_minus` argument; when the fits use the Wishart
+    likelihood the effective sample size is (n_j − 1) instead of n_j.
+3.  **`cluster_fit` object stores a `likelihood` attribute**:
+    [`new_cluster_fit()`](https://marklhc.github.io/clustinvar/reference/new_cluster_fit.md)
+    records the `likelihood` option used, and
+    [`print.cluster_fit()`](https://marklhc.github.io/clustinvar/reference/print.cluster_fit.md)
+    appends `", likelihood = wishart (N-1)"` to the header when the
+    Wishart likelihood is active.
+4.  **Documentation**: Added a “Behavior change” entry to `NEWS.md`,
+    documented the Wishart default in `man/cluster_fit.Rd` (via
+    roxygen), and added notes to both vignettes.
 
 ## Recent Changes (September 2026 - Maintenance Pass)
 

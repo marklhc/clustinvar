@@ -17,7 +17,8 @@ new_cluster_fit(
   P,
   n_constrained = 0L,
   lavaan_fits = NULL,
-  call = NULL
+  call = NULL,
+  likelihood = NULL
 )
 ```
 
@@ -70,6 +71,12 @@ new_cluster_fit(
 - call:
 
   Optional. Call to capture for diagnostics.
+
+- likelihood:
+
+  Optional. The lavaan `likelihood` option used for the per-cluster fits
+  (e.g., `"wishart"` or `"normal"`). Stored as an attribute if
+  non-`NULL`.
 
 ## Value
 

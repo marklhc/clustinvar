@@ -55,7 +55,7 @@
       <h1>Cluster-Specific Dimensionality Testing</h1>
                         <h4 data-toc-skip class="author">Mark Lai</h4>
             
-            <h4 data-toc-skip class="date">2026-09-04</h4>
+            <h4 data-toc-skip class="date">2026-09-10</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/vignettes/dimensionality.Rmd" class="external-link"><code>vignettes/dimensionality.Rmd</code></a></small>
       <div class="d-none name"><code>dimensionality.Rmd</code></div>
@@ -107,166 +107,142 @@ pre-specified multilevel factor model.</p>
 <p>Here is the overall test:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">efa_1</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Pooled chi-square(1350) = 1567, p = &lt;0.001, RMSEA = 0.00874</span></span>
+<span><span class="co">#&gt; Pooled chi-square(1350) = 1416, p = 0.104, RMSEA = 0.00482</span></span>
 <span><span class="co">#&gt;  n_clusters chisq.swain   df scaling.factor p.value   rmsea n_total</span></span>
-<span><span class="co">#&gt;         150        1567 1350             NA  &lt;0.001 0.00874    2250</span></span></code></pre></div>
+<span><span class="co">#&gt;         150        1416 1350             NA   0.104 0.00482    2250</span></span></code></pre></div>
 <p>And the clusters with poor fit (by
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>χ</mi><mn>2</mn></msup><annotation encoding="application/x-tex">\chi^2</annotation></semantics></math>
 test and by RMSEA):</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">efa_1</span>, <span class="va">pvalue.swain.adj</span> <span class="op">&lt;</span> <span class="fl">.05</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;cluster_fit&gt; 0 clusters, constraint = ''</span></span>
+<span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  [1] cluster            n_j                chisq              df                </span></span>
 <span><span class="co">#&gt;  [5] rmsea              chisq.swain        c.swain            rmsea.swain       </span></span>
 <span><span class="co">#&gt;  [9] pvalue             pvalue.adj         pvalue.swain       pvalue.swain.adj  </span></span>
 <span><span class="co">#&gt; [13] admissible         admissibility_note note              </span></span>
 <span><span class="co">#&gt; &lt;0 rows&gt; (or 0-length row.names)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">efa_1</span>, <span class="va">rmsea.swain</span> <span class="op">&gt;</span> <span class="fl">.08</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;cluster_fit&gt; 71 clusters, constraint = ''</span></span>
+<span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  cluster n_j chisq df rmsea chisq.swain c.swain rmsea.swain  pvalue pvalue.adj</span></span>
-<span><span class="co">#&gt;        2  10  14.9  9 0.255       10.64   0.716      0.1349 0.09511     0.2814</span></span>
-<span><span class="co">#&gt;        7  15  13.9  9 0.191       11.27   0.811      0.1297 0.12592     0.3257</span></span>
-<span><span class="co">#&gt;        8  20  19.0  9 0.236       16.33   0.858      0.2017 0.02498     0.1171</span></span>
-<span><span class="co">#&gt;       11  15  19.8  9 0.283       16.07   0.811      0.2288 0.01907     0.1106</span></span>
-<span><span class="co">#&gt;       14  10  22.0  9 0.379       15.73   0.716      0.2734 0.00901     0.0844</span></span>
-<span><span class="co">#&gt;       15  15  12.2  9 0.155        9.91   0.811      0.0823 0.20083     0.4163</span></span>
-<span><span class="co">#&gt;       18  10  30.4  9 0.487       21.76   0.716      0.3765 &lt; 0.001     0.0139</span></span>
-<span><span class="co">#&gt;       22  10  16.7  9 0.292       11.93   0.716      0.1806 0.05426     0.2142</span></span>
-<span><span class="co">#&gt;       23  15  20.8  9 0.296       16.86   0.811      0.2413 0.01358     0.0970</span></span>
-<span><span class="co">#&gt;       24  20  21.1  9 0.259       18.08   0.858      0.2246 0.01234     0.0926</span></span>
-<span><span class="co">#&gt;       26  10  21.7  9 0.376       15.55   0.716      0.2698 0.00984     0.0844</span></span>
-<span><span class="co">#&gt;       27  15  12.6  9 0.163       10.22   0.811      0.0949 0.18157     0.3880</span></span>
-<span><span class="co">#&gt;       30  10  13.4  9 0.221        9.59   0.716      0.0809 0.14582     0.3479</span></span>
-<span><span class="co">#&gt;       34  10  17.1  9 0.301       12.27   0.716      0.1906 0.04671     0.1894</span></span>
-<span><span class="co">#&gt;       38  10  29.9  9 0.481       21.39   0.716      0.3710 &lt; 0.001     0.0139</span></span>
-<span><span class="co">#&gt;       40  20  12.7  9 0.144       10.92   0.858      0.1032 0.17554     0.3816</span></span>
-<span><span class="co">#&gt;       42  10  19.4  9 0.340       13.89   0.716      0.2331 0.02205     0.1106</span></span>
-<span><span class="co">#&gt;       47  15  26.4  9 0.359       21.42   0.811      0.3033 0.00174     0.0261</span></span>
-<span><span class="co">#&gt;       48  20  13.2  9 0.153       11.35   0.858      0.1143 0.15246     0.3518</span></span>
-<span><span class="co">#&gt;       51  15  23.7  9 0.330       19.22   0.811      0.2751 0.00480     0.0543</span></span>
-<span><span class="co">#&gt;       52  20  18.4  9 0.228       15.75   0.858      0.1937 0.03124     0.1378</span></span>
-<span><span class="co">#&gt;       55  15  13.4  9 0.180       10.85   0.811      0.1170 0.14619     0.3479</span></span>
-<span><span class="co">#&gt;       56  20  12.2  9 0.133       10.46   0.858      0.0902 0.20261     0.4163</span></span>
-<span><span class="co">#&gt;       58  10  18.5  9 0.325       13.27   0.716      0.2178 0.02956     0.1343</span></span>
-<span><span class="co">#&gt;       59  15  14.9  9 0.209       12.08   0.811      0.1511 0.09372     0.2814</span></span>
-<span><span class="co">#&gt;       64  20  12.6  9 0.141       10.78   0.858      0.0993 0.18367     0.3880</span></span>
-<span><span class="co">#&gt;       67  15  25.4  9 0.348       20.58   0.811      0.2928 0.00258     0.0352</span></span>
-<span><span class="co">#&gt;       71  15  13.6  9 0.184       11.02   0.811      0.1222 0.13776     0.3444</span></span>
-<span><span class="co">#&gt;       78  10  13.9  9 0.234        9.98   0.716      0.1042 0.12486     0.3257</span></span>
-<span><span class="co">#&gt;       80  20  13.8  9 0.163       11.83   0.858      0.1253 0.13035     0.3314</span></span>
-<span><span class="co">#&gt;       83  15  28.3  9 0.378       22.96   0.811      0.3215 &lt; 0.001     0.0141</span></span>
-<span><span class="co">#&gt;       84  20  20.5  9 0.253       17.62   0.858      0.2188 0.01491     0.0972</span></span>
-<span><span class="co">#&gt;       86  10  15.6  9 0.270       11.14   0.716      0.1543 0.07671     0.2725</span></span>
-<span><span class="co">#&gt;       87  15  15.2  9 0.214       12.30   0.811      0.1563 0.08646     0.2759</span></span>
-<span><span class="co">#&gt;       90  10  14.3  9 0.243       10.26   0.716      0.1183 0.11122     0.3160</span></span>
-<span><span class="co">#&gt;       98  10  28.5  9 0.466       20.43   0.716      0.3564 &lt; 0.001     0.0141</span></span>
-<span><span class="co">#&gt;      106  10  19.5  9 0.342       13.97   0.716      0.2349 0.02125     0.1106</span></span>
-<span><span class="co">#&gt;      110  10  22.4  9 0.385       16.02   0.716      0.2793 0.00779     0.0779</span></span>
-<span><span class="co">#&gt;      112  20  21.2  9 0.260       18.19   0.858      0.2259 0.01181     0.0926</span></span>
-<span><span class="co">#&gt;      116  20  15.3  9 0.187       13.10   0.858      0.1510 0.08375     0.2731</span></span>
-<span><span class="co">#&gt;      118  10  14.1  9 0.237       10.08   0.716      0.1094 0.11989     0.3257</span></span>
-<span><span class="co">#&gt;      119  15  24.7  9 0.341       20.04   0.811      0.2860 0.00330     0.0412</span></span>
-<span><span class="co">#&gt;      122  10  41.4  9 0.600       29.65   0.716      0.4790 &lt; 0.001     &lt;0.001</span></span>
-<span><span class="co">#&gt;      123  15  15.7  9 0.223       12.74   0.811      0.1664 0.07317     0.2725</span></span>
-<span><span class="co">#&gt;      124  20  19.4  9 0.241       16.69   0.858      0.2067 0.02164     0.1106</span></span>
-<span><span class="co">#&gt;      128  20  17.2  9 0.214       14.78   0.858      0.1792 0.04531     0.1888</span></span>
-<span><span class="co">#&gt;      131  15  13.4  9 0.180       10.86   0.811      0.1173 0.14571     0.3479</span></span>
-<span><span class="co">#&gt;      134  10  21.6  9 0.375       15.49   0.716      0.2686 0.01013     0.0844</span></span>
-<span><span class="co">#&gt;      135  15  28.4  9 0.379       23.02   0.811      0.3222 &lt; 0.001     0.0141</span></span>
-<span><span class="co">#&gt;      138  10  29.8  9 0.481       21.38   0.716      0.3708 &lt; 0.001     0.0139</span></span>
-<span><span class="co">#&gt;      139  15  20.5  9 0.292       16.66   0.811      0.2382 0.01483     0.0972</span></span>
-<span><span class="co">#&gt;      140  20  15.9  9 0.196       13.64   0.858      0.1605 0.06916     0.2660</span></span>
-<span><span class="co">#&gt;      142  10  19.7  9 0.345       14.10   0.716      0.2381 0.01992     0.1106</span></span>
-<span><span class="co">#&gt;      146  10  17.5  9 0.307       12.54   0.716      0.1982 0.04141     0.1775</span></span>
-<span><span class="co">#&gt;      150  10  20.2  9 0.353       14.46   0.716      0.2463 0.01677     0.1048</span></span>
-<span><span class="co">#&gt;      151  15  12.9  9 0.169       10.44   0.811      0.1032 0.16840     0.3715</span></span>
-<span><span class="co">#&gt;      152  20  19.4  9 0.240       16.62   0.858      0.2058 0.02222     0.1106</span></span>
-<span><span class="co">#&gt;      155  15  19.3  9 0.276       15.64   0.811      0.2218 0.02285     0.1106</span></span>
-<span><span class="co">#&gt;      158  10  15.3  9 0.266       10.99   0.716      0.1488 0.08176     0.2725</span></span>
-<span><span class="co">#&gt;      162  10  15.4  9 0.266       11.00   0.716      0.1492 0.08142     0.2725</span></span>
-<span><span class="co">#&gt;      163  15  14.0  9 0.192       11.33   0.811      0.1314 0.12328     0.3257</span></span>
-<span><span class="co">#&gt;      166  10  31.9  9 0.504       22.83   0.716      0.3919 &lt; 0.001     0.0139</span></span>
-<span><span class="co">#&gt;      167  15  14.9  9 0.210       12.11   0.811      0.1518 0.09263     0.2814</span></span>
-<span><span class="co">#&gt;      170  10  15.4  9 0.266       11.02   0.716      0.1498 0.08085     0.2725</span></span>
-<span><span class="co">#&gt;      174  10  29.4  9 0.476       21.05   0.716      0.3660 &lt; 0.001     0.0139</span></span>
-<span><span class="co">#&gt;      178  10  15.5  9 0.269       11.10   0.716      0.1528 0.07805     0.2725</span></span>
-<span><span class="co">#&gt;      179  15  13.3  9 0.179       10.80   0.811      0.1156 0.14843     0.3479</span></span>
-<span><span class="co">#&gt;      190  10  23.6  9 0.402       16.87   0.716      0.2957 0.00507     0.0543</span></span>
-<span><span class="co">#&gt;      191  15  14.2  9 0.195       11.48   0.811      0.1354 0.11699     0.3250</span></span>
-<span><span class="co">#&gt;      192  20  14.3  9 0.172       12.28   0.858      0.1350 0.11165     0.3160</span></span>
-<span><span class="co">#&gt;      196  20  14.8  9 0.180       12.73   0.858      0.1439 0.09568     0.2814</span></span>
+<span><span class="co">#&gt;        7  15  13.0  9 0.178       10.34   0.797      0.1033 0.16381    0.43878</span></span>
+<span><span class="co">#&gt;        8  20  18.1  9 0.230       15.37   0.851      0.1931 0.03433    0.18179</span></span>
+<span><span class="co">#&gt;       11  15  18.5  9 0.275       14.75   0.797      0.2136 0.02983    0.17758</span></span>
+<span><span class="co">#&gt;       14  10  19.8  9 0.365       13.53   0.685      0.2365 0.01944    0.14945</span></span>
+<span><span class="co">#&gt;       18  10  27.3  9 0.476       18.72   0.685      0.3464 0.00123    0.03263</span></span>
+<span><span class="co">#&gt;       22  10  15.0  9 0.272       10.27   0.685      0.1251 0.09103    0.35010</span></span>
+<span><span class="co">#&gt;       23  15  19.4  9 0.287       15.48   0.797      0.2267 0.02192    0.14945</span></span>
+<span><span class="co">#&gt;       24  20  20.0  9 0.254       17.03   0.851      0.2167 0.01781    0.14945</span></span>
+<span><span class="co">#&gt;       26  10  19.5  9 0.361       13.38   0.685      0.2325 0.02097    0.14945</span></span>
+<span><span class="co">#&gt;       34  10  15.4  9 0.281       10.56   0.685      0.1386 0.08009    0.32468</span></span>
+<span><span class="co">#&gt;       38  10  26.9  9 0.470       18.40   0.685      0.3407 0.00147    0.03263</span></span>
+<span><span class="co">#&gt;       40  20  12.1  9 0.134       10.28   0.851      0.0866 0.20845    0.47559</span></span>
+<span><span class="co">#&gt;       42  10  17.5  9 0.323       11.95   0.685      0.1909 0.04207    0.19208</span></span>
+<span><span class="co">#&gt;       47  15  24.7  9 0.353       19.66   0.797      0.2909 0.00337    0.05058</span></span>
+<span><span class="co">#&gt;       48  20  12.6  9 0.144       10.69   0.851      0.0995 0.18311    0.44480</span></span>
+<span><span class="co">#&gt;       51  15  22.1  9 0.323       17.64   0.797      0.2618 0.00851    0.09818</span></span>
+<span><span class="co">#&gt;       52  20  17.4  9 0.222       14.84   0.851      0.1847 0.04226    0.19208</span></span>
+<span><span class="co">#&gt;       55  15  12.5  9 0.166        9.96   0.797      0.0871 0.18722    0.44480</span></span>
+<span><span class="co">#&gt;       58  10  16.7  9 0.308       11.42   0.685      0.1727 0.05411    0.23872</span></span>
+<span><span class="co">#&gt;       59  15  13.9  9 0.197       11.09   0.797      0.1287 0.12569    0.38719</span></span>
+<span><span class="co">#&gt;       64  20  11.9  9 0.131       10.15   0.851      0.0819 0.21730    0.47934</span></span>
+<span><span class="co">#&gt;       67  15  23.7  9 0.341       18.88   0.797      0.2801 0.00483    0.06583</span></span>
+<span><span class="co">#&gt;       71  15  12.7  9 0.171       10.11   0.797      0.0939 0.17753    0.44480</span></span>
+<span><span class="co">#&gt;       80  20  13.1  9 0.155       11.14   0.851      0.1118 0.15851    0.43836</span></span>
+<span><span class="co">#&gt;       83  15  26.4  9 0.372       21.07   0.797      0.3095 0.00174    0.03263</span></span>
+<span><span class="co">#&gt;       84  20  19.5  9 0.248       16.59   0.851      0.2107 0.02124    0.14945</span></span>
+<span><span class="co">#&gt;       86  10  14.0  9 0.249        9.59   0.685      0.0851 0.12225    0.38719</span></span>
+<span><span class="co">#&gt;       87  15  14.2  9 0.202       11.29   0.797      0.1347 0.11690    0.38719</span></span>
+<span><span class="co">#&gt;       98  10  25.7  9 0.454       17.58   0.685      0.3255 0.00231    0.03845</span></span>
+<span><span class="co">#&gt;      106  10  17.6  9 0.325       12.02   0.685      0.1930 0.04075    0.19208</span></span>
+<span><span class="co">#&gt;      110  10  20.1  9 0.371       13.78   0.685      0.2430 0.01713    0.14945</span></span>
+<span><span class="co">#&gt;      112  20  20.1  9 0.255       17.13   0.851      0.2180 0.01710    0.14945</span></span>
+<span><span class="co">#&gt;      116  20  14.5  9 0.179       12.34   0.851      0.1398 0.10538    0.38555</span></span>
+<span><span class="co">#&gt;      119  15  23.1  9 0.334       18.40   0.797      0.2731 0.00603    0.07543</span></span>
+<span><span class="co">#&gt;      122  10  37.3  9 0.591       25.51   0.685      0.4515 &lt; 0.001    0.00354</span></span>
+<span><span class="co">#&gt;      123  15  14.7  9 0.212       11.69   0.797      0.1462 0.10060    0.37725</span></span>
+<span><span class="co">#&gt;      124  20  18.5  9 0.235       15.72   0.851      0.1982 0.03004    0.17758</span></span>
+<span><span class="co">#&gt;      128  20  16.4  9 0.208       13.92   0.851      0.1696 0.05966    0.25570</span></span>
+<span><span class="co">#&gt;      131  15  12.5  9 0.167        9.96   0.797      0.0875 0.18667    0.44480</span></span>
+<span><span class="co">#&gt;      134  10  19.5  9 0.359       13.33   0.685      0.2312 0.02150    0.14945</span></span>
+<span><span class="co">#&gt;      135  15  26.5  9 0.373       21.12   0.797      0.3102 0.00169    0.03263</span></span>
+<span><span class="co">#&gt;      138  10  26.9  9 0.470       18.39   0.685      0.3405 0.00148    0.03263</span></span>
+<span><span class="co">#&gt;      139  15  19.2  9 0.284       15.29   0.797      0.2234 0.02374    0.15481</span></span>
+<span><span class="co">#&gt;      140  20  15.1  9 0.189       12.84   0.851      0.1499 0.08829    0.34850</span></span>
+<span><span class="co">#&gt;      142  10  17.7  9 0.328       12.13   0.685      0.1967 0.03855    0.19208</span></span>
+<span><span class="co">#&gt;      146  10  15.8  9 0.289       10.79   0.685      0.1485 0.07224    0.30100</span></span>
+<span><span class="co">#&gt;      150  10  18.2  9 0.337       12.44   0.685      0.2062 0.03323    0.18179</span></span>
+<span><span class="co">#&gt;      152  20  18.4  9 0.234       15.65   0.851      0.1973 0.03078    0.17758</span></span>
+<span><span class="co">#&gt;      155  15  18.0  9 0.267       14.35   0.797      0.2061 0.03515    0.18179</span></span>
+<span><span class="co">#&gt;      163  15  13.0  9 0.179       10.40   0.797      0.1053 0.16073    0.43836</span></span>
+<span><span class="co">#&gt;      166  10  28.7  9 0.493       19.64   0.685      0.3624 &lt; 0.001    0.03263</span></span>
+<span><span class="co">#&gt;      167  15  13.9  9 0.198       11.12   0.797      0.1296 0.12437    0.38719</span></span>
+<span><span class="co">#&gt;      174  10  26.5  9 0.464       18.11   0.685      0.3354 0.00172    0.03263</span></span>
+<span><span class="co">#&gt;      178  10  14.0  9 0.247        9.55   0.685      0.0826 0.12407    0.38719</span></span>
+<span><span class="co">#&gt;      179  15  12.4  9 0.165        9.92   0.797      0.0853 0.18978    0.44480</span></span>
+<span><span class="co">#&gt;      190  10  21.2  9 0.388       14.51   0.685      0.2609 0.01181    0.12650</span></span>
+<span><span class="co">#&gt;      191  15  13.2  9 0.183       10.53   0.797      0.1103 0.15336    0.43403</span></span>
+<span><span class="co">#&gt;      192  20  13.6  9 0.164       11.57   0.851      0.1225 0.13742    0.40417</span></span>
+<span><span class="co">#&gt;      196  20  14.1  9 0.173       11.99   0.851      0.1321 0.11917    0.38719</span></span>
 <span><span class="co">#&gt;  pvalue.swain pvalue.swain.adj admissible admissibility_note note</span></span>
-<span><span class="co">#&gt;       0.30144           0.7177       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.25762           0.7050       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.06039           0.4048       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.06546           0.4048       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.07280           0.4048       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.35753           0.7532       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.00968           0.2070       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.21703           0.7050       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.05091           0.3926       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.03425           0.3425       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.07689           0.4048       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.33327           0.7461       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.38478           0.7605       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.19855           0.6926       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.01104           0.2070       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.28138           0.7050       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.12630           0.5572       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.01090           0.2070       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.25228           0.7050       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.02342           0.2702       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.07222           0.4048       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.28628           0.7050       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.31428           0.7296       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.15087           0.6286       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.20878           0.6959       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.29139           0.7050       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.01467           0.2102       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.27453           0.7050       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.35238           0.7532       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.22334           0.7050       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.00630           0.2070       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.03989           0.3739       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.26603           0.7050       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.19706           0.6926       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.32984           0.7461       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.01542           0.2102       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.12349           0.5572       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.06649           0.4048       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.03306           0.3425       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.15794           0.6403       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.34432           0.7532       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.01764           0.2205       TRUE                        </span></span>
-<span><span class="co">#&gt;       &lt; 0.001           0.0753       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.17479           0.6745       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.05382           0.3926       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.09713           0.4856       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.28561           0.7050       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.07827           0.4048       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.00616           0.2070       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.01109           0.2070       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.05434           0.3926       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.13582           0.5821       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.11871           0.5565       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.18477           0.6926       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.10682           0.5169       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.31618           0.7296       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.05496           0.3926       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.07481           0.4048       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.27612           0.7050       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.27544           0.7050       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.25378           0.7050       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.00660           0.2070       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.20704           0.6959       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.27431           0.7050       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.01242           0.2070       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.26875           0.7050       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.28935           0.7050       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.05082           0.3926       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.24452           0.7050       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.19790           0.6926       TRUE                        </span></span>
-<span><span class="co">#&gt;       0.17536           0.6745       TRUE</span></span></code></pre></div>
+<span><span class="co">#&gt;       0.32337            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.08116            0.595       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.09811            0.640       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.14000            0.741       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.02769            0.462       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.32921            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.07866            0.595       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.04829            0.483       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.14619            0.741       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.30735            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.03081            0.462       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.32816            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.21612            0.876       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.02012            0.462       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.29744            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.03964            0.466       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.09557            0.640       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.35406            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.24832            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.26974            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.33864            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.02619            0.462       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.34154            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.26649            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.01235            0.462       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.05553            0.521       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.38492            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.25660            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.04036            0.466       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.21234            0.876       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.13028            0.724       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.04675            0.483       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.19477            0.876       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.03085            0.462       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.00245            0.368       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.23127            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.07304            0.595       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.12521            0.722       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.35335            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.14826            0.741       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.01211            0.462       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.03090            0.462       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.08330            0.595       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.16985            0.822       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.20587            0.876       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.29070            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.18949            0.876       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.07447            0.595       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.11030            0.662       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.31922            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.02028            0.462       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.26780            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.03388            0.462       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.38793            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.35732            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.10521            0.658       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.30916            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.23891            0.904       TRUE                        </span></span>
+<span><span class="co">#&gt;       0.21414            0.876       TRUE</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="cluster-specific-fit-of-2-factor-model">Cluster-Specific Fit of 2-Factor Model<a class="anchor" aria-label="anchor" href="#cluster-specific-fit-of-2-factor-model"></a>
@@ -287,21 +263,21 @@ test and by RMSEA):</p>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">efa_2</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;cluster_fit&gt; 6 clusters, constraint = 'none'</span></span>
-<span><span class="co">#&gt;  cluster n_j chisq df  rmsea chisq.swain c.swain rmsea.swain pvalue pvalue.adj</span></span>
-<span><span class="co">#&gt;        1   5    NA NA     NA          NA      NA          NA     NA         NA</span></span>
-<span><span class="co">#&gt;        2  10  5.76  4 0.2099        4.00   0.694     0.00341  0.218      0.666</span></span>
-<span><span class="co">#&gt;        3  15  1.63  4 0.0000        1.30   0.796     0.00000  0.803      0.899</span></span>
-<span><span class="co">#&gt;        4  20  4.61  4 0.0876        3.91   0.847     0.00000  0.329      0.743</span></span>
-<span><span class="co">#&gt;        5   5    NA NA     NA          NA      NA          NA     NA         NA</span></span>
-<span><span class="co">#&gt;        6  10  6.55  4 0.2527        4.55   0.694     0.11731  0.161      0.563</span></span>
+<span><span class="co">#&gt; &lt;cluster_fit&gt; 6 clusters, constraint = 'none', likelihood = wishart (N-1)</span></span>
+<span><span class="co">#&gt;  cluster n_j chisq df rmsea chisq.swain c.swain rmsea.swain pvalue pvalue.adj</span></span>
+<span><span class="co">#&gt;        1   5    NA NA    NA          NA      NA          NA     NA         NA</span></span>
+<span><span class="co">#&gt;        2  10  5.19  4 0.181        3.42   0.660           0  0.269      0.795</span></span>
+<span><span class="co">#&gt;        3  15  1.52  4 0.000        1.19   0.782           0  0.822      0.916</span></span>
+<span><span class="co">#&gt;        4  20  4.38  4 0.071        3.68   0.839           0  0.357      0.825</span></span>
+<span><span class="co">#&gt;        5   5    NA NA    NA          NA      NA          NA     NA         NA</span></span>
+<span><span class="co">#&gt;        6  10  5.90  4 0.230        3.90   0.660           0  0.207      0.720</span></span>
 <span><span class="co">#&gt;  pvalue.swain pvalue.swain.adj admissible</span></span>
 <span><span class="co">#&gt;            NA               NA      FALSE</span></span>
-<span><span class="co">#&gt;         0.406            0.956       TRUE</span></span>
-<span><span class="co">#&gt;         0.861            0.956       TRUE</span></span>
-<span><span class="co">#&gt;         0.419            0.956       TRUE</span></span>
+<span><span class="co">#&gt;         0.489            0.965       TRUE</span></span>
+<span><span class="co">#&gt;         0.880            0.965       TRUE</span></span>
+<span><span class="co">#&gt;         0.451            0.965       TRUE</span></span>
 <span><span class="co">#&gt;            NA               NA      FALSE</span></span>
-<span><span class="co">#&gt;         0.337            0.956       TRUE</span></span>
+<span><span class="co">#&gt;         0.420            0.965       TRUE</span></span>
 <span><span class="co">#&gt;                              admissibility_note</span></span>
 <span><span class="co">#&gt;  n_j &lt;= P (covariance matrix would be singular)</span></span>
 <span><span class="co">#&gt;                                                </span></span>
@@ -319,9 +295,9 @@ test and by RMSEA):</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;   (lavaan objects stored; access via attr(x, 'lavaan_fits') or cluster_lavaan_fits(x))</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">efa_2</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Pooled chi-square(600) = 591, p = 0.599, RMSEA = 0</span></span>
+<span><span class="co">#&gt; Pooled chi-square(600) = 531, p = 0.979, RMSEA = 0</span></span>
 <span><span class="co">#&gt;  n_clusters chisq.swain  df scaling.factor p.value rmsea n_total</span></span>
-<span><span class="co">#&gt;         150         591 600             NA   0.599     0    2250</span></span></code></pre></div>
+<span><span class="co">#&gt;         150         531 600             NA   0.979     0    2250</span></span></code></pre></div>
 <p>We can compare the two solutions by looking at the median RMSEA
 across clusters:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
@@ -330,7 +306,7 @@ across clusters:</p>
 <span>  <span class="st">"2-factor (median RMSEA)"</span>   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/median.html" class="external-link">median</a></span><span class="op">(</span><span class="va">efa_2</span><span class="op">$</span><span class="va">rmsea.swain</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; 1-factor (median RMSEA) 2-factor (median RMSEA) </span></span>
-<span><span class="co">#&gt;              0.05609204              0.00000000</span></span></code></pre></div>
+<span><span class="co">#&gt;                       0                       0</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="comparing-the-1-factor-and-2-factor-models-using-likelihood-ratio-test">Comparing the 1-Factor and 2-Factor Models using Likelihood Ratio
@@ -339,25 +315,11 @@ Test<a class="anchor" aria-label="anchor" href="#comparing-the-1-factor-and-2-fa
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/cluster_lrt.html">cluster_lrt</a></span><span class="op">(</span><span class="va">efa_1</span>, <span class="va">efa_2</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">pvalue.adj</span> <span class="op">&lt;</span> <span class="fl">0.05</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;cluster_lrt&gt;  8  clusters</span></span>
-<span><span class="co">#&gt;  cluster n_j chisq.diff df.diff chisq.diff.swain  pvalue pvalue.adj</span></span>
-<span><span class="co">#&gt;       18  10       22.2       5             15.5 &lt; 0.001     0.0240</span></span>
-<span><span class="co">#&gt;       24  20       18.6       5             15.8 0.00224     0.0497</span></span>
-<span><span class="co">#&gt;       83  15       19.6       5             15.7 0.00146     0.0497</span></span>
-<span><span class="co">#&gt;       98  10       19.3       5             13.5 0.00169     0.0497</span></span>
-<span><span class="co">#&gt;      138  10       23.6       5             16.5 &lt; 0.001     0.0240</span></span>
-<span><span class="co">#&gt;      166  10       22.7       5             15.9 &lt; 0.001     0.0240</span></span>
-<span><span class="co">#&gt;      174  10       18.2       5             12.7 0.00265     0.0497</span></span>
-<span><span class="co">#&gt;      190  10       18.3       5             12.8 0.00254     0.0497</span></span>
-<span><span class="co">#&gt;  pvalue.swain pvalue.swain.adj note</span></span>
-<span><span class="co">#&gt;       0.00840            0.252     </span></span>
-<span><span class="co">#&gt;       0.00733            0.252     </span></span>
-<span><span class="co">#&gt;       0.00779            0.252     </span></span>
-<span><span class="co">#&gt;       0.01924            0.388     </span></span>
-<span><span class="co">#&gt;       0.00558            0.252     </span></span>
-<span><span class="co">#&gt;       0.00724            0.252     </span></span>
-<span><span class="co">#&gt;       0.02587            0.388     </span></span>
-<span><span class="co">#&gt;       0.02517            0.388</span></span></code></pre></div>
+<span><span class="co">#&gt; &lt;cluster_lrt&gt;  0  clusters</span></span>
+<span><span class="co">#&gt;  [1] cluster          n_j              chisq.diff       df.diff         </span></span>
+<span><span class="co">#&gt;  [5] chisq.diff.swain pvalue           pvalue.adj       pvalue.swain    </span></span>
+<span><span class="co">#&gt;  [9] pvalue.swain.adj note            </span></span>
+<span><span class="co">#&gt; &lt;0 rows&gt; (or 0-length row.names)</span></span></code></pre></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

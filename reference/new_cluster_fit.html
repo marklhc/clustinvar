@@ -55,7 +55,8 @@ for printing and summary methods.</p>
 <span>  <span class="va">P</span>,</span>
 <span>  n_constrained <span class="op">=</span> <span class="fl">0L</span>,</span>
 <span>  lavaan_fits <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  call <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  call <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  likelihood <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -109,6 +110,12 @@ adjustment). Defaults to <code>0</code> for backward compatibility.</p></dd>
 
 <dt id="arg-call">call<a class="anchor" aria-label="anchor" href="#arg-call"></a></dt>
 <dd><p>Optional. Call to capture for diagnostics.</p></dd>
+
+
+<dt id="arg-likelihood">likelihood<a class="anchor" aria-label="anchor" href="#arg-likelihood"></a></dt>
+<dd><p>Optional. The lavaan <code>likelihood</code> option used for the
+per-cluster fits (e.g., <code>"wishart"</code> or <code>"normal"</code>). Stored as an
+attribute if non-<code>NULL</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

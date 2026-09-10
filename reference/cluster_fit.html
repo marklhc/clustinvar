@@ -150,7 +150,13 @@ objects as a <code>"lavaan_fits"</code> attribute on the result. Access via
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Additional arguments passed to <code><a href="https://rdrr.io/pkg/lavaan/man/lavaan.html" class="external-link">lavaan::lavaan()</a></code>, e.g.
-<code>check.gradient = FALSE</code>, <code>warn = FALSE</code> for speed.</p></dd>
+<code>check.gradient = FALSE</code>, <code>warn = FALSE</code> for speed. The <code>likelihood</code>
+option defaults to <code>"wishart"</code>, which makes lavaan report the
+<code>(n_j - 1)</code>-based chi-square (the correct reference distribution for a
+single cluster's covariance matrix); pass <code>likelihood = "normal"</code> (or
+any other lavaan likelihood) to opt out. With the Wishart likelihood,
+the Swain correction is applied coherently, using <code>n_j - 1</code> as the
+effective sample size.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -194,6 +200,16 @@ variances to MCFA estimates while freeing latent variances/covariances.</p></li>
 MCFA estimates directly using <code>do.fit = FALSE</code>.</p></li>
 </ul><p>For robust estimators (e.g., MLR), the function automatically includes scaled
 fit measures and their scaling factors so they can be pooled across clusters.</p>
+<p>For robust (MLR/Yuan-Bentler) references, each per-cluster fit is run as a
+single-level ML model that inherits the reference's robust test, so the
+Satorra-Bentler scaling factor (<code>chisq.scaling.factor</code>) is computed from the
+ML fit rather than from a <code>lavaan::cfa(..., estimator = "MLR")</code> fit. As a
+result, under <code>likelihood = "wishart"</code> the <em>robust</em> chi-square
+(<code>chisq.scaled</code>) and its scaling factor are approximations (typically within
+a few percent of a genuine <code>estimator = "MLR", likelihood = "wishart"</code> fit).
+The <em>unscaled</em> <code>(n_j - 1)</code> chi-square (<code>chisq</code>) and all Swain-corrected
+columns are exact, and are the recommended basis for Wishart-based omnibus
+and per-cluster tests.</p>
 <p>When robust RMSEA (<code>rmsea.robust</code>) is requested along with scaled measures,
 a Swain-corrected <em>robust</em> RMSEA is computed using the per-cluster scaling
 factor (<code>chisq.scaling.factor</code>) in place of <code>c_hat</code>. This is an

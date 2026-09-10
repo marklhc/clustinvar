@@ -10,7 +10,14 @@ adjustment to the assembled results data frame.
 ## Usage
 
 ``` r
-.post_process_cluster_results(results, swain_enabled, chisq_family, P, adjust)
+.post_process_cluster_results(
+  results,
+  swain_enabled,
+  chisq_family,
+  P,
+  adjust,
+  n_minus = FALSE
+)
 ```
 
 ## Arguments
@@ -38,6 +45,12 @@ adjustment to the assembled results data frame.
 
   P-value adjustment method passed to
   [`stats::p.adjust()`](https://rdrr.io/r/stats/p.adjust.html).
+
+- n_minus:
+
+  Logical. If `TRUE`, the Swain correction uses `n_j - 1` as the
+  effective sample size (for coherence with the Wishart likelihood's
+  `(n_j - 1)`-based reference chi-square). Default `FALSE`.
 
 ## Value
 

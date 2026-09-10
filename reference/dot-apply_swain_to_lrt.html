@@ -47,7 +47,7 @@ the cluster sample size, and the number of observed variables.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">.apply_swain_to_lrt</span><span class="op">(</span><span class="va">result_df</span>, <span class="va">swain_info</span>, <span class="va">P</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">.apply_swain_to_lrt</span><span class="op">(</span><span class="va">result_df</span>, <span class="va">swain_info</span>, <span class="va">P</span>, n_minus <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -64,6 +64,11 @@ the cluster sample size, and the number of observed variables.</p>
 
 <dt id="arg-p">P<a class="anchor" aria-label="anchor" href="#arg-p"></a></dt>
 <dd><p>Number of observed variables.</p></dd>
+
+
+<dt id="arg-n-minus">n_minus<a class="anchor" aria-label="anchor" href="#arg-n-minus"></a></dt>
+<dd><p>Logical. If <code>TRUE</code>, use <code>n_j - 1</code> as the effective sample
+size (coherent with the Wishart likelihood).</p></dd>
 
 </dl></div>
     <div class="section level2">

@@ -55,7 +55,7 @@
       <h1>How clustinvar Computes Cluster-Specific Fit</h1>
                         <h4 data-toc-skip class="author">Mark Lai</h4>
             
-            <h4 data-toc-skip class="date">2026-09-04</h4>
+            <h4 data-toc-skip class="date">2026-09-10</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/vignettes/cluster-fit-details.Rmd" class="external-link"><code>vignettes/cluster-fit-details.Rmd</code></a></small>
       <div class="d-none name"><code>cluster-fit-details.Rmd</code></div>
@@ -338,7 +338,13 @@ correction.</p>
 and not on the chi-square value itself. When
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mi>f</mi><mo>≤</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">df \leq 0</annotation></semantics></math>
 (saturated or just-identified models), the correction is undefined and
-returns <code>NA</code>.</p>
+returns <code>NA</code>. Under the default Wishart likelihood, the
+effective sample size is
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>n</mi><mi>j</mi></msub><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">n_j - 1</annotation></semantics></math>
+rather than
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>n</mi><mi>j</mi></msub><annotation encoding="application/x-tex">n_j</annotation></semantics></math>,
+reflecting the Wishart reference distribution for a single cluster’s
+covariance matrix.</p>
 </div>
 <div class="section level3">
 <h3 id="how-the-package-applies-it">How the package applies it<a class="anchor" aria-label="anchor" href="#how-the-package-applies-it"></a>
@@ -361,6 +367,27 @@ leaving the original columns untouched.</li>
 <p>A <code>cluster_fit</code> object with Swain correction enabled
 therefore contains both the uncorrected and corrected columns, letting
 you compare results side by side.</p>
+<p>By default, <code><a href="../reference/cluster_fit.html">cluster_fit()</a></code> uses
+<code>likelihood = "wishart"</code>, so the chi-square values are
+(N−1)-based and the Swain correction uses
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>n</mi><mi>j</mi></msub><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">n_j - 1</annotation></semantics></math>
+as the effective sample size. In the formulas below, interpret
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>n</mi><mi>j</mi></msub><annotation encoding="application/x-tex">n_j</annotation></semantics></math>
+as this effective sample size:
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>n</mi><mi>j</mi></msub><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">n_j - 1</annotation></semantics></math>
+under Wishart, otherwise
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>n</mi><mi>j</mi></msub><annotation encoding="application/x-tex">n_j</annotation></semantics></math>.
+Set <code>likelihood = "normal"</code> via <code>...</code> to use the
+standard N-based chi-square values.</p>
+<p>For robust (MLR) references, note that each per-cluster fit is a
+single-level ML model inheriting the reference’s robust test, so under
+the Wishart likelihood the robust chi-square (<code>chisq.scaled</code>)
+and its scaling factor
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>c</mi><mtext mathvariant="normal">hat</mtext></msub><annotation encoding="application/x-tex">c_{\text{hat}}</annotation></semantics></math>)
+are approximations (typically within a few percent of a genuine
+<code>cfa(estimator = "MLR", likelihood = "wishart")</code> fit). The
+unscaled (N−1) chi-square (<code>chisq</code>) and all Swain-corrected
+columns are exact.</p>
 </div>
 <div class="section level3">
 <h3 id="swain-correction-and-robust-rmsea">Swain correction and robust RMSEA<a class="anchor" aria-label="anchor" href="#swain-correction-and-robust-rmsea"></a>
@@ -555,19 +582,19 @@ multilevel SEM.</p>
 <span>  warn <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span>
 <span><span class="va">config_res</span></span>
-<span><span class="co">#&gt; &lt;cluster_fit&gt; 5 clusters, constraint = 'none'</span></span>
+<span><span class="co">#&gt; &lt;cluster_fit&gt; 5 clusters, constraint = 'none', likelihood = wishart (N-1)</span></span>
 <span><span class="co">#&gt;  cluster n_j  chisq df rmsea chisq.swain c.swain rmsea.swain  pvalue pvalue.adj</span></span>
-<span><span class="co">#&gt;        1   5  0.316  2 0.000       0.184   0.583       0.000 0.85378    0.86017</span></span>
-<span><span class="co">#&gt;        2  10  3.049  2 0.229       2.413   0.791       0.144 0.21773    0.54433</span></span>
-<span><span class="co">#&gt;        3  15  0.301  2 0.000       0.259   0.861       0.000 0.86017    0.86017</span></span>
-<span><span class="co">#&gt;        4  20  1.055  2 0.000       0.945   0.896       0.000 0.59006    0.86017</span></span>
-<span><span class="co">#&gt;        5   5 13.205  2 1.059       7.696   0.583       0.755 0.00136    0.00678</span></span>
+<span><span class="co">#&gt;        1   5  0.253  2 0.000       0.121   0.478      0.0000 0.88120     0.8812</span></span>
+<span><span class="co">#&gt;        2  10  2.744  2 0.203       2.108   0.768      0.0775 0.25359     0.6340</span></span>
+<span><span class="co">#&gt;        3  15  0.281  2 0.000       0.239   0.851      0.0000 0.86885     0.8812</span></span>
+<span><span class="co">#&gt;        4  20  1.003  2 0.000       0.893   0.890      0.0000 0.60569     0.8812</span></span>
+<span><span class="co">#&gt;        5   5 10.564  2 1.035       5.055   0.478      0.6179 0.00508     0.0254</span></span>
 <span><span class="co">#&gt;  pvalue.swain pvalue.swain.adj admissible</span></span>
-<span><span class="co">#&gt;        0.9120            0.912      FALSE</span></span>
-<span><span class="co">#&gt;        0.2993            0.748      FALSE</span></span>
-<span><span class="co">#&gt;        0.8784            0.912       TRUE</span></span>
-<span><span class="co">#&gt;        0.6234            0.912      FALSE</span></span>
-<span><span class="co">#&gt;        0.0213            0.107      FALSE</span></span>
+<span><span class="co">#&gt;        0.9413            0.941      FALSE</span></span>
+<span><span class="co">#&gt;        0.3485            0.871      FALSE</span></span>
+<span><span class="co">#&gt;        0.8872            0.941       TRUE</span></span>
+<span><span class="co">#&gt;        0.6400            0.941      FALSE</span></span>
+<span><span class="co">#&gt;        0.0799            0.399      FALSE</span></span>
 <span><span class="co">#&gt;                                     admissibility_note note</span></span>
 <span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)     </span></span>
 <span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)     </span></span>
@@ -586,19 +613,19 @@ correction factor applied per cluster.</p>
 <span>  warn <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span>
 <span><span class="va">metric_res</span></span>
-<span><span class="co">#&gt; &lt;cluster_fit&gt; 5 clusters, constraint = 'loadings'</span></span>
-<span><span class="co">#&gt;  cluster n_j chisq df rmsea chisq.swain c.swain rmsea.swain  pvalue pvalue.adj</span></span>
-<span><span class="co">#&gt;        1   5  4.21  5 0.000        2.62   0.622       0.000 0.51919      0.649</span></span>
-<span><span class="co">#&gt;        2  10  5.68  5 0.117        4.61   0.811       0.000 0.33835      0.649</span></span>
-<span><span class="co">#&gt;        3  15  1.45  5 0.000        1.27   0.874       0.000 0.91894      0.919</span></span>
-<span><span class="co">#&gt;        4  20  4.93  5 0.000        4.47   0.906       0.000 0.42433      0.649</span></span>
-<span><span class="co">#&gt;        5   5 17.05  5 0.694       10.61   0.622       0.474 0.00441      0.022</span></span>
+<span><span class="co">#&gt; &lt;cluster_fit&gt; 5 clusters, constraint = 'loadings', likelihood = wishart (N-1)</span></span>
+<span><span class="co">#&gt;  cluster n_j chisq df  rmsea chisq.swain c.swain rmsea.swain pvalue pvalue.adj</span></span>
+<span><span class="co">#&gt;        1   5  3.37  5 0.0000        1.78   0.528       0.000 0.6431     0.8039</span></span>
+<span><span class="co">#&gt;        2  10  5.11  5 0.0504        4.04   0.790       0.000 0.4021     0.7593</span></span>
+<span><span class="co">#&gt;        3  15  1.35  5 0.0000        1.17   0.865       0.000 0.9295     0.9295</span></span>
+<span><span class="co">#&gt;        4  20  4.68  5 0.0000        4.22   0.901       0.000 0.4556     0.7593</span></span>
+<span><span class="co">#&gt;        5   5 13.64  5 0.6573        7.20   0.528       0.331 0.0181     0.0903</span></span>
 <span><span class="co">#&gt;  pvalue.swain pvalue.swain.adj admissible</span></span>
-<span><span class="co">#&gt;        0.7582            0.938      FALSE</span></span>
-<span><span class="co">#&gt;        0.4655            0.808      FALSE</span></span>
-<span><span class="co">#&gt;        0.9384            0.938       TRUE</span></span>
-<span><span class="co">#&gt;        0.4845            0.808       TRUE</span></span>
-<span><span class="co">#&gt;        0.0598            0.299      FALSE</span></span>
+<span><span class="co">#&gt;         0.879            0.948      FALSE</span></span>
+<span><span class="co">#&gt;         0.544            0.906      FALSE</span></span>
+<span><span class="co">#&gt;         0.948            0.948       TRUE</span></span>
+<span><span class="co">#&gt;         0.518            0.906       TRUE</span></span>
+<span><span class="co">#&gt;         0.206            0.906      FALSE</span></span>
 <span><span class="co">#&gt;                                     admissibility_note note</span></span>
 <span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)     </span></span>
 <span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)     </span></span>
@@ -611,9 +638,9 @@ added restriction.</p>
 <p><strong>Pooled chi-square:</strong></p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">config_res</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Pooled chi-square(10) = 11.5, p = 0.32, RMSEA = 0.0547</span></span>
-<span><span class="co">#&gt;  n_clusters chisq.swain df scaling.factor p.value  rmsea n_total</span></span>
-<span><span class="co">#&gt;           5        11.5 10             NA    0.32 0.0547      55</span></span></code></pre></div>
+<span><span class="co">#&gt; Pooled chi-square(10) = 8.42, p = 0.588, RMSEA = 0</span></span>
+<span><span class="co">#&gt;  n_clusters chisq.swain df scaling.factor p.value rmsea n_total</span></span>
+<span><span class="co">#&gt;           5        8.42 10             NA   0.588     0      55</span></span></code></pre></div>
 <p>The pooled result combines per-cluster statistics into a single
 omnibus test. With Swain correction enabled, it pools the corrected
 chi-squares.</p>
@@ -652,7 +679,7 @@ difference between <code>sum_of_cluster_df</code> and
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; Warning: lavaan-&gt;lav_model_vcov():  </span></span>
 <span><span class="co">#&gt;    The variance-covariance matrix of the estimated parameters (vcov) does not </span></span>
-<span><span class="co">#&gt;    appear to be positive definite! The smallest eigenvalue (= -4.563242e-15) </span></span>
+<span><span class="co">#&gt;    appear to be positive definite! The smallest eigenvalue (= -3.857998e-15) </span></span>
 <span><span class="co">#&gt;    is smaller than zero. This may be a symptom that the model is not </span></span>
 <span><span class="co">#&gt;    identified.</span></span>
 <span></span>
@@ -663,25 +690,25 @@ difference between <code>sum_of_cluster_df</code> and
 <span>  warn <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span>
 <span><span class="va">robust_res</span></span>
-<span><span class="co">#&gt; &lt;cluster_fit&gt; 5 clusters, constraint = 'none'</span></span>
+<span><span class="co">#&gt; &lt;cluster_fit&gt; 5 clusters, constraint = 'none', likelihood = wishart (N-1)</span></span>
 <span><span class="co">#&gt;  cluster n_j chisq.scaled df.scaled rmsea.scaled chisq.scaling.factor</span></span>
-<span><span class="co">#&gt;        1   5        0.682         2        0.000                0.464</span></span>
-<span><span class="co">#&gt;        2  10        3.600         2        0.283                0.847</span></span>
-<span><span class="co">#&gt;        3  15        0.663         2        0.000                0.455</span></span>
+<span><span class="co">#&gt;        1   5        0.545         2        0.000                0.464</span></span>
+<span><span class="co">#&gt;        2  10        3.240         2        0.262                0.847</span></span>
+<span><span class="co">#&gt;        3  15        0.618         2        0.000                0.455</span></span>
 <span><span class="co">#&gt;        4  20           NA        NA           NA                   NA</span></span>
-<span><span class="co">#&gt;        5   5       24.072         2        1.486                0.549</span></span>
+<span><span class="co">#&gt;        5   5       19.258         2        1.469                0.549</span></span>
 <span><span class="co">#&gt;  chisq.scaled.swain c.swain rmsea.scaled.swain pvalue.scaled pvalue.scaled.adj</span></span>
-<span><span class="co">#&gt;               0.397   0.583              0.000         0.711             0.718</span></span>
-<span><span class="co">#&gt;               2.849   0.791              0.206         0.165             0.331</span></span>
-<span><span class="co">#&gt;               0.570   0.861              0.000         0.718             0.718</span></span>
+<span><span class="co">#&gt;               0.261   0.478              0.000         0.761             0.761</span></span>
+<span><span class="co">#&gt;               2.489   0.768              0.165         0.198             0.396</span></span>
+<span><span class="co">#&gt;               0.526   0.851              0.000         0.734             0.761</span></span>
 <span><span class="co">#&gt;                  NA      NA                 NA            NA                NA</span></span>
-<span><span class="co">#&gt;              14.029   0.583              1.097        &lt;0.001            &lt;0.001</span></span>
+<span><span class="co">#&gt;               9.214   0.478              0.950        &lt;0.001            &lt;0.001</span></span>
 <span><span class="co">#&gt;  pvalue.scaled.swain pvalue.scaled.swain.adj admissible</span></span>
-<span><span class="co">#&gt;                0.820                  0.8199      FALSE</span></span>
-<span><span class="co">#&gt;                0.241                  0.4813      FALSE</span></span>
-<span><span class="co">#&gt;                0.752                  0.8199       TRUE</span></span>
+<span><span class="co">#&gt;              0.87769                  0.8777      FALSE</span></span>
+<span><span class="co">#&gt;              0.28812                  0.5762      FALSE</span></span>
+<span><span class="co">#&gt;              0.76865                  0.8777       TRUE</span></span>
 <span><span class="co">#&gt;                   NA                      NA      FALSE</span></span>
-<span><span class="co">#&gt;               &lt;0.001                  0.0036      FALSE</span></span>
+<span><span class="co">#&gt;              0.00998                  0.0399      FALSE</span></span>
 <span><span class="co">#&gt;                                     admissibility_note</span></span>
 <span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)</span></span>
 <span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)</span></span>
@@ -696,9 +723,9 @@ difference between <code>sum_of_cluster_df</code> and
 <span><span class="co">#&gt; </span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">robust_res</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Pooled chi-square(8) = 18.2, p = 0.0195, RMSEA = 0.308</span></span>
+<span><span class="co">#&gt; Pooled chi-square(8) = 13, p = 0.112, RMSEA = 0.242</span></span>
 <span><span class="co">#&gt;  n_clusters chisq.scaled.swain df scaling.factor p.value rmsea n_total</span></span>
-<span><span class="co">#&gt;           4               18.2  8          0.579  0.0195 0.308      35</span></span></code></pre></div>
+<span><span class="co">#&gt;           4                 13  8          0.579   0.112 0.242      35</span></span></code></pre></div>
 <p>With an MLR estimator, the results include scaled chi-square columns
 (<code>chisq.scaled</code>, <code>df.scaled</code>) and their
 Swain-corrected versions. The pooled chi-square reconstructs the omnibus

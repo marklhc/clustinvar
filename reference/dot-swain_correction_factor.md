@@ -9,7 +9,7 @@ observed variables; it does not depend on the chi-square value itself.
 ## Usage
 
 ``` r
-.swain_correction_factor(df, n, p)
+.swain_correction_factor(df, n, p, n_minus = FALSE)
 ```
 
 ## Arguments
@@ -26,6 +26,13 @@ observed variables; it does not depend on the chi-square value itself.
 
   Numeric vector giving the number of observed variables (recycled
   against `df` and `n`).
+
+- n_minus:
+
+  Logical. If `TRUE`, the effective sample size is `n - 1` instead of
+  `n` in the denominator. Use `TRUE` when the chi-square statistic is
+  based on the Wishart likelihood (`likelihood = "wishart"`), whose
+  reference distribution uses `n_j - 1` degrees of freedom.
 
 ## Value
 

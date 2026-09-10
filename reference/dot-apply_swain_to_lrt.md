@@ -8,7 +8,7 @@ variables.
 ## Usage
 
 ``` r
-.apply_swain_to_lrt(result_df, swain_info, P)
+.apply_swain_to_lrt(result_df, swain_info, P, n_minus = FALSE)
 ```
 
 ## Arguments
@@ -24,6 +24,11 @@ variables.
 - P:
 
   Number of observed variables.
+
+- n_minus:
+
+  Logical. If `TRUE`, use `n_j - 1` as the effective sample size
+  (coherent with the Wishart likelihood).
 
 ## Value
 

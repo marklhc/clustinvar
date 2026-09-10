@@ -29,6 +29,20 @@ uses a Swain correction for small sample sizes to adjust the chi-square
 statistic, as well as the RMSEA fit index. Currently, the correction
 does not apply to other fit indices.
 
+The chi-square statistics are based on the Wishart (N−1) reference
+distribution by default, which is the appropriate null for a single
+cluster’s covariance matrix. Use `likelihood = "normal"` in
+[`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+to switch to the standard N-based values.
+
+For robust (MLR) references, the per-cluster *robust* chi-square
+(`chisq.scaled`) under the Wishart likelihood is an approximation
+(within a few percent of a genuine
+`cfa(estimator = "MLR", likelihood = "wishart")` fit), because each
+per-cluster fit is a single-level ML model inheriting the reference’s
+robust test. The *unscaled* (N−1) chi-square and the Swain-corrected
+values are exact and are the recommended basis for invariance testing.
+
 For details on the reasoning behind `clustinvar`’s algorithmic choices
 and the statistical formulas used (Swain correction, pooled chi-square
 reconstruction, pooled RMSEA), see the [How clustinvar Computes
@@ -217,21 +231,21 @@ config_results <- cluster_fit(
 )
 
 head(config_results)
-#> <cluster_fit> 6 clusters, constraint = 'none'
+#> <cluster_fit> 6 clusters, constraint = 'none', likelihood = wishart (N-1)
 #>  cluster n_j  chisq df rmsea   cfi   srmr chisq.swain c.swain rmsea.swain
-#>        1   5  0.316  2 0.000 1.000 0.0708       0.184   0.583       0.000
-#>        2  10  3.049  2 0.229 0.918 0.1122       2.413   0.791       0.144
-#>        3  15  0.301  2 0.000 1.000 0.0142       0.259   0.861       0.000
-#>        4  20  1.055  2 0.000 1.000 0.0669       0.945   0.896       0.000
-#>        5   5 13.205  2 1.059 0.000 0.2180       7.696   0.583       0.755
-#>        6  10  0.498  2 0.000 1.000 0.0621       0.394   0.791       0.000
+#>        1   5  0.253  2 0.000 1.000 0.0708       0.121   0.478      0.0000
+#>        2  10  2.744  2 0.203 0.932 0.1122       2.108   0.768      0.0775
+#>        3  15  0.281  2 0.000 1.000 0.0142       0.239   0.851      0.0000
+#>        4  20  1.003  2 0.000 1.000 0.0669       0.893   0.890      0.0000
+#>        5   5 10.564  2 1.035 0.000 0.2180       5.055   0.478      0.6179
+#>        6  10  0.448  2 0.000 1.000 0.0621       0.344   0.768      0.0000
 #>   pvalue pvalue.adj pvalue.swain pvalue.swain.adj admissible
-#>  0.85378    0.86017       0.9120            0.912      FALSE
-#>  0.21773    0.43547       0.2993            0.583      FALSE
-#>  0.86017    0.86017       0.8784            0.912       TRUE
-#>  0.59006    0.84295       0.6234            0.891      FALSE
-#>  0.00136    0.00678       0.0213            0.107      FALSE
-#>  0.77971    0.86017       0.8213            0.912      FALSE
+#>  0.88120     0.8812       0.9413            0.941      FALSE
+#>  0.25359     0.5045       0.3485            0.666      FALSE
+#>  0.86885     0.8812       0.8872            0.941       TRUE
+#>  0.60569     0.8653       0.6400            0.914      FALSE
+#>  0.00508     0.0254       0.0799            0.201      FALSE
+#>  0.79936     0.8812       0.8419            0.941      FALSE
 #>                                     admissibility_note note
 #>  Post-check failed (negative variance or Heywood case)     
 #>  Post-check failed (negative variance or Heywood case)     
@@ -259,21 +273,21 @@ metric_results <- cluster_fit(
 )
 
 head(metric_results)
-#> <cluster_fit> 6 clusters, constraint = 'loadings'
-#>  cluster n_j chisq df  rmsea   srmr chisq.swain c.swain rmsea.swain  pvalue
-#>        1   5  5.00  5 0.0127 0.2425        3.11   0.622       0.000 0.41538
-#>        2  10  8.80  5 0.2757 0.3962        7.14   0.811       0.207 0.11727
-#>        3  15  1.01  5 0.0000 0.0823        0.88   0.874       0.000 0.96200
-#>        4  20  5.21  5 0.0456 0.1228        4.72   0.906       0.000 0.39108
-#>        5   5 17.08  5 0.6951 0.3181       10.62   0.622       0.474 0.00435
-#>        6  10  2.76  5 0.0000 0.1942        2.24   0.811       0.000 0.73670
+#> <cluster_fit> 6 clusters, constraint = 'loadings', likelihood = wishart (N-1)
+#>  cluster n_j chisq df rmsea   srmr chisq.swain c.swain rmsea.swain pvalue
+#>        1   5  4.00  5 0.000 0.2425       2.112   0.528       0.000 0.5489
+#>        2  10  7.92  5 0.255 0.3962       6.258   0.790       0.167 0.1607
+#>        3  15  0.94  5 0.000 0.0823       0.813   0.865       0.000 0.9673
+#>        4  20  4.95  5 0.000 0.1228       4.455   0.901       0.000 0.4224
+#>        5   5 13.66  5 0.658 0.3181       7.209   0.528       0.332 0.0179
+#>        6  10  2.49  5 0.000 0.1942       1.964   0.790       0.000 0.7787
 #>  pvalue.adj pvalue.swain pvalue.swain.adj admissible
-#>      0.5934       0.6826            0.853      FALSE
-#>      0.2932       0.2106            0.507      FALSE
-#>      0.9620       0.9716            0.972       TRUE
-#>      0.5934       0.4516            0.753       TRUE
-#>      0.0218       0.0594            0.198       TRUE
-#>      0.8186       0.8151            0.906      FALSE
+#>      0.7302        0.833            0.949      FALSE
+#>      0.4016        0.282            0.571      FALSE
+#>      0.9673        0.976            0.976       TRUE
+#>      0.7039        0.486            0.810       TRUE
+#>      0.0895        0.206            0.571       TRUE
+#>      0.8652        0.854            0.949      FALSE
 #>                                     admissibility_note note
 #>  Post-check failed (negative variance or Heywood case)     
 #>  Post-check failed (negative variance or Heywood case)     
@@ -302,21 +316,21 @@ lv_variance_results <- cluster_fit(
 )
 
 head(lv_variance_results)
-#> <cluster_fit> 6 clusters, constraint = 'lv.variances'
+#> <cluster_fit> 6 clusters, constraint = 'lv.variances', likelihood = wishart (N-1)
 #>  cluster n_j chisq df rmsea  srmr chisq.swain c.swain rmsea.swain pvalue
-#>        1   5 15.65  6 0.567 3.248        9.96   0.637       0.364 0.0158
-#>        2  10  8.85  6 0.218 0.460        7.24   0.818       0.144 0.1822
-#>        3  15  3.92  6 0.000 0.264        3.45   0.879       0.000 0.6873
-#>        4  20 12.00  6 0.224 0.574       10.91   0.909       0.202 0.0621
-#>        5   5 23.80  6 0.770 3.824       15.15   0.637       0.552 <0.001
-#>        6  10  2.84  6 0.000 0.265        2.33   0.818       0.000 0.8284
+#>        1   5 12.52  6 0.521 3.248        6.83   0.546      0.1864 0.0513
+#>        2  10  7.97  6 0.191 0.460        6.36   0.798      0.0814 0.2407
+#>        3  15  3.66  6 0.000 0.264        3.19   0.870      0.0000 0.7226
+#>        4  20 11.40  6 0.218 0.574       10.31   0.904      0.1944 0.0769
+#>        5   5 19.04  6 0.737 3.824       10.39   0.546      0.4279 0.0041
+#>        6  10  2.56  6 0.000 0.265        2.04   0.798      0.0000 0.8620
 #>  pvalue.adj pvalue.swain pvalue.swain.adj admissible
-#>     0.05255       0.1262           0.2524       TRUE
-#>     0.26025       0.2990           0.4271      FALSE
-#>     0.76368       0.7511           0.8345       TRUE
-#>     0.12411       0.0913           0.2283       TRUE
-#>     0.00284       0.0191           0.0955       TRUE
-#>     0.82842       0.8874           0.8874      FALSE
+#>      0.1537        0.336            0.549       TRUE
+#>      0.3438        0.384            0.549      FALSE
+#>      0.8029        0.785            0.873       TRUE
+#>      0.1537        0.112            0.281       TRUE
+#>      0.0205        0.109            0.281       TRUE
+#>      0.8620        0.916            0.916      FALSE
 #>                                     admissibility_note note
 #>                                                            
 #>  Post-check failed (negative variance or Heywood case)     
@@ -345,21 +359,21 @@ residuals_results <- cluster_fit(
 )
 
 head(residuals_results)
-#> <cluster_fit> 6 clusters, constraint = 'residuals'
-#>  cluster n_j chisq df  rmsea  srmr chisq.swain c.swain rmsea.swain pvalue
-#>        1   5 18.64  9 0.4629 2.871       12.84   0.689       0.292 0.0284
-#>        2  10 16.49  9 0.2884 0.404       13.92   0.844       0.234 0.0574
-#>        3  15  9.04  9 0.0169 0.122        8.10   0.896       0.000 0.4337
-#>        4  20  7.60  9 0.0000 0.221        7.01   0.922       0.000 0.5749
-#>        5   5 20.76  9 0.5113 0.793       14.30   0.689       0.343 0.0137
-#>        6  10  8.24  9 0.0000 0.128        6.96   0.844       0.000 0.5104
+#> <cluster_fit> 6 clusters, constraint = 'residuals', likelihood = wishart (N-1)
+#>  cluster n_j chisq df rmsea  srmr chisq.swain c.swain rmsea.swain pvalue
+#>        1   5 14.91  9 0.405 2.871        9.11   0.611      0.0563 0.0933
+#>        2  10 14.84  9 0.268 0.404       12.27   0.827      0.2011 0.0954
+#>        3  15  8.44  9 0.000 0.122        7.50   0.889      0.0000 0.4909
+#>        4  20  7.22  9 0.000 0.221        6.63   0.918      0.0000 0.6142
+#>        5   5 16.61  9 0.460 0.793       10.15   0.611      0.1788 0.0552
+#>        6  10  7.41  9 0.000 0.128        6.13   0.827      0.0000 0.5941
 #>  pvalue.adj pvalue.swain pvalue.swain.adj admissible admissibility_note note
-#>      0.0710        0.170            0.283       TRUE                        
-#>      0.1147        0.125            0.250       TRUE                        
-#>      0.6159        0.524            0.713       TRUE                        
-#>      0.6159        0.636            0.713       TRUE                        
-#>      0.0687        0.112            0.250       TRUE                        
-#>      0.6159        0.642            0.713       TRUE
+#>       0.179        0.427            0.711       TRUE                        
+#>       0.179        0.198            0.496       TRUE                        
+#>       0.682        0.585            0.802       TRUE                        
+#>       0.682        0.676            0.802       TRUE                        
+#>       0.179        0.338            0.677       TRUE                        
+#>       0.682        0.727            0.802       TRUE
 ```
 
 ### Homogeneity of Covariance
@@ -383,21 +397,21 @@ homogeneity_results <- cluster_fit(
 )
 
 head(homogeneity_results)
-#> <cluster_fit> 6 clusters, constraint = 'all'
+#> <cluster_fit> 6 clusters, constraint = 'all', likelihood = wishart (N-1)
 #>  cluster n_j chisq df rmsea  srmr chisq.swain c.swain rmsea.swain  pvalue
-#>        1   5 20.82  2 1.372 5.066       12.13   0.583       1.007 < 0.001
-#>        2  10 17.00  2 0.866 0.563       13.46   0.791       0.757 < 0.001
-#>        3  15 11.84  2 0.573 0.252       10.20   0.861       0.523 0.00268
-#>        4  20 13.07  2 0.526 0.599       11.71   0.896       0.493 0.00145
-#>        5   5 25.23  2 1.524 3.480       14.70   0.583       1.127 < 0.001
-#>        6  10  9.54  2 0.614 0.372        7.55   0.791       0.527 0.00846
+#>        1   5 16.65  2 1.353 5.066        7.97   0.478       0.864 < 0.001
+#>        2  10 15.30  2 0.860 0.563       11.76   0.768       0.736 < 0.001
+#>        3  15 11.05  2 0.569 0.252        9.41   0.851       0.514 0.00398
+#>        4  20 12.42  2 0.524 0.599       11.05   0.890       0.488 0.00201
+#>        5   5 20.18  2 1.507 3.480        9.66   0.478       0.978 < 0.001
+#>        6  10  8.59  2 0.605 0.372        6.60   0.768       0.505 0.01364
 #>  pvalue.adj pvalue.swain pvalue.swain.adj admissible admissibility_note note
-#>     < 0.001      0.00232          0.00387       TRUE                        
-#>     < 0.001      0.00120          0.00239       TRUE                        
-#>     0.00335      0.00611          0.00763       TRUE                        
-#>     0.00207      0.00287          0.00410       TRUE                        
-#>     < 0.001      < 0.001          0.00191       TRUE                        
-#>     0.00940      0.02290          0.02545       TRUE
+#>     < 0.001      0.01861          0.02326       TRUE                        
+#>     < 0.001      0.00280          0.00700       TRUE                        
+#>     0.00497      0.00906          0.01295       TRUE                        
+#>     0.00287      0.00398          0.00796       TRUE                        
+#>     < 0.001      0.00800          0.01295       TRUE                        
+#>     0.01515      0.03691          0.04101       TRUE
 ```
 
 This assumption does not really hold in our data:
@@ -406,23 +420,23 @@ This assumption does not really hold in our data:
 
 # Only a couple of clusters with rmsea < 0.80
 subset(homogeneity_results, rmsea.swain < 0.80)
-#> <cluster_fit> 7 clusters, constraint = ''
+#> 
 #>  cluster n_j chisq df rmsea  srmr chisq.swain c.swain rmsea.swain  pvalue
-#>        2  10 17.00  2 0.866 0.563       13.46   0.791       0.757 < 0.001
-#>        3  15 11.84  2 0.573 0.252       10.20   0.861       0.523 0.00268
-#>        4  20 13.07  2 0.526 0.599       11.71   0.896       0.493 0.00145
-#>        6  10  9.54  2 0.614 0.372        7.55   0.791       0.527 0.00846
-#>        7  15 18.73  2 0.747 0.476       16.12   0.861       0.686 < 0.001
-#>        8  20 16.03  2 0.592 0.188       14.36   0.896       0.556 < 0.001
-#>       10  10  7.93  2 0.544 0.228        6.27   0.791       0.462 0.01900
+#>        2  10 15.30  2 0.860 0.563       11.76   0.768       0.736 < 0.001
+#>        3  15 11.05  2 0.569 0.252        9.41   0.851       0.514 0.00398
+#>        4  20 12.42  2 0.524 0.599       11.05   0.890       0.488 0.00201
+#>        6  10  8.59  2 0.605 0.372        6.60   0.768       0.505 0.01364
+#>        7  15 17.48  2 0.744 0.476       14.87   0.851       0.678 < 0.001
+#>        8  20 15.23  2 0.590 0.188       13.56   0.890       0.551 < 0.001
+#>       10  10  7.13  2 0.534 0.228        5.48   0.768       0.440 0.02824
 #>  pvalue.adj pvalue.swain pvalue.swain.adj admissible admissibility_note note
-#>     < 0.001      0.00120          0.00239       TRUE                        
-#>     0.00335      0.00611          0.00763       TRUE                        
-#>     0.00207      0.00287          0.00410       TRUE                        
-#>     0.00940      0.02290          0.02545       TRUE                        
-#>     < 0.001      < 0.001          0.00158       TRUE                        
-#>     < 0.001      < 0.001          0.00191       TRUE                        
-#>     0.01900      0.04343          0.04343       TRUE
+#>     < 0.001      0.00280          0.00700       TRUE                        
+#>     0.00497      0.00906          0.01295       TRUE                        
+#>     0.00287      0.00398          0.00796       TRUE                        
+#>     0.01515      0.03691          0.04101       TRUE                        
+#>     < 0.001      < 0.001          0.00294       TRUE                        
+#>     < 0.001      0.00114          0.00379       TRUE                        
+#>     0.02824      0.06456          0.06456       TRUE
 ```
 
 ## Step 3: Pool Chi-Square Statistics
@@ -440,9 +454,9 @@ straightforward:
 ``` r
 
 pool_cluster_chisq(config_results)
-#> Pooled chi-square(20) = 36.7, p = 0.0126, RMSEA = 0.0893
+#> Pooled chi-square(20) = 28.8, p = 0.0925, RMSEA = 0.0646
 #>  n_clusters chisq.swain df scaling.factor p.value  rmsea n_total
-#>          10        36.7 20             NA  0.0126 0.0893     115
+#>          10        28.8 20             NA  0.0925 0.0646     115
 ```
 
 For constrained fits (`constraint != "none"`), the pooled degrees of
@@ -474,7 +488,7 @@ fit_robust <- cfa(
 )
 #> Warning: lavaan->lav_model_vcov():  
 #>    The variance-covariance matrix of the estimated parameters (vcov) does not 
-#>    appear to be positive definite! The smallest eigenvalue (= -1.329995e-15) 
+#>    appear to be positive definite! The smallest eigenvalue (= -1.431458e-15) 
 #>    is smaller than zero. This may be a symptom that the model is not 
 #>    identified.
 
@@ -487,28 +501,28 @@ scaled_results <- cluster_fit(
 )
 
 head(scaled_results)
-#> <cluster_fit> 6 clusters, constraint = 'none'
+#> <cluster_fit> 6 clusters, constraint = 'none', likelihood = wishart (N-1)
 #>  cluster n_j chisq.scaled df.scaled rmsea.scaled chisq.scaling.factor
-#>        1   5        0.682         2        0.000                0.464
-#>        2  10        3.600         2        0.283                0.847
-#>        3  15        0.663         2        0.000                0.455
+#>        1   5        0.545         2        0.000                0.464
+#>        2  10        3.240         2        0.262                0.847
+#>        3  15        0.618         2        0.000                0.455
 #>        4  20           NA        NA           NA                   NA
-#>        5   5       24.072         2        1.486                0.549
-#>        6  10        0.445         2        0.000                1.118
+#>        5   5       19.258         2        1.469                0.549
+#>        6  10        0.400         2        0.000                1.118
 #>  chisq.scaled.swain c.swain rmsea.scaled.swain pvalue.scaled pvalue.scaled.adj
-#>               0.397   0.583              0.000         0.711             0.801
-#>               2.849   0.791              0.206         0.165             0.298
-#>               0.570   0.861              0.000         0.718             0.801
+#>               0.261   0.478              0.000         0.761             0.819
+#>               2.489   0.768              0.165         0.198             0.356
+#>               0.526   0.851              0.000         0.734             0.819
 #>                  NA      NA                 NA            NA                NA
-#>              14.029   0.583              1.097        <0.001            <0.001
-#>               0.352   0.791              0.000         0.801             0.801
+#>               9.214   0.478              0.950        <0.001            <0.001
+#>               0.308   0.768              0.000         0.819             0.819
 #>  pvalue.scaled.swain pvalue.scaled.swain.adj admissible
-#>                0.820                 0.83856      FALSE
-#>                0.241                 0.43319      FALSE
-#>                0.752                 0.83856       TRUE
+#>              0.87769                  0.8777      FALSE
+#>              0.28812                  0.5186      FALSE
+#>              0.76865                  0.8777       TRUE
 #>                   NA                      NA      FALSE
-#>               <0.001                 0.00404      FALSE
-#>                0.839                 0.83856      FALSE
+#>              0.00998                  0.0353      FALSE
+#>              0.85743                  0.8777      FALSE
 #>                                     admissibility_note
 #>  Post-check failed (negative variance or Heywood case)
 #>  Post-check failed (negative variance or Heywood case)
@@ -527,9 +541,9 @@ head(scaled_results)
 # Pool the scaled chi-squares
 omnibus_result <- pool_cluster_chisq(scaled_results)
 print(omnibus_result)
-#> Pooled chi-square(18) = 50.2, p = <0.001, RMSEA = 0.184
+#> Pooled chi-square(18) = 39.1, p = 0.00275, RMSEA = 0.154
 #>  n_clusters chisq.scaled.swain df scaling.factor p.value rmsea n_total
-#>           9               50.2 18          0.712  <0.001 0.184      95
+#>           9               39.1 18          0.712 0.00275 0.154      95
 ```
 
 The output includes:

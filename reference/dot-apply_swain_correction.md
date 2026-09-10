@@ -9,7 +9,7 @@ remain available alongside their corrected values.
 ## Usage
 
 ``` r
-.apply_swain_correction(results, chisq_family, P)
+.apply_swain_correction(results, chisq_family, P, n_minus = FALSE)
 ```
 
 ## Arguments
@@ -29,6 +29,14 @@ remain available alongside their corrected values.
 - P:
 
   Number of observed variables.
+
+- n_minus:
+
+  Logical. If `TRUE`, the Swain correction and the corrected RMSEA use
+  `n_j - 1` as the effective sample size instead of `n_j`. Use `TRUE`
+  when the per-cluster fits used the Wishart likelihood
+  (`likelihood = "wishart"`), so the correction is coherent with the
+  `(n_j - 1)`-based reference chi-square.
 
 ## Value
 

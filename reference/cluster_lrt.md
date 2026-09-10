@@ -119,14 +119,14 @@ cluster_lrt(efa_1, efa_2)
 #> <cluster_lrt>  5  clusters, Swain correction = TRUE, adjust = 'BH'
 #>  cluster n_j chisq.diff df.diff chisq.diff.swain pvalue pvalue.adj pvalue.swain
 #>        1  NA         NA      NA               NA     NA         NA           NA
-#>        2  10       9.09       5             6.35  0.106      0.187        0.274
-#>        3  15       8.64       5             6.90  0.124      0.187        0.228
-#>        4  20       5.59       5             4.74  0.349      0.349        0.448
+#>        2  10       8.18       5             5.44  0.147      0.229        0.365
+#>        3  15       8.06       5             6.32  0.153      0.229        0.276
+#>        4  20       5.31       5             4.46  0.380      0.380        0.485
 #>        5  NA         NA      NA               NA     NA         NA           NA
 #>  pvalue.swain.adj                     note
 #>                NA Cluster not in both fits
-#>             0.411                         
-#>             0.411                         
-#>             0.448                         
+#>             0.485                         
+#>             0.485                         
+#>             0.485                         
 #>                NA Cluster not in both fits
 ```

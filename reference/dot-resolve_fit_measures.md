@@ -8,7 +8,10 @@ Resolves the requested (or default) fit measures, configures the
 `baseline` and fast-fit lavaan options (with user-supplied `...`
 arguments taking precedence), detects the chi-square family, and
 determines whether the Swain correction can be applied (warning if
-requested but not possible).
+requested but not possible). Unless the user explicitly sets
+`likelihood` via `...`, the per-cluster fits default to the Wishart
+likelihood (`likelihood = "wishart"`), whose reference chi-square is
+based on `n_j - 1` degrees of freedom.
 
 ## Usage
 
@@ -64,3 +67,7 @@ A list with:
 
 - `swain_enabled`: Logical. `TRUE` if the Swain correction will be
   applied.
+
+- `is_wishart`: Logical. `TRUE` if the per-cluster fits will use the
+  Wishart likelihood (`likelihood = "wishart"`), whose reference
+  chi-square is based on `n_j - 1` degrees of freedom.

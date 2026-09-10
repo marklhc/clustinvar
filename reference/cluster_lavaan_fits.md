@@ -58,9 +58,9 @@ cluster_lavaan_fits(cf)
 #> 
 #> Model Test User Model:
 #>                                                       
-#>   Test statistic                                 0.316
+#>   Test statistic                                 0.253
 #>   Degrees of freedom                                 2
-#>   P-value (Chi-square)                           0.854
+#>   P-value (Chi-square)                           0.881
 #> 
 #> $`2`
 #> lavaan 0.7-2 ended normally after 31 iterations
@@ -73,9 +73,9 @@ cluster_lavaan_fits(cf)
 #> 
 #> Model Test User Model:
 #>                                                       
-#>   Test statistic                                 3.049
+#>   Test statistic                                 2.744
 #>   Degrees of freedom                                 2
-#>   P-value (Chi-square)                           0.218
+#>   P-value (Chi-square)                           0.254
 #> 
 #> $`3`
 #> lavaan 0.7-2 ended normally after 22 iterations
@@ -88,12 +88,12 @@ cluster_lavaan_fits(cf)
 #> 
 #> Model Test User Model:
 #>                                                       
-#>   Test statistic                                 0.301
+#>   Test statistic                                 0.281
 #>   Degrees of freedom                                 2
-#>   P-value (Chi-square)                           0.860
+#>   P-value (Chi-square)                           0.869
 #> 
 #> $`4`
-#> lavaan 0.7-2 ended normally after 5782 iterations
+#> lavaan 0.7-2 ended normally after 4162 iterations
 #> 
 #>   Estimator                                         ML
 #>   Optimization method                           NLMINB
@@ -103,9 +103,9 @@ cluster_lavaan_fits(cf)
 #> 
 #> Model Test User Model:
 #>                                                       
-#>   Test statistic                                 1.055
+#>   Test statistic                                 1.003
 #>   Degrees of freedom                                 2
-#>   P-value (Chi-square)                           0.590
+#>   P-value (Chi-square)                           0.606
 #> 
 #> $`5`
 #> lavaan 0.7-2 ended normally after 25 iterations
@@ -118,8 +118,8 @@ cluster_lavaan_fits(cf)
 #> 
 #> Model Test User Model:
 #>                                                       
-#>   Test statistic                                13.205
+#>   Test statistic                                10.564
 #>   Degrees of freedom                                 2
-#>   P-value (Chi-square)                           0.001
+#>   P-value (Chi-square)                           0.005
 #> 
 ```
