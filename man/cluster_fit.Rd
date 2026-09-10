@@ -144,6 +144,17 @@ MCFA estimates directly using \code{do.fit = FALSE}.
 For robust estimators (e.g., MLR), the function automatically includes scaled
 fit measures and their scaling factors so they can be pooled across clusters.
 
+For robust (MLR/Yuan-Bentler) references, each per-cluster fit is run as a
+single-level ML model that inherits the reference's robust test, so the
+Satorra-Bentler scaling factor (\code{chisq.scaling.factor}) is computed from the
+ML fit rather than from a \code{lavaan::cfa(..., estimator = "MLR")} fit. As a
+result, under \code{likelihood = "wishart"} the \emph{robust} chi-square
+(\code{chisq.scaled}) and its scaling factor are approximations (typically within
+a few percent of a genuine \verb{estimator = "MLR", likelihood = "wishart"} fit).
+The \emph{unscaled} \code{(n_j - 1)} chi-square (\code{chisq}) and all Swain-corrected
+columns are exact, and are the recommended basis for Wishart-based omnibus
+and per-cluster tests.
+
 When robust RMSEA (\code{rmsea.robust}) is requested along with scaled measures,
 a Swain-corrected \emph{robust} RMSEA is computed using the per-cluster scaling
 factor (\code{chisq.scaling.factor}) in place of \code{c_hat}. This is an

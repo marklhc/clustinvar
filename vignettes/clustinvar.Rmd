@@ -33,6 +33,8 @@ Because the cluster size can be small, the package, by default, also uses a Swai
 
 The chi-square statistics are based on the Wishart (N−1) reference distribution by default, which is the appropriate null for a single cluster's covariance matrix. Use `likelihood = "normal"` in `cluster_fit()` to switch to the standard N-based values.
 
+For robust (MLR) references, the per-cluster *robust* chi-square (`chisq.scaled`) under the Wishart likelihood is an approximation (within a few percent of a genuine `cfa(estimator = "MLR", likelihood = "wishart")` fit), because each per-cluster fit is a single-level ML model inheriting the reference's robust test. The *unscaled* (N−1) chi-square and the Swain-corrected values are exact and are the recommended basis for invariance testing.
+
 For details on the reasoning behind `clustinvar`'s algorithmic choices and the statistical formulas used (Swain correction, pooled chi-square reconstruction, pooled RMSEA), see the [How clustinvar Computes Cluster-Specific Fit](cluster-fit-details.html) vignette.
 
 ## Setup

@@ -19,6 +19,12 @@ This affects all `cluster_fit()` calls that don't explicitly set `likelihood`.
 Pooled chi-square, p-value adjustments, and RMSEA all operate on the (N−1)
 values automatically.
 
+Note: for robust (MLR) references, each per-cluster fit is a single-level ML
+model, so the *robust* chi-square (`chisq.scaled`) under the Wishart likelihood
+is an approximation (typically within a few percent of a genuine
+`cfa(estimator = "MLR", likelihood = "wishart")` fit). The *unscaled* (N−1)
+chi-square and the Swain-corrected values are exact.
+
 ## New features
 
 * `cluster_fit()` is now an S3 generic. The existing behavior (accepting a fitted `lavaan` MCFA object) is available via `cluster_fit.lavaan()`.
