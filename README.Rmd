@@ -130,7 +130,7 @@ pool_cluster_chisq(config_fit)
 
 The package includes one bundled dataset:
 
-- `sim_res` — Simulation results comparing chi-square statistics under ML vs MLR with and without Swain correction, across balanced and unbalanced cluster sizes.
+- `sim_res` — Simulation results for pooled omnibus measurement-invariance tests, comparing the normal (N-based) and Wishart (N-1-based) likelihoods at the configural and metric invariance levels, with and without Swain correction, across 10 or 50 clusters with balanced and unbalanced sizes.
 
 ## References
 
