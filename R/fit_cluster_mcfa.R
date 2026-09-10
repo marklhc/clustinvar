@@ -34,7 +34,13 @@
 #'   objects as a `"lavaan_fits"` attribute on the result. Access via
 #'   [cluster_lavaan_fits()] or `attr(x, "lavaan_fits")`. Default is `FALSE`.
 #' @param ... Additional arguments passed to [lavaan::lavaan()], e.g.
-#'   `check.gradient = FALSE`, `warn = FALSE` for speed.
+#'   `check.gradient = FALSE`, `warn = FALSE` for speed. The `likelihood`
+#'   option defaults to `"wishart"`, which makes lavaan report the
+#'   `(n_j - 1)`-based chi-square (the correct reference distribution for a
+#'   single cluster's covariance matrix); pass `likelihood = "normal"` (or
+#'   any other lavaan likelihood) to opt out. With the Wishart likelihood,
+#'   the Swain correction is applied coherently, using `n_j - 1` as the
+#'   effective sample size.
 #'
 #' @return A data frame with class `"cluster_fit"` (inherits `"data.frame"`)
 #'   with one row per cluster containing:
@@ -78,6 +84,17 @@
 #'
 #' For robust estimators (e.g., MLR), the function automatically includes scaled
 #' fit measures and their scaling factors so they can be pooled across clusters.
+#'
+#' For robust (MLR/Yuan-Bentler) references, each per-cluster fit is run as a
+#' single-level ML model that inherits the reference's robust test, so the
+#' Satorra-Bentler scaling factor (`chisq.scaling.factor`) is computed from the
+#' ML fit rather than from a `lavaan::cfa(..., estimator = "MLR")` fit. As a
+#' result, under `likelihood = "wishart"` the *robust* chi-square
+#' (`chisq.scaled`) and its scaling factor are approximations (typically within
+#' a few percent of a genuine `estimator = "MLR", likelihood = "wishart"` fit).
+#' The *unscaled* `(n_j - 1)` chi-square (`chisq`) and all Swain-corrected
+#' columns are exact, and are the recommended basis for Wishart-based omnibus
+#' and per-cluster tests.
 #'
 #' When robust RMSEA (`rmsea.robust`) is requested along with scaled measures,
 #' a Swain-corrected *robust* RMSEA is computed using the per-cluster scaling
@@ -160,6 +177,7 @@ cluster_fit.lavaan <- function(
     lav_opts <- resolved$lav_opts
     chisq_family <- resolved$chisq_family
     swain_enabled <- resolved$swain_enabled
+    is_wishart <- resolved$is_wishart
 
     # 4. Prepare within-level parameter table according to constraint level
     partable_result <- .prepare_cluster_partable(x, constraint, vars, lv_names)
@@ -237,7 +255,8 @@ cluster_fit.lavaan <- function(
         swain_enabled = swain_enabled,
         chisq_family = chisq_family,
         P = P,
-        adjust = adjust
+        adjust = adjust,
+        n_minus = is_wishart
     )
 
     # 7. Wrap in cluster_fit class with metadata
@@ -251,7 +270,8 @@ cluster_fit.lavaan <- function(
         adjust = adjust,
         P = P,
         n_constrained = n_constrained,
-        lavaan_fits = if (return_lavaan) lavaan_objects else NULL
+        lavaan_fits = if (return_lavaan) lavaan_objects else NULL,
+        likelihood = lav_opts$likelihood
     )
 }
 

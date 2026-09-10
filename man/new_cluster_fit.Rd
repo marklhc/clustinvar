@@ -15,7 +15,8 @@ new_cluster_fit(
   P,
   n_constrained = 0L,
   lavaan_fits = NULL,
-  call = NULL
+  call = NULL,
+  likelihood = NULL
 )
 }
 \arguments{
@@ -44,6 +45,10 @@ adjustment). Defaults to \code{0} for backward compatibility.}
 (when \code{return_lavaan = TRUE}). Stored as an attribute if non-\code{NULL}.}
 
 \item{call}{Optional. Call to capture for diagnostics.}
+
+\item{likelihood}{Optional. The lavaan \code{likelihood} option used for the
+per-cluster fits (e.g., \code{"wishart"} or \code{"normal"}). Stored as an
+attribute if non-\code{NULL}.}
 }
 \value{
 A \code{data.frame} with additional class \code{"cluster_fit"} and metadata attributes.

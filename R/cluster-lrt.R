@@ -248,9 +248,24 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
     result_df[[".df_r"]] <- NULL
     result_df[[".df_u"]] <- NULL
 
+    # Likelihood compatibility must hold regardless of Swain correction: an
+    # LRT compares chi-squares from the two fits, which are only comparable
+    # when both were computed on the same reference basis (Wishart N-1 vs
+    # normal N). Treat a missing attribute as "normal" (pre-Wishart objects).
+    likelihood0 <- attr(fit0, "likelihood") %||% "normal"
+    likelihood1 <- attr(fit1, "likelihood") %||% "normal"
+    if (!identical(likelihood0, likelihood1)) {
+        stop(
+            "Cannot compute LRT: fits use different likelihoods (",
+            likelihood0, " vs ", likelihood1, "). ",
+            "Re-fit both with the same likelihood option."
+        )
+    }
+    n_minus <- identical(likelihood0, "wishart")
+
     # Apply Swain correction if requested
     if (isTRUE(swain_correction) && !is.null(P)) {
-        result_df <- .apply_swain_to_lrt(result_df, swain_info, P)
+        result_df <- .apply_swain_to_lrt(result_df, swain_info, P, n_minus = n_minus)
     }
 
     # Apply p-value adjustment
@@ -300,10 +315,12 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
 #' @param result_df Data frame with LRT results.
 #' @param swain_info Data frame with `.df_r` and `.df_u` columns.
 #' @param P Number of observed variables.
+#' @param n_minus Logical. If `TRUE`, use `n_j - 1` as the effective sample
+#'   size (coherent with the Wishart likelihood).
 #'
 #' @return Data frame with added Swain-corrected difference columns.
 #' @keywords internal
-.apply_swain_to_lrt <- function(result_df, swain_info, P) {
+.apply_swain_to_lrt <- function(result_df, swain_info, P, n_minus = FALSE) {
     # Only correct rows where we have valid df and n_j
     valid <- !is.na(swain_info$.df_r) &
         !is.na(swain_info$.df_u) &
@@ -317,7 +334,8 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
     c_swain_diff <- .swain_correction_factor(
         result_df$df.diff,
         result_df$n_j,
-        P
+        P,
+        n_minus = n_minus
     )
 
     result_df$chisq.diff.swain <- NA_real_

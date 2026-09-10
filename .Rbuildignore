@@ -15,6 +15,7 @@
 ^docs$
 ^pkgdown$
 ^\.github$
+^\.git$
 ^README\.Rmd$
 ^CODE_REVIEW_IMPLEMENTATION_SUMMARY\.md$
 ^IMPLEMENTATION_CHECKLIST\.txt$

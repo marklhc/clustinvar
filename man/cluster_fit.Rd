@@ -85,7 +85,13 @@ objects as a \code{"lavaan_fits"} attribute on the result. Access via
 \code{lavaan::efa}). Defaults to an empty list.}
 
 \item{...}{Additional arguments passed to \code{\link[lavaan:lavaan]{lavaan::lavaan()}}, e.g.
-\code{check.gradient = FALSE}, \code{warn = FALSE} for speed.}
+\code{check.gradient = FALSE}, \code{warn = FALSE} for speed. The \code{likelihood}
+option defaults to \code{"wishart"}, which makes lavaan report the
+\code{(n_j - 1)}-based chi-square (the correct reference distribution for a
+single cluster's covariance matrix); pass \code{likelihood = "normal"} (or
+any other lavaan likelihood) to opt out. With the Wishart likelihood,
+the Swain correction is applied coherently, using \code{n_j - 1} as the
+effective sample size.}
 }
 \value{
 A data frame with class \code{"cluster_fit"} (inherits \code{"data.frame"})
@@ -137,6 +143,17 @@ MCFA estimates directly using \code{do.fit = FALSE}.
 
 For robust estimators (e.g., MLR), the function automatically includes scaled
 fit measures and their scaling factors so they can be pooled across clusters.
+
+For robust (MLR/Yuan-Bentler) references, each per-cluster fit is run as a
+single-level ML model that inherits the reference's robust test, so the
+Satorra-Bentler scaling factor (\code{chisq.scaling.factor}) is computed from the
+ML fit rather than from a \code{lavaan::cfa(..., estimator = "MLR")} fit. As a
+result, under \code{likelihood = "wishart"} the \emph{robust} chi-square
+(\code{chisq.scaled}) and its scaling factor are approximations (typically within
+a few percent of a genuine \verb{estimator = "MLR", likelihood = "wishart"} fit).
+The \emph{unscaled} \code{(n_j - 1)} chi-square (\code{chisq}) and all Swain-corrected
+columns are exact, and are the recommended basis for Wishart-based omnibus
+and per-cluster tests.
 
 When robust RMSEA (\code{rmsea.robust}) is requested along with scaled measures,
 a Swain-corrected \emph{robust} RMSEA is computed using the per-cluster scaling

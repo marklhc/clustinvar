@@ -58,13 +58,16 @@
 #' @param lavaan_fits Optional. Named list of per-cluster fitted lavaan objects
 #'   (when `return_lavaan = TRUE`). Stored as an attribute if non-`NULL`.
 #' @param call Optional. Call to capture for diagnostics.
+#' @param likelihood Optional. The lavaan `likelihood` option used for the
+#'   per-cluster fits (e.g., `"wishart"` or `"normal"`). Stored as an
+#'   attribute if non-`NULL`.
 #'
 #' @return A `data.frame` with additional class `"cluster_fit"` and metadata attributes.
 #'
 #' @keywords internal
 new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_family,
                             swain_correction, adjust, P, n_constrained = 0L,
-                            lavaan_fits = NULL, call = NULL) {
+                            lavaan_fits = NULL, call = NULL, likelihood = NULL) {
     df <- structure(
         df,
         class = c("cluster_fit", "data.frame"),
@@ -83,6 +86,9 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
     if (!is.null(call)) {
         attr(df, "call") <- call
     }
+    if (!is.null(likelihood)) {
+        attr(df, "likelihood") <- likelihood
+    }
     df
 }
 
@@ -96,10 +102,15 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
 #' @export
 #' @method print cluster_fit
 print.cluster_fit <- function(x, digits = 3, ...) {
-    cat(
-        "<cluster_fit> ",
-        nrow(x), " clusters, constraint = '", attr(x, "constraint"), "'\n", sep = ""
+    header <- sprintf(
+        "<cluster_fit> %d clusters, constraint = '%s'",
+        nrow(x), attr(x, "constraint")
     )
+    likelihood <- attr(x, "likelihood")
+    if (identical(likelihood, "wishart")) {
+        header <- paste0(header, ", likelihood = wishart (N-1)")
+    }
+    cat(header, "\n", sep = "")
 
     # Format numeric columns with fewer digits; p-value columns use format.pval()
     formatted <- x

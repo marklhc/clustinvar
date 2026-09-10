@@ -11,20 +11,25 @@
 #' @param n Numeric vector of sample sizes (recycled against `df` and `p`).
 #' @param p Numeric vector giving the number of observed variables (recycled
 #'   against `df` and `n`).
+#' @param n_minus Logical. If `TRUE`, the effective sample size is `n - 1`
+#'   instead of `n` in the denominator. Use `TRUE` when the chi-square
+#'   statistic is based on the Wishart likelihood (`likelihood = "wishart"`),
+#'   whose reference distribution uses `n_j - 1` degrees of freedom.
 #'
 #' @return Numeric vector of correction factors, with length equal to the
 #'   longest of `df`, `n`, and `p`. `NA` is returned wherever `df` is missing
 #'   or `df <= 0` (saturated/just-identified models).
 #'
 #' @keywords internal
-.swain_correction_factor <- function(df, n, p) {
+.swain_correction_factor <- function(df, n, p, n_minus = FALSE) {
     len <- max(length(df), length(n), length(p))
     df <- rep_len(df, len)
     n <- rep_len(n, len)
     p <- rep_len(p, len)
 
     c_swain <- rep(NA_real_, len)
-    valid <- !is.na(df) & df > 0
+    n_eff_full <- if (isTRUE(n_minus)) n - 1 else n
+    valid <- !is.na(df) & df > 0 & !is.na(n_eff_full) & n_eff_full > 0
 
     cov_moments <- p[valid] * (p[valid] + 1) / 2
     q_cov <- cov_moments - df[valid]
@@ -33,7 +38,7 @@
     num_term_p <- p[valid] * (2 * p[valid]^2 + 3 * p[valid] - 1)
     num_term_q <- h_q * (2 * h_q^2 + 3 * h_q - 1)
 
-    c_swain[valid] <- 1 - (num_term_p - num_term_q) / (12 * df[valid] * n[valid])
+    c_swain[valid] <- 1 - (num_term_p - num_term_q) / (12 * df[valid] * n_eff_full[valid])
 
     c_swain
 }
@@ -70,20 +75,29 @@
 #' Compute Swain-corrected RMSEA
 #'
 #' The Swain correction adjusts chi-square for small samples; this function
-#' computes the corresponding RMSEA value. When `c_hat != 1`, the corrected
-#' chi-square is divided by `c_hat` before computing RMSEA, allowing robust
-#' RMSEA (e.g., for MLR estimators).
+#' computes the corresponding RMSEA value. The formula is
+#' `sqrt(max(0, (chi2 - df * c_hat) / (df * N)))`, which matches lavaan's
+#' `rmsea` when `c_hat = 1` and `rmsea.robust` when `c_hat` is the scaling
+#' factor. In the robust case (`c_hat != 1`), `chi2` must be the *unscaled*
+#' (standard) chi-square, since `rmsea.robust` is defined in terms of the
+#' unscaled statistic. With `c_hat = 1` the chi-square is used as-is.
 #'
 #' @param chisq_swain Numeric vector of Swain-corrected chi-square values.
+#'   When `c_hat != 1`, this must be the *unscaled* (not scaled) chi-square;
+#'   when `c_hat = 1` the value is used as-is.
 #' @param df Numeric vector of degrees of freedom.
 #' @param n Numeric vector of sample sizes.
 #' @param c_hat Correction factor. Default `1` gives standard RMSEA; for robust
-#'   estimators, use the scaling factor (e.g., `chisq.scaling.factor`) to
-#'   compute a Swain-corrected *robust* RMSEA.
+#'   estimators, pass the scaling factor (e.g., `chisq.scaling.factor`) to
+#'   compute a Swain-corrected *robust* RMSEA, matching lavaan's `rmsea.robust`.
+#' @param n_minus Logical. If `TRUE`, the effective sample size is `n - 1`
+#'   instead of `n` in the RMSEA denominator. Use `TRUE` when the chi-square
+#'   statistic is based on the Wishart likelihood (`likelihood = "wishart"`),
+#'   whose reference distribution uses `n_j - 1` degrees of freedom.
 #'
 #' @return Numeric vector of Swain-corrected RMSEA values.
 #' @keywords internal
-.swain_rmsea <- function(chisq_swain, df, n, c_hat = 1) {
+.swain_rmsea <- function(chisq_swain, df, n, c_hat = 1, n_minus = FALSE) {
     len <- max(length(chisq_swain), length(df), length(n), length(c_hat))
     chisq_swain <- rep_len(chisq_swain, len)
     df <- rep_len(df, len)
@@ -91,13 +105,18 @@
     c_hat <- rep_len(c_hat, len)
 
     res <- rep(NA_real_, len)
-    valid <- !is.na(df) & df > 0 & !is.na(chisq_swain) & !is.na(n) & !is.na(c_hat)
+    n_eff_full <- if (isTRUE(n_minus)) n - 1 else n
+    valid <- !is.na(df) & df > 0 & !is.na(chisq_swain) & !is.na(n_eff_full) &
+        n_eff_full > 0 & !is.na(c_hat)
 
-    # RMSEA formula uses the unadjusted chi-square:
-    # RMSEA = sqrt( max(0, (chi2 / c_hat - df) / (df * N)) )
+    # RMSEA formula (matches lavaan's rmsea / rmsea.robust):
+    #   rmsea        = sqrt( max(0, (chi2 - df) / (df * N)) )        [c_hat = 1]
+    #   rmsea.robust = sqrt( max(0, (chi2 - df * c_hat) / (df * N)) ) [c_hat = scaling factor]
+    # In the robust case chi2 must be the *unscaled* chi-square.
+    n_eff <- n_eff_full[valid]
     res[valid] <- sqrt(pmax(
         0,
-        (chisq_swain[valid] / c_hat[valid] - df[valid]) / (df[valid] * n[valid])
+        (chisq_swain[valid] - df[valid] * c_hat[valid]) / (df[valid] * n_eff)
     ))
 
     res
@@ -116,6 +135,11 @@
 #' @param chisq_family List as returned by `.detect_chisq_family()`, indicating
 #'   which chi-square family is active (`"ml"` or `"scaled"`) and the raw names.
 #' @param P Number of observed variables.
+#' @param n_minus Logical. If `TRUE`, the Swain correction and the corrected
+#'   RMSEA use `n_j - 1` as the effective sample size instead of `n_j`. Use
+#'   `TRUE` when the per-cluster fits used the Wishart likelihood
+#'   (`likelihood = "wishart"`), so the correction is coherent with the
+#'   `(n_j - 1)`-based reference chi-square.
 #'
 #' @return Data frame with the base columns unchanged and new columns added:
 #'   * `<chisq>.swain`: Swain-corrected chi-square
@@ -127,7 +151,7 @@
 #'   * `c.swain`: the correction factor
 #' @keywords internal
 #' @importFrom stats pchisq
-.apply_swain_correction <- function(results, chisq_family, P) {
+.apply_swain_correction <- function(results, chisq_family, P, n_minus = FALSE) {
     chisq_raw <- chisq_family$chisq
     df_raw <- chisq_family$df
 
@@ -142,7 +166,7 @@
     df_vec <- results[[df_raw]]
     n_vec <- results[["n_j"]]
 
-    c_swain_vec <- .swain_correction_factor(df_vec, n_vec, P)
+    c_swain_vec <- .swain_correction_factor(df_vec, n_vec, P, n_minus = n_minus)
     chisq_swain_vec <- chisq_vec * c_swain_vec
 
     # Add corrected values as new `.swain`-suffixed columns (dot-style,
@@ -164,7 +188,8 @@
             chisq_swain_vec,
             df_vec,
             n_vec,
-            c_hat = 1
+            c_hat = 1,
+            n_minus = n_minus
         )
     }
 
@@ -176,11 +201,17 @@
             chisq_family$scaling.factor %in% names(results)
     ) {
         c_hat_vec <- results[[chisq_family$scaling.factor]]
+        # rmsea.robust is defined from the *unscaled* chi-square with the
+        # scaling factor multiplying df. chisq_swain_vec holds the Swain-
+        # corrected *scaled* chi-square, so multiply back by c_hat to get the
+        # unscaled scale before passing it to .swain_rmsea().
+        chisq_std_swain_vec <- chisq_swain_vec * c_hat_vec
         results[[paste0(chisq_family$rmsea.robust, ".swain")]] <- .swain_rmsea(
-            chisq_swain_vec,
+            chisq_std_swain_vec,
             df_vec,
             n_vec,
-            c_hat = c_hat_vec
+            c_hat = c_hat_vec,
+            n_minus = n_minus
         )
     }
 

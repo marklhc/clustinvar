@@ -123,7 +123,7 @@ where the intermediate quantities are:
 - $q_{\text{cov}} = \frac{P(P+1)}{2} - df$ (the number of freely estimated covariance parameters)
 - $h_q = \frac{\sqrt{1 + 8 \cdot q_{\text{cov}}} - 1}{2}$ (the implied number of latent dimensions)
 
-The factor depends only on $(df, n_j, P)$ and not on the chi-square value itself. When $df \leq 0$ (saturated or just-identified models), the correction is undefined and returns `NA`.
+The factor depends only on $(df, n_j, P)$ and not on the chi-square value itself. When $df \leq 0$ (saturated or just-identified models), the correction is undefined and returns `NA`. Under the default Wishart likelihood, the effective sample size is $n_j - 1$ rather than $n_j$, reflecting the Wishart reference distribution for a single cluster's covariance matrix.
 
 ### How the package applies it
 
@@ -135,6 +135,10 @@ When `swain_correction = TRUE` (the default), the function:
 4. Adds the corrected values as new columns with a `.swain` suffix (e.g., `chisq.swain`, `pvalue.swain`), leaving the original columns untouched.
 
 A `cluster_fit` object with Swain correction enabled therefore contains both the uncorrected and corrected columns, letting you compare results side by side.
+
+By default, `cluster_fit()` uses `likelihood = "wishart"`, so the chi-square values are (N−1)-based and the Swain correction uses $n_j - 1$ as the effective sample size. In the formulas below, interpret $n_j$ as this effective sample size: $n_j - 1$ under Wishart, otherwise $n_j$. Set `likelihood = "normal"` via `...` to use the standard N-based chi-square values.
+
+For robust (MLR) references, note that each per-cluster fit is a single-level ML model inheriting the reference's robust test, so under the Wishart likelihood the robust chi-square (`chisq.scaled`) and its scaling factor ($c_{\text{hat}}$) are approximations (typically within a few percent of a genuine `cfa(estimator = "MLR", likelihood = "wishart")` fit). The unscaled (N−1) chi-square (`chisq`) and all Swain-corrected columns are exact.
 
 ### Swain correction and robust RMSEA
 

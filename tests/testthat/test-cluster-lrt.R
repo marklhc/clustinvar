@@ -1,0 +1,279 @@
+# Tests for cluster_lrt() (R/cluster-lrt.R).
+#
+# All fixtures use a 5-cluster data frame (n_j = 40 per cluster) with 6
+# observed variables (P = 6) and two nested within-level CFA models:
+#   m1 (restricted):   1 factor,  df = 9
+#   m2 (unrestricted): 2 factors, df = 8
+# so df.diff = 1 for every cluster.
+
+# Hand-computed Swain (1975) correction factor, mirroring the formula in
+# R/swain-correction.R. `n_eff` is the effective sample size: `n_j` under
+# the normal likelihood, `n_j - 1` under the Wishart likelihood.
+hand_c_swain <- function(df_j, n_eff, P) {
+    cov_moments <- P * (P + 1) / 2
+    q_cov <- cov_moments - df_j
+    h_q <- (sqrt(1 + 8 * q_cov) - 1) / 2
+    num_P <- P * (2 * P^2 + 3 * P - 1)
+    num_q <- h_q * (2 * h_q^2 + 3 * h_q - 1)
+    1 - (num_P - num_q) / (12 * df_j * n_eff)
+}
+
+# Build the LRT fixture: one restricted (1-factor) and one unrestricted
+# (2-factor) cluster_fit on the same data, both with return_lavaan = TRUE
+# so cluster_lrt() can access the per-cluster lavaan objects.
+# `likelihood = NULL` (default) exercises the package default ("wishart");
+# pass "normal" to opt out.
+lrt_fixture <- function(likelihood = NULL) {
+    set.seed(123)
+    J <- 5
+    n_per <- 40
+    clusters <- rep(1:J, each = n_per)
+    y1 <- rnorm(J * n_per)
+    y2 <- 0.8 * y1 + 0.6 * rnorm(J * n_per)
+    y3 <- 0.7 * y1 + 0.7 * rnorm(J * n_per)
+    y4 <- rnorm(J * n_per)
+    y5 <- 0.8 * y4 + 0.6 * rnorm(J * n_per)
+    y6 <- 0.7 * y4 + 0.7 * rnorm(J * n_per)
+    dd <- data.frame(cluster = clusters, y1 = y1, y2 = y2, y3 = y3,
+        y4 = y4, y5 = y5, y6 = y6)
+
+    # 1 factor: df = 21 - 12 = 9 (restricted)
+    m1 <- "f1 =~ y1 + y2 + y3 + y4 + y5 + y6"
+    # 2 factors: df = 21 - 13 = 8 (unrestricted)
+    m2 <- "f1 =~ y1 + y2 + y3\nf2 =~ y4 + y5 + y6"
+
+    fit_args <- list(
+        dd, cluster = "cluster",
+        constraint = "none", return_lavaan = TRUE, warn = FALSE
+    )
+    if (!is.null(likelihood)) {
+        fit_args$likelihood <- likelihood
+    }
+
+    list(
+        fit_1f = do.call(cluster_fit, c(fit_args, list(model = m1))),
+        fit_2f = do.call(cluster_fit, c(fit_args, list(model = m2)))
+    )
+}
+
+test_that("cluster_lrt basic LRT correctness", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    fx <- lrt_fixture()
+    lrt <- cluster_lrt(fx$fit_1f, fx$fit_2f)
+
+    expect_s3_class(lrt, "cluster_lrt")
+    expect_s3_class(lrt, "data.frame")
+    expect_equal(nrow(lrt), 5)
+    expect_equal(lrt$cluster, as.character(1:5))
+    expect_equal(lrt$n_j, rep(40L, 5))
+
+    # One df apart: 1-factor (df = 9) vs 2-factor (df = 8)
+    expect_equal(lrt$df.diff, rep(1L, 5))
+    # The restricted model fits worse, so the difference statistic is positive
+    expect_true(all(lrt$chisq.diff > 0))
+
+    # pvalue is the chi-square tail probability of the difference
+    expect_equal(
+        lrt$pvalue,
+        pchisq(lrt$chisq.diff, df = lrt$df.diff, lower.tail = FALSE),
+        tolerance = 1e-8
+    )
+
+    # chisq.diff equals the difference of the per-cluster chi-squares
+    # reported by the two cluster_fit objects
+    expect_equal(
+        lrt$chisq.diff,
+        fx$fit_1f$chisq - fx$fit_2f$chisq,
+        tolerance = 1e-6
+    )
+})
+
+test_that("cluster_lrt nesting order auto-detection (argument order invariant)", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    fx <- lrt_fixture()
+
+    lrt_a <- cluster_lrt(fx$fit_1f, fx$fit_2f)
+    lrt_b <- cluster_lrt(fx$fit_2f, fx$fit_1f)
+
+    # Reversing the argument order must not change the test:
+    # the higher-df model is always treated as the restricted one
+    expect_equal(lrt_a$chisq.diff, lrt_b$chisq.diff)
+    expect_equal(lrt_a$df.diff, lrt_b$df.diff)
+    expect_equal(lrt_a$pvalue, lrt_b$pvalue)
+})
+
+test_that("cluster_lrt Swain correction math", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    fx <- lrt_fixture()
+    lrt <- cluster_lrt(fx$fit_1f, fx$fit_2f)
+
+    P <- 6
+    expect_false(anyNA(lrt$chisq.diff.swain))
+    expect_false(anyNA(lrt$pvalue.swain))
+
+    for (i in seq_len(nrow(lrt))) {
+        # The default Wishart likelihood uses n_j - 1 as the effective n
+        c_swain <- hand_c_swain(lrt$df.diff[i], lrt$n_j[i] - 1, P)
+        expect_equal(
+            lrt$chisq.diff.swain[i],
+            lrt$chisq.diff[i] * c_swain,
+            tolerance = 1e-8
+        )
+        expect_equal(
+            lrt$pvalue.swain[i],
+            pchisq(lrt$chisq.diff.swain[i], lrt$df.diff[i], lower.tail = FALSE),
+            tolerance = 1e-8
+        )
+    }
+})
+
+test_that("cluster_lrt p-value adjustment (BH)", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    fx <- lrt_fixture()
+    lrt <- cluster_lrt(fx$fit_1f, fx$fit_2f)
+
+    expect_equal(
+        lrt$pvalue.adj,
+        p.adjust(lrt$pvalue, method = "BH"),
+        tolerance = 1e-12
+    )
+    expect_equal(
+        lrt$pvalue.swain.adj,
+        p.adjust(lrt$pvalue.swain, method = "BH"),
+        tolerance = 1e-12
+    )
+})
+
+test_that("cluster_lrt uses (n_j - 1) Swain factor under the default Wishart likelihood", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    # No explicit likelihood: the package default must be "wishart"
+    fx <- lrt_fixture()
+    expect_equal(attr(fx$fit_1f, "likelihood"), "wishart")
+    expect_equal(attr(fx$fit_2f, "likelihood"), "wishart")
+
+    lrt <- cluster_lrt(fx$fit_1f, fx$fit_2f)
+
+    P <- 6
+    ratio <- lrt$chisq.diff.swain / lrt$chisq.diff
+
+    # df.diff = 1 and n_j = 40 for all clusters
+    c_nm1 <- hand_c_swain(1, 40 - 1, P)
+    c_n <- hand_c_swain(1, 40, P)
+
+    # The factor uses n_j - 1 ...
+    expect_equal(ratio, rep(c_nm1, 5), tolerance = 1e-8)
+    # ... and is not the n_j-based factor
+    expect_false(isTRUE(all.equal(ratio, rep(c_n, 5), tolerance = 1e-8)))
+})
+
+test_that("cluster_lrt Wishart chi-square diff is (n_j - 1)/n_j of the normal one", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    fx_w <- lrt_fixture()
+    fx_n <- lrt_fixture("normal")
+    expect_equal(attr(fx_n$fit_1f, "likelihood"), "normal")
+
+    lrt_w <- cluster_lrt(fx_w$fit_1f, fx_w$fit_2f)
+    lrt_n <- cluster_lrt(fx_n$fit_1f, fx_n$fit_2f)
+
+    # The MLE is invariant to the N vs N-1 likelihood multiplier, so the
+    # LRT statistic differs only by that multiplier:
+    # chisq.diff.wishart = chisq.diff.normal * (n_j - 1) / n_j
+    expect_true(all(lrt_w$chisq.diff < lrt_n$chisq.diff))
+    expect_equal(
+        lrt_w$chisq.diff / lrt_n$chisq.diff,
+        rep(39 / 40, 5),
+        tolerance = 0.05
+    )
+})
+
+test_that("cluster_lrt errors on mismatched likelihoods", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    fx_w <- lrt_fixture()
+    fx_n <- lrt_fixture("normal")
+
+    expect_error(
+        cluster_lrt(fx_w$fit_1f, fx_n$fit_2f),
+        "different likelihoods"
+    )
+})
+
+test_that("cluster_lrt errors on mismatched likelihoods even when swain_correction = FALSE", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    fx_w <- lrt_fixture()
+    fx_n <- lrt_fixture("normal")
+
+    # The guard must run unconditionally: comparing chi-squares on the
+    # Wishart (N-1) vs normal (N) basis is invalid regardless of Swain.
+    expect_error(
+        cluster_lrt(fx_w$fit_1f, fx_n$fit_2f, swain_correction = FALSE),
+        "different likelihoods"
+    )
+})
+
+test_that("cluster_lrt reports all clusters valid when both fits cover them", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    fx <- lrt_fixture()
+    lrt <- cluster_lrt(fx$fit_1f, fx$fit_2f)
+
+    expect_equal(nrow(lrt), 5)
+    expect_equal(lrt$cluster, as.character(1:5))
+
+    # Every cluster is present in both fits, so no row carries NA values
+    valid_cols <- c(
+        "n_j", "chisq.diff", "df.diff", "pvalue",
+        "chisq.diff.swain", "pvalue.swain"
+    )
+    for (col in valid_cols) {
+        expect_false(anyNA(lrt[[col]]), label = paste0("anyNA(", col, ")"))
+    }
+
+    # No diagnostics: note is the empty string on every row
+    expect_equal(lrt$note, rep("", 5))
+})
+
+test_that("cluster_lrt swain_correction = FALSE drops .swain columns", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    fx <- lrt_fixture()
+    lrt <- cluster_lrt(fx$fit_1f, fx$fit_2f, swain_correction = FALSE)
+
+    expect_equal(
+        names(lrt),
+        c("cluster", "n_j", "chisq.diff", "df.diff", "pvalue", "pvalue.adj", "note")
+    )
+    expect_false(attr(lrt, "swain_correction"))
+})
+
+test_that("cluster_lrt adjust = NULL drops .adj columns", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    fx <- lrt_fixture()
+    lrt <- cluster_lrt(fx$fit_1f, fx$fit_2f, adjust = NULL)
+
+    expect_false(any(grepl("\\.adj$", names(lrt))))
+    expect_true(all(c(
+        "cluster", "n_j", "chisq.diff", "df.diff", "pvalue",
+        "chisq.diff.swain", "pvalue.swain", "note"
+    ) %in% names(lrt)))
+    expect_null(attr(lrt, "adjust"))
+})

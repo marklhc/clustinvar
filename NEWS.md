@@ -1,5 +1,30 @@
 # clustinvar 0.0.0.9000 (development version)
 
+## Behavior change: Default likelihood is now Wishart (N−1)
+
+`cluster_fit()` now defaults to `likelihood = "wishart"`, which makes lavaan
+report the (N−1)-based chi-square statistic natively. This is the correct
+reference distribution for testing a single cluster's covariance structure
+(Wishart with n_j − 1 degrees of freedom). The Swain small-sample correction
+coherently uses (n_j − 1) as the effective sample size under Wishart.
+
+To restore the previous N-based behavior, pass `likelihood = "normal"` via
+`...`:
+
+```r
+cluster_fit(fit, likelihood = "normal")
+```
+
+This affects all `cluster_fit()` calls that don't explicitly set `likelihood`.
+Pooled chi-square, p-value adjustments, and RMSEA all operate on the (N−1)
+values automatically.
+
+Note: for robust (MLR) references, each per-cluster fit is a single-level ML
+model, so the *robust* chi-square (`chisq.scaled`) under the Wishart likelihood
+is an approximation (typically within a few percent of a genuine
+`cfa(estimator = "MLR", likelihood = "wishart")` fit). The *unscaled* (N−1)
+chi-square and the Swain-corrected values are exact.
+
 ## New features
 
 * `cluster_fit()` is now an S3 generic. The existing behavior (accepting a fitted `lavaan` MCFA object) is available via `cluster_fit.lavaan()`.

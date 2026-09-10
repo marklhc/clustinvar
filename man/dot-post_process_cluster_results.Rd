@@ -4,7 +4,14 @@
 \alias{.post_process_cluster_results}
 \title{Apply post-assembly processing to cluster fit results}
 \usage{
-.post_process_cluster_results(results, swain_enabled, chisq_family, P, adjust)
+.post_process_cluster_results(
+  results,
+  swain_enabled,
+  chisq_family,
+  P,
+  adjust,
+  n_minus = FALSE
+)
 }
 \arguments{
 \item{results}{Assembled results data frame from
@@ -19,6 +26,10 @@ returned by \code{.detect_chisq_family()}.}
 correction).}
 
 \item{adjust}{P-value adjustment method passed to \code{\link[stats:p.adjust]{stats::p.adjust()}}.}
+
+\item{n_minus}{Logical. If \code{TRUE}, the Swain correction uses \code{n_j - 1} as
+the effective sample size (for coherence with the Wishart likelihood's
+\code{(n_j - 1)}-based reference chi-square). Default \code{FALSE}.}
 }
 \value{
 The processed results data frame.

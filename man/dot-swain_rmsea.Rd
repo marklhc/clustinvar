@@ -4,26 +4,36 @@
 \alias{.swain_rmsea}
 \title{Compute Swain-corrected RMSEA}
 \usage{
-.swain_rmsea(chisq_swain, df, n, c_hat = 1)
+.swain_rmsea(chisq_swain, df, n, c_hat = 1, n_minus = FALSE)
 }
 \arguments{
-\item{chisq_swain}{Numeric vector of Swain-corrected chi-square values.}
+\item{chisq_swain}{Numeric vector of Swain-corrected chi-square values.
+When \code{c_hat != 1}, this must be the \emph{unscaled} (not scaled) chi-square;
+when \code{c_hat = 1} the value is used as-is.}
 
 \item{df}{Numeric vector of degrees of freedom.}
 
 \item{n}{Numeric vector of sample sizes.}
 
 \item{c_hat}{Correction factor. Default \code{1} gives standard RMSEA; for robust
-estimators, use the scaling factor (e.g., \code{chisq.scaling.factor}) to
-compute a Swain-corrected \emph{robust} RMSEA.}
+estimators, pass the scaling factor (e.g., \code{chisq.scaling.factor}) to
+compute a Swain-corrected \emph{robust} RMSEA, matching lavaan's \code{rmsea.robust}.}
+
+\item{n_minus}{Logical. If \code{TRUE}, the effective sample size is \code{n - 1}
+instead of \code{n} in the RMSEA denominator. Use \code{TRUE} when the chi-square
+statistic is based on the Wishart likelihood (\code{likelihood = "wishart"}),
+whose reference distribution uses \code{n_j - 1} degrees of freedom.}
 }
 \value{
 Numeric vector of Swain-corrected RMSEA values.
 }
 \description{
 The Swain correction adjusts chi-square for small samples; this function
-computes the corresponding RMSEA value. When \code{c_hat != 1}, the corrected
-chi-square is divided by \code{c_hat} before computing RMSEA, allowing robust
-RMSEA (e.g., for MLR estimators).
+computes the corresponding RMSEA value. The formula is
+\code{sqrt(max(0, (chi2 - df * c_hat) / (df * N)))}, which matches lavaan's
+\code{rmsea} when \code{c_hat = 1} and \code{rmsea.robust} when \code{c_hat} is the scaling
+factor. In the robust case (\code{c_hat != 1}), \code{chi2} must be the \emph{unscaled}
+(standard) chi-square, since \code{rmsea.robust} is defined in terms of the
+unscaled statistic. With \code{c_hat = 1} the chi-square is used as-is.
 }
 \keyword{internal}
