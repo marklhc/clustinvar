@@ -409,3 +409,88 @@ test_that("Print method shows Wishart indicator", {
     out_normal <- capture.output(print(result_normal))
     expect_false(any(grepl("wishart", out_normal, fixed = TRUE)))
 })
+
+test_that("Wishart fit with chisq.scaled stores chisq.swain (Part A)", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+
+    model <- '
+      level: 1
+        fw =~ y1 + y2 + y3 + y4
+      level: 2
+        y1 ~~ y2 + y3 + y4
+        y2 ~~ y3 + y4
+        y3 ~~ y4
+    '
+
+    fit <- cfa(model, data = demo_subset, cluster = "cluster",
+               estimator = "MLR")
+
+    # Request both chisq and chisq.scaled so both columns are present
+    result <- cluster_fit(
+        fit,
+        constraint = "none",
+        likelihood = "wishart",
+        fit_measures = c("chisq", "chisq.scaled", "df", "df.scaled",
+                         "pvalue", "pvalue.scaled", "rmsea"),
+        warn = FALSE
+    )
+
+    # chisq.swain should now exist (stored by Part A)
+    expect_true("chisq.swain" %in% names(result))
+
+    # Verify: chisq.swain == chisq * c.swain
+    expect_equal(result$chisq.swain, result$chisq * result$c.swain,
+                 tolerance = 1e-10)
+
+    # chisq.scaled.swain should also exist (from the family base)
+    expect_true("chisq.scaled.swain" %in% names(result))
+    expect_equal(result$chisq.scaled.swain,
+                 result$chisq.scaled * result$c.swain,
+                 tolerance = 1e-10)
+})
+
+test_that("pool_cluster_chisq(chisq_col='chisq') equals hand sum (Part B)", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+
+    model <- '
+      level: 1
+        fw =~ y1 + y2 + y3 + y4
+      level: 2
+        y1 ~~ y2 + y3 + y4
+        y2 ~~ y3 + y4
+        y3 ~~ y4
+    '
+
+    fit <- cfa(model, data = demo_subset, cluster = "cluster",
+               estimator = "MLR")
+
+    result <- cluster_fit(
+        fit,
+        constraint = "none",
+        likelihood = "wishart",
+        fit_measures = c("chisq", "chisq.scaled", "df", "df.scaled",
+                         "pvalue", "pvalue.scaled", "rmsea"),
+        warn = FALSE
+    )
+
+    # Pool with chisq_col = "chisq" (unscaled Wishart omnibus)
+    pooled <- pool_cluster_chisq(result, chisq_col = "chisq", use_swain = TRUE)
+
+    # Hand computation: sum of chisq.swain across valid clusters
+    valid <- !is.na(result$chisq.swain) & !is.na(result$df)
+    hand_chisq <- sum(result$chisq.swain[valid])
+    hand_df <- sum(result$df[valid])
+
+    expect_equal(pooled$chisq.swain, hand_chisq, tolerance = 1e-10)
+    expect_equal(pooled$df, hand_df)
+
+    # Default pooling (auto-detect) should use the scaled family (unchanged)
+    pooled_default <- pool_cluster_chisq(result)
+    expect_true("chisq.scaled.swain" %in% names(pooled_default))
+})

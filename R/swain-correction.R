@@ -149,6 +149,9 @@
 #'     scaling factor as `c_hat`), when robust RMSEA and the scaling factor
 #'     are available
 #'   * `c.swain`: the correction factor
+#'   * When the family is `"scaled"` and an unscaled `"chisq"` column is also
+#'     present: `chisq.swain`, `pvalue.swain`, and `rmsea.swain` are
+#'     additionally stored (using the same `c.swain` factor).
 #' @keywords internal
 #' @importFrom stats pchisq
 .apply_swain_correction <- function(results, chisq_family, P, n_minus = FALSE) {
@@ -213,6 +216,46 @@
             c_hat = c_hat_vec,
             n_minus = n_minus
         )
+    }
+
+    # Also apply Swain to the unscaled "chisq" column when it is present but
+    # distinct from the family base (i.e., the family is "scaled" and both
+    # chisq.scaled and chisq are in the results). This enables pooling the
+    # (N-1) Wishart omnibus via pool_cluster_chisq(chisq_col = "chisq").
+    if (
+        "chisq" %in% names(results) &&
+        chisq_raw != "chisq" &&
+        !"chisq.swain" %in% names(results)
+    ) {
+        chisq_unscaled_vec <- results[["chisq"]]
+        chisq_unscaled_swain <- chisq_unscaled_vec * c_swain_vec
+
+        if (!"df" %in% names(results)) {
+            # Cannot compute pvalue.swain / rmsea.swain without df
+            results[["chisq.swain"]] <- chisq_unscaled_swain
+            return(results)
+        }
+
+        df_unscaled_vec <- results[["df"]]
+        results[["chisq.swain"]] <- chisq_unscaled_swain
+
+        if ("pvalue" %in% names(results)) {
+            results[["pvalue.swain"]] <- pchisq(
+                chisq_unscaled_swain,
+                df = df_unscaled_vec,
+                lower.tail = FALSE
+            )
+        }
+
+        if ("rmsea" %in% names(results)) {
+            results[["rmsea.swain"]] <- .swain_rmsea(
+                chisq_unscaled_swain,
+                df_unscaled_vec,
+                n_vec,
+                c_hat = 1,
+                n_minus = n_minus
+            )
+        }
     }
 
     results

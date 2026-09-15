@@ -7,13 +7,13 @@
 \alias{pool_cluster_chisq.cluster_lrt}
 \title{Pool Cluster-Level Chi-Square Statistics into an Omnibus Test}
 \usage{
-pool_cluster_chisq(cluster_results, use_swain = TRUE, ...)
+pool_cluster_chisq(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
 
-\method{pool_cluster_chisq}{default}(cluster_results, use_swain = TRUE, ...)
+\method{pool_cluster_chisq}{default}(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
 
-\method{pool_cluster_chisq}{cluster_fit}(cluster_results, use_swain = TRUE, ...)
+\method{pool_cluster_chisq}{cluster_fit}(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
 
-\method{pool_cluster_chisq}{cluster_lrt}(cluster_results, use_swain = TRUE, ...)
+\method{pool_cluster_chisq}{cluster_lrt}(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
 }
 \arguments{
 \item{cluster_results}{A data frame returned by \code{\link[=cluster_fit]{cluster_fit()}}
@@ -25,6 +25,14 @@ of the uncorrected base column. Degrees of freedom are unaffected by the
 Swain correction and are always taken from the base \code{df}/\code{df.scaled}
 column. If \code{FALSE}, or if no \code{.swain} column is present, the uncorrected
 base column is pooled.}
+
+\item{chisq_col}{Character. Name of the base chi-square column to pool
+from. One of \code{"chisq"} (unscaled / ML) or \code{"chisq.scaled"} (robust /
+MLR). The corresponding Swain-corrected column (\code{"chisq.swain"} or
+\code{"chisq.scaled.swain"}) is used when \code{use_swain = TRUE}. Defaults to
+\code{NULL}, which auto-detects the column from the \code{chisq_family} attribute
+(backward compatible). Use \code{"chisq"} to pool the unscaled (N-1) Wishart
+omnibus statistic.}
 
 \item{...}{Additional arguments (not used).}
 }
@@ -47,4 +55,17 @@ When called on a \code{cluster_fit} object, the result additionally has class
 \description{
 Combines cluster-specific chi-square test statistics into a single omnibus
 test, handling both scaled (robust) and unscaled estimators.
+}
+\details{
+When per-cluster fits use the Wishart likelihood (\code{likelihood = "wishart"}
+in \code{\link[=cluster_fit]{cluster_fit()}}), the unscaled \code{chisq} column holds the (N-1)-based
+chi-square, which is the correct reference for testing a single cluster's
+covariance structure. Pooling with \code{chisq_col = "chisq"} produces the
+(N-1) Wishart omnibus test. By contrast, \code{chisq_col = "chisq.scaled"} (or
+the default auto-detect for MLR fits) pools the scaled (MLR) omnibus.
+
+Note: with \code{use_swain = TRUE} (default), each per-cluster chi-square is
+shrunk by the Swain factor before summing, so the pooled statistic is
+conservative relative to a chi-square reference. For an exact omnibus test
+under cluster independence, use \code{use_swain = FALSE}.
 }

@@ -11,7 +11,27 @@
 #'   Swain correction and are always taken from the base `df`/`df.scaled`
 #'   column. If `FALSE`, or if no `.swain` column is present, the uncorrected
 #'   base column is pooled.
+#' @param chisq_col Character. Name of the base chi-square column to pool
+#'   from. One of `"chisq"` (unscaled / ML) or `"chisq.scaled"` (robust /
+#'   MLR). The corresponding Swain-corrected column (`"chisq.swain"` or
+#'   `"chisq.scaled.swain"`) is used when `use_swain = TRUE`. Defaults to
+#'   `NULL`, which auto-detects the column from the `chisq_family` attribute
+#'   (backward compatible). Use `"chisq"` to pool the unscaled (N-1) Wishart
+#'   omnibus statistic.
 #' @param ... Additional arguments (not used).
+#'
+#' @details
+#' When per-cluster fits use the Wishart likelihood (`likelihood = "wishart"`
+#' in [cluster_fit()]), the unscaled `chisq` column holds the (N-1)-based
+#' chi-square, which is the correct reference for testing a single cluster's
+#' covariance structure. Pooling with `chisq_col = "chisq"` produces the
+#' (N-1) Wishart omnibus test. By contrast, `chisq_col = "chisq.scaled"` (or
+#' the default auto-detect for MLR fits) pools the scaled (MLR) omnibus.
+#'
+#' Note: with `use_swain = TRUE` (default), each per-cluster chi-square is
+#' shrunk by the Swain factor before summing, so the pooled statistic is
+#' conservative relative to a chi-square reference. For an exact omnibus test
+#' under cluster independence, use `use_swain = FALSE`.
 #'
 #' @return A one-row data frame containing:
 #'   * `n_clusters`: Number of valid clusters used in pooling
@@ -27,54 +47,75 @@
 #' `"cluster_fit_pooled"` and metadata attributes.
 #'
 #' @export
-pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, ...) {
+pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, chisq_col = NULL, ...) {
     UseMethod("pool_cluster_chisq")
 }
 
 #' @rdname pool_cluster_chisq
 #' @export
-pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE, ...) {
-    # 1. Determine input type by checking for either base OR .swain columns
-    is_scaled_input <- any(
-        c("chisq.scaled", "chisq.scaled.swain") %in% names(cluster_results)
-    ) &&
-        "df.scaled" %in% names(cluster_results)
-
-    is_unscaled_input <- any(
-        c("chisq", "chisq.swain") %in% names(cluster_results)
-    ) &&
-        "df" %in% names(cluster_results)
-
-    if (!is_scaled_input && !is_unscaled_input) {
-        stop(
-            "Input data frame must contain chi-square and df columns. ",
-            "Accepted pairs (base or .swain): 'chisq' + 'df', ",
-            "'chisq.scaled' + 'df.scaled'. ",
-            "Available columns: ",
-            paste(names(cluster_results), collapse = ", ")
-        )
-    }
-
-    # 2. Identify the expected base column names based on the input type
-    if (is_scaled_input) {
-        base_chisq_col <- "chisq.scaled"
-        df_col <- "df.scaled"
-        scaling_factor_col <- "chisq.scaling.factor"
+pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
+                                       chisq_col = NULL, ...) {
+    # 1. Determine input type
+    if (!is.null(chisq_col)) {
+        # Explicit column selection
+        if (chisq_col == "chisq.scaled") {
+            is_scaled_input <- TRUE
+            base_chisq_col <- "chisq.scaled"
+            df_col <- "df.scaled"
+            scaling_factor_col <- "chisq.scaling.factor"
+        } else if (chisq_col == "chisq") {
+            is_scaled_input <- FALSE
+            base_chisq_col <- "chisq"
+            df_col <- "df"
+            scaling_factor_col <- NULL
+        } else {
+            stop(
+                "Invalid chisq_col = '", chisq_col, "'. ",
+                "Must be 'chisq' or 'chisq.scaled'."
+            )
+        }
     } else {
-        base_chisq_col <- "chisq"
-        df_col <- "df"
-        scaling_factor_col <- NULL
+        # Auto-detect from available columns
+        is_scaled_input <- any(
+            c("chisq.scaled", "chisq.scaled.swain") %in% names(cluster_results)
+        ) &&
+            "df.scaled" %in% names(cluster_results)
+
+        is_unscaled_input <- any(
+            c("chisq", "chisq.swain") %in% names(cluster_results)
+        ) &&
+            "df" %in% names(cluster_results)
+
+        if (!is_scaled_input && !is_unscaled_input) {
+            stop(
+                "Input data frame must contain chi-square and df columns. ",
+                "Accepted pairs (base or .swain): 'chisq' + 'df', ",
+                "'chisq.scaled' + 'df.scaled'. ",
+                "Available columns: ",
+                paste(names(cluster_results), collapse = ", ")
+            )
+        }
+
+        if (is_scaled_input) {
+            base_chisq_col <- "chisq.scaled"
+            df_col <- "df.scaled"
+            scaling_factor_col <- "chisq.scaling.factor"
+        } else {
+            base_chisq_col <- "chisq"
+            df_col <- "df"
+            scaling_factor_col <- NULL
+        }
     }
 
-    # 3. Determine exactly which chi-square column to use
+    # 3. Determine exactly which chi-square column to pool from
     swain_col <- paste0(base_chisq_col, ".swain")
 
     if (isTRUE(use_swain) && swain_col %in% names(cluster_results)) {
-        chisq_col <- swain_col
+        pool_col <- swain_col
     } else if (
         !isTRUE(use_swain) && base_chisq_col %in% names(cluster_results)
     ) {
-        chisq_col <- base_chisq_col
+        pool_col <- base_chisq_col
     } else {
         # Fallbacks: if they asked for one but only the other exists
         if (swain_col %in% names(cluster_results)) {
@@ -85,7 +126,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE, ...) {
                     swain_col
                 ))
             }
-            chisq_col <- swain_col
+            pool_col <- swain_col
         } else {
             if (isTRUE(use_swain)) {
                 warning(sprintf(
@@ -94,12 +135,20 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE, ...) {
                     base_chisq_col
                 ))
             }
-            chisq_col <- base_chisq_col
+            pool_col <- base_chisq_col
         }
     }
 
+    # Guard: ensure the resolved columns actually exist
+    if (!pool_col %in% names(cluster_results) || !df_col %in% names(cluster_results)) {
+        stop(
+            "Column '", pool_col, "' or '", df_col, "' not found in input. ",
+            "Available columns: ", paste(names(cluster_results), collapse = ", ")
+        )
+    }
+
     # 4. Drop rows with failed fits (missing chi-square or df)
-    valid_idx <- !is.na(cluster_results[[chisq_col]]) &
+    valid_idx <- !is.na(cluster_results[[pool_col]]) &
         !is.na(cluster_results[[df_col]])
 
     valid_results <- cluster_results[valid_idx, , drop = FALSE]
@@ -132,7 +181,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE, ...) {
     # 7. Compute pooled chi-square
     if (is_scaled_input) {
         # Scaled robust pooling
-        chisq_scaled_j <- valid_results[[chisq_col]]
+        chisq_scaled_j <- valid_results[[pool_col]]
         scale_factors_j <- valid_results[[scaling_factor_col]]
         df_j <- valid_results[[df_col]]
 
@@ -159,7 +208,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE, ...) {
         )
     } else {
         # Unscaled pooling (simple sum)
-        global_chisq <- sum(valid_results[[chisq_col]])
+        global_chisq <- sum(valid_results[[pool_col]])
 
         result_df <- data.frame(
             n_clusters = J,
@@ -171,8 +220,8 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE, ...) {
     }
 
     # Rename the generic 'chisq' column to accurately reflect the statistic
-    # pooled (e.g., 'chisq.scaled.swain' or 'chisq')
-    names(result_df)[names(result_df) == "chisq"] <- chisq_col
+    # pooled (e.g., 'chisq.scaled.swain' or 'chisq.swain')
+    names(result_df)[names(result_df) == "chisq"] <- pool_col
 
     # 8. Compute pooled RMSEA using corrected sample size (N - J)
     # This accounts for the loss of df from estimating cluster means at between level
@@ -207,18 +256,34 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE, ...) {
 
 #' @rdname pool_cluster_chisq
 #' @export
-pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ...) {
-    # Identify chi-square family to determine which columns to check
-    chisq_family <- attr(cluster_results, "chisq_family")
-
-    # Determine base column names for fallback checking
-    if (!is.null(chisq_family) && !is.null(chisq_family$chisq) && !is.null(chisq_family$df)) {
-        base_chisq_col <- chisq_family$chisq
-        df_col <- chisq_family$df
+pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
+                                           chisq_col = NULL, ...) {
+    # Determine base column names
+    if (!is.null(chisq_col)) {
+        # Explicit column selection
+        if (chisq_col == "chisq.scaled") {
+            base_chisq_col <- "chisq.scaled"
+            df_col <- "df.scaled"
+        } else if (chisq_col == "chisq") {
+            base_chisq_col <- "chisq"
+            df_col <- "df"
+        } else {
+            stop(
+                "Invalid chisq_col = '", chisq_col, "'. ",
+                "Must be 'chisq' or 'chisq.scaled'."
+            )
+        }
     } else {
-        # Fallback: try to detect
-        base_chisq_col <- if ("chisq.scaled" %in% names(cluster_results)) "chisq.scaled" else "chisq"
-        df_col <- if ("df.scaled" %in% names(cluster_results)) "df.scaled" else "df"
+        # Auto-detect from chisq_family attribute
+        chisq_family <- attr(cluster_results, "chisq_family")
+        if (!is.null(chisq_family) && !is.null(chisq_family$chisq) && !is.null(chisq_family$df)) {
+            base_chisq_col <- chisq_family$chisq
+            df_col <- chisq_family$df
+        } else {
+            # Fallback: try to detect
+            base_chisq_col <- if ("chisq.scaled" %in% names(cluster_results)) "chisq.scaled" else "chisq"
+            df_col <- if ("df.scaled" %in% names(cluster_results)) "df.scaled" else "df"
+        }
     }
 
     # Choose which chi-square column to use for NA checking, respecting use_swain.
@@ -254,10 +319,11 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ..
         stop("No clusters with non-missing chi-square and df available for pooling.")
     }
 
-    pooled <- pool_cluster_chisq.default(valid_results, use_swain = use_swain)
+    pooled <- pool_cluster_chisq.default(valid_results, use_swain = use_swain,
+                                         chisq_col = chisq_col)
 
     # Identify chi-square column by matching the pattern used in .default method
-    chisq_col <- .identify_chisq_col(pooled)
+    pooled_chisq_col <- .identify_chisq_col(pooled)
 
     # Subtract df consumed by pooled parameters reused across clusters
     n_constrained <- attr(cluster_results, "n_constrained") %||% 0L
@@ -272,16 +338,16 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ..
         } else {
             # Recompute p-value with adjusted df
             pooled$p.value <- pchisq(
-                pooled[[chisq_col]],
+                pooled[[pooled_chisq_col]],
                 df = pooled$df,
                 lower.tail = FALSE
             )
 
             # Recompute RMSEA if it was present
             if ("rmsea" %in% names(pooled) && !is.na(pooled$rmsea)) {
-                is_scaled <- grepl("scaled", chisq_col, fixed = TRUE)
+                is_scaled <- grepl("scaled", pooled_chisq_col, fixed = TRUE)
                 pooled$rmsea <- .pooled_rmsea(
-                    chisq = pooled[[chisq_col]],
+                    chisq = pooled[[pooled_chisq_col]],
                     df = pooled$df,
                     n = if ("n_total" %in% names(pooled)) pooled$n_total - pooled$n_clusters else NA_real_,
                     c_hat = if (is_scaled && "scaling.factor" %in% names(pooled)) pooled$scaling.factor else 1
@@ -295,7 +361,7 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ..
         pooled,
         class = c("cluster_fit_pooled", "data.frame"),
         n_clusters = n_valid,
-        chisq_col = chisq_col,
+        chisq_col = pooled_chisq_col,
         df = pooled$df,
         constraint = attr(cluster_results, "constraint"),
         adjust = attr(cluster_results, "adjust"),
@@ -305,7 +371,11 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE, ..
 
 #' @rdname pool_cluster_chisq
 #' @export
-pool_cluster_chisq.cluster_lrt <- function(cluster_results, use_swain = TRUE, ...) {
+pool_cluster_chisq.cluster_lrt <- function(cluster_results, use_swain = TRUE,
+                                           chisq_col = NULL, ...) {
+    if (!is.null(chisq_col)) {
+        stop("`chisq_col` is not supported for cluster_lrt objects; use NULL.")
+    }
     # Determine which chi-square column to use
     if (use_swain && "chisq.diff.swain" %in% names(cluster_results)) {
         chisq_col <- "chisq.diff.swain"

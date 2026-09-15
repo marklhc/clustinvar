@@ -1,5 +1,20 @@
 # clustinvar 0.0.0.9000 (development version)
 
+## New features
+
+* `pool_cluster_chisq()` gains a `chisq_col` argument to explicitly select
+  the base chi-square column to pool: `"chisq"` (unscaled / ML) or
+  `"chisq.scaled"` (robust / MLR). Default `NULL` auto-detects from the
+  `chisq_family` attribute (backward compatible). Use `chisq_col = "chisq"`
+  to pool the (N−1) Wishart omnibus statistic from a fit that also has
+  `chisq.scaled` present.
+
+* When the active chi-square family is `"scaled"` and an unscaled `"chisq"`
+  column is also present in the `cluster_fit` results, `chisq.swain`
+  (= `chisq * c.swain`), `pvalue.swain`, and `rmsea.swain` are now stored
+  alongside the scaled Swain columns. This enables direct pooling of the
+  (N−1) Wishart omnibus via `pool_cluster_chisq(cfg, chisq_col = "chisq")`.
+
 ## Behavior change: Default likelihood is now Wishart (N−1)
 
 `cluster_fit()` now defaults to `likelihood = "wishart"`, which makes lavaan

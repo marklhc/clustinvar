@@ -31,6 +31,9 @@ Data frame with the base columns unchanged and new columns added:
 scaling factor as \code{c_hat}), when robust RMSEA and the scaling factor
 are available
 \item \code{c.swain}: the correction factor
+\item When the family is \code{"scaled"} and an unscaled \code{"chisq"} column is also
+present: \code{chisq.swain}, \code{pvalue.swain}, and \code{rmsea.swain} are
+additionally stored (using the same \code{c.swain} factor).
 }
 }
 \description{
