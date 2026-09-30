@@ -447,13 +447,13 @@ config_res
 #>        1   5  0.253  2 0.000       0.121   0.478      0.0000 0.88120     0.8812
 #>        2  10  2.744  2 0.203       2.108   0.768      0.0775 0.25359     0.6340
 #>        3  15  0.281  2 0.000       0.239   0.851      0.0000 0.86885     0.8812
-#>        4  20  1.003  2 0.000       0.893   0.890      0.0000 0.60569     0.8812
+#>        4  20  1.002  2 0.000       0.892   0.890      0.0000 0.60584     0.8812
 #>        5   5 10.564  2 1.035       5.055   0.478      0.6179 0.00508     0.0254
 #>  pvalue.swain pvalue.swain.adj admissible
 #>        0.9413            0.941      FALSE
 #>        0.3485            0.871      FALSE
 #>        0.8872            0.941       TRUE
-#>        0.6400            0.941      FALSE
+#>        0.6401            0.941      FALSE
 #>        0.0799            0.399      FALSE
 #>                                     admissibility_note note
 #>  Post-check failed (negative variance or Heywood case)     
@@ -553,7 +553,7 @@ ref_fit_r <- cfa(
 )
 #> Warning: lavaan->lav_model_vcov():  
 #>    The variance-covariance matrix of the estimated parameters (vcov) does not 
-#>    appear to be positive definite! The smallest eigenvalue (= -3.857998e-15) 
+#>    appear to be positive definite! The smallest eigenvalue (= -4.563242e-15) 
 #>    is smaller than zero. This may be a symptom that the model is not 
 #>    identified.
 

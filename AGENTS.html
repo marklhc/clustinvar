@@ -50,7 +50,7 @@
 <code><a href="reference/cluster_fit.html">cluster_fit.data.frame()</a></code> - Works directly with data frames and model specifications Defaults to <code>likelihood = "wishart"</code> (N−1-based chi-square, the correct reference for a single cluster’s covariance matrix); pass <code>likelihood = "normal"</code> via <code>...</code> to opt out. Under Wishart the Swain correction uses (n_j − 1) as the effective sample size, otherwise n_j.</li>
 </ul></li>
 <li>
-<code><a href="reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> - Pools chi-square statistics across clusters for omnibus tests; has methods for <code>cluster_fit</code> and <code>cluster_lrt</code> objects. For constrained fits, adjusts pooled df downward by subtracting <code>n_constrained</code> (number of pooled parameters estimated once in reference fit and reused across clusters).</li>
+<code><a href="reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> - Pools chi-square statistics across clusters for omnibus tests; has methods for <code>cluster_fit</code> and <code>cluster_lrt</code> objects. <code>chisq_col</code> param selects the base column: <code>"chisq"</code> (unscaled, gives the (N−1) Wishart omnibus) or <code>"chisq.scaled"</code> (robust MLR omnibus); <code>NULL</code> auto-detects. For constrained fits, adjusts pooled df downward by subtracting <code>n_constrained</code> (number of pooled parameters estimated once in reference fit and reused across clusters).</li>
 <li>
 <code><a href="reference/cluster_lrt.html">cluster_lrt()</a></code> - Performs cluster-level likelihood ratio tests comparing two nested models fitted via <code><a href="reference/cluster_fit.html">cluster_fit()</a></code>
 </li>
@@ -172,6 +172,13 @@
 <ol style="list-style-type: decimal"><li>Reverted <code><a href="reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> to filter by non-missing chi-square/df instead of admissibility: removed <code>.poolable_cluster_rows()</code> helper and updated <code>cluster_fit</code> method to check whichever chi-square column exists (<code>.swain</code> or base), since Swain-corrected results may only have <code>.swain</code> columns</li>
 <li>Updated technical vignette section on pooling/admissibility to reflect that inadmissible clusters with valid chi-square/df are included in pooling</li>
 <li>Updated test assertions and data used for admissibility tests</li>
+</ol></div>
+<div class="section level2">
+<h2 id="recent-changes-september-2026---chisq_col--wishart-omnibus">Recent Changes (September 2026 - chisq_col + Wishart Omnibus)<a class="anchor" aria-label="anchor" href="#recent-changes-september-2026---chisq_col--wishart-omnibus"></a></h2>
+<ol style="list-style-type: decimal"><li>
+<strong><code><a href="reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> gains <code>chisq_col</code> parameter</strong>: Explicitly select the base chi-square column to pool: <code>"chisq"</code> (unscaled / (N−1) Wishart omnibus) or <code>"chisq.scaled"</code> (robust MLR omnibus). Default <code>NULL</code> auto-detects (backward compatible).</li>
+<li>
+<strong><code>chisq.swain</code> stored when scaled family is active</strong>: When <code>chisq_family</code> is <code>"scaled"</code> and an unscaled <code>"chisq"</code> column is also present, <code><a href="reference/dot-apply_swain_correction.html">.apply_swain_correction()</a></code> now additionally stores <code>chisq.swain</code>, <code>pvalue.swain</code>, and <code>rmsea.swain</code> (using the same <code>c.swain</code> factor). This enables <code>pool_cluster_chisq(cfg, chisq_col = "chisq")</code> to produce the (N−1) Wishart omnibus directly.</li>
 </ol></div>
 <div class="section level2">
 <h2 id="recent-changes-september-2026---rmsea-fix--lrt-tests">Recent Changes (September 2026 - RMSEA Fix + LRT Tests)<a class="anchor" aria-label="anchor" href="#recent-changes-september-2026---rmsea-fix--lrt-tests"></a></h2>

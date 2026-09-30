@@ -6,16 +6,16 @@ omnibus test, handling both scaled (robust) and unscaled estimators.
 ## Usage
 
 ``` r
-pool_cluster_chisq(cluster_results, use_swain = TRUE, ...)
+pool_cluster_chisq(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
 
 # Default S3 method
-pool_cluster_chisq(cluster_results, use_swain = TRUE, ...)
+pool_cluster_chisq(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
 
 # S3 method for class 'cluster_fit'
-pool_cluster_chisq(cluster_results, use_swain = TRUE, ...)
+pool_cluster_chisq(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
 
 # S3 method for class 'cluster_lrt'
-pool_cluster_chisq(cluster_results, use_swain = TRUE, ...)
+pool_cluster_chisq(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
 ```
 
 ## Arguments
@@ -34,6 +34,16 @@ pool_cluster_chisq(cluster_results, use_swain = TRUE, ...)
   unaffected by the Swain correction and are always taken from the base
   `df`/`df.scaled` column. If `FALSE`, or if no `.swain` column is
   present, the uncorrected base column is pooled.
+
+- chisq_col:
+
+  Character. Name of the base chi-square column to pool from. One of
+  `"chisq"` (unscaled / ML) or `"chisq.scaled"` (robust / MLR). The
+  corresponding Swain-corrected column (`"chisq.swain"` or
+  `"chisq.scaled.swain"`) is used when `use_swain = TRUE`. Defaults to
+  `NULL`, which auto-detects the column from the `chisq_family`
+  attribute (backward compatible). Use `"chisq"` to pool the unscaled
+  (N-1) Wishart omnibus statistic.
 
 - ...:
 
@@ -62,3 +72,19 @@ A one-row data frame containing:
 
 When called on a `cluster_fit` object, the result additionally has class
 `"cluster_fit_pooled"` and metadata attributes.
+
+## Details
+
+When per-cluster fits use the Wishart likelihood
+(`likelihood = "wishart"` in
+[`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)),
+the unscaled `chisq` column holds the (N-1)-based chi-square, which is
+the correct reference for testing a single cluster's covariance
+structure. Pooling with `chisq_col = "chisq"` produces the (N-1) Wishart
+omnibus test. By contrast, `chisq_col = "chisq.scaled"` (or the default
+auto-detect for MLR fits) pools the scaled (MLR) omnibus.
+
+Note: with `use_swain = TRUE` (default), each per-cluster chi-square is
+shrunk by the Swain factor before summing, so the pooled statistic is
+conservative relative to a chi-square reference. For an exact omnibus
+test under cluster independence, use `use_swain = FALSE`.

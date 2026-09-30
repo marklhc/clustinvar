@@ -53,3 +53,7 @@ Data frame with the base columns unchanged and new columns added:
   are available
 
 - `c.swain`: the correction factor
+
+- When the family is `"scaled"` and an unscaled `"chisq"` column is also
+  present: `chisq.swain`, `pvalue.swain`, and `rmsea.swain` are
+  additionally stored (using the same `c.swain` factor).

@@ -22,10 +22,12 @@ chi-square statistics.
     otherwise n_j.
 - [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md) -
   Pools chi-square statistics across clusters for omnibus tests; has
-  methods for `cluster_fit` and `cluster_lrt` objects. For constrained
-  fits, adjusts pooled df downward by subtracting `n_constrained`
-  (number of pooled parameters estimated once in reference fit and
-  reused across clusters).
+  methods for `cluster_fit` and `cluster_lrt` objects. `chisq_col` param
+  selects the base column: `"chisq"` (unscaled, gives the (N−1) Wishart
+  omnibus) or `"chisq.scaled"` (robust MLR omnibus); `NULL`
+  auto-detects. For constrained fits, adjusts pooled df downward by
+  subtracting `n_constrained` (number of pooled parameters estimated
+  once in reference fit and reused across clusters).
 - [`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md) -
   Performs cluster-level likelihood ratio tests comparing two nested
   models fitted via
@@ -244,6 +246,22 @@ CODE_REVIEW_IMPLEMENTATION_SUMMARY.md for details.
     reflect that inadmissible clusters with valid chi-square/df are
     included in pooling
 3.  Updated test assertions and data used for admissibility tests
+
+## Recent Changes (September 2026 - chisq_col + Wishart Omnibus)
+
+1.  **[`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+    gains `chisq_col` parameter**: Explicitly select the base chi-square
+    column to pool: `"chisq"` (unscaled / (N−1) Wishart omnibus) or
+    `"chisq.scaled"` (robust MLR omnibus). Default `NULL` auto-detects
+    (backward compatible).
+2.  **`chisq.swain` stored when scaled family is active**: When
+    `chisq_family` is `"scaled"` and an unscaled `"chisq"` column is
+    also present,
+    [`.apply_swain_correction()`](https://marklhc.github.io/clustinvar/reference/dot-apply_swain_correction.md)
+    now additionally stores `chisq.swain`, `pvalue.swain`, and
+    `rmsea.swain` (using the same `c.swain` factor). This enables
+    `pool_cluster_chisq(cfg, chisq_col = "chisq")` to produce the (N−1)
+    Wishart omnibus directly.
 
 ## Recent Changes (September 2026 - RMSEA Fix + LRT Tests)
 

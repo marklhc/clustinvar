@@ -93,7 +93,7 @@ cluster_lavaan_fits(cf)
 #>   P-value (Chi-square)                           0.869
 #> 
 #> $`4`
-#> lavaan 0.7-2 ended normally after 4162 iterations
+#> lavaan 0.7-2 ended normally after 5782 iterations
 #> 
 #>   Estimator                                         ML
 #>   Optimization method                           NLMINB
@@ -103,7 +103,7 @@ cluster_lavaan_fits(cf)
 #> 
 #> Model Test User Model:
 #>                                                       
-#>   Test statistic                                 1.003
+#>   Test statistic                                 1.002
 #>   Degrees of freedom                                 2
 #>   P-value (Chi-square)                           0.606
 #> 

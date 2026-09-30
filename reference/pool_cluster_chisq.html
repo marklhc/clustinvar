@@ -44,16 +44,16 @@ test, handling both scaled (robust) and unscaled estimators.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">pool_cluster_chisq</span><span class="op">(</span><span class="va">cluster_results</span>, use_swain <span class="op">=</span> <span class="cn">TRUE</span>, <span class="va">...</span><span class="op">)</span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">pool_cluster_chisq</span><span class="op">(</span><span class="va">cluster_results</span>, use_swain <span class="op">=</span> <span class="cn">TRUE</span>, chisq_col <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Default S3 method</span></span>
-<span><span class="fu">pool_cluster_chisq</span><span class="op">(</span><span class="va">cluster_results</span>, use_swain <span class="op">=</span> <span class="cn">TRUE</span>, <span class="va">...</span><span class="op">)</span></span>
+<span><span class="fu">pool_cluster_chisq</span><span class="op">(</span><span class="va">cluster_results</span>, use_swain <span class="op">=</span> <span class="cn">TRUE</span>, chisq_col <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'cluster_fit'</span></span>
-<span><span class="fu">pool_cluster_chisq</span><span class="op">(</span><span class="va">cluster_results</span>, use_swain <span class="op">=</span> <span class="cn">TRUE</span>, <span class="va">...</span><span class="op">)</span></span>
+<span><span class="fu">pool_cluster_chisq</span><span class="op">(</span><span class="va">cluster_results</span>, use_swain <span class="op">=</span> <span class="cn">TRUE</span>, chisq_col <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'cluster_lrt'</span></span>
-<span><span class="fu">pool_cluster_chisq</span><span class="op">(</span><span class="va">cluster_results</span>, use_swain <span class="op">=</span> <span class="cn">TRUE</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">pool_cluster_chisq</span><span class="op">(</span><span class="va">cluster_results</span>, use_swain <span class="op">=</span> <span class="cn">TRUE</span>, chisq_col <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -74,6 +74,16 @@ column. If <code>FALSE</code>, or if no <code>.swain</code> column is present, t
 base column is pooled.</p></dd>
 
 
+<dt id="arg-chisq-col">chisq_col<a class="anchor" aria-label="anchor" href="#arg-chisq-col"></a></dt>
+<dd><p>Character. Name of the base chi-square column to pool
+from. One of <code>"chisq"</code> (unscaled / ML) or <code>"chisq.scaled"</code> (robust /
+MLR). The corresponding Swain-corrected column (<code>"chisq.swain"</code> or
+<code>"chisq.scaled.swain"</code>) is used when <code>use_swain = TRUE</code>. Defaults to
+<code>NULL</code>, which auto-detects the column from the <code>chisq_family</code> attribute
+(backward compatible). Use <code>"chisq"</code> to pool the unscaled (N-1) Wishart
+omnibus statistic.</p></dd>
+
+
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Additional arguments (not used).</p></dd>
 
@@ -90,6 +100,19 @@ estimator, otherwise <code>NA</code></p></li>
 <li><p><code>n_total</code>: Total sample size across valid clusters (from summing <code>n_j</code>)</p></li>
 </ul><p>When called on a <code>cluster_fit</code> object, the result additionally has class
 <code>"cluster_fit_pooled"</code> and metadata attributes.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>When per-cluster fits use the Wishart likelihood (<code>likelihood = "wishart"</code>
+in <code><a href="cluster_fit.html">cluster_fit()</a></code>), the unscaled <code>chisq</code> column holds the (N-1)-based
+chi-square, which is the correct reference for testing a single cluster's
+covariance structure. Pooling with <code>chisq_col = "chisq"</code> produces the
+(N-1) Wishart omnibus test. By contrast, <code>chisq_col = "chisq.scaled"</code> (or
+the default auto-detect for MLR fits) pools the scaled (MLR) omnibus.</p>
+<p>Note: with <code>use_swain = TRUE</code> (default), each per-cluster chi-square is
+shrunk by the Swain factor before summing, so the pooled statistic is
+conservative relative to a chi-square reference. For an exact omnibus test
+under cluster independence, use <code>use_swain = FALSE</code>.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

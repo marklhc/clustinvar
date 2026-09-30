@@ -236,14 +236,14 @@ head(config_results)
 #>        1   5  0.253  2 0.000 1.000 0.0708       0.121   0.478      0.0000
 #>        2  10  2.744  2 0.203 0.932 0.1122       2.108   0.768      0.0775
 #>        3  15  0.281  2 0.000 1.000 0.0142       0.239   0.851      0.0000
-#>        4  20  1.003  2 0.000 1.000 0.0669       0.893   0.890      0.0000
+#>        4  20  1.002  2 0.000 1.000 0.0669       0.892   0.890      0.0000
 #>        5   5 10.564  2 1.035 0.000 0.2180       5.055   0.478      0.6179
 #>        6  10  0.448  2 0.000 1.000 0.0621       0.344   0.768      0.0000
 #>   pvalue pvalue.adj pvalue.swain pvalue.swain.adj admissible
 #>  0.88120     0.8812       0.9413            0.941      FALSE
 #>  0.25359     0.5045       0.3485            0.666      FALSE
 #>  0.86885     0.8812       0.8872            0.941       TRUE
-#>  0.60569     0.8653       0.6400            0.914      FALSE
+#>  0.60584     0.8655       0.6401            0.914      FALSE
 #>  0.00508     0.0254       0.0799            0.201      FALSE
 #>  0.79936     0.8812       0.8419            0.941      FALSE
 #>                                     admissibility_note note
@@ -454,9 +454,9 @@ straightforward:
 ``` r
 
 pool_cluster_chisq(config_results)
-#> Pooled chi-square(20) = 28.8, p = 0.0925, RMSEA = 0.0646
+#> Pooled chi-square(20) = 28.8, p = 0.0926, RMSEA = 0.0646
 #>  n_clusters chisq.swain df scaling.factor p.value  rmsea n_total
-#>          10        28.8 20             NA  0.0925 0.0646     115
+#>          10        28.8 20             NA  0.0926 0.0646     115
 ```
 
 For constrained fits (`constraint != "none"`), the pooled degrees of
@@ -488,7 +488,7 @@ fit_robust <- cfa(
 )
 #> Warning: lavaan->lav_model_vcov():  
 #>    The variance-covariance matrix of the estimated parameters (vcov) does not 
-#>    appear to be positive definite! The smallest eigenvalue (= -1.431458e-15) 
+#>    appear to be positive definite! The smallest eigenvalue (= -1.329995e-15) 
 #>    is smaller than zero. This may be a symptom that the model is not 
 #>    identified.
 
