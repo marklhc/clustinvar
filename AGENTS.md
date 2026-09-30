@@ -8,7 +8,7 @@ R package for cluster-level measurement invariance testing using multilevel conf
   - `cluster_fit.lavaan()` - Works with pre-fitted MCFA lavaan objects
   - `cluster_fit.data.frame()` - Works directly with data frames and model specifications
   Defaults to `likelihood = "wishart"` (N−1-based chi-square, the correct reference for a single cluster's covariance matrix); pass `likelihood = "normal"` via `...` to opt out. Under Wishart the Swain correction uses (n_j − 1) as the effective sample size, otherwise n_j.
-- `pool_cluster_chisq()` - Pools chi-square statistics across clusters for omnibus tests; has methods for `cluster_fit` and `cluster_lrt` objects. For constrained fits, adjusts pooled df downward by subtracting `n_constrained` (number of pooled parameters estimated once in reference fit and reused across clusters).
+- `pool_cluster_chisq()` - Pools chi-square statistics across clusters for omnibus tests; has methods for `cluster_fit` and `cluster_lrt` objects. `chisq_col` param selects the base column: `"chisq"` (unscaled, gives the (N−1) Wishart omnibus) or `"chisq.scaled"` (robust MLR omnibus); `NULL` auto-detects. For constrained fits, adjusts pooled df downward by subtracting `n_constrained` (number of pooled parameters estimated once in reference fit and reused across clusters).
 - `cluster_lrt()` - Performs cluster-level likelihood ratio tests comparing two nested models fitted via `cluster_fit()`
 - `cluster_lavaan_fits()` - Accessor for per-cluster lavaan objects stored as attribute
 
@@ -90,6 +90,10 @@ All tests pass without modification. See CODE_REVIEW_IMPLEMENTATION_SUMMARY.md f
 1. Reverted `pool_cluster_chisq()` to filter by non-missing chi-square/df instead of admissibility: removed `.poolable_cluster_rows()` helper and updated `cluster_fit` method to check whichever chi-square column exists (`.swain` or base), since Swain-corrected results may only have `.swain` columns
 2. Updated technical vignette section on pooling/admissibility to reflect that inadmissible clusters with valid chi-square/df are included in pooling
 3. Updated test assertions and data used for admissibility tests
+
+## Recent Changes (September 2026 - chisq_col + Wishart Omnibus)
+1. **`pool_cluster_chisq()` gains `chisq_col` parameter**: Explicitly select the base chi-square column to pool: `"chisq"` (unscaled / (N−1) Wishart omnibus) or `"chisq.scaled"` (robust MLR omnibus). Default `NULL` auto-detects (backward compatible).
+2. **`chisq.swain` stored when scaled family is active**: When `chisq_family` is `"scaled"` and an unscaled `"chisq"` column is also present, `.apply_swain_correction()` now additionally stores `chisq.swain`, `pvalue.swain`, and `rmsea.swain` (using the same `c.swain` factor). This enables `pool_cluster_chisq(cfg, chisq_col = "chisq")` to produce the (N−1) Wishart omnibus directly.
 
 ## Recent Changes (September 2026 - RMSEA Fix + LRT Tests)
 1. **Fixed robust RMSEA formula in `.swain_rmsea()`**: The formula was dividing by `c_hat` twice (once because `chisq.scaled = chisq/c_hat`, and again in the formula). Correct formula matches lavaan's `rmsea.robust`: `sqrt(max(0, (chi2 - df*c_hat) / (df*N_eff)))` where `chi2` is the unscaled chi-square. Also fixed the robust block in `.apply_swain_correction()` to multiply `chisq_swain_vec` by `c_hat` to recover the unscaled chi-square before passing to `.swain_rmsea()`.
