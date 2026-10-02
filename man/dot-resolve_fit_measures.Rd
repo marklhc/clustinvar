@@ -6,7 +6,6 @@
 \usage{
 .resolve_fit_measures(
   fit_measures,
-  is_scaled,
   lav_opts,
   swain_correction = TRUE,
   dots = list()
@@ -15,8 +14,6 @@
 \arguments{
 \item{fit_measures}{Character vector of requested fit measure names, or
 \code{NULL} to use the defaults for the estimator type.}
-
-\item{is_scaled}{Logical indicating if the estimator is robust/scaled.}
 
 \item{lav_opts}{Cleaned lavaan options from \code{.clean_lavaan_options()}.}
 
@@ -38,19 +35,11 @@ families).
 \item \code{swain_enabled}: Logical. \code{TRUE} if the Swain correction will be
 applied.
 \item \code{is_wishart}: Logical. \code{TRUE} if the per-cluster fits will use the
-Wishart likelihood (\code{likelihood = "wishart"}), whose reference
-chi-square is based on \code{n_j - 1} degrees of freedom.
+Wishart likelihood (\code{likelihood = "wishart"}).
+\item \code{is_scaled}: Logical indicating whether the resolved options use a robust test.
 }
 }
 \description{
-Shared by both \code{\link[=cluster_fit.lavaan]{cluster_fit.lavaan()}} and \code{\link[=cluster_fit.data.frame]{cluster_fit.data.frame()}}.
-Resolves the requested (or default) fit measures, configures the
-\code{baseline} and fast-fit lavaan options (with user-supplied \code{...} arguments
-taking precedence), detects the chi-square family, and determines whether
-the Swain correction can be applied (warning if requested but not
-possible). Unless the user explicitly sets \code{likelihood} via \code{...}, the
-per-cluster fits default to the Wishart likelihood
-(\code{likelihood = "wishart"}), whose reference chi-square is based on
-\code{n_j - 1} degrees of freedom.
+Resolves measures, user overrides, and Wishart defaults for both fitting methods.
 }
 \keyword{internal}

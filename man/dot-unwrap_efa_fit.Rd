@@ -13,11 +13,6 @@
 A \code{lavaan} object (or the original \code{fit} if not an \code{"efaList"}).
 }
 \description{
-\code{lavaan::efa()} does not return a \code{lavaan} object directly; it returns an
-\code{"efaList"} (a list with one \code{lavaan}-classed element per requested number
-of factors, plus a \code{loadings} element). Since \code{cluster_fit()} fits a single
-EFA solution per cluster, this extracts that one \code{lavaan} fit. If \code{fit} is
-not an \code{"efaList"}, it is returned unchanged (e.g., for \code{cfa}/\code{sem}/\code{lavaan}
-fit functions, or a \code{"try-error"} from a failed fit).
+Extracts the single lavaan solution when EFA returns an \code{efaList}.
 }
 \keyword{internal}

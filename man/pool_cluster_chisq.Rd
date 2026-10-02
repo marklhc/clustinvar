@@ -16,8 +16,8 @@ pool_cluster_chisq(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
 \method{pool_cluster_chisq}{cluster_lrt}(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
 }
 \arguments{
-\item{cluster_results}{A data frame returned by \code{\link[=cluster_fit]{cluster_fit()}}
-containing per-cluster fit statistics, or a \code{cluster_fit} object.}
+\item{cluster_results}{A \code{cluster_fit} or \code{cluster_lrt} object, or a data frame
+containing per-cluster chi-square and degrees-of-freedom columns.}
 
 \item{use_swain}{Logical. If \code{TRUE} (default) and a Swain-corrected column
 (\code{chisq.swain} / \code{chisq.scaled.swain}) is present, it is pooled instead
@@ -40,7 +40,8 @@ omnibus statistic.}
 A one-row data frame containing:
 \itemize{
 \item \code{n_clusters}: Number of valid clusters used in pooling
-\item \verb{chisq_*}: Summed or pooled chi-square statistic (name matches input)
+\item Chi-square column matching the selected input, or \code{chisq.diff.pooled}
+for a \code{cluster_lrt} object.
 \item \code{df}: Pooled degrees of freedom
 \item \code{scaling.factor}: df-weighted mean scaling factor if using a scaled
 estimator, otherwise \code{NA}
@@ -49,7 +50,7 @@ estimator, otherwise \code{NA}
 \item \code{n_total}: Total sample size across valid clusters (from summing \code{n_j})
 }
 
-When called on a \code{cluster_fit} object, the result additionally has class
+When called on a \code{cluster_fit} or \code{cluster_lrt} object, the result has class
 \code{"cluster_fit_pooled"} and metadata attributes.
 }
 \description{
@@ -66,6 +67,22 @@ the default auto-detect for MLR fits) pools the scaled (MLR) omnibus.
 
 Note: with \code{use_swain = TRUE} (default), each per-cluster chi-square is
 shrunk by the Swain factor before summing, so the pooled statistic is
-conservative relative to a chi-square reference. For an exact omnibus test
-under cluster independence, use \code{use_swain = FALSE}.
+smaller than the corresponding uncorrected statistic. Both versions use an
+approximate chi-square reference distribution; disabling Swain correction
+does not make the test exact in finite samples.
+
+Pooling requires finite, nonnegative chi-square and df values. Scaled pooling
+also requires finite, positive \code{chisq.scaling.factor} values, except for
+saturated clusters with zero chi-square and df. Admissibility diagnostics do
+not otherwise exclude clusters; use \code{\link[=filter_clusters]{filter_clusters()}} to apply that filter.
+
+For constrained \code{cluster_fit} objects, pooled df subtracts \code{n_constrained},
+the number of reference parameters reused across clusters. For \code{cluster_lrt}
+objects, the corresponding difference in parameter counts is subtracted.
+This is a plug-in df adjustment, not a joint multi-group likelihood fit.
+
+Pooled RMSEA uses the pooled statistic directly, including its scaling when
+a scaled column is selected. Its denominator uses \code{N - J} under Wishart and
+\code{N} under normal likelihood, where \code{J} is the number of pooled clusters.
+Plain data frames without likelihood metadata retain the \code{N - J} convention.
 }

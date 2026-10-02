@@ -45,12 +45,11 @@ Swain's small-sample correction.
 }
 \details{
 The number of clusters is either 10 or 50, and cluster sizes vary across
-conditions (\code{n_j_base} in {20, 50, 500}), with either balanced (all
+conditions (\code{n_j_base} is 20, 50, or 500), with either balanced (all
 clusters the same size) or unbalanced (half of the clusters sized
 \code{n_j_base}/5 and half sized 9*\code{n_j_base}/5) sizes.
 
-The ML (unscaled) estimator is used so that the (n_j - 1) chi-square and all
-Swain-corrected quantities are exact under both likelihoods. Rejection rates
+The ML (unscaled) estimator is used throughout. Rejection rates
 (\verb{Rej*}) at alpha = 0.05 are size indicators: metric invariance holds in the
 data-generating process, so a correctly calibrated omnibus test rejects at
 about 0.05. A rate well above 0.05 indicates an anti-conservative test;

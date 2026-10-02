@@ -9,7 +9,7 @@ test_that(".swain_correction_factor computes the hand-derived formula", {
     q_cov <- cov_moments - df_j # 5
     h_q <- (sqrt(1 + 8 * q_cov) - 1) / 2 # h_q = (sqrt(41) - 1) / 2
 
-    num_term_P <- P * (2 * P^2 + 3 * P - 1) # 4 * 77 = 308
+    num_term_P <- P * (2 * P^2 + 3 * P - 1) # 172
     num_term_q <- h_q * (2 * h_q^2 + 3 * h_q - 1)
 
     c_swain_expected <- 1 - (num_term_P - num_term_q) / (12 * df_j * n_j)
@@ -246,7 +246,7 @@ test_that("Swain correction with scaled (MLR) estimator", {
     expect_true(any(valid_rows))
 })
 
-test_that("Saturated cluster model does not apply Swain correction", {
+test_that("Small-cluster results retain correction columns when fits fail", {
     skip_if_not_installed("lavaan")
     library(lavaan)
 
@@ -279,7 +279,6 @@ test_that("Saturated cluster model does not apply Swain correction", {
         warn = FALSE
     )
 
-    # Check that c.swain exists (may be NA for saturated models)
     expect_true("c.swain" %in% names(result))
 })
 
@@ -379,7 +378,7 @@ test_that("Robust RMSEA gets a Swain correction when requested", {
         warn = FALSE
     )
 
-    # Check that robust RMSEA got Swain-corrected (renamed with .swain suffix)
+    # Robust RMSEA gains a separate corrected column.
     expect_true("rmsea.robust.swain" %in% names(result))
     expect_true("chisq.scaling.factor" %in% names(result))
 

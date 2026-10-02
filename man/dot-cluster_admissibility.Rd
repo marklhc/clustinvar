@@ -12,7 +12,7 @@
 \item{fm}{Named numeric vector of fit measures, or \code{NULL} if extraction failed.}
 
 \item{is_scaled}{Logical. If \code{TRUE}, also check that the scaling factor
-is present and non-missing.}
+is finite and positive unless the model is saturated.}
 
 \item{chisq_family}{Named list with \code{chisq} and \code{df} element names used
 to determine which columns are required for pooling. May be \code{NULL}.}
@@ -25,12 +25,7 @@ A list with:
 }
 }
 \description{
-Determines whether a cluster fit is structurally admissible for downstream
-pooling and filtering. Admissibility captures structural validity — the fit
-must have converged, passed lavaan's post-fit checks (no Heywood cases or
-negative variances), produced fit measures, and returned non-missing chi-square
-and df values needed for pooling. Severe misfit (e.g., very small p-values
-or high RMSEA) does not affect admissibility; those are handled separately
-via \code{\link[=filter_clusters]{filter_clusters()}}.
+Checks convergence, requested test statistics, scaling, and lavaan post-checks.
+Model fit quality is assessed separately by \code{\link[=filter_clusters]{filter_clusters()}}.
 }
 \keyword{internal}

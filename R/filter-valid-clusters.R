@@ -72,21 +72,18 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
 
     n_original <- nrow(x)
 
-    # Start with admissibility filter (only when requested)
-    # Backward compat: treat missing 'admissible' column as all TRUE (older objects)
+    # Older objects may not contain admissibility diagnostics.
     keep_adm <- if (
         isTRUE(admissible) && "admissible" %in% names(x)
     ) {
-        x[["admissible"]]
+        !is.na(x[["admissible"]]) & x[["admissible"]]
     } else {
         rep_len(TRUE, n_original)
     }
 
-    # Optionally filter by RMSEA
     keep_rmsea <- rep_len(TRUE, n_original)
     rmsea_col <- NULL
     if (!is.null(rmsea_cutoff)) {
-        # Prefer Swain-corrected RMSEA when available
         rmsea_cols <- c("rmsea.scaled.swain", "rmsea.robust.swain", "rmsea.swain", "rmsea.scaled", "rmsea.robust", "rmsea")
         rmsea_cols <- rmsea_cols[rmsea_cols %in% names(x)]
 
@@ -101,11 +98,9 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
         }
     }
 
-    # Optionally filter by p-value
     keep_p <- rep_len(TRUE, n_original)
     p_col <- NULL
     if (!is.null(p_cutoff)) {
-        # Prefer Swain-corrected p-value when available
         p_cols <- c("pvalue.scaled.swain", "pvalue.swain", "pvalue.scaled", "pvalue")
         p_cols <- p_cols[p_cols %in% names(x)]
 
@@ -120,13 +115,11 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
         }
     }
 
-    # Combine all filters
     keep <- keep_adm & keep_rmsea & keep_p
 
     n_retained <- sum(keep)
     n_dropped <- n_original - n_retained
 
-    # Compute drop counts for verbose output
     n_inadmissible <- if (isTRUE(admissible)) sum(!keep_adm) else 0L
     n_rmsea_drop <- if (!is.null(rmsea_cutoff)) sum(keep_adm & !keep_rmsea) else 0L
     n_p_drop <- if (!is.null(p_cutoff)) sum(keep_adm & keep_rmsea & !keep_p) else 0L
@@ -155,20 +148,14 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
         }
     }
 
-    # Subset and preserve class/attributes
     result <- x[keep, , drop = FALSE]
     rownames(result) <- NULL
 
-    # Subset lavaan_fits attribute to match retained clusters
     lavaan_fits <- attr(result, "lavaan_fits")
     if (!is.null(lavaan_fits)) {
         retained_ids <- as.character(result$cluster)
         lavaan_fits <- lavaan_fits[intersect(names(lavaan_fits), retained_ids)]
-        if (length(lavaan_fits) > 0) {
-            attr(result, "lavaan_fits") <- lavaan_fits
-        } else {
-            attr(result, "lavaan_fits") <- NULL
-        }
+        attr(result, "lavaan_fits") <- lavaan_fits
     }
 
     result

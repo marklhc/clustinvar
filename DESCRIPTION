@@ -3,12 +3,17 @@ Title: Cluster-Level Measurement Invariance Testing
 Version: 0.0.0.9000
 Authors@R: 
     person("Hok Chio (Mark)", "Lai", , "marklhc@gmail.com", role = c("aut", "cre"))
-Description: Functions to evaluate measurement invariance across clusters in multilevel confirmatory factor analysis (MCFA). Includes tools for fitting cluster-specific models with various constraint levels and pooling chi-square statistics from robust estimators.
+Description: Evaluates cluster-specific model fit and measurement invariance
+    using confirmatory or exploratory factor analysis. Fits models at several
+    constraint levels, compares nested models, and pools standard or robust
+    chi-square statistics, with optional small-sample and multiple-testing
+    corrections.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Imports:
     lavaan,
-    stats
+    stats,
+    utils
 Suggests:
     testthat (>= 3.0.0),
     knitr,

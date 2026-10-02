@@ -16,7 +16,7 @@ is present and valid.}
 Logical indicating whether the fit is valid.
 }
 \description{
-A fit is valid if it converges, has no errors, and for scaled estimators,
-the scaling factor is present and non-missing.
+Requires convergence and, for nonsaturated robust fits, a finite positive
+scaling factor.
 }
 \keyword{internal}

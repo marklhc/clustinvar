@@ -22,7 +22,7 @@ compute a Swain-corrected \emph{robust} RMSEA, matching lavaan's \code{rmsea.rob
 \item{n_minus}{Logical. If \code{TRUE}, the effective sample size is \code{n - 1}
 instead of \code{n} in the RMSEA denominator. Use \code{TRUE} when the chi-square
 statistic is based on the Wishart likelihood (\code{likelihood = "wishart"}),
-whose reference distribution uses \code{n_j - 1} degrees of freedom.}
+whose chi-square multiplier is \code{n_j - 1}.}
 }
 \value{
 Numeric vector of Swain-corrected RMSEA values.

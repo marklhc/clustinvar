@@ -57,6 +57,7 @@ A list with:
 \itemize{
 \item \code{fm}: Named numeric vector of fit measures (or \code{NULL} if fitting failed).
 \item \code{fit}: The fitted lavaan object (or \code{NULL} if fitting failed).
+\item \code{n_j}: Retained sample size for a successful fit.
 \item \code{note}: Character string describing any issues, or empty string if none.
 \item \code{admissible}: Logical. \code{TRUE} if the cluster fit is structurally valid.
 \item \code{admissibility_note}: Character string explaining why inadmissible, or

@@ -1,5 +1,37 @@
 # clustinvar 0.0.0.9000 (development version)
 
+## Correctness and maintenance
+
+* Nonconverged cluster optimizations are no longer forced to report convergence.
+  Failed clusters retain named `NULL` entries when lavaan fits are stored;
+  constrained fits require a converged reference.
+* `constraint = "all"` fixes covariance parameters for local degrees of freedom
+  while retaining cluster-specific observed means.
+* Data-frame fits use observations from `x`, including when a pre-fitted
+  reference was estimated on another dataset. Missing cluster IDs are excluded
+  with a warning, and missing-data filtering preserves row alignment.
+  Successful fits report the sample size actually retained by lavaan.
+* The lavaan method returns original cluster IDs and excludes between-only
+  variables from within-level fits. Multiple-group references give a clear error.
+* Wishart fits recompute the covariance-rescaling default. The original
+  estimator is retained, and argument lists merge with `...` taking precedence.
+* Pooled scaled RMSEA no longer divides by the scaling factor twice. Its sample
+  size is `N - J` under Wishart and `N` under normal likelihood; plain data
+  frames without likelihood metadata retain `N - J`.
+* Robust scaling factors are validated, and saturated robust models retain
+  their base statistics. Invalid Swain inputs return `NA` without numerical warnings.
+* LRTs check data compatibility, use stored degrees of freedom when necessary,
+  and correct positive difference df even when the larger model is saturated.
+  Pooled constrained LRT df accounts for the difference in reused parameter counts.
+* Equality-labeled reference parameters are counted once in `n_constrained`.
+  Filtering missing admissibility values no longer creates `NA` rows.
+* Summary methods forward pooling options. Result assembly is column-wise,
+  LRT cluster matching is precomputed, and redundant data copies, baseline fits,
+  and fallback fits have been removed. Log-likelihood is enabled when requested.
+* Documentation distinguishes approximate chi-square inference from Wishart
+  covariance scaling and corrects the robust and pooled RMSEA formulas. The
+  alignment vignette uses the documented sirt output fields.
+
 ## New features
 
 * `pool_cluster_chisq()` gains a `chisq_col` argument to explicitly select
@@ -34,19 +66,18 @@ This affects all `cluster_fit()` calls that don't explicitly set `likelihood`.
 Pooled chi-square, p-value adjustments, and RMSEA all operate on the (N−1)
 values automatically.
 
-Note: for robust (MLR) references, each per-cluster fit is a single-level ML
-model, so the *robust* chi-square (`chisq.scaled`) under the Wishart likelihood
-is an approximation (typically within a few percent of a genuine
-`cfa(estimator = "MLR", likelihood = "wishart")` fit). The *unscaled* (N−1)
-chi-square and the Swain-corrected values are exact.
+Per-cluster robust fits inherit the reference estimator, test, and information
+settings, which can differ from a fresh lavaan call's defaults. General
+covariance-model chi-square tests and Swain corrections remain approximations
+in finite samples under either likelihood.
 
-## New features
+## Additional features
 
 * `cluster_fit()` is now an S3 generic. The existing behavior (accepting a fitted `lavaan` MCFA object) is available via `cluster_fit.lavaan()`.
 
-* Added `cluster_fit.data.frame()` method for fitting cluster-specific models from raw data. Users can supply a `data.frame`, a cluster column name, and a model specification (or pre-fitted lavaan object), along with an arbitrary `fit_function` (`cfa`, `sem`, `lavaan`, `efa`, etc.). This enables EFA cluster fits and removes the requirement for a two-level MCFA fit. (#Step 2)
+* Added `cluster_fit.data.frame()` for fitting from raw data with a cluster column, model specification or reference fit, and a lavaan fitting function (`cfa`, `sem`, `lavaan`, or `efa`).
 
-* Added p-value adjustment across clusters via the new `adjust` argument (default `"BH"`). Adjusted p-values are added as `.adj` columns alongside every `pvalue`-like column present in the results. Set `adjust = "none"` to disable. (#Step 3)
+* Added p-value adjustment across clusters via `adjust` (default `"BH"`). Adjusted p-values appear in `.adj` columns. Set `adjust = "none"` or `NULL` to disable.
 
 ## Breaking changes
 

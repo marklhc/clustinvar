@@ -17,18 +17,21 @@ Typically the less restricted (e.g., more factors) model.}
 small-sample correction to the difference chi-square. The correction factor
 is computed from the difference degrees of freedom (\code{df.diff}), the cluster
 sample size (\code{n_j}), and the number of observed variables (\code{P}):
-\code{chisq.diff.swain = chisq.diff * c_swain(df.diff, n_j, P)}.}
+\code{chisq.diff.swain = chisq.diff * c_swain(df.diff, n_j, P)}.
+Under Wishart likelihood the effective sample size is \code{n_j - 1}.
+This difference-df correction is a heuristic extension of Swain's
+covariance-model correction, including when applied to robust LRTs.}
 
 \item{adjust}{Character. Method for p-value adjustment across clusters,
 passed to \code{\link[stats:p.adjust]{stats::p.adjust()}}. Defaults to \code{"BH"} (Benjamini-Hochberg).
-Set to \code{NULL} to skip adjustment.}
+Set to \code{NULL} or \code{"none"} to skip adjustment.}
 }
 \value{
 A data frame with class \code{"cluster_lrt"} and one row per cluster,
 containing:
 \describe{
 \item{cluster}{Cluster identifier}
-\item{n_j}{Sample size in the cluster (taken from \code{fit0})}
+\item{n_j}{Sample size shared by the two per-cluster fits}
 \item{chisq.diff}{Chi-square difference between models}
 \item{df.diff}{Degrees of freedom difference}
 \item{pvalue}{P-value for the LRT}
@@ -39,7 +42,7 @@ If \code{swain_correction = TRUE}, additional columns are appended:
 \item{chisq.diff.swain}{Swain-corrected chi-square difference}
 \item{pvalue.swain}{Swain-corrected p-value}
 }
-If \code{adjust} is not \code{NULL}, adjusted p-value columns (\code{pvalue.adj} and/or
+If adjustment is enabled, adjusted p-value columns (\code{pvalue.adj} and/or
 \code{pvalue.swain.adj}) are also added.
 }
 \description{
@@ -48,12 +51,14 @@ models fitted via \code{\link[=cluster_fit]{cluster_fit()}}. Both inputs must be
 created with \code{return_lavaan = TRUE}.
 }
 \details{
-The function automatically determines which model is more restricted
-by comparing the base degrees of freedom from each fit, so it is safe to
-call as either \code{cluster_lrt(fit_restricted, fit_unrestricted)} or
-\code{cluster_lrt(fit_unrestricted, fit_restricted)}. Only clusters with valid
-lavaan objects in both fits are included; clusters with failed fits appear
-with \code{NA} values and an appropriate note.
+Orders models by their median degrees of freedom and delegates each
+comparison to \code{\link[lavaan:lavTestLRT]{lavaan::lavTestLRT()}}. The caller must supply nested models;
+degrees of freedom alone do not establish nesting. Models must use the same
+observed variables, observations, likelihood, and compatible estimators.
+Failed or unmatched clusters appear with \code{NA} statistics and a diagnostic
+note. Stored lavaan fits supply df even when it was not requested as a fit
+measure. The result records likelihood and the difference in \code{n_constrained}
+counts for subsequent pooling.
 }
 \examples{
 library(lavaan)

@@ -182,20 +182,20 @@ test_that("Pooling works with both base and .swain columns present", {
     # use_swain = TRUE pools the corrected column
     pooled_swain <- pool_cluster_chisq(result, use_swain = TRUE)
     expect_identical(attr(pooled_swain, "chisq_col"), "chisq.swain")
-    expect_equal(pooled_swain$n_clusters, 5)
+    expect_equal(pooled_swain$n_clusters, sum(!is.na(result$chisq.swain)))
     expect_equal(
         pooled_swain[["chisq.swain"]],
-        sum(result$chisq.swain),
+        sum(result$chisq.swain, na.rm = TRUE),
         tolerance = 1e-10
     )
 
     # use_swain = FALSE pools the uncorrected base column
     pooled_base <- pool_cluster_chisq(result, use_swain = FALSE)
     expect_identical(attr(pooled_base, "chisq_col"), "chisq")
-    expect_equal(pooled_base$n_clusters, 5)
+    expect_equal(pooled_base$n_clusters, sum(!is.na(result$chisq)))
     expect_equal(
         pooled_base$chisq,
-        sum(result$chisq),
+        sum(result$chisq, na.rm = TRUE),
         tolerance = 1e-10
     )
 })

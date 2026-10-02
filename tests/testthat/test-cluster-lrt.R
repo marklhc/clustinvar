@@ -187,9 +187,8 @@ test_that("cluster_lrt Wishart chi-square diff is (n_j - 1)/n_j of the normal on
     lrt_w <- cluster_lrt(fx_w$fit_1f, fx_w$fit_2f)
     lrt_n <- cluster_lrt(fx_n$fit_1f, fx_n$fit_2f)
 
-    # The MLE is invariant to the N vs N-1 likelihood multiplier, so the
-    # LRT statistic differs only by that multiplier:
-    # chisq.diff.wishart = chisq.diff.normal * (n_j - 1) / n_j
+    # These free-scale models have the same optimized discrepancy under both
+    # covariance conventions, leaving only the N vs N-1 multiplier.
     expect_true(all(lrt_w$chisq.diff < lrt_n$chisq.diff))
     expect_equal(
         lrt_w$chisq.diff / lrt_n$chisq.diff,

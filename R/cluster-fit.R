@@ -1,11 +1,6 @@
 #' Unwrap a fitted lavaan object from an `efaList`
 #'
-#' `lavaan::efa()` does not return a `lavaan` object directly; it returns an
-#' `"efaList"` (a list with one `lavaan`-classed element per requested number
-#' of factors, plus a `loadings` element). Since `cluster_fit()` fits a single
-#' EFA solution per cluster, this extracts that one `lavaan` fit. If `fit` is
-#' not an `"efaList"`, it is returned unchanged (e.g., for `cfa`/`sem`/`lavaan`
-#' fit functions, or a `"try-error"` from a failed fit).
+#' Extracts the single lavaan solution when EFA returns an `efaList`.
 #'
 #' @param fit A fitted object, possibly of class `"efaList"`.
 #'
@@ -30,8 +25,8 @@
 
 #' Check if a cluster fit is valid for Swain correction
 #'
-#' A fit is valid if it converges, has no errors, and for scaled estimators,
-#' the scaling factor is present and non-missing.
+#' Requires convergence and, for nonsaturated robust fits, a finite positive
+#' scaling factor.
 #'
 #' @param fit A fitted lavaan object or "try-error".
 #' @param is_scaled Logical. If `TRUE`, also check that the scaling factor
@@ -40,22 +35,18 @@
 #' @return Logical indicating whether the fit is valid.
 #' @keywords internal
 .is_valid_cluster_fit <- function(fit, is_scaled) {
-    if (
-        inherits(fit, "try-error") ||
-            !lavaan::lavInspect(fit, "converged")
-    ) {
+    if (!inherits(fit, "lavaan") ||
+        !isTRUE(lavaan::lavInspect(fit, "converged"))) {
         return(FALSE)
     }
 
     if (is_scaled) {
         c_hat <- try(
-            lavaan::fitMeasures(fit, "chisq.scaling.factor"),
+            lavaan::fitMeasures(fit, c("chisq.scaling.factor", "df")),
             silent = TRUE
         )
-        if (
-            inherits(c_hat, "try-error") ||
-                (is.numeric(c_hat) && is.na(c_hat))
-        ) {
+        if (inherits(c_hat, "try-error") ||
+            !.valid_scaling_factor(c_hat["chisq.scaling.factor"], c_hat["df"])) {
             return(FALSE)
         }
     }
@@ -63,20 +54,21 @@
     TRUE
 }
 
+# Saturated models have no scaling factor because there is no test to scale.
+.valid_scaling_factor <- function(c_hat, df = NA_real_) {
+    (length(df) == 1L && is.finite(df) && df == 0) ||
+        (length(c_hat) == 1L && is.finite(c_hat) && c_hat > 0)
+}
+
 #' Evaluate cluster admissibility and return structured diagnostics
 #'
-#' Determines whether a cluster fit is structurally admissible for downstream
-#' pooling and filtering. Admissibility captures structural validity — the fit
-#' must have converged, passed lavaan's post-fit checks (no Heywood cases or
-#' negative variances), produced fit measures, and returned non-missing chi-square
-#' and df values needed for pooling. Severe misfit (e.g., very small p-values
-#' or high RMSEA) does not affect admissibility; those are handled separately
-#' via [filter_clusters()].
+#' Checks convergence, requested test statistics, scaling, and lavaan post-checks.
+#' Model fit quality is assessed separately by [filter_clusters()].
 #'
 #' @param fit A fitted lavaan object or `try-error`, or `NULL` if fitting failed.
 #' @param fm Named numeric vector of fit measures, or `NULL` if extraction failed.
 #' @param is_scaled Logical. If `TRUE`, also check that the scaling factor
-#'   is present and non-missing.
+#'   is finite and positive unless the model is saturated.
 #' @param chisq_family Named list with `chisq` and `df` element names used
 #'   to determine which columns are required for pooling. May be `NULL`.
 #'
@@ -85,7 +77,6 @@
 #'   * `reason`: Character string explaining why inadmissible, or `""` if admissible.
 #' @keywords internal
 .cluster_admissibility <- function(fit, fm, is_scaled, chisq_family = NULL) {
-    # Check 1: fit object must exist and not be try-error
     if (is.null(fit)) {
         return(list(admissible = FALSE, reason = "No fit object"))
     }
@@ -98,22 +89,15 @@
         return(list(admissible = FALSE, reason = "Fit failed (try-error)"))
     }
 
-    # Check 2: convergence
     converged <- try(lavaan::lavInspect(fit, "converged"), silent = TRUE)
     if (inherits(converged, "try-error") || !isTRUE(converged)) {
         return(list(admissible = FALSE, reason = "Did not converge"))
     }
 
-    # Check 3: fit measures must be available
     if (is.null(fm)) {
         return(list(admissible = FALSE, reason = "Fit measures unavailable"))
     }
 
-    # Check 4: required chi-square and df columns must be present and
-    # non-NA for pooling. Note that lavaan::fitMeasures() may silently omit
-    # measures that are unavailable for a given fit (e.g., scaled measures
-    # from an unscaled `do.fit = FALSE` fit), so the column names themselves
-    # must be verified before subsetting.
     if (!is.null(chisq_family) && !is.null(chisq_family$chisq) && !is.null(chisq_family$df)) {
         if (
             !chisq_family$chisq %in% names(fm) ||
@@ -124,12 +108,11 @@
         chisq_val <- fm[[chisq_family$chisq]]
         df_val <- fm[[chisq_family$df]]
 
-        if (is.na(chisq_val) || is.na(df_val)) {
+        if (!is.finite(chisq_val) || !is.finite(df_val)) {
             return(list(admissible = FALSE, reason = "Chi-square or df is missing"))
         }
     }
 
-    # Check 5: for scaled estimators, scaling factor must be present
     if (is_scaled) {
         c_hat <- if (!is.null(fm) && "chisq.scaling.factor" %in% names(fm)) {
             fm[["chisq.scaling.factor"]]
@@ -139,18 +122,16 @@
                 silent = TRUE
             )
         }
-        if (
-            inherits(c_hat, "try-error") ||
-                (is.numeric(c_hat) && is.na(c_hat))
-        ) {
+        df <- if ("df.scaled" %in% names(fm)) fm[["df.scaled"]] else {
+            try(lavaan::fitMeasures(fit, "df"), silent = TRUE)
+        }
+        if (inherits(c_hat, "try-error") || inherits(df, "try-error") ||
+            !.valid_scaling_factor(c_hat, df)) {
             return(list(admissible = FALSE, reason = "Missing scaling factor"))
         }
     }
 
-    # Check 6: lavaan post-check for Heywood cases and negative variances
-    # lavInspect("post.check") returns a scalar TRUE/FALSE. When FALSE, it prints
-    # warnings with details about the failures. We suppress those warnings here
-    # since they're not actionable in the cluster-fit context.
+    # Report post-check failures in the diagnostics rather than repeated warnings.
     postcheck <- try(suppressWarnings(
         lavaan::lavInspect(fit, "post.check")
     ), silent = TRUE)
@@ -201,6 +182,7 @@
 #' @return A list with:
 #'   * `fm`: Named numeric vector of fit measures (or `NULL` if fitting failed).
 #'   * `fit`: The fitted lavaan object (or `NULL` if fitting failed).
+#'   * `n_j`: Retained sample size for a successful fit.
 #'   * `note`: Character string describing any issues, or empty string if none.
 #'   * `admissible`: Logical. `TRUE` if the cluster fit is structurally valid.
 #'   * `admissibility_note`: Character string explaining why inadmissible, or
@@ -221,7 +203,6 @@
 ) {
     n_j <- nrow(data_j)
 
-    # Small cluster check
     if (n_j <= P) {
         return(list(
             fm = NULL,
@@ -232,8 +213,7 @@
         ))
     }
 
-    # FIML intercept injection bypass for evaluate-only fits
-    # Only applies when model_input is a parameter table (constraint != "none")
+    # Evaluate reference covariances at cluster-specific observed means.
     if (!run_do_fit && length(int_idx) > 0) {
         if (
             !is.null(lav_opts$missing) &&
@@ -272,20 +252,20 @@
         model_input$est[int_idx] <- model_input$start[int_idx]
     }
 
-    cluster_args <- c(lav_opts, fit_function_args)
+    cluster_args <- utils::modifyList(lav_opts, fit_function_args, keep.null = TRUE)
     cluster_args$model <- model_input
     cluster_args$data <- data_j
     cluster_args$do.fit <- run_do_fit
-    cluster_args$optim.force.converged <- TRUE
+    cluster_args$optim.force.converged <- !run_do_fit
 
     cluster_result <- try(
         .unwrap_efa_fit(do.call(fit_function, cluster_args)),
         silent = TRUE
     )
 
-    # Fallback to expected information if fit fails
     fallback_triggered <- FALSE
-    if (!.is_valid_cluster_fit(cluster_result, is_scaled)) {
+    if (!.is_valid_cluster_fit(cluster_result, is_scaled) &&
+        is_scaled && !all(lav_opts$information == "expected")) {
         cluster_args$information <- "expected"
         cluster_result <- try(
             .unwrap_efa_fit(do.call(fit_function, cluster_args)),
@@ -294,18 +274,16 @@
         fallback_triggered <- TRUE
     }
 
-    # Final validation
     if (!.is_valid_cluster_fit(cluster_result, is_scaled)) {
         return(list(
             fm = NULL,
             fit = NULL,
-            note = "Fit failed (Singular information matrices)",
+            note = "Fit failed or did not converge",
             admissible = FALSE,
             admissibility_note = "Fit failed"
         ))
     }
 
-    # Extract fit measures
     fm <- try(lavaan::fitMeasures(cluster_result, fit_measures), silent = TRUE)
 
     if (inherits(fm, "try-error")) {
@@ -318,13 +296,9 @@
         ))
     }
 
-    # lavaan::fitMeasures() returns only the measures it could compute (as a
-    # lavaan.vector), silently omitting unavailable ones (e.g., scaled measures
-    # from an unscaled `do.fit = FALSE` fit). Re-align to the full requested
-    # set so unavailable measures become explicit NAs with proper names.
+    # Unavailable measures may be omitted by lavaan; restore them as named NAs.
     fm <- stats::setNames(as.numeric(fm[fit_measures]), fit_measures)
 
-    # Evaluate admissibility from the successful fit
     adm <- .cluster_admissibility(
         fit = cluster_result,
         fm = fm,
@@ -332,15 +306,15 @@
         chisq_family = chisq_family
     )
 
-    # Build note about fallback
     note <- ""
     if (fallback_triggered) {
-        note <- "FIML: Fallback to Expected Info"
+        note <- "Fallback to expected information"
     }
 
     list(
         fm = fm,
         fit = cluster_result,
+        n_j = lavaan::lavInspect(cluster_result, "nobs"),
         note = note,
         admissible = adm$admissible,
         admissibility_note = adm$reason

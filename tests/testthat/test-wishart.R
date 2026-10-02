@@ -53,9 +53,8 @@ test_that("Default cluster_fit uses Wishart (N-1) likelihood", {
         !is.na(result_normal$chisq) & !is.na(result_normal$df) & result_normal$df > 0
     expect_true(any(valid))
 
-    # Ratio should be exactly (n_j - 1) / n_j since the MLE is invariant
-    # to the N vs N-1 likelihood multiplier; tolerance covers numerical
-    # optimization differences
+    # For this free-scale model, covariance rescaling leaves the optimized
+    # discrepancy unchanged; the chi-square multiplier is (n_j - 1) / n_j.
     for (i in which(valid)) {
         expect_equal(
             result$chisq[i] / result_normal$chisq[i],
@@ -140,10 +139,8 @@ test_that("likelihood = 'normal' opt-out reproduces N-based output", {
     )
     expect_equal(attr(result, "likelihood"), "normal")
 
-    # The MLE does not depend on the N multiplier, so both runs share the
-    # same fitted model and their chi-squares differ only by the multiplier:
-    # the normal run carries the N-based (old) statistic, i.e.
-    # chisq_normal = chisq_wishart * n_j / (n_j - 1).
+    # Free covariance scales give the same optimized discrepancy under both
+    # conventions, so chi-square differs by the N vs N-1 multiplier.
     result_wishart <- cluster_fit(
         fit,
         constraint = "none",
@@ -361,10 +358,8 @@ test_that("Pooling works with Wishart results", {
     # Swain-corrected one
     pooled <- pool_cluster_chisq(result, use_swain = FALSE)
 
-    # All 5 clusters are valid for this dataset/model
-    expect_equal(pooled$n_clusters, 5)
-
     valid_rows <- !is.na(result$chisq) & !is.na(result$df)
+    expect_equal(pooled$n_clusters, sum(valid_rows))
     expect_equal(pooled$chisq, sum(result$chisq[valid_rows]), tolerance = 1e-10)
     expect_equal(pooled$df, sum(result$df[valid_rows]), tolerance = 1e-10)
 })

@@ -12,7 +12,7 @@
 \item{use_swain}{Logical. If \code{TRUE} (default), use Swain-corrected columns
 when available. Passed to \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}}.}
 
-\item{...}{Unused.}
+\item{...}{Additional arguments passed to \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}}, such as \code{chisq_col}.}
 }
 \value{
 The result of \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}}, typically a one-row data frame
