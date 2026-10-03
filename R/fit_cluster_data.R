@@ -52,7 +52,8 @@ cluster_fit.data.frame <- function(
     }
     if (!is.list(fit_function_args) ||
         (length(fit_function_args) > 0L &&
-         (is.null(names(fit_function_args)) || any(names(fit_function_args) == "") ||
+         (is.null(names(fit_function_args)) || anyNA(names(fit_function_args)) ||
+          any(names(fit_function_args) == "") ||
           anyDuplicated(names(fit_function_args))))) {
         stop("fit_function_args must be a list with unique, non-empty names.")
     }

@@ -278,7 +278,7 @@
         return(list(
             fm = NULL,
             fit = NULL,
-            note = "Fit failed or did not converge",
+            note = "Fit failed, did not converge, or produced an invalid robust scaling factor",
             admissible = FALSE,
             admissibility_note = "Fit failed"
         ))

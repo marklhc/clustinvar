@@ -73,6 +73,14 @@ test_that("fit_function_args merge without duplicates and dots take precedence",
                             fit_function_args = list(FALSE)), "unique, non-empty names")
 })
 
+test_that("NA fit_function_args names are rejected with the documented error", {
+    d <- review_data()
+    args <- list(likelihood = "normal")
+    names(args)[1] <- NA
+    expect_error(cluster_fit(d, "cluster", review_model, fit_function_args = args),
+                 "unique, non-empty names")
+})
+
 test_that("missing cluster IDs are excluded before the reference fit", {
     d <- review_data()
     d$cluster[1] <- NA_integer_
