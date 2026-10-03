@@ -56,6 +56,34 @@ lrt_fixture <- function(likelihood = NULL) {
     )
 }
 
+# Like lrt_fixture(), but forces a specific robust estimator so the
+# estimator-compatibility guard in cluster_lrt() can be exercised.
+lrt_estimator_fixture <- function(estimator) {
+    set.seed(123)
+    J <- 5
+    n_per <- 40
+    clusters <- rep(1:J, each = n_per)
+    y1 <- rnorm(J * n_per)
+    y2 <- 0.8 * y1 + 0.6 * rnorm(J * n_per)
+    y3 <- 0.7 * y1 + 0.7 * rnorm(J * n_per)
+    y4 <- rnorm(J * n_per)
+    y5 <- 0.8 * y4 + 0.6 * rnorm(J * n_per)
+    y6 <- 0.7 * y4 + 0.7 * rnorm(J * n_per)
+    dd <- data.frame(cluster = clusters, y1 = y1, y2 = y2, y3 = y3,
+        y4 = y4, y5 = y5, y6 = y6)
+    m1 <- "f1 =~ y1 + y2 + y3 + y4 + y5 + y6"
+    m2 <- "f1 =~ y1 + y2 + y3\nf2 =~ y4 + y5 + y6"
+    fit_args <- list(
+        dd, cluster = "cluster",
+        constraint = "none", return_lavaan = TRUE, warn = FALSE,
+        fit_function_args = list(estimator = estimator)
+    )
+    list(
+        fit_1f = do.call(cluster_fit, c(fit_args, list(model = m1))),
+        fit_2f = do.call(cluster_fit, c(fit_args, list(model = m2)))
+    )
+}
+
 test_that("cluster_lrt basic LRT correctness", {
     skip_if_not_installed("lavaan")
     library(lavaan)
@@ -223,6 +251,29 @@ test_that("cluster_lrt errors on mismatched likelihoods even when swain_correcti
         cluster_lrt(fx_w$fit_1f, fx_n$fit_2f, swain_correction = FALSE),
         "different likelihoods"
     )
+})
+
+test_that("cluster_lrt errors when models use different robust estimators", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    mlr <- lrt_estimator_fixture("MLR")
+    mlm <- lrt_estimator_fixture("MLM")
+
+    # Both are scaled (is_scaled = TRUE), so the scaled/unscaled guard passes;
+    # the estimator-specific guard must still reject MLR vs MLM.
+    expect_error(
+        cluster_lrt(mlr$fit_1f, mlm$fit_2f, swain_correction = FALSE),
+        "different estimators or robust tests"
+    )
+
+    # The signature helper distinguishes the two estimators...
+    sig_mlr <- clustinvar:::.lrt_estimator_signature(cluster_lavaan_fits(mlr$fit_1f))
+    sig_mlm <- clustinvar:::.lrt_estimator_signature(cluster_lavaan_fits(mlm$fit_1f))
+    expect_false(identical(sig_mlr, sig_mlm))
+    # ...but agrees within the same estimator across the nested pair.
+    sig_mlr2 <- clustinvar:::.lrt_estimator_signature(cluster_lavaan_fits(mlr$fit_2f))
+    expect_identical(sig_mlr, sig_mlr2)
 })
 
 test_that("cluster_lrt reports all clusters valid when both fits cover them", {

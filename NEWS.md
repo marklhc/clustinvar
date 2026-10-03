@@ -31,6 +31,15 @@
 * Documentation distinguishes approximate chi-square inference from Wishart
   covariance scaling and corrects the robust and pooled RMSEA formulas. The
   alignment vignette uses the documented sirt output fields.
+* `fit_function_args` with `NA` names is now rejected with the documented
+  error instead of an opaque `missing value where TRUE/FALSE needed`.
+* A fit that converged but produced an invalid robust scaling factor is now
+  reported as such in the cluster diagnostics, rather than only "did not
+  converge".
+* `cluster_lrt()` now verifies that the two models used the same estimator and
+  robust test (via the original `estimator.orig` and `test` options), not just
+  the scaled/unscaled flag. Comparing e.g. an MLR fit with an MLM fit is
+  rejected with a clear error instead of yielding uninterpretable `NA` rows.
 
 ## New features
 

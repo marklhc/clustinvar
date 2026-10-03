@@ -109,6 +109,14 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
     if (!identical(attr(fit0, "is_scaled"), attr(fit1, "is_scaled"))) {
         stop("Cannot compute LRT: models use different estimators (scaled vs unscaled).")
     }
+    sig0 <- .lrt_estimator_signature(fits0)
+    sig1 <- .lrt_estimator_signature(fits1)
+    if (!is.null(sig0) && !is.null(sig1) && !identical(sig0, sig1)) {
+        stop("Cannot compute LRT: models use different estimators or robust tests (",
+             sig0[["estimator"]], "/", sig0[["test"]], " vs ",
+             sig1[["estimator"]], "/", sig1[["test"]],
+             "). Re-fit both with the same estimator and test options.")
+    }
 
     clusters0 <- fit0$cluster
     clusters1 <- fit1$cluster
@@ -251,6 +259,33 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
         (attr(restricted_fit_obj, "n_constrained") %||% 0L) -
         (attr(unrestricted_fit_obj, "n_constrained") %||% 0L)
     result
+}
+
+#' Extract the estimator signature from stored cluster fits
+#'
+#' Used to verify that two `cluster_fit` objects used compatible estimators
+#' before a likelihood-ratio comparison. Reads the original estimator choice
+#' (`estimator.orig`) and the robust `test` from the first valid per-cluster
+#' lavaan fit. The resolved `estimator` option is not used because lavaan
+#' collapses all robust variants (MLR, MLM, ...) to `"ML"`.
+#'
+#' @param fits Named list of per-cluster lavaan objects (some possibly `NULL`
+#'   or `"try-error"`).
+#'
+#' @return A named character vector with elements `estimator` and `test`, or
+#'   `NULL` if no valid lavaan fit is available.
+#' @keywords internal
+.lrt_estimator_signature <- function(fits) {
+    valid <- Filter(function(f) inherits(f, "lavaan"), fits)
+    if (length(valid) == 0L) {
+        return(NULL)
+    }
+    opts <- lavaan::lavInspect(valid[[1L]], "options")
+    est <- opts$estimator.orig %||% opts$estimator
+    c(
+        estimator = if (is.null(est)) "" else as.character(est),
+        test = if (is.null(opts$test)) "" else paste(opts$test, collapse = ",")
+    )
 }
 
 #' Apply Swain correction to LRT results
