@@ -21,15 +21,25 @@
 #'     reference estimates and reused across clusters (for pooled df adjustment).
 #' @keywords internal
 .prepare_cluster_partable <- function(fit, constraint, vars, lv_names = NULL) {
-    # Extract partable from fit object
+    if (constraint != "none" && !isTRUE(lavaan::lavInspect(fit, "converged"))) {
+        stop("Reference model did not converge; constrained fits require converged estimates.")
+    }
     pta <- lavaan::partable(fit)
 
-    # Filter to within level if it's a two-level model; otherwise use as-is
     if ("level" %in% names(pta)) {
         pta <- pta[pta$level == 1, ]
     }
 
-    # Prepare intercept indices for FIML bypass
+    orig_free <- pta$free
+    count_parameters <- function(indices) {
+        indices <- indices[orig_free[indices] > 0L]
+        keys <- paste0("free:", orig_free[indices])
+        labeled <- nzchar(pta$label[indices])
+        keys[labeled] <- paste0("label:", pta$label[indices][labeled])
+        length(unique(keys))
+    }
+
+    # Cluster means remain local under every covariance constraint.
     int_idx <- which(pta$op == "~1" & pta$lhs %in% vars)
 
     if (length(int_idx) > 0) {
@@ -37,31 +47,18 @@
         pta$ustart[int_idx] <- NA
     }
 
-    # Apply constraint logic
     run_do_fit <- TRUE
 
-    # Save original free parameter indices before any modifications.
-    # We need these for counting distinct constrained parameters, since
-    # the constraint logic zeroes out free values which would make
-    # post-hoc counting return 0.
-    orig_free <- pta$free
-
-    # Count of distinct pooled free parameters fixed to reference estimates
-    # and reused across clusters (for pooled df adjustment).
     n_constrained <- 0L
 
     if (constraint == "none") {
         pta$est <- pta$start <- pta$se <- NULL
-        # n_constrained stays 0
     } else if (constraint == "loadings") {
         load_idx <- which(pta$op == "=~")
         pta$free[load_idx] <- 0
         pta$ustart[load_idx] <- pta$est[load_idx]
 
-        # Count distinct free loading parameters from reference model (excludes marker with free == 0)
-        if (any(load_idx)) {
-            n_constrained <- length(unique(orig_free[load_idx][orig_free[load_idx] > 0]))
-        }
+        n_constrained <- count_parameters(load_idx)
 
         if (!is.null(lv_names) && length(lv_names) > 0) {
             lv_cov_idx <- which(
@@ -73,13 +70,11 @@
 
         pta$est <- pta$start <- pta$se <- NULL
     } else if (constraint == "lv.variances") {
-        # Fix loadings to MCFA estimates (same as "loadings")
         load_idx <- which(pta$op == "=~")
         pta$free[load_idx] <- 0
         pta$ustart[load_idx] <- pta$est[load_idx]
 
         if (!is.null(lv_names) && length(lv_names) > 0) {
-            # Fix latent VARIANCES to MCFA estimates
             lv_var_idx <- which(
                 pta$op == "~~" & pta$lhs %in% lv_names &
                 pta$lhs == pta$rhs
@@ -87,7 +82,6 @@
             pta$free[lv_var_idx] <- 0
             pta$ustart[lv_var_idx] <- pta$est[lv_var_idx]
 
-            # Free latent COVARIANCES (allow to vary across clusters)
             lv_cov_idx <- which(
                 pta$op == "~~" & pta$lhs %in% lv_names &
                 pta$rhs %in% lv_names & pta$lhs != pta$rhs
@@ -98,36 +92,21 @@
             }
         }
 
-        # Count constrained params: distinct free loadings + distinct free latent variances
-        constrained_ids <- integer(0)
-        if (any(load_idx)) {
-            constrained_ids <- c(constrained_ids, orig_free[load_idx][orig_free[load_idx] > 0])
-        }
-        # Add distinct free latent variance parameters estimated in reference model
-        if (!is.null(lv_names) && length(lv_names) > 0) {
-            lv_var_idx <- which(
-                pta$op == "~~" & pta$lhs %in% lv_names &
-                pta$lhs == pta$rhs & orig_free > 0
-            )
-            constrained_ids <- c(constrained_ids, orig_free[lv_var_idx])
-        }
-        n_constrained <- length(unique(constrained_ids))
+        lv_var_idx <- which(pta$op == "~~" & pta$lhs %in% lv_names & pta$lhs == pta$rhs)
+        n_constrained <- count_parameters(c(load_idx, lv_var_idx))
 
         pta$est <- pta$start <- pta$se <- NULL
     } else if (constraint == "residuals") {
-        # Fix loadings to MCFA estimates (same as "loadings")
         load_idx <- which(pta$op == "=~")
         pta$free[load_idx] <- 0
         pta$ustart[load_idx] <- pta$est[load_idx]
 
-        # Fix residual (unique) variances to MCFA estimates
         resid_var_idx <- which(
             pta$op == "~~" & pta$lhs %in% vars & pta$lhs == pta$rhs
         )
         pta$free[resid_var_idx] <- 0
         pta$ustart[resid_var_idx] <- pta$est[resid_var_idx]
 
-        # Free latent variances/covariances (same as "loadings")
         if (!is.null(lv_names) && length(lv_names) > 0) {
             lv_cov_idx <- which(
                 pta$op == "~~" & pta$lhs %in% lv_names
@@ -136,34 +115,21 @@
             pta$ustart[lv_cov_idx] <- NA
         }
 
-        # Count constrained params: distinct free loadings + distinct free residual variances
-        constrained_ids <- integer(0)
-        if (any(load_idx)) {
-            constrained_ids <- c(constrained_ids, orig_free[load_idx][orig_free[load_idx] > 0])
-        }
-        # Add distinct free residual variance parameters estimated in reference model
-        if (any(resid_var_idx)) {
-            constrained_ids <- c(constrained_ids, orig_free[resid_var_idx][orig_free[resid_var_idx] > 0])
-        }
-        n_constrained <- length(unique(constrained_ids))
+        n_constrained <- count_parameters(c(load_idx, resid_var_idx))
 
         pta$est <- pta$start <- pta$se <- NULL
     } else if (constraint == "all") {
-        # Use reference estimates directly without refitting
         pta$start <- pta$est
+        pta$ustart <- pta$est
         run_do_fit <- FALSE
-        # Count all distinct free within-level parameters, excluding intercepts
-        # (intercepts are re-injected per cluster and are not pooled)
-        non_int <- rep(TRUE, nrow(pta))
-        non_int[int_idx] <- FALSE
-        n_constrained <- length(unique(pta$free[pta$free > 0 & non_int]))
+        fixed_idx <- setdiff(seq_len(nrow(pta)), int_idx)
+        n_constrained <- count_parameters(fixed_idx)
+        pta$free[fixed_idx] <- 0L
     }
 
-    # Renumber free parameters for lavaan compatibility
     free_idx <- which(pta$free > 0)
     pta$free[free_idx] <- seq_along(free_idx)
 
-    # Reset level/block/group to 1 for single-level fitting
     if ("level" %in% names(pta)) {
         pta$level <- pta$block <- pta$group <- 1
     } else {

@@ -1,21 +1,6 @@
-## Code to prepare the `sim_res` dataset.
-##
-## Simulates two-level CFA data and evaluates omnibus measurement-invariance
-## tests built by pooling cluster-level chi-square statistics with the
-## clustinvar package (`cluster_fit()` + `pool_cluster_chisq()`). For each
-## design condition the pooled test is computed under both the normal
-## (N-based) and the Wishart (N-1-based) likelihood, at the configural and
-## metric invariance levels, with and without Swain's small-sample correction.
-##
-## The ML (unscaled) estimator is used throughout: under the Wishart
-## likelihood the (n_j - 1) chi-square and all Swain-corrected columns are
-## exact, whereas the robust (MLR) per-cluster chi-square is only an
-## approximation there (see `?cluster_fit`).
-##
-## Rejection rates at alpha = 0.05 are size indicators: metric invariance
-## holds in the data-generating process (theta_lambda = 0 keeps the loading
-## matrices identical across clusters; only the intercepts vary through
-## theta_nu), so a correctly calibrated omnibus test rejects at ~0.05.
+## Simulate configural and metric omnibus tests under normal and Wishart
+## likelihoods, with and without Swain correction. Metric invariance holds
+## in the generating model, so rejection rates at 0.05 assess test size.
 
 library(SimDesign)
 devtools::load_all(".")

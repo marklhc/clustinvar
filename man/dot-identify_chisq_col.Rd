@@ -13,7 +13,7 @@
 Character string naming the chi-square column.
 }
 \description{
-Looks for chi-square columns by pattern matching. Prioritizes:
+Looks for known chi-square columns. Prioritizes:
 \enumerate{
 \item Swain-corrected columns (chisq.scaled.swain, chisq.diff.swain, chisq.swain)
 \item Scaled columns (chisq.scaled, chisq.diff.pooled)

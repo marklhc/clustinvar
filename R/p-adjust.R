@@ -1,6 +1,3 @@
-# P-value adjustment for cluster-level tests
-# Called from both cluster_fit.lavaan() and cluster_fit.data.frame()
-
 #' Adjust p-values across clusters using multiple testing correction
 #'
 #' @param results Data frame of per-cluster fit results.
@@ -15,7 +12,6 @@
         return(results)
     }
 
-    # Find all pvalue-like columns
     pval_pattern <- "^pvalue(\\.scaled)?(\\.swain)?$"
     pval_cols <- grep(pval_pattern, names(results), value = TRUE)
 
@@ -26,13 +22,11 @@
     for (col in pval_cols) {
         adj_name <- paste0(col, ".adj")
         if (adj_name %in% names(results)) {
-            # Already exists (shouldn't happen, but be safe)
             next
         }
         results[[adj_name]] <- stats::p.adjust(results[[col]], method = method)
     }
 
-    # Reorder: place each *.adj immediately after its source column
     results <- .reorder_pval_adj_columns(results, pval_cols)
 
     results
@@ -49,13 +43,11 @@
 .reorder_pval_adj_columns <- function(results, pval_cols) {
     adj_cols <- vapply(pval_cols, function(col) paste0(col, ".adj"), character(1))
 
-    # Build paired ordering: source then .adj
     paired <- unlist(
         mapply(function(src, adj) c(src, adj), pval_cols, adj_cols, SIMPLIFY = FALSE),
         use.names = FALSE
     )
 
-    # Remaining columns (minus note and admissibility cols which go last)
     all_names <- names(results)
     diagnostic_cols <- c("admissible", "admissibility_note", "note")
     remaining <- setdiff(all_names, c(paired, diagnostic_cols))

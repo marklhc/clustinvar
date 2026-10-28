@@ -31,12 +31,10 @@
 #' @return Character vector with dependency measures added as needed.
 #' @keywords internal
 .inject_dependent_fit_measures <- function(fit_measures, is_scaled) {
-    # Ensure df and pvalue are returned if chi-square is requested (unscaled)
     if ("chisq" %in% fit_measures) {
         fit_measures <- unique(c(fit_measures, "df", "pvalue"))
     }
 
-    # Ensure df.scaled/pvalue.scaled are returned if chisq.scaled is requested
     if ("chisq.scaled" %in% fit_measures) {
         fit_measures <- unique(c(
             fit_measures,
@@ -45,7 +43,6 @@
         ))
     }
 
-    # Forcibly inject the scaling factor if estimator is robust or scaled is requested
     if (is_scaled || "chisq.scaled" %in% fit_measures) {
         if (!("chisq.scaling.factor" %in% fit_measures)) {
             fit_measures <- c(fit_measures, "chisq.scaling.factor")
@@ -125,7 +122,7 @@
 #' @keywords internal
 .needs_baseline_measures <- function(fit_measures) {
     any(grepl(
-        "cfi|tli|nfi|rfi|ifi|rni",
+        "^(cfi|tli|nfi|rfi|ifi|rni|baseline)(\\.|$)",
         fit_measures,
         ignore.case = TRUE
     ))

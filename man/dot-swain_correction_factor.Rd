@@ -18,12 +18,13 @@ against \code{df} and \code{n}).}
 \item{n_minus}{Logical. If \code{TRUE}, the effective sample size is \code{n - 1}
 instead of \code{n} in the denominator. Use \code{TRUE} when the chi-square
 statistic is based on the Wishart likelihood (\code{likelihood = "wishart"}),
-whose reference distribution uses \code{n_j - 1} degrees of freedom.}
+whose chi-square multiplier is \code{n_j - 1}.}
 }
 \value{
 Numeric vector of correction factors, with length equal to the
-longest of \code{df}, \code{n}, and \code{p}. \code{NA} is returned wherever \code{df} is missing
-or \code{df <= 0} (saturated/just-identified models).
+longest of \code{df}, \code{n}, and \code{p}. Returns \code{NA} for nonfinite inputs,
+nonpositive effective sample sizes or factors, or df outside
+\verb{(0, p * (p + 1) / 2]}.
 }
 \description{
 Computes the correction factor \code{c_swain} used to adjust a chi-square

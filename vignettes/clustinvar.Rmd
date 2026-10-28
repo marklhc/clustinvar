@@ -31,9 +31,9 @@ The **clustinvar** package provides two main functions:
 
 Because the cluster size can be small, the package, by default, also uses a Swain correction for small sample sizes to adjust the chi-square statistic, as well as the RMSEA fit index. Currently, the correction does not apply to other fit indices.
 
-The chi-square statistics are based on the Wishart (N−1) reference distribution by default, which is the appropriate null for a single cluster's covariance matrix. Use `likelihood = "normal"` in `cluster_fit()` to switch to the standard N-based values.
+For continuous ML models, the default Wishart convention uses unbiased sample covariances and an N−1 chi-square multiplier. Use `likelihood = "normal"` to switch to the N-based convention. The chi-square reference distribution remains approximate in finite samples.
 
-For robust (MLR) references, the per-cluster *robust* chi-square (`chisq.scaled`) under the Wishart likelihood is an approximation (within a few percent of a genuine `cfa(estimator = "MLR", likelihood = "wishart")` fit), because each per-cluster fit is a single-level ML model inheriting the reference's robust test. The *unscaled* (N−1) chi-square and the Swain-corrected values are exact and are the recommended basis for invariance testing.
+Robust fits inherit estimator, test, and information settings from the reference model. Their results may differ from a fresh lavaan call using different information defaults. Swain correction is a small-sample approximation, including for unscaled tests.
 
 For details on the reasoning behind `clustinvar`'s algorithmic choices and the statistical formulas used (Swain correction, pooled chi-square reconstruction, pooled RMSEA), see the [How clustinvar Computes Cluster-Specific Fit](cluster-fit-details.html) vignette.
 
@@ -159,16 +159,15 @@ homogeneity_results <- cluster_fit(
 head(homogeneity_results)
 ```
 
-This assumption does not really hold in our data:
+Inspect clusters with comparatively small corrected RMSEA:
 
 ```{r}
-# Only a couple of clusters with rmsea < 0.80
-subset(homogeneity_results, rmsea.swain < 0.80)
+subset(homogeneity_results, rmsea.swain < 0.08)
 ```
 
 ## Step 3: Pool Chi-Square Statistics
 
-For robust estimators (e.g., MLR with `test = "yuan.bentler"`), the per-cluster chi-square statistics are scaled. The `pool_cluster_chisq()` function handles both scaled and unscaled cases.
+For robust estimators such as MLR, per-cluster chi-square statistics are scaled. `pool_cluster_chisq()` handles both scaled and unscaled cases.
 
 ### Unscaled Estimator Example
 
@@ -211,9 +210,9 @@ print(omnibus_result)
 The output includes:
 
 - `n_clusters`: Number of valid clusters used in pooling
-- `chisq.scaled`: Pooled (omnibus) scaled chi-square statistic
+- `chisq.scaled.swain`: Pooled scaled chi-square statistic with Swain correction (the default)
 - `df`: Total degrees of freedom (summed across clusters, adjusted downward by `n_constrained` for constrained fits)
-- `scaling.factor`: Mean scaling factor across clusters
+- `scaling.factor`: Degrees-of-freedom-weighted mean scaling factor
 - `p.value`: Omnibus p-value
 - `n_constrained`: Number of pooled parameters subtracted from df (stored as attribute; 0 for `"none"`)
 

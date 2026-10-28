@@ -128,8 +128,7 @@ test_that("cluster_fit works with custom fit measures", {
         warn = FALSE
     )
 
-    # With swain_correction=TRUE (default), chisq/pvalue/rmsea get ".swain"
-    # suffixes; df, cfi are unaffected and keep their lavaan names
+    # Correction columns are added; df and CFI retain their original values.
     expect_true("cfi" %in% names(result))
     expect_true("df" %in% names(result))
     expect_true("chisq.swain" %in% names(result))
@@ -188,8 +187,6 @@ test_that(".is_valid_cluster_fit rejects try-error objects", {
     err <- try(stop("boom"), silent = TRUE)
     expect_false(clustinvar:::.is_valid_cluster_fit(err, is_scaled = FALSE))
 })
-
-# --- Step 2: cluster_fit.data.frame() method ---
 
 test_that("cluster_fit.data.frame works with CFA and constraint = 'none'", {
     skip_if_not_installed("lavaan")
@@ -314,8 +311,6 @@ test_that("cluster_fit.data.frame accepts pre-fitted lavaan model", {
     expect_s3_class(result, "cluster_fit")
 })
 
-# --- Step 3: p-value adjustment tests ---
-
 test_that("adjust = 'BH' produces .adj columns matching stats::p.adjust()", {
     skip_if_not_installed("lavaan")
     library(lavaan)
@@ -366,8 +361,6 @@ test_that("adjust = 'none' adds no .adj columns", {
     adj_cols <- grep("\\.adj$", names(result), value = TRUE)
     expect_equal(length(adj_cols), 0)
 })
-
-# --- Step 4: print and summary tests ---
 
 test_that("print.cluster_fit runs without error", {
     skip_if_not_installed("lavaan")
@@ -486,8 +479,6 @@ test_that("pool_cluster_chisq on plain data.frame still works (backward compat)"
     expect_equal(result$chisq, 31.5)
 })
 
-# --- Step 6: return_lavaan tests ---
-
 test_that("return_lavaan = TRUE stores lavaan objects as attribute", {
     skip_if_not_installed("lavaan")
     library(lavaan)
@@ -600,8 +591,6 @@ test_that("cluster_lavaan_fits accessor works and errors on missing attribute", 
         "No lavaan objects stored"
     )
 })
-
-# --- Step 7: New constraint levels (lv.variances, residuals) ---
 
 test_that("cluster_fit works with lv.variances constraint", {
     skip_if_not_installed("lavaan")

@@ -56,6 +56,38 @@ lrt_fixture <- function(likelihood = NULL) {
     )
 }
 
+# Like lrt_fixture(), but forces a specific robust estimator (and optionally a
+# robust test) so the estimator-compatibility guard in cluster_lrt() can be
+# exercised. `seed`/`n_per` are exposed so a positive-control fixture with fully
+# finite statistics can be built.
+lrt_estimator_fixture <- function(estimator, test = NULL, seed = 123, n_per = 40) {
+    set.seed(seed)
+    J <- 5
+    clusters <- rep(1:J, each = n_per)
+    y1 <- rnorm(J * n_per)
+    y2 <- 0.8 * y1 + 0.6 * rnorm(J * n_per)
+    y3 <- 0.7 * y1 + 0.7 * rnorm(J * n_per)
+    y4 <- rnorm(J * n_per)
+    y5 <- 0.8 * y4 + 0.6 * rnorm(J * n_per)
+    y6 <- 0.7 * y4 + 0.7 * rnorm(J * n_per)
+    dd <- data.frame(cluster = clusters, y1 = y1, y2 = y2, y3 = y3,
+        y4 = y4, y5 = y5, y6 = y6)
+    m1 <- "f1 =~ y1 + y2 + y3 + y4 + y5 + y6"
+    m2 <- "f1 =~ y1 + y2 + y3\nf2 =~ y4 + y5 + y6"
+    fit_args <- list(
+        dd, cluster = "cluster",
+        constraint = "none", return_lavaan = TRUE, warn = FALSE,
+        fit_function_args = list(estimator = estimator)
+    )
+    if (!is.null(test)) {
+        fit_args$fit_function_args$test <- test
+    }
+    list(
+        fit_1f = do.call(cluster_fit, c(fit_args, list(model = m1))),
+        fit_2f = do.call(cluster_fit, c(fit_args, list(model = m2)))
+    )
+}
+
 test_that("cluster_lrt basic LRT correctness", {
     skip_if_not_installed("lavaan")
     library(lavaan)
@@ -187,9 +219,8 @@ test_that("cluster_lrt Wishart chi-square diff is (n_j - 1)/n_j of the normal on
     lrt_w <- cluster_lrt(fx_w$fit_1f, fx_w$fit_2f)
     lrt_n <- cluster_lrt(fx_n$fit_1f, fx_n$fit_2f)
 
-    # The MLE is invariant to the N vs N-1 likelihood multiplier, so the
-    # LRT statistic differs only by that multiplier:
-    # chisq.diff.wishart = chisq.diff.normal * (n_j - 1) / n_j
+    # These free-scale models have the same optimized discrepancy under both
+    # covariance conventions, leaving only the N vs N-1 multiplier.
     expect_true(all(lrt_w$chisq.diff < lrt_n$chisq.diff))
     expect_equal(
         lrt_w$chisq.diff / lrt_n$chisq.diff,
@@ -223,6 +254,61 @@ test_that("cluster_lrt errors on mismatched likelihoods even when swain_correcti
     expect_error(
         cluster_lrt(fx_w$fit_1f, fx_n$fit_2f, swain_correction = FALSE),
         "different likelihoods"
+    )
+})
+
+test_that("cluster_lrt errors when models use different robust estimators", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    mlr <- lrt_estimator_fixture("MLR")
+    mlm <- lrt_estimator_fixture("MLM")
+
+    # Both are scaled (is_scaled = TRUE), so the scaled/unscaled guard passes;
+    # the estimator-specific guard must still reject MLR vs MLM.
+    expect_error(
+        cluster_lrt(mlr$fit_1f, mlm$fit_2f, swain_correction = FALSE),
+        "different estimators or robust tests"
+    )
+
+    # The signature helper distinguishes the two estimators...
+    sig_mlr <- clustinvar:::.lrt_estimator_signature(cluster_lavaan_fits(mlr$fit_1f))
+    sig_mlm <- clustinvar:::.lrt_estimator_signature(cluster_lavaan_fits(mlm$fit_1f))
+    expect_false(identical(sig_mlr, sig_mlm))
+    # ...but agrees within the same estimator across the nested pair.
+    sig_mlr2 <- clustinvar:::.lrt_estimator_signature(cluster_lavaan_fits(mlr$fit_2f))
+    expect_identical(sig_mlr, sig_mlr2)
+})
+
+test_that("cluster_lrt positive control and estimator/test guards", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    # (a) A matching MLR pair (same estimator, same default robust test) is not
+    #     rejected and yields finite LRT statistics on every cluster.
+    pos <- lrt_estimator_fixture("MLR", seed = 2, n_per = 100)
+    lrt <- cluster_lrt(pos$fit_1f, pos$fit_2f, swain_correction = FALSE)
+    expect_equal(nrow(lrt), 5)
+    expect_equal(lrt$df.diff, rep(1L, 5))
+    expect_true(all(is.finite(lrt$chisq.diff)))
+    expect_true(all(is.finite(lrt$pvalue)))
+
+    # (b) The same original estimator (MLR) with different robust tests is
+    #     rejected: the Satorra-Bentler and unscaled chi-square scales differ.
+    sb <- lrt_estimator_fixture("MLR", test = "Satorra-Bentler")
+    cs <- lrt_estimator_fixture("MLR", test = "chi-square")
+    expect_error(
+        cluster_lrt(sb$fit_1f, cs$fit_2f, swain_correction = FALSE),
+        "different estimators or robust tests"
+    )
+
+    # (c) An unscaled (ML) vs scaled (MLM) pair reaches the scaled/unscaled
+    #     guard before the estimator-specific one.
+    ml <- lrt_estimator_fixture("ML")
+    mlm <- lrt_estimator_fixture("MLM")
+    expect_error(
+        cluster_lrt(ml$fit_1f, mlm$fit_2f, swain_correction = FALSE),
+        "scaled vs unscaled"
     )
 })
 

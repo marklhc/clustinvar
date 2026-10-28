@@ -13,15 +13,18 @@
 #'   is computed from the difference degrees of freedom (`df.diff`), the cluster
 #'   sample size (`n_j`), and the number of observed variables (`P`):
 #'   `chisq.diff.swain = chisq.diff * c_swain(df.diff, n_j, P)`.
+#'   Under Wishart likelihood the effective sample size is `n_j - 1`.
+#'   This difference-df correction is a heuristic extension of Swain's
+#'   covariance-model correction, including when applied to robust LRTs.
 #' @param adjust Character. Method for p-value adjustment across clusters,
 #'   passed to [stats::p.adjust()]. Defaults to `"BH"` (Benjamini-Hochberg).
-#'   Set to `NULL` to skip adjustment.
+#'   Set to `NULL` or `"none"` to skip adjustment.
 #'
 #' @return A data frame with class `"cluster_lrt"` and one row per cluster,
 #'   containing:
 #'   \describe{
 #'     \item{cluster}{Cluster identifier}
-#'     \item{n_j}{Sample size in the cluster (taken from `fit0`)}
+#'     \item{n_j}{Sample size shared by the two per-cluster fits}
 #'     \item{chisq.diff}{Chi-square difference between models}
 #'     \item{df.diff}{Degrees of freedom difference}
 #'     \item{pvalue}{P-value for the LRT}
@@ -32,18 +35,20 @@
 #'     \item{chisq.diff.swain}{Swain-corrected chi-square difference}
 #'     \item{pvalue.swain}{Swain-corrected p-value}
 #'   }
-#'   If `adjust` is not `NULL`, adjusted p-value columns (`pvalue.adj` and/or
+#'   If adjustment is enabled, adjusted p-value columns (`pvalue.adj` and/or
 #'   `pvalue.swain.adj`) are also added.
 #'
-#' @details The function automatically determines which model is more restricted
-#'   by comparing the base degrees of freedom from each fit, so it is safe to
-#'   call as either `cluster_lrt(fit_restricted, fit_unrestricted)` or
-#'   `cluster_lrt(fit_unrestricted, fit_restricted)`. Only clusters with valid
-#'   lavaan objects in both fits are included; clusters with failed fits appear
-#'   with `NA` values and an appropriate note.
+#' @details Orders models by their median degrees of freedom and delegates each
+#'   comparison to [lavaan::lavTestLRT()]. The caller must supply nested models;
+#'   degrees of freedom alone do not establish nesting. Models must use the same
+#'   observed variables, observations, likelihood, and compatible estimators.
+#'   Failed or unmatched clusters appear with `NA` statistics and a diagnostic
+#'   note. Stored lavaan fits supply df even when it was not requested as a fit
+#'   measure. The result records likelihood and the difference in `n_constrained`
+#'   counts for subsequent pooling.
 #' @importFrom stats median
 #' @importFrom utils tail
-#' 
+#'
 #' @examples
 #' library(lavaan)
 #' data(Demo.twolevel)
@@ -72,7 +77,6 @@
 #'
 #' @export
 cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
-    # Validate inputs
     if (!inherits(fit0, "cluster_fit")) {
         stop("`fit0` must be a cluster_fit object.")
     }
@@ -80,7 +84,6 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
         stop("`fit1` must be a cluster_fit object.")
     }
 
-    # Both must have stored lavaan objects
     fits0 <- attr(fit0, "lavaan_fits")
     fits1 <- attr(fit1, "lavaan_fits")
     if (is.null(fits0)) {
@@ -90,27 +93,50 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
         stop("`fit1` was not created with return_lavaan = TRUE.")
     }
 
-    # Get cluster IDs from the data frames
+    likelihood0 <- attr(fit0, "likelihood") %||% "normal"
+    likelihood1 <- attr(fit1, "likelihood") %||% "normal"
+    if (!identical(likelihood0, likelihood1)) {
+        stop("Cannot compute LRT: fits use different likelihoods (",
+             likelihood0, " vs ", likelihood1,
+             "). Re-fit both with the same likelihood option.")
+    }
+    P0 <- attr(fit0, "P")
+    P1 <- attr(fit1, "P")
+    if (!is.null(P0) && !is.null(P1) && P0 != P1) {
+        stop("Cannot compute LRT: models have different observed variables.")
+    }
+    P <- P0 %||% P1
+    if (!identical(attr(fit0, "is_scaled"), attr(fit1, "is_scaled"))) {
+        stop("Cannot compute LRT: models use different estimators (scaled vs unscaled).")
+    }
+    sig0 <- .lrt_estimator_signature(fits0)
+    sig1 <- .lrt_estimator_signature(fits1)
+    if (!is.null(sig0) && !is.null(sig1) && !identical(sig0, sig1)) {
+        stop("Cannot compute LRT: models use different estimators or robust tests (",
+             sig0[["estimator"]], "/", sig0[["test"]], " vs ",
+             sig1[["estimator"]], "/", sig1[["test"]],
+             "). Re-fit both with the same estimator and test options.")
+    }
+
     clusters0 <- fit0$cluster
     clusters1 <- fit1$cluster
 
-    # Union of all clusters
     all_clusters <- sort(unique(c(clusters0, clusters1)))
 
-    # Determine which model is more restricted by comparing base df values
-    # Higher df = more restricted
-    df_col0 <- .get_df_column(fit0)
-    df_col1 <- .get_df_column(fit1)
-
-    # Use median df to determine nesting order (robust to clusters with NA)
-    median_df0 <- median(fit0[[df_col0]], na.rm = TRUE)
-    median_df1 <- median(fit1[[df_col1]], na.rm = TRUE)
+    fits0 <- fits0[as.character(clusters0)]
+    fits1 <- fits1[as.character(clusters1)]
+    fit_df <- function(fit) {
+        if (!inherits(fit, "lavaan")) return(NA_real_)
+        tryCatch(unname(lavaan::fitMeasures(fit, "df")), error = function(e) NA_real_)
+    }
+    # Use stored fits so LRTs also work when df was not requested in cluster_fit().
+    median_df0 <- median(vapply(fits0, fit_df, numeric(1)), na.rm = TRUE)
+    median_df1 <- median(vapply(fits1, fit_df, numeric(1)), na.rm = TRUE)
 
     if (is.na(median_df0) || is.na(median_df1)) {
         stop("Cannot determine nesting order: no valid degrees of freedom in one or both fits.")
     }
 
-    # fit_restricted has higher df, fit_unrestricted has lower df
     if (median_df0 >= median_df1) {
         restricted_fits <- fits0
         unrestricted_fits <- fits1
@@ -123,56 +149,29 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
         unrestricted_fit_obj <- fit0
     }
 
-    # Also get df columns for the ordered objects
-    df_col_restricted <- .get_df_column(restricted_fit_obj)
-    df_col_unrestricted <- .get_df_column(unrestricted_fit_obj)
-
-    # Get P (number of observed variables) for Swain correction
-    P0 <- attr(fit0, "P")
-    P1 <- attr(fit1, "P")
-    if (!identical(P0, P1)) {
-        warning("Models have different numbers of observed variables. ",
-                "Swain correction may not be appropriate.")
-    }
-    P <- P0 %||% P1
-
-    # Get is_scaled attribute
-    is_scaled0 <- attr(fit0, "is_scaled")
-    is_scaled1 <- attr(fit1, "is_scaled")
-    if (!identical(is_scaled0, is_scaled1)) {
-        warning("Models use different estimators (one scaled, one unscaled). ",
-                "Results may not be directly comparable.")
-    }
-    is_scaled <- is_scaled0 %||% FALSE
-
-    # Build results
+    cluster_names <- as.character(all_clusters)
+    restricted_index <- match(cluster_names, names(restricted_fits))
+    unrestricted_index <- match(cluster_names, names(unrestricted_fits))
     results <- vector("list", length(all_clusters))
     for (i in seq_along(all_clusters)) {
         cl <- all_clusters[i]
-        # Convert to character for safe name-based list indexing.
-        # Cluster names in lavaan_fits are always character, but the data
-        # frame's cluster column may be numeric.
-        cl_chr <- as.character(cl)
+        cl_chr <- cluster_names[i]
 
-        if (!(cl_chr %in% names(restricted_fits)) || !(cl_chr %in% names(unrestricted_fits))) {
-            # Cluster only in one fit
+        if (is.na(restricted_index[i]) || is.na(unrestricted_index[i])) {
             results[[i]] <- list(
                 cluster = cl,
                 n_j = NA_integer_,
                 chisq.diff = NA_real_,
                 df.diff = NA_integer_,
                 pvalue = NA_real_,
-                .df_r = NA_real_,
-                .df_u = NA_real_,
                 note = "Cluster not in both fits"
             )
             next
         }
 
-        fit_r <- restricted_fits[[cl_chr]]
-        fit_u <- unrestricted_fits[[cl_chr]]
+        fit_r <- restricted_fits[[restricted_index[i]]]
+        fit_u <- unrestricted_fits[[unrestricted_index[i]]]
 
-        # Check if either fit is NULL or try-error
         if (is.null(fit_r) || is.null(fit_u) ||
             inherits(fit_r, "try-error") || inherits(fit_u, "try-error")) {
             results[[i]] <- list(
@@ -181,24 +180,29 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
                 chisq.diff = NA_real_,
                 df.diff = NA_integer_,
                 pvalue = NA_real_,
-                .df_r = NA_real_,
-                .df_u = NA_real_,
                 note = "One or both per-cluster fits failed"
             )
             next
         }
 
-        # Get sample size from unrestricted fit (larger model)
+        vars_r <- lavaan::lavNames(fit_r, "ov")
+        vars_u <- lavaan::lavNames(fit_u, "ov")
+        if (!setequal(vars_r, vars_u)) {
+            stop("Cannot compute LRT for cluster '", cl_chr,
+                 "': models have different observed variables.")
+        }
+        data_r <- lavaan::lavInspect(fit_r, "data")[, vars_r, drop = FALSE]
+        data_u <- lavaan::lavInspect(fit_u, "data")[, vars_r, drop = FALSE]
+        if (!isTRUE(all.equal(data_r, data_u, check.attributes = FALSE, tolerance = 0))) {
+            stop("Cannot compute LRT for cluster '", cl_chr,
+                 "': models were fitted to different data.")
+        }
+
         n_j <- tryCatch(
             lavaan::lavInspect(fit_u, "nobs"),
             error = function(e) NA_integer_
         )
 
-        # Get base df for Swain correction
-        df_r <- .get_df_from_fit(restricted_fit_obj, cl)
-        df_u <- .get_df_from_fit(unrestricted_fit_obj, cl)
-
-        # Perform LRT using lavTestLRT (handles nested model comparison)
         lrt <- tryCatch(
             lavaan::lavTestLRT(fit_r, fit_u),
             error = function(e) NULL
@@ -211,15 +215,11 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
                 chisq.diff = NA_real_,
                 df.diff = NA_integer_,
                 pvalue = NA_real_,
-                .df_r = NA_real_,
-                .df_u = NA_real_,
                 note = "lavTestLRT failed"
             )
             next
         }
 
-        # Extract results from lavTestLRT output (a table)
-        # The last row contains the overall LRT result
         lrt_row <- tail(lrt, 1)
 
         chisq_diff <- as.numeric(lrt_row[["Chisq diff"]])
@@ -232,78 +232,60 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
             chisq.diff = chisq_diff,
             df.diff = df_diff,
             pvalue = pval,
-            # Store raw df for Swain correction
-            .df_r = df_r,
-            .df_u = df_u,
-            note = ""
+            note = if (!is.finite(df_diff) || df_diff <= 0) {
+                "No positive difference degrees of freedom"
+            } else if (!is.finite(chisq_diff) || chisq_diff < 0) {
+                "Invalid chi-square difference"
+            } else ""
         )
     }
 
-    # Convert to data frame
     result_df <- do.call(rbind, lapply(results, function(x) as.data.frame(x, stringsAsFactors = FALSE)))
     result_df$cluster <- as.character(result_df$cluster)
 
-    # Extract internal columns for Swain correction, then remove them
-    swain_info <- result_df[, c(".df_r", ".df_u"), drop = FALSE]
-    result_df[[".df_r"]] <- NULL
-    result_df[[".df_u"]] <- NULL
-
-    # Likelihood compatibility must hold regardless of Swain correction: an
-    # LRT compares chi-squares from the two fits, which are only comparable
-    # when both were computed on the same reference basis (Wishart N-1 vs
-    # normal N). Treat a missing attribute as "normal" (pre-Wishart objects).
-    likelihood0 <- attr(fit0, "likelihood") %||% "normal"
-    likelihood1 <- attr(fit1, "likelihood") %||% "normal"
-    if (!identical(likelihood0, likelihood1)) {
-        stop(
-            "Cannot compute LRT: fits use different likelihoods (",
-            likelihood0, " vs ", likelihood1, "). ",
-            "Re-fit both with the same likelihood option."
-        )
-    }
     n_minus <- identical(likelihood0, "wishart")
-
-    # Apply Swain correction if requested
     if (isTRUE(swain_correction) && !is.null(P)) {
-        result_df <- .apply_swain_to_lrt(result_df, swain_info, P, n_minus = n_minus)
+        result_df <- .apply_swain_to_lrt(result_df, P, n_minus = n_minus)
     }
 
-    # Apply p-value adjustment
     if (!is.null(adjust)) {
         result_df <- .adjust_cluster_pvalues(result_df, adjust)
     }
 
-    # Create cluster_lrt class
-    new_cluster_lrt(result_df, swain_correction = isTRUE(swain_correction), adjust = adjust)
+    result <- new_cluster_lrt(result_df,
+        swain_correction = isTRUE(swain_correction) && !is.null(P), adjust = adjust)
+    attr(result, "likelihood") <- likelihood0
+    attr(result, "n_constrained") <-
+        (attr(restricted_fit_obj, "n_constrained") %||% 0L) -
+        (attr(unrestricted_fit_obj, "n_constrained") %||% 0L)
+    result
 }
 
-#' Get the df column name from a cluster_fit object
+#' Extract the estimator signature from stored cluster fits
 #'
-#' @param fit A `cluster_fit` object.
-#' @return Character string of the base df column name (`"df"` or `"df.scaled"`).
-#'   Returns `NA_character_` if not found.
-#' @keywords internal
-.get_df_column <- function(fit) {
-    if ("df.scaled" %in% names(fit)) return("df.scaled")
-    if ("df" %in% names(fit)) return("df")
-    NA_character_
-}
-
-#' Get the df value for a specific cluster from a cluster_fit object
+#' Used to verify that two `cluster_fit` objects used compatible estimators
+#' before a likelihood-ratio comparison. Reads the original estimator choice
+#' (`estimator.orig`) and the robust `test` from the first valid per-cluster
+#' lavaan fit. The resolved `estimator` option is not used because lavaan
+#' collapses all robust variants (MLR, MLM, ...) to `"ML"`.
 #'
-#' @param fit A `cluster_fit` object.
-#' @param cl Cluster identifier.
-#' @return Numeric degrees of freedom, or `NA_real_` if not available.
+#' @param fits Named list of per-cluster lavaan objects (some possibly `NULL`
+#'   or `"try-error"`).
+#'
+#' @return A named character vector with elements `estimator` and `test`, or
+#'   `NULL` if no valid lavaan fit is available.
 #' @keywords internal
-.get_df_from_fit <- function(fit, cl) {
-    df_col <- .get_df_column(fit)
-    if (is.na(df_col)) return(NA_real_)
-
-    # Match on character to avoid type mismatch when cluster column is numeric.
-    row_idx <- match(as.character(cl), as.character(fit$cluster))
-    if (is.na(row_idx)) return(NA_real_)
-
-    as.numeric(fit[[df_col]][row_idx])
+.lrt_estimator_signature <- function(fits) {
+    valid <- Filter(function(f) inherits(f, "lavaan"), fits)
+    if (length(valid) == 0L) {
+        return(NULL)
+    }
+    opts <- lavaan::lavInspect(valid[[1L]], "options")
+    est <- opts$estimator.orig %||% opts$estimator
+    c(
+        estimator = if (is.null(est)) "" else as.character(est),
+        test = if (is.null(opts$test)) "" else paste(opts$test, collapse = ",")
+    )
 }
 
 #' Apply Swain correction to LRT results
@@ -313,24 +295,15 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
 #' the cluster sample size, and the number of observed variables.
 #'
 #' @param result_df Data frame with LRT results.
-#' @param swain_info Data frame with `.df_r` and `.df_u` columns.
 #' @param P Number of observed variables.
 #' @param n_minus Logical. If `TRUE`, use `n_j - 1` as the effective sample
 #'   size (coherent with the Wishart likelihood).
 #'
 #' @return Data frame with added Swain-corrected difference columns.
 #' @keywords internal
-.apply_swain_to_lrt <- function(result_df, swain_info, P, n_minus = FALSE) {
-    # Only correct rows where we have valid df and n_j
-    valid <- !is.na(swain_info$.df_r) &
-        !is.na(swain_info$.df_u) &
-        !is.na(result_df$n_j) &
-        swain_info$.df_r > 0 &
-        swain_info$.df_u > 0
-
-    # The difference test Swain correction uses the difference df:
-    # chisq.diff.swain = chisq.diff * c_swain_diff
-    # where c_swain_diff is computed from df.diff
+.apply_swain_to_lrt <- function(result_df, P, n_minus = FALSE) {
+    valid <- is.finite(result_df$df.diff) & result_df$df.diff > 0 &
+        is.finite(result_df$n_j) & is.finite(result_df$chisq.diff) & result_df$chisq.diff >= 0
     c_swain_diff <- .swain_correction_factor(
         result_df$df.diff,
         result_df$n_j,

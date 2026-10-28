@@ -7,9 +7,9 @@
 #'   `cluster` argument for multilevel CFA), or a `data.frame` when using the
 #'   [cluster_fit.data.frame] method.
 #' @param fit_measures Character vector of fit measures to extract. If `NULL`,
-#'   defaults to unscaled measures (`chisq`, `df`, `pvalue`) for standard
+#'   defaults to unscaled measures (`chisq`, `df`, `pvalue`, `rmsea`) for standard
 #'   estimators, or scaled measures (`chisq.scaled`, `df.scaled`, `pvalue.scaled`,
-#'   `chisq.scaling.factor`) for robust (MLR/Yuan-Bentler) estimators.
+#'   `rmsea.scaled`, `chisq.scaling.factor`) for robust (MLR/Yuan-Bentler) estimators.
 #' @param constraint One of `"none"` (configural invariance: no constraints),
 #'   `"loadings"` (metric invariance: loadings fixed to MCFA estimates),
 #'   `"lv.variances"` (loadings and latent variances fixed, covariances free),
@@ -35,10 +35,9 @@
 #'   [cluster_lavaan_fits()] or `attr(x, "lavaan_fits")`. Default is `FALSE`.
 #' @param ... Additional arguments passed to [lavaan::lavaan()], e.g.
 #'   `check.gradient = FALSE`, `warn = FALSE` for speed. The `likelihood`
-#'   option defaults to `"wishart"`, which makes lavaan report the
-#'   `(n_j - 1)`-based chi-square (the correct reference distribution for a
-#'   single cluster's covariance matrix); pass `likelihood = "normal"` (or
-#'   any other lavaan likelihood) to opt out. With the Wishart likelihood,
+#'   option defaults to `"wishart"`, which uses the unbiased sample covariance
+#'   and an `n_j - 1` chi-square multiplier for continuous ML models. Pass
+#'   `likelihood = "normal"` to use the N-based convention. With Wishart,
 #'   the Swain correction is applied coherently, using `n_j - 1` as the
 #'   effective sample size.
 #'
@@ -47,7 +46,7 @@
 #'   * `cluster`: Cluster ID
 #'   * `n_j`: Sample size in that cluster
 #'   * Fit measure columns as requested, using lavaan's native (dot-style)
-#'     naming, e.g. `chisq`, `df`, `pvalue`, `rmsea` for unscaled measures, or
+#'     naming, e.g. `chisq`, `df`, `pvalue`, `rmsea` for unscaled measures.
 #'   * When `swain_correction = TRUE`, additional `chisq.swain` /
 #'     `chisq.scaled.swain`, `pvalue.swain` / `pvalue.scaled.swain`,
 #'     `rmsea.swain` / `rmsea.scaled.swain` / `rmsea.robust.swain` (as
@@ -59,7 +58,7 @@
 #'   * `note`: Any warnings (e.g., `"n_j <= P"`, `"Fit failed"`)
 #'   * `admissible`: Logical. `TRUE` if the cluster fit is structurally valid
 #'     (converged, passed lavaan post-fit checks, has a valid scaling factor
-#'     for robust fits, and produced non-missing chi-square/df when those
+#'     for nonsaturated robust fits, and produced finite chi-square/df when those
 #'     measures are requested). See
 #'     `vignette("cluster-fit-details", "clustinvar")` for details.
 #'   * `admissibility_note`: Short character string explaining why the cluster is
@@ -70,7 +69,9 @@
 #' applies the requested constraint level, and then fits the local model to each
 #' cluster separately.
 #'
-#' * **Configural (`"none"`)**: Strips all estimates and frees all parameters.
+#' * **Configural (`"none"`)**: Re-estimates the reference model structure,
+#'   retaining its identification constraints, fixed covariance parameters,
+#'   and labels. Observed intercepts are estimated locally.
 #' * **Metric (`"loadings"`)**: Fixes loadings to MCFA estimates while freeing
 #'   factor variances/covariances (necessary because the scale is fixed by the
 #'   MCFA loadings).
@@ -80,21 +81,19 @@
 #' * **Fixed residuals (`"residuals"`)**: Fixes loadings and residual (unique)
 #'   variances to MCFA estimates while freeing latent variances/covariances.
 #' * **Implied fit (`"all"`)**: Does not re-fit; evaluates the model at the
-#'   MCFA estimates directly using `do.fit = FALSE`.
+#'   reference covariance parameters directly using `do.fit = FALSE`. These
+#'   parameters are fixed for local degrees of freedom; observed intercepts
+#'   are set to cluster-specific means when a mean structure is present.
 #'
 #' For robust estimators (e.g., MLR), the function automatically includes scaled
 #' fit measures and their scaling factors so they can be pooled across clusters.
 #'
-#' For robust (MLR/Yuan-Bentler) references, each per-cluster fit is run as a
-#' single-level ML model that inherits the reference's robust test, so the
-#' Satorra-Bentler scaling factor (`chisq.scaling.factor`) is computed from the
-#' ML fit rather than from a `lavaan::cfa(..., estimator = "MLR")` fit. As a
-#' result, under `likelihood = "wishart"` the *robust* chi-square
-#' (`chisq.scaled`) and its scaling factor are approximations (typically within
-#' a few percent of a genuine `estimator = "MLR", likelihood = "wishart"` fit).
-#' The *unscaled* `(n_j - 1)` chi-square (`chisq`) and all Swain-corrected
-#' columns are exact, and are the recommended basis for Wishart-based omnibus
-#' and per-cluster tests.
+#' Per-cluster fits inherit the reference estimator, robust test, and information
+#' options. These settings can differ from a fresh lavaan call's defaults after
+#' changing likelihood. Chi-square reference distributions and Swain corrections
+#' are approximations; Wishart scaling does not make covariance-model tests exact
+#' in finite samples. Swain correction is intended for continuous covariance
+#' models; its application to robust tests is a heuristic extension.
 #'
 #' When robust RMSEA (`rmsea.robust`) is requested along with scaled measures,
 #' a Swain-corrected *robust* RMSEA is computed using the per-cluster scaling
@@ -102,6 +101,9 @@
 #' approximation for `satorra.bentler`/`yuan.bentler.mplus`-type robust tests;
 #' it will not exactly reproduce lavaan's `rmsea.robust` for `scaled.shifted`
 #' tests, which also apply a shift-parameter correction to `c_hat`.
+#'
+#' Multiple-group reference fits are not supported. For multilevel references,
+#' only observed and latent variables in the within-level model are used.
 #'
 #' @examples
 #' library(lavaan)
@@ -119,7 +121,6 @@
 #'   model,
 #'   data = demo_subset,
 #'   cluster = "cluster"
-#'   # missing = "fiml"
 #' )
 #'
 #' # Configural invariance (no constraints)
@@ -129,7 +130,7 @@
 #'   check.gradient = FALSE,
 #'   warn = FALSE
 #' )
-#' 
+#'
 #' # Metric invariance (loadings fixed to MCFA estimates)
 #' metric_results <- cluster_fit(
 #'   fit,
@@ -154,21 +155,19 @@ cluster_fit.lavaan <- function(
 ) {
     constraint <- match.arg(constraint)
 
-    # 1. Extract data, cluster info, and variables
+    if (lavaan::lavInspect(x, "ngroups") != 1L) {
+        stop("Multiple-group reference fits are not supported.")
+    }
     data <- lavaan::lavInspect(x, "data")
     cluster_idx <- lavaan::lavInspect(x, "cluster.idx")
-    vars <- lavaan::lavNames(x, type = "ov")
-    lv_names <- lavaan::lavNames(x, type = "lv")
+    vars <- .within_names(x, "ov")
+    lv_names <- .within_names(x, "lv")
     P <- length(vars)
 
-    # 2. Inherit and clean lavaan options
     lav_opts <- .clean_lavaan_options(x)
-    is_scaled <- .is_scaled_estimator(lav_opts)
 
-    # 3. Dynamic fit measures logic (shared with the .data.frame method)
     resolved <- .resolve_fit_measures(
         fit_measures = fit_measures,
-        is_scaled = is_scaled,
         lav_opts = lav_opts,
         swain_correction = swain_correction,
         dots = list(...)
@@ -178,32 +177,22 @@ cluster_fit.lavaan <- function(
     chisq_family <- resolved$chisq_family
     swain_enabled <- resolved$swain_enabled
     is_wishart <- resolved$is_wishart
+    is_scaled <- resolved$is_scaled
 
-    # 4. Prepare within-level parameter table according to constraint level
     partable_result <- .prepare_cluster_partable(x, constraint, vars, lv_names)
     pta_within <- partable_result$pta
     run_do_fit <- partable_result$run_do_fit
     int_idx <- partable_result$int_idx
     n_constrained <- partable_result$n_constrained
 
-    # 5. Loop over clusters
-    clusters <- unique(cluster_idx)
+    cluster_positions <- unique(cluster_idx)
+    clusters <- lavaan::lavInspect(x, "cluster.id")[cluster_positions]
     n_clusters <- length(clusters)
 
-    # Pre-split the row indices once so each cluster's subsetting is an O(1)
-    # lookup instead of rescanning the full data (O(n*J) total). The grouping
-    # factor is keyed on positions (1..n_clusters) via match(), so cluster IDs
-    # need no string conversion. Row indices are split (not `data` itself,
-    # which is a matrix that split() would flatten) and subset afterwards.
-    # cluster.idx has no NAs and the same length as data (lavaan
-    # drops/reindexes NA-cluster rows before storing it).
+    # Split row indices once to avoid rescanning the data for each cluster.
     cluster_rows <- split(
         seq_len(nrow(data)),
-        factor(match(cluster_idx, clusters), levels = seq_len(n_clusters))
-    )
-    data_split <- lapply(
-        cluster_rows,
-        function(rows) data[rows, vars, drop = FALSE]
+        factor(match(cluster_idx, cluster_positions), levels = seq_len(n_clusters))
     )
 
     result_rows <- vector("list", n_clusters)
@@ -213,14 +202,7 @@ cluster_fit.lavaan <- function(
 
     for (i in seq_along(clusters)) {
         cl <- clusters[i]
-        # NA cluster IDs (which current lavaan never stores in cluster.idx)
-        # matched no rows in the original per-cluster scan
-        # (which(cluster_idx == NA) is always empty).
-        if (is.na(cl)) {
-            data_j <- data[0L, vars, drop = FALSE]
-        } else {
-            data_j <- data_split[[i]]
-        }
+        data_j <- data[cluster_rows[[i]], vars, drop = FALSE]
         n_j <- nrow(data_j)
 
         cluster_result <- .fit_one_cluster(
@@ -236,20 +218,18 @@ cluster_fit.lavaan <- function(
             chisq_family = chisq_family
         )
 
-        row <- c(list(cluster = cl, n_j = n_j), as.list(cluster_result$fm))
+        row <- c(list(cluster = cl, n_j = cluster_result$n_j %||% n_j), as.list(cluster_result$fm))
         row$note <- cluster_result$note
         row$admissible <- cluster_result$admissible
         row$admissibility_note <- cluster_result$admissibility_note
         result_rows[[i]] <- row
 
         if (return_lavaan) {
-            lavaan_objects[[as.character(cl)]] <- cluster_result$fit
+            lavaan_objects[i] <- list(cluster_result$fit)
         }
     }
 
-    # 6. Assemble per-cluster rows and apply post-processing
-    #    (shared with the .data.frame method)
-    results <- .assemble_cluster_results(result_rows, n_clusters, fit_measures)
+    results <- .assemble_cluster_results(result_rows, fit_measures)
     results <- .post_process_cluster_results(
         results = results,
         swain_enabled = swain_enabled,
@@ -259,7 +239,6 @@ cluster_fit.lavaan <- function(
         n_minus = is_wishart
     )
 
-    # 7. Wrap in cluster_fit class with metadata
     new_cluster_fit(
         df = results,
         constraint = constraint,

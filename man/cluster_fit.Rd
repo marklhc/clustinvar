@@ -49,9 +49,9 @@ pre-fitted \code{lavaan} object to use as reference, or \code{NULL} to let the
 \code{lavaan::efa} for exploratory factor analysis.}
 
 \item{fit_measures}{Character vector of fit measures to extract. If \code{NULL},
-defaults to unscaled measures (\code{chisq}, \code{df}, \code{pvalue}) for standard
+defaults to unscaled measures (\code{chisq}, \code{df}, \code{pvalue}, \code{rmsea}) for standard
 estimators, or scaled measures (\code{chisq.scaled}, \code{df.scaled}, \code{pvalue.scaled},
-\code{chisq.scaling.factor}) for robust (MLR/Yuan-Bentler) estimators.}
+\code{rmsea.scaled}, \code{chisq.scaling.factor}) for robust (MLR/Yuan-Bentler) estimators.}
 
 \item{constraint}{One of \code{"none"} (configural invariance: no constraints),
 \code{"loadings"} (metric invariance: loadings fixed to MCFA estimates),
@@ -82,14 +82,14 @@ objects as a \code{"lavaan_fits"} attribute on the result. Access via
 
 \item{fit_function_args}{Named list of additional arguments passed to
 \code{fit_function} for each cluster fit (e.g., \code{nfactors} and \code{rotation} for
-\code{lavaan::efa}). Defaults to an empty list.}
+\code{lavaan::efa}). Also used for the pooled reference fit. Arguments in \code{...}
+take precedence. Defaults to an empty list.}
 
 \item{...}{Additional arguments passed to \code{\link[lavaan:lavaan]{lavaan::lavaan()}}, e.g.
 \code{check.gradient = FALSE}, \code{warn = FALSE} for speed. The \code{likelihood}
-option defaults to \code{"wishart"}, which makes lavaan report the
-\code{(n_j - 1)}-based chi-square (the correct reference distribution for a
-single cluster's covariance matrix); pass \code{likelihood = "normal"} (or
-any other lavaan likelihood) to opt out. With the Wishart likelihood,
+option defaults to \code{"wishart"}, which uses the unbiased sample covariance
+and an \code{n_j - 1} chi-square multiplier for continuous ML models. Pass
+\code{likelihood = "normal"} to use the N-based convention. With Wishart,
 the Swain correction is applied coherently, using \code{n_j - 1} as the
 effective sample size.}
 }
@@ -100,7 +100,7 @@ with one row per cluster containing:
 \item \code{cluster}: Cluster ID
 \item \code{n_j}: Sample size in that cluster
 \item Fit measure columns as requested, using lavaan's native (dot-style)
-naming, e.g. \code{chisq}, \code{df}, \code{pvalue}, \code{rmsea} for unscaled measures, or
+naming, e.g. \code{chisq}, \code{df}, \code{pvalue}, \code{rmsea} for unscaled measures.
 \item When \code{swain_correction = TRUE}, additional \code{chisq.swain} /
 \code{chisq.scaled.swain}, \code{pvalue.swain} / \code{pvalue.scaled.swain},
 \code{rmsea.swain} / \code{rmsea.scaled.swain} / \code{rmsea.robust.swain} (as
@@ -112,7 +112,7 @@ an \code{.adj} suffix (e.g., \code{pvalue.adj}, \code{pvalue.scaled.swain.adj}).
 \item \code{note}: Any warnings (e.g., \code{"n_j <= P"}, \code{"Fit failed"})
 \item \code{admissible}: Logical. \code{TRUE} if the cluster fit is structurally valid
 (converged, passed lavaan post-fit checks, has a valid scaling factor
-for robust fits, and produced non-missing chi-square/df when those
+for nonsaturated robust fits, and produced finite chi-square/df when those
 measures are requested). See
 \code{vignette("cluster-fit-details", "clustinvar")} for details.
 \item \code{admissibility_note}: Short character string explaining why the cluster is
@@ -124,11 +124,18 @@ This function fits the same model separately within each cluster, applying
 different constraint levels to evaluate measurement invariance across clusters.
 }
 \details{
+The data-frame method always fits clusters using observations in \code{x},
+even when \code{model} is a reference fit from another dataset. Rows with missing
+cluster IDs are excluded with a warning; listwise deletion follows the
+resolved lavaan missing-data option.
+
 The function extracts the within-level parameter table from the MCFA model,
 applies the requested constraint level, and then fits the local model to each
 cluster separately.
 \itemize{
-\item \strong{Configural (\code{"none"})}: Strips all estimates and frees all parameters.
+\item \strong{Configural (\code{"none"})}: Re-estimates the reference model structure,
+retaining its identification constraints, fixed covariance parameters,
+and labels. Observed intercepts are estimated locally.
 \item \strong{Metric (\code{"loadings"})}: Fixes loadings to MCFA estimates while freeing
 factor variances/covariances (necessary because the scale is fixed by the
 MCFA loadings).
@@ -138,22 +145,20 @@ variances.
 \item \strong{Fixed residuals (\code{"residuals"})}: Fixes loadings and residual (unique)
 variances to MCFA estimates while freeing latent variances/covariances.
 \item \strong{Implied fit (\code{"all"})}: Does not re-fit; evaluates the model at the
-MCFA estimates directly using \code{do.fit = FALSE}.
+reference covariance parameters directly using \code{do.fit = FALSE}. These
+parameters are fixed for local degrees of freedom; observed intercepts
+are set to cluster-specific means when a mean structure is present.
 }
 
 For robust estimators (e.g., MLR), the function automatically includes scaled
 fit measures and their scaling factors so they can be pooled across clusters.
 
-For robust (MLR/Yuan-Bentler) references, each per-cluster fit is run as a
-single-level ML model that inherits the reference's robust test, so the
-Satorra-Bentler scaling factor (\code{chisq.scaling.factor}) is computed from the
-ML fit rather than from a \code{lavaan::cfa(..., estimator = "MLR")} fit. As a
-result, under \code{likelihood = "wishart"} the \emph{robust} chi-square
-(\code{chisq.scaled}) and its scaling factor are approximations (typically within
-a few percent of a genuine \verb{estimator = "MLR", likelihood = "wishart"} fit).
-The \emph{unscaled} \code{(n_j - 1)} chi-square (\code{chisq}) and all Swain-corrected
-columns are exact, and are the recommended basis for Wishart-based omnibus
-and per-cluster tests.
+Per-cluster fits inherit the reference estimator, robust test, and information
+options. These settings can differ from a fresh lavaan call's defaults after
+changing likelihood. Chi-square reference distributions and Swain corrections
+are approximations; Wishart scaling does not make covariance-model tests exact
+in finite samples. Swain correction is intended for continuous covariance
+models; its application to robust tests is a heuristic extension.
 
 When robust RMSEA (\code{rmsea.robust}) is requested along with scaled measures,
 a Swain-corrected \emph{robust} RMSEA is computed using the per-cluster scaling
@@ -161,6 +166,9 @@ factor (\code{chisq.scaling.factor}) in place of \code{c_hat}. This is an
 approximation for \code{satorra.bentler}/\code{yuan.bentler.mplus}-type robust tests;
 it will not exactly reproduce lavaan's \code{rmsea.robust} for \code{scaled.shifted}
 tests, which also apply a shift-parameter correction to \code{c_hat}.
+
+Multiple-group reference fits are not supported. For multilevel references,
+only observed and latent variables in the within-level model are used.
 }
 \examples{
 library(lavaan)
@@ -178,7 +186,6 @@ fit <- lavaan::cfa(
   model,
   data = demo_subset,
   cluster = "cluster"
-  # missing = "fiml"
 )
 
 # Configural invariance (no constraints)

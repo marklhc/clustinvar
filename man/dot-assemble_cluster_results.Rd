@@ -4,13 +4,11 @@
 \alias{.assemble_cluster_results}
 \title{Assemble per-cluster result rows into a data frame}
 \usage{
-.assemble_cluster_results(result_rows, n_clusters, fit_measures)
+.assemble_cluster_results(result_rows, fit_measures)
 }
 \arguments{
 \item{result_rows}{List of per-cluster result lists (one element per
 cluster, in cluster order), as built in the fitting loop.}
-
-\item{n_clusters}{Number of clusters (number of rows in the result).}
 
 \item{fit_measures}{Character vector of fit measure column names.}
 }
@@ -19,10 +17,6 @@ A data frame with one row per cluster and columns
 \code{c("cluster", "n_j", fit_measures, "note", "admissible", "admissibility_note")}.
 }
 \description{
-Shared by both \code{\link[=cluster_fit.lavaan]{cluster_fit.lavaan()}} and \code{\link[=cluster_fit.data.frame]{cluster_fit.data.frame()}}.
-Builds the results data frame with one row per cluster and the fixed
-column layout (cluster ID, sample size, fit measures, diagnostics),
-filling in each cluster's values and defaulting \code{note}/\code{admissible}/
-\code{admissibility_note} for rows where a cluster produced no values.
+Builds typed columns and fills unavailable fit measures with \code{NA}.
 }
 \keyword{internal}

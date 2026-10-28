@@ -9,7 +9,7 @@
 \arguments{
 \item{object}{A \code{cluster_lrt} object.}
 
-\item{...}{Unused.}
+\item{...}{Additional arguments passed to \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}}, such as \code{use_swain}.}
 }
 \value{
 The result of \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}}, typically a one-row data frame

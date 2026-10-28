@@ -1,5 +1,3 @@
-# S3 class for cluster_fit output and pooled chi-square results
-
 #' Detect if a fit uses a scaled/robust estimator
 #'
 #' Checks the lavaan options for any robust test specification.
@@ -9,12 +7,15 @@
 #' @keywords internal
 .is_scaled_estimator <- function(lav_opts) {
     robust_tests <- c(
+        "yuan.bentler",
         "yuan.bentler.mplus",
         "satorra.bentler",
         "mean.var.adjusted",
         "scaled.shifted"
     )
-    any(robust_tests %in% lav_opts$test)
+    any(robust_tests %in% lav_opts$test) ||
+        any(lav_opts$estimator %in% c("MLM", "MLMV", "MLMVS", "MLR",
+                                    "WLSM", "WLSMV", "ULSM", "ULSMV"))
 }
 
 #' Format a single column for cluster_fit printing
@@ -112,7 +113,6 @@ print.cluster_fit <- function(x, digits = 3, ...) {
     }
     cat(header, "\n", sep = "")
 
-    # Format numeric columns with fewer digits; p-value columns use format.pval()
     formatted <- x
     num_cols <- vapply(formatted, is.numeric, logical(1))
     if (any(num_cols)) {
@@ -146,14 +146,14 @@ print.cluster_fit <- function(x, digits = 3, ...) {
 #' @param object A `cluster_fit` object.
 #' @param use_swain Logical. If `TRUE` (default), use Swain-corrected columns
 #'   when available. Passed to [pool_cluster_chisq()].
-#' @param ... Unused.
+#' @param ... Additional arguments passed to [pool_cluster_chisq()], such as `chisq_col`.
 #'
 #' @return The result of [pool_cluster_chisq()], typically a one-row data frame
 #'   with class `"cluster_fit_pooled"`.
 #' @export
 #' @method summary cluster_fit
 summary.cluster_fit <- function(object, use_swain = TRUE, ...) {
-    pool_cluster_chisq(object, use_swain = use_swain)
+    pool_cluster_chisq(object, use_swain = use_swain, ...)
 }
 
 #' Access Stored Per-Cluster Lavaan Objects
@@ -222,7 +222,6 @@ print.cluster_lrt <- function(x, digits = 3, ...) {
     }
     cat("\n")
 
-    # Format numeric columns with fewer digits; p-value columns use format.pval()
     formatted <- x
     num_cols <- vapply(formatted, is.numeric, logical(1))
     if (any(num_cols)) {
@@ -248,12 +247,12 @@ print.cluster_lrt <- function(x, digits = 3, ...) {
 #' test across clusters.
 #'
 #' @param object A `cluster_lrt` object.
-#' @param ... Unused.
+#' @param ... Additional arguments passed to [pool_cluster_chisq()], such as `use_swain`.
 #'
 #' @return The result of [pool_cluster_chisq()], typically a one-row data frame
 #'   with class `"cluster_fit_pooled"`.
 #' @export
 #' @method summary cluster_lrt
 summary.cluster_lrt <- function(object, ...) {
-    pool_cluster_chisq(object)
+    pool_cluster_chisq(object, ...)
 }

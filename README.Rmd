@@ -11,6 +11,10 @@ knitr::opts_chunk$set(
   fig.path = "man/figures/README-",
   out.width = "100%"
 )
+output_hook <- knitr::knit_hooks$get("output")
+knitr::knit_hooks$set(output = function(x, options) {
+  gsub("[ \t]+\n", "\n", output_hook(x, options))
+})
 ```
 
 # clustinvar
@@ -71,12 +75,12 @@ model <- '
 
 ```{r mcfa, message = FALSE}
 fit <- cfa(model, data = demo_data, cluster = "cluster")
-summary(fit, fit.measures = TRUE)
+fitMeasures(fit, c("chisq", "df", "pvalue", "rmsea"))
 ```
 
 ### Configural Fit (No Constraints)
 
-Each parameter is freely estimated within each cluster. This tests whether the basic factor structure holds in every cluster.
+The model is re-estimated within each cluster, retaining identification constraints and any original fixed parameters. This tests whether the factor structure holds within each cluster.
 
 ```{r configural, message = FALSE}
 config_fit <- cluster_fit(
@@ -116,15 +120,21 @@ pool_cluster_chisq(config_fit)
 
 ## Constraint Levels
 
-`cluster_fit()` supports five constraint levels, arranged from least to most restrictive:
+`cluster_fit()` supports five constraint levels. Fixed latent variances and fixed residual variances are alternative extensions of metric invariance:
 
 | Level | Constraints | Typical use |
 |---|---|---|
-| `"none"` | Configural — all parameters free | Does the factor structure hold in each cluster? |
+| `"none"` | Configural — original free parameters re-estimated | Does the factor structure hold in each cluster? |
 | `"loadings"` | Metric — loadings fixed to MCFA estimates | Are factor loadings generalizable across clusters? |
 | `"lv.variances"` | Metric + latent variances fixed | Is the latent variance invariant beyond metric invariance? |
 | `"residuals"` | Metric + residual variances fixed | Are indicator unique variances equal across clusters? |
 | `"all"` | Implied fit — no re-fitting, uses overall solution | Does the assumed homogeneity of covariance hold? |
+
+Continuous ML fits default to the Wishart (N−1) convention; use
+`likelihood = "normal"` for N-based statistics. Swain correction adds `.swain`
+columns alongside the base statistics. Both test references are approximate in
+finite samples. Use `filter_clusters()` to exclude inadmissible fits explicitly;
+pooling otherwise uses all clusters with usable test statistics.
 
 ## Data
 
