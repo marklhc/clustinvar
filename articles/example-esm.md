@@ -4,11 +4,16 @@
 
 library(clustinvar)
 library(lavaan)
-#> This is lavaan 0.7-2
+#> This is lavaan 0.7-3
 #> lavaan is FREE software! Please report any bugs.
 library(sirt)
 #> - sirt 4.2-133 (2025-09-27 12:57:51)
 ```
+
+This vignette displays archived outputs from an earlier package version.
+The unevaluated fitting chunks show how to rerun the analysis; current
+estimates, degrees of freedom, and diagnostics may differ from the
+archived results.
 
 ``` r
 
@@ -273,9 +278,9 @@ invariance is violated).
 ``` r
 
 pool_cluster_chisq(config_results)
-#> Pooled chi-square(208) = 704, p = <0.001, RMSEA = 0.0142
+#> Pooled chi-square(208) = 704, p = <0.001, RMSEA = 0.0149
 #>  n_clusters chisq.scaled.swain  df scaling.factor p.value  rmsea n_total
-#>         104                704 208           1.06  <0.001 0.0142   10919
+#>         104                704 208           1.06  <0.001 0.0149   10919
 ```
 
 Here are the clusters with the largest chi-square statistics
@@ -467,9 +472,9 @@ saveRDS(within_cluster_fit, "westhoff_within_cluster_fit.rds")
 ``` r
 
 pool_cluster_chisq(within_cluster_fit)
-#> Pooled chi-square(1102) = 7376, p = <0.001, RMSEA = 0.00854
-#>  n_clusters chisq.scaled.swain   df scaling.factor p.value   rmsea n_total
-#>         111               7376 1102           3.63  <0.001 0.00854   11654
+#> Pooled chi-square(1102) = 7376, p = <0.001, RMSEA = 0.0222
+#>  n_clusters chisq.scaled.swain   df scaling.factor p.value  rmsea n_total
+#>         111               7376 1102           3.63  <0.001 0.0222   11654
 ```
 
 ``` r
@@ -480,10 +485,9 @@ hist(within_cluster_fit$rmsea.robust.swain, main = "Distribution of RMSEA across
 
 ![](example-esm_files/figure-html/unnamed-chunk-14-1.png)
 
-So, overall, the one-factor model with full constraints fit well for
-about half of the clusters, but not for the other half. Note that the
-results above only includes 104 clusters, as it results in
-nonconvergence for some clusters.
+The archived results suggest heterogeneous fit across participants.
+Inspect the diagnostic columns before interpreting clusters with
+unavailable statistics.
 
 ## Alignment Optimization
 
@@ -496,10 +500,9 @@ loadings and intercepts across groups.
 
 Here we use
 [`sirt::invariance.alignment`](https://rdrr.io/pkg/sirt/man/invariance.alignment.html)
-on the per-cluster lavaan fits. We restrict the analysis to clusters
-that passed the configural invariance test (adjusted p-value \> 0.10),
-since misfitting models should be inspected individually rather than
-aligned.
+on admissible per-cluster fits with corrected RMSEA at or below 0.06.
+This selects clusters by approximate fit; excluded clusters need
+individual inspection.
 
 ``` r
 
@@ -520,9 +523,6 @@ saveRDS(config_results2, "westhoff_config_results2.rds")
 
 ``` r
 
-library(sirt)
-
-# --- 1. Identify well-fitting clusters --------------------------
 good_clusters <- filter_clusters(config_results2, rmsea_cutoff = .06)$cluster
 #> filter_clusters: 37 of 113 clusters retained
 #>   - 25 dropped for inadmissibility
@@ -531,18 +531,17 @@ good_clusters <- filter_clusters(config_results2, rmsea_cutoff = .06)$cluster
 message(
   "Using ", length(good_clusters),
   " of ", nrow(config_results2),
-  " clusters (corrected RMSEA < 0.06)"
+   " clusters (corrected RMSEA <= 0.06)"
 )
-#> Using 37 of 113 clusters (corrected RMSEA < 0.06)
+#> Using 37 of 113 clusters (corrected RMSEA <= 0.06)
 
-# --- 2. Extract per-cluster lavaan fits -------------------------
-fits <- attr(config_results2, "lavaan_fits")
+fits <- cluster_lavaan_fits(config_results2)
 items <- c("depressed", "anxious", "stressed", "angry")
 G <- length(good_clusters)
 
 lambda <- matrix(NA_real_, nrow = G, ncol = 4)
 nu     <- matrix(NA_real_, nrow = G, ncol = 4)
-psi    <- numeric(G)                   # latent factor variance (fw ~~ fw)
+psi    <- rep(NA_real_, G)
 
 rownames(lambda) <- good_clusters
 rownames(nu)     <- good_clusters
@@ -554,7 +553,6 @@ for (i in seq_along(good_clusters)) {
   fit_i <- fits[[as.character(cl)]]
   pa <- parameterEstimates(fit_i)
 
-  # Latent factor variance: fw ~~ fw
   psi_row <- pa[pa$lhs == "fw" & pa$op == "~~" & pa$rhs == "fw", ]
   if (psi_row$est[[1]] < 0) {
     warning("Negative latent variance for cluster ", cl, ": ", psi_row$est[[1]])
@@ -562,46 +560,36 @@ for (i in seq_along(good_clusters)) {
   }
   psi[i] <- psi_row$est[[1]]
 
-  # Factor loadings: fw =~ item
   for (j in seq_along(items)) {
     row <- pa[pa$lhs == "fw" & pa$op == "=~" & pa$rhs == items[j], ]
     lambda[i, j] <- row$est[[1]]
   }
 
-  # Item intercepts: item ~1 (rhs is empty string in lavaan)
   for (j in seq_along(items)) {
     row <- pa[pa$lhs == items[j] & pa$op == "~1" & pa$rhs == "", ]
     nu[i, j] <- row$est[[1]]
   }
 }
 
-# --- 2b. Standardize loadings for alignment ----------------------
-# invariance.alignment expects loadings estimated under a standardized
-# factor (psi = 1). Since lavaan fixes the marker loading to 1, rescale
-# by multiplying each row by sqrt(psi_g).
+# Standardize marker-identified loadings to unit factor variance for alignment.
 lambda_std <- lambda * sqrt(psi)
 
-# Intercepts stay unchanged: Y = ν + λF + ε  ⇒  Y = ν + (λ√ψ)F* + ε,
-# so only loadings need rescaling when the factor mean is fixed at 0.
-
-# --- 3. Run alignment optimization ------------------------------
 alignment <- invariance.alignment(lambda = lambda_std, nu = nu, meth = 3)
 
-# --- 4. Inspect results -----------------------------------------
 summary(alignment)
 #> -----------------------------------------------------------------
 #> sirt 4.2-133 (2025-09-27 12:57:51) 
-#> R version 4.6.1 (2026-06-24) x86_64, linux-gnu | nodename=runnervmtr4k5 | login=unknown 
+#> R version 4.6.1 (2026-06-24) x86_64, linux-gnu | nodename=runnervm48cm3 | login=unknown 
 #> 
 #> Call:
 #> invariance.alignment(lambda = lambda_std, nu = nu, meth = 3)
 #> 
-#> Date of Analysis: 2026-09-30 02:26:06.858812 
-#> Time difference of 1.026208 mins
-#> Computation Time: 1.026208 
+#> Date of Analysis: 2026-10-28 01:04:58.435341 
+#> Time difference of 55.29998 secs
+#> Computation Time: 55.29998 
 #> 
 #> -----------------------------------------------------------------
-#> Optimization Function Value = 4.175 
+#> Optimization Function Value = 4.176 
 #> Optimizer = optim 
 #> Fixed = TRUE 
 #> Converged = TRUE 
@@ -626,7 +614,7 @@ summary(alignment)
 #>     alpha0  psi0
 #> 1    0.000 1.000
 #> 2    0.032 0.439
-#> 5    0.608 1.741
+#> 5    0.609 1.741
 #> 10   0.193 0.965
 #> 12   1.130 0.773
 #> 13   0.406 0.775
@@ -635,9 +623,9 @@ summary(alignment)
 #> 34  -0.059 0.259
 #> 37   0.958 1.028
 #> 39  -0.108 0.674
-#> 41   2.562 1.200
-#> 42   0.844 1.635
-#> 49   0.449 0.902
+#> 41   2.563 1.201
+#> 42   0.845 1.636
+#> 49   0.450 0.902
 #> 50   0.068 0.795
 #> 51   1.158 1.863
 #> 53  -0.043 0.893
@@ -647,33 +635,33 @@ summary(alignment)
 #> 64   1.402 0.454
 #> 65   1.349 0.737
 #> 66  -0.135 0.390
-#> 68   1.427 1.213
-#> 71   3.032 1.221
-#> 76   0.880 0.489
+#> 68   1.428 1.213
+#> 71   3.033 1.221
+#> 76   0.880 0.490
 #> 80   0.805 1.248
-#> 83   0.684 0.540
+#> 83   0.685 0.541
 #> 86   1.467 1.037
-#> 88   0.985 1.400
+#> 88   0.986 1.401
 #> 95   0.732 0.721
 #> 97  -0.117 0.693
-#> 99   0.075 1.140
+#> 99   0.076 1.141
 #> 100  0.105 0.910
 #> 107  1.057 1.052
-#> 111  0.557 0.511
-#> 112  0.463 0.600
+#> 111  0.557 0.512
+#> 112  0.464 0.600
 #> -----------------------------------------------------------------
 #> Summary Aligned Item Parameters Lambda 
 #>           Med.lambda M.lambda SD.lambda Min.lambda Max.lambda
-#> depressed      0.535    0.622     0.426      0.060      1.693
-#> anxious        0.734    0.624     0.272     -0.068      1.127
-#> stressed       0.832    0.781     0.137      0.202      0.850
+#> depressed      0.535    0.622     0.426      0.060      1.692
+#> anxious        0.734    0.623     0.272     -0.068      1.127
+#> stressed       0.832    0.780     0.137      0.202      0.850
 #> angry          0.283    0.332     0.241     -0.047      0.825
 #> -----------------------------------------------------------------
 #> Summary Aligned Item Parameters Nu 
 #>           Med.nu  M.nu SD.nu Min.nu Max.nu
 #> depressed  0.226 0.365 0.413 -0.140  1.728
 #> anxious    0.141 0.147 0.325 -0.784  1.046
-#> stressed   0.634 0.680 0.599 -0.445  2.208
+#> stressed   0.634 0.679 0.599 -0.445  2.208
 #> angry      0.050 0.111 0.236 -0.252  0.937
 #> -----------------------------------------------------------------
 #> Aligned Lambda Parameters 
@@ -684,70 +672,70 @@ summary(alignment)
 #> 10      0.100   0.357    0.841  0.483
 #> 12      0.923   0.854    0.806  0.550
 #> 13      1.101   0.855    0.722  0.616
-#> 31      1.125   0.747    0.804  0.797
-#> 32      0.535   0.874    0.565  0.453
+#> 31      1.125   0.747    0.803  0.797
+#> 32      0.535   0.874    0.565  0.452
 #> 34      1.117   0.737    0.202  0.410
 #> 37      1.139   0.734    0.827  0.255
 #> 39      0.713   0.450    0.836  0.355
-#> 41      0.678   0.606    0.842  0.329
-#> 42      0.222   0.856    0.832  0.053
+#> 41      0.677   0.606    0.842  0.329
+#> 42      0.222   0.855    0.831  0.053
 #> 49      0.562   0.301    0.832  0.691
-#> 50      0.278   0.779    0.838  0.364
+#> 50      0.278   0.779    0.837  0.364
 #> 51      0.123   0.522    0.846  0.016
-#> 53      0.079   0.383    0.847  0.013
+#> 53      0.079   0.383    0.846  0.013
 #> 54      0.469   0.236    0.849  0.160
 #> 57      0.315   0.372    0.850  0.164
 #> 60      0.157   0.861    0.829  0.268
 #> 64      0.701   0.687    0.834  0.614
-#> 65      0.803   1.127    0.807  0.272
+#> 65      0.803   1.127    0.806  0.272
 #> 66      0.387   0.861    0.427  0.564
-#> 68      0.309   0.832    0.839  0.257
+#> 68      0.309   0.831    0.839  0.256
 #> 71      0.520   1.014    0.818  0.270
 #> 76      0.639   0.850    0.811  0.721
-#> 80      0.909   0.721    0.818  0.825
+#> 80      0.909   0.720    0.817  0.825
 #> 83      1.447  -0.068    0.817  0.023
 #> 86      0.821   0.781    0.816  0.671
-#> 88      0.364   0.402    0.841  0.472
-#> 95      1.693   0.750    0.560 -0.047
-#> 97      0.060   0.410    0.847  0.117
+#> 88      0.363   0.402    0.840  0.472
+#> 95      1.692   0.750    0.560 -0.047
+#> 97      0.060   0.410    0.846  0.117
 #> 99      0.407   0.743    0.844  0.042
 #> 100     0.357   0.317    0.847  0.310
 #> 107     0.792   0.876    0.618  0.283
 #> 111     0.504   0.230    0.843  0.368
-#> 112     1.359   0.867    0.797  0.213
+#> 112     1.358   0.866    0.796  0.213
 #> -----------------------------------------------------------------
 #> Aligned Nu Parameters 
 #>     depressed anxious stressed  angry
 #> 1       0.717   0.405    0.578  0.230
 #> 2       0.181   0.160    0.483  0.014
-#> 5       0.051  -0.099    0.073  0.011
+#> 5       0.051  -0.100    0.072  0.011
 #> 10      0.153   0.147    0.502  0.160
-#> 12      0.327   0.423    0.887  0.027
-#> 13      0.456   0.239    0.745  0.045
+#> 12      0.327   0.422    0.887  0.027
+#> 13      0.455   0.239    0.745  0.045
 #> 31      0.540   0.679    1.837  0.073
 #> 32      1.085   0.062    0.980  0.056
 #> 34      0.275   0.117    0.686  0.077
-#> 37      0.069   0.141    0.926  0.270
+#> 37      0.068   0.141    0.926  0.269
 #> 39      0.273   0.147    0.432  0.118
-#> 41     -0.086  -0.134   -0.328 -0.044
-#> 42      0.146  -0.290    0.029 -0.013
-#> 49      0.452   0.178    0.739 -0.011
+#> 41     -0.086  -0.135   -0.329 -0.044
+#> 42      0.146  -0.291    0.029 -0.013
+#> 49      0.452   0.178    0.738 -0.011
 #> 50      0.193   0.187    0.336  0.119
-#> 51     -0.023  -0.170   -0.394  0.029
-#> 53      0.066   0.141    0.735  0.050
+#> 51     -0.023  -0.171   -0.395  0.029
+#> 53      0.065   0.141    0.735  0.050
 #> 54     -0.140  -0.127    0.327  0.012
 #> 57      0.326   0.198    0.435  0.038
 #> 60      1.180  -0.784   -0.445  0.479
 #> 64      0.961   0.683    1.015  0.651
 #> 65      0.860   0.545    1.466  0.937
 #> 66      0.042   0.101    0.133  0.126
-#> 68     -0.037  -0.081    0.711 -0.238
-#> 71      1.728  -0.525    0.177 -0.129
-#> 76      0.852   0.535    0.634  0.616
-#> 80     -0.097   0.074    1.389 -0.199
-#> 83      0.567   0.113    0.876  0.026
+#> 68     -0.037  -0.081    0.710 -0.238
+#> 71      1.728  -0.526    0.176 -0.129
+#> 76      0.852   0.535    0.633  0.616
+#> 80     -0.098   0.074    1.389 -0.199
+#> 83      0.567   0.113    0.875  0.026
 #> 86      0.066   0.105    0.634  0.228
-#> 88      0.220   0.059    0.137 -0.252
+#> 88      0.219   0.058    0.137 -0.252
 #> 95      0.443   1.046    1.519  0.261
 #> 97      0.070   0.156    0.564  0.073
 #> 99      0.470   0.168    0.356  0.028
@@ -762,23 +750,32 @@ summary(alignment)
 #> -----------------------------------------------------------------
 #> Summary Absolute Residuals Intercepts Nu 
 #>    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-#>   0.000   0.071   0.181   0.283   0.373   1.528
+#>   0.000   0.071   0.181   0.283   0.372   1.528
 
 # Aligned group-level factor variances (psi_g) and means (alpha_g)
-alignment$psi0
-#> NULL
-alignment$alpha0
-#> NULL
+alignment$pars$psi0
+#>  [1] 1.0000000 0.4393085 1.7408998 0.9648237 0.7733215 0.7753387 0.5931942
+#>  [8] 1.0676606 0.2585670 1.0284397 0.6744294 1.2005581 1.6355980 0.9023440
+#> [15] 0.7952423 1.8633330 0.8927392 1.2833666 0.4938980 1.6284095 0.4543491
+#> [22] 0.7374185 0.3897244 1.2133569 1.2211762 0.4895067 1.2482907 0.5406035
+#> [29] 1.0373014 1.4007261 0.7211336 0.6932211 1.1405251 0.9101128 1.0518031
+#> [36] 0.5115894 0.6000671
+alignment$pars$alpha0
+#>  [1]  0.00000000  0.03190631  0.60872913  0.19277082  1.12974163  0.40614473
+#>  [7]  0.96490068  1.48332317 -0.05943390  0.95832995 -0.10811808  2.56293141
+#> [13]  0.84472792  0.44957161  0.06835956  1.15816251 -0.04251903  1.73209580
+#> [19] -0.03196480  1.75505619  1.40231815  1.34895507 -0.13517080  1.42758495
+#> [25]  3.03262399  0.88010715  0.80494648  0.68456746  1.46734301  0.98570953
+#> [31]  0.73212942 -0.11702620  0.07559004  0.10538967  1.05743311  0.55704646
+#> [37]  0.46352479
 ```
 
-The alignment output provides: - **`psi0`** — estimated group-specific
-latent variances on the original scale, which can be compared to the
-per-cluster `fw ~~ fw` estimates extracted above. - **`alpha0`** —
-estimated group-specific factor means (location parameters). - **Aligned
-loadings and intercepts** — available as `alignment$lambda_aligned` and
-`alignment$nu_aligned`, representing the best-compromise parameter
+The alignment output provides: - **`psi0`** — aligned group-specific
+factor variances on the alignment scale. - **`alpha0`** — estimated
+group-specific factor means (location parameters). - **Aligned loadings
+and intercepts** — available as `alignment$lambda.aligned` and
+`alignment$nu.aligned`, representing the best-compromise parameter
 values across groups under approximate invariance.
 
-Clusters excluded from alignment (adjusted p ≤ 0.10) warrant individual
-inspection, as their misfit may indicate structural differences rather
-than measurement non-invariance.
+Clusters excluded by admissibility or the RMSEA threshold warrant
+individual inspection.

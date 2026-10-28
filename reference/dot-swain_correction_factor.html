@@ -78,14 +78,15 @@ against <code>df</code> and <code>n</code>).</p></dd>
 <dd><p>Logical. If <code>TRUE</code>, the effective sample size is <code>n - 1</code>
 instead of <code>n</code> in the denominator. Use <code>TRUE</code> when the chi-square
 statistic is based on the Wishart likelihood (<code>likelihood = "wishart"</code>),
-whose reference distribution uses <code>n_j - 1</code> degrees of freedom.</p></dd>
+whose chi-square multiplier is <code>n_j - 1</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>Numeric vector of correction factors, with length equal to the
-longest of <code>df</code>, <code>n</code>, and <code>p</code>. <code>NA</code> is returned wherever <code>df</code> is missing
-or <code>df &lt;= 0</code> (saturated/just-identified models).</p>
+longest of <code>df</code>, <code>n</code>, and <code>p</code>. Returns <code>NA</code> for nonfinite inputs,
+nonpositive effective sample sizes or factors, or df outside
+<code>(0, p * (p + 1) / 2]</code>.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

@@ -55,7 +55,7 @@
       <h1>Cluster-Specific Dimensionality Testing</h1>
                         <h4 data-toc-skip class="author">Mark Lai</h4>
             
-            <h4 data-toc-skip class="date">2026-09-30</h4>
+            <h4 data-toc-skip class="date">2026-10-28</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/vignettes/dimensionality.Rmd" class="external-link"><code>vignettes/dimensionality.Rmd</code></a></small>
       <div class="d-none name"><code>dimensionality.Rmd</code></div>
@@ -66,11 +66,9 @@
 <div class="section level2">
 <h2 id="introduction">Introduction<a class="anchor" aria-label="anchor" href="#introduction"></a>
 </h2>
-<p>This vignette demonstrates how to evaluate cluster-specific
-dimensionality using the <code>clustinvar</code> package. The example
-uses the built-in <code>Demo.twolevel</code> dataset, which contains
-simulated two-level data with a continuous outcome variable and a
-clustering variable.</p>
+<p>This vignette evaluates cluster-specific dimensionality using
+<code>Demo.twolevel</code>, a simulated dataset with continuous
+indicators and a clustering variable.</p>
 </div>
 <div class="section level2">
 <h2 id="setup">Setup<a class="anchor" aria-label="anchor" href="#setup"></a>
@@ -313,8 +311,7 @@ across clusters:</p>
 Test<a class="anchor" aria-label="anchor" href="#comparing-the-1-factor-and-2-factor-models-using-likelihood-ratio-test"></a>
 </h2>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/cluster_lrt.html">cluster_lrt</a></span><span class="op">(</span><span class="va">efa_1</span>, <span class="va">efa_2</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">pvalue.adj</span> <span class="op">&lt;</span> <span class="fl">0.05</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="fu"><a href="../reference/cluster_lrt.html">cluster_lrt</a></span><span class="op">(</span><span class="va">efa_1</span>, <span class="va">efa_2</span><span class="op">)</span>, <span class="va">pvalue.adj</span> <span class="op">&lt;</span> <span class="fl">0.05</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;cluster_lrt&gt;  0  clusters</span></span>
 <span><span class="co">#&gt;  [1] cluster          n_j              chisq.diff       df.diff         </span></span>
 <span><span class="co">#&gt;  [5] chisq.diff.swain pvalue           pvalue.adj       pvalue.swain    </span></span>

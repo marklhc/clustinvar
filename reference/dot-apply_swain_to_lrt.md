@@ -8,7 +8,7 @@ variables.
 ## Usage
 
 ``` r
-.apply_swain_to_lrt(result_df, swain_info, P, n_minus = FALSE)
+.apply_swain_to_lrt(result_df, P, n_minus = FALSE)
 ```
 
 ## Arguments
@@ -16,10 +16,6 @@ variables.
 - result_df:
 
   Data frame with LRT results.
-
-- swain_info:
-
-  Data frame with `.df_r` and `.df_u` columns.
 
 - P:
 

@@ -69,9 +69,10 @@ cluster_fit(
 - fit_measures:
 
   Character vector of fit measures to extract. If `NULL`, defaults to
-  unscaled measures (`chisq`, `df`, `pvalue`) for standard estimators,
-  or scaled measures (`chisq.scaled`, `df.scaled`, `pvalue.scaled`,
-  `chisq.scaling.factor`) for robust (MLR/Yuan-Bentler) estimators.
+  unscaled measures (`chisq`, `df`, `pvalue`, `rmsea`) for standard
+  estimators, or scaled measures (`chisq.scaled`, `df.scaled`,
+  `pvalue.scaled`, `rmsea.scaled`, `chisq.scaling.factor`) for robust
+  (MLR/Yuan-Bentler) estimators.
 
 - constraint:
 
@@ -115,20 +116,20 @@ cluster_fit(
 
   Named list of additional arguments passed to `fit_function` for each
   cluster fit (e.g., `nfactors` and `rotation` for
-  [`lavaan::efa`](https://rdrr.io/pkg/lavaan/man/efa.html)). Defaults to
-  an empty list.
+  [`lavaan::efa`](https://rdrr.io/pkg/lavaan/man/efa.html)). Also used
+  for the pooled reference fit. Arguments in `...` take precedence.
+  Defaults to an empty list.
 
 - ...:
 
   Additional arguments passed to
   [`lavaan::lavaan()`](https://rdrr.io/pkg/lavaan/man/lavaan.html), e.g.
   `check.gradient = FALSE`, `warn = FALSE` for speed. The `likelihood`
-  option defaults to `"wishart"`, which makes lavaan report the
-  `(n_j - 1)`-based chi-square (the correct reference distribution for a
-  single cluster's covariance matrix); pass `likelihood = "normal"` (or
-  any other lavaan likelihood) to opt out. With the Wishart likelihood,
-  the Swain correction is applied coherently, using `n_j - 1` as the
-  effective sample size.
+  option defaults to `"wishart"`, which uses the unbiased sample
+  covariance and an `n_j - 1` chi-square multiplier for continuous ML
+  models. Pass `likelihood = "normal"` to use the N-based convention.
+  With Wishart, the Swain correction is applied coherently, using
+  `n_j - 1` as the effective sample size.
 
 ## Value
 
@@ -140,8 +141,7 @@ one row per cluster containing:
 - `n_j`: Sample size in that cluster
 
 - Fit measure columns as requested, using lavaan's native (dot-style)
-  naming, e.g. `chisq`, `df`, `pvalue`, `rmsea` for unscaled measures,
-  or
+  naming, e.g. `chisq`, `df`, `pvalue`, `rmsea` for unscaled measures.
 
 - When `swain_correction = TRUE`, additional `chisq.swain` /
   `chisq.scaled.swain`, `pvalue.swain` / `pvalue.scaled.swain`,
@@ -157,8 +157,8 @@ one row per cluster containing:
 
 - `admissible`: Logical. `TRUE` if the cluster fit is structurally valid
   (converged, passed lavaan post-fit checks, has a valid scaling factor
-  for robust fits, and produced non-missing chi-square/df when those
-  measures are requested). See
+  for nonsaturated robust fits, and produced finite chi-square/df when
+  those measures are requested). See
   [`vignette("cluster-fit-details", "clustinvar")`](https://marklhc.github.io/clustinvar/articles/cluster-fit-details.md)
   for details.
 
@@ -167,12 +167,18 @@ one row per cluster containing:
 
 ## Details
 
+The data-frame method always fits clusters using observations in `x`,
+even when `model` is a reference fit from another dataset. Rows with
+missing cluster IDs are excluded with a warning; listwise deletion
+follows the resolved lavaan missing-data option.
+
 The function extracts the within-level parameter table from the MCFA
 model, applies the requested constraint level, and then fits the local
 model to each cluster separately.
 
-- **Configural (`"none"`)**: Strips all estimates and frees all
-  parameters.
+- **Configural (`"none"`)**: Re-estimates the reference model structure,
+  retaining its identification constraints, fixed covariance parameters,
+  and labels. Observed intercepts are estimated locally.
 
 - **Metric (`"loadings"`)**: Fixes loadings to MCFA estimates while
   freeing factor variances/covariances (necessary because the scale is
@@ -187,23 +193,21 @@ model to each cluster separately.
   variances/covariances.
 
 - **Implied fit (`"all"`)**: Does not re-fit; evaluates the model at the
-  MCFA estimates directly using `do.fit = FALSE`.
+  reference covariance parameters directly using `do.fit = FALSE`. These
+  parameters are fixed for local degrees of freedom; observed intercepts
+  are set to cluster-specific means when a mean structure is present.
 
 For robust estimators (e.g., MLR), the function automatically includes
 scaled fit measures and their scaling factors so they can be pooled
 across clusters.
 
-For robust (MLR/Yuan-Bentler) references, each per-cluster fit is run as
-a single-level ML model that inherits the reference's robust test, so
-the Satorra-Bentler scaling factor (`chisq.scaling.factor`) is computed
-from the ML fit rather than from a `lavaan::cfa(..., estimator = "MLR")`
-fit. As a result, under `likelihood = "wishart"` the *robust* chi-square
-(`chisq.scaled`) and its scaling factor are approximations (typically
-within a few percent of a genuine
-`estimator = "MLR", likelihood = "wishart"` fit). The *unscaled*
-`(n_j - 1)` chi-square (`chisq`) and all Swain-corrected columns are
-exact, and are the recommended basis for Wishart-based omnibus and
-per-cluster tests.
+Per-cluster fits inherit the reference estimator, robust test, and
+information options. These settings can differ from a fresh lavaan
+call's defaults after changing likelihood. Chi-square reference
+distributions and Swain corrections are approximations; Wishart scaling
+does not make covariance-model tests exact in finite samples. Swain
+correction is intended for continuous covariance models; its application
+to robust tests is a heuristic extension.
 
 When robust RMSEA (`rmsea.robust`) is requested along with scaled
 measures, a Swain-corrected *robust* RMSEA is computed using the
@@ -213,11 +217,15 @@ robust tests; it will not exactly reproduce lavaan's `rmsea.robust` for
 `scaled.shifted` tests, which also apply a shift-parameter correction to
 `c_hat`.
 
+Multiple-group reference fits are not supported. For multilevel
+references, only observed and latent variables in the within-level model
+are used.
+
 ## Examples
 
 ``` r
 library(lavaan)
-#> This is lavaan 0.7-2
+#> This is lavaan 0.7-3
 #> lavaan is FREE software! Please report any bugs.
 demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
 # Fit a random-intercepts MCFA model
@@ -233,7 +241,6 @@ fit <- lavaan::cfa(
   model,
   data = demo_subset,
   cluster = "cluster"
-  # missing = "fiml"
 )
 #> Warning: lavaan->lav_model_vcov():  
 #>    The variance-covariance matrix of the estimated parameters (vcov) does not 

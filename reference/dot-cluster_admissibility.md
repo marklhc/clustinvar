@@ -1,12 +1,7 @@
 # Evaluate cluster admissibility and return structured diagnostics
 
-Determines whether a cluster fit is structurally admissible for
-downstream pooling and filtering. Admissibility captures structural
-validity — the fit must have converged, passed lavaan's post-fit checks
-(no Heywood cases or negative variances), produced fit measures, and
-returned non-missing chi-square and df values needed for pooling. Severe
-misfit (e.g., very small p-values or high RMSEA) does not affect
-admissibility; those are handled separately via
+Checks convergence, requested test statistics, scaling, and lavaan
+post-checks. Model fit quality is assessed separately by
 [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md).
 
 ## Usage
@@ -27,8 +22,8 @@ admissibility; those are handled separately via
 
 - is_scaled:
 
-  Logical. If `TRUE`, also check that the scaling factor is present and
-  non-missing.
+  Logical. If `TRUE`, also check that the scaling factor is finite and
+  positive unless the model is saturated.
 
 - chisq_family:
 

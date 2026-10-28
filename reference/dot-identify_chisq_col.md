@@ -1,6 +1,6 @@
 # Identify the chi-square column name in a pooled results data frame
 
-Looks for chi-square columns by pattern matching. Prioritizes:
+Looks for known chi-square columns. Prioritizes:
 
 1.  Swain-corrected columns (chisq.scaled.swain, chisq.diff.swain,
     chisq.swain)

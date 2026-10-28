@@ -151,10 +151,8 @@ All 11 issues from the code review have been resolved:
 
     - Removed unused `c_swain_r` and `c_swain_u` variables from
       [`.apply_swain_to_lrt()`](https://marklhc.github.io/clustinvar/reference/dot-apply_swain_to_lrt.md)
-    - Removed unreachable `.swain` suffix checks in
-      [`.get_df_from_fit()`](https://marklhc.github.io/clustinvar/reference/dot-get_df_from_fit.md)
-      and
-      [`.get_df_column()`](https://marklhc.github.io/clustinvar/reference/dot-get_df_column.md)
+    - Removed unreachable `.swain` suffix checks in `.get_df_from_fit()`
+      and `.get_df_column()`
 
 2.  ✅ **Fixed fragile chi-square column detection**:
 

@@ -1,24 +1,13 @@
 # Resolve fit measures and lavaan options for per-cluster fits
 
-Shared by both
-[`cluster_fit.lavaan()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
-and
-[`cluster_fit.data.frame()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md).
-Resolves the requested (or default) fit measures, configures the
-`baseline` and fast-fit lavaan options (with user-supplied `...`
-arguments taking precedence), detects the chi-square family, and
-determines whether the Swain correction can be applied (warning if
-requested but not possible). Unless the user explicitly sets
-`likelihood` via `...`, the per-cluster fits default to the Wishart
-likelihood (`likelihood = "wishart"`), whose reference chi-square is
-based on `n_j - 1` degrees of freedom.
+Resolves measures, user overrides, and Wishart defaults for both fitting
+methods.
 
 ## Usage
 
 ``` r
 .resolve_fit_measures(
   fit_measures,
-  is_scaled,
   lav_opts,
   swain_correction = TRUE,
   dots = list()
@@ -31,10 +20,6 @@ based on `n_j - 1` degrees of freedom.
 
   Character vector of requested fit measure names, or `NULL` to use the
   defaults for the estimator type.
-
-- is_scaled:
-
-  Logical indicating if the estimator is robust/scaled.
 
 - lav_opts:
 
@@ -69,5 +54,7 @@ A list with:
   applied.
 
 - `is_wishart`: Logical. `TRUE` if the per-cluster fits will use the
-  Wishart likelihood (`likelihood = "wishart"`), whose reference
-  chi-square is based on `n_j - 1` degrees of freedom.
+  Wishart likelihood (`likelihood = "wishart"`).
+
+- `is_scaled`: Logical indicating whether the resolved options use a
+  robust test.

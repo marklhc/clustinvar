@@ -37,6 +37,26 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.0.0.9000" id="clustinvar-0009000-development-version">clustinvar 0.0.0.9000 (development version)<a class="anchor" aria-label="anchor" href="#clustinvar-0009000-development-version"></a></h2>
 <div class="section level3">
+<h3 id="correctness-and-maintenance-0-0-0-9000">Correctness and maintenance<a class="anchor" aria-label="anchor" href="#correctness-and-maintenance-0-0-0-9000"></a></h3>
+<ul><li>Nonconverged cluster optimizations are no longer forced to report convergence. Failed clusters retain named <code>NULL</code> entries when lavaan fits are stored; constrained fits require a converged reference.</li>
+<li>
+<code>constraint = "all"</code> fixes covariance parameters for local degrees of freedom while retaining cluster-specific observed means.</li>
+<li>Data-frame fits use observations from <code>x</code>, including when a pre-fitted reference was estimated on another dataset. Missing cluster IDs are excluded with a warning, and missing-data filtering preserves row alignment. Successful fits report the sample size actually retained by lavaan.</li>
+<li>The lavaan method returns original cluster IDs and excludes between-only variables from within-level fits. Multiple-group references give a clear error.</li>
+<li>Wishart fits recompute the covariance-rescaling default. The original estimator is retained, and argument lists merge with <code>...</code> taking precedence.</li>
+<li>Pooled scaled RMSEA no longer divides by the scaling factor twice. Its sample size is <code>N - J</code> under Wishart and <code>N</code> under normal likelihood; plain data frames without likelihood metadata retain <code>N - J</code>.</li>
+<li>Robust scaling factors are validated, and saturated robust models retain their base statistics. Invalid Swain inputs return <code>NA</code> without numerical warnings.</li>
+<li>LRTs check data compatibility, use stored degrees of freedom when necessary, and correct positive difference df even when the larger model is saturated. Pooled constrained LRT df accounts for the difference in reused parameter counts.</li>
+<li>Equality-labeled reference parameters are counted once in <code>n_constrained</code>. Filtering missing admissibility values no longer creates <code>NA</code> rows.</li>
+<li>Summary methods forward pooling options. Result assembly is column-wise, LRT cluster matching is precomputed, and redundant data copies, baseline fits, and fallback fits have been removed. Log-likelihood is enabled when requested.</li>
+<li>Documentation distinguishes approximate chi-square inference from Wishart covariance scaling and corrects the robust and pooled RMSEA formulas. The alignment vignette uses the documented sirt output fields.</li>
+<li>
+<code>fit_function_args</code> with <code>NA</code> names is now rejected with the documented error instead of an opaque <code>missing value where TRUE/FALSE needed</code>.</li>
+<li>A fit that converged but produced an invalid robust scaling factor is now reported as such in the cluster diagnostics, rather than only “did not converge”.</li>
+<li>
+<code><a href="../reference/cluster_lrt.html">cluster_lrt()</a></code> now verifies that the two models used the same estimator and robust test (via the original <code>estimator.orig</code> and <code>test</code> options), not just the scaled/unscaled flag. Comparing e.g. an MLR fit with an MLM fit is rejected with a clear error instead of yielding uninterpretable <code>NA</code> rows.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="new-features-0-0-0-9000">New features<a class="anchor" aria-label="anchor" href="#new-features-0-0-0-9000"></a></h3>
 <ul><li><p><code><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> gains a <code>chisq_col</code> argument to explicitly select the base chi-square column to pool: <code>"chisq"</code> (unscaled / ML) or <code>"chisq.scaled"</code> (robust / MLR). Default <code>NULL</code> auto-detects from the <code>chisq_family</code> attribute (backward compatible). Use <code>chisq_col = "chisq"</code> to pool the (N−1) Wishart omnibus statistic from a fit that also has <code>chisq.scaled</code> present.</p></li>
 <li><p>When the active chi-square family is <code>"scaled"</code> and an unscaled <code>"chisq"</code> column is also present in the <code>cluster_fit</code> results, <code>chisq.swain</code> (= <code>chisq * c.swain</code>), <code>pvalue.swain</code>, and <code>rmsea.swain</code> are now stored alongside the scaled Swain columns. This enables direct pooling of the (N−1) Wishart omnibus via <code>pool_cluster_chisq(cfg, chisq_col = "chisq")</code>.</p></li>
@@ -48,13 +68,13 @@
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span><span class="va">fit</span>, likelihood <span class="op">=</span> <span class="st">"normal"</span><span class="op">)</span></span></code></pre></div>
 <p>This affects all <code><a href="../reference/cluster_fit.html">cluster_fit()</a></code> calls that don’t explicitly set <code>likelihood</code>. Pooled chi-square, p-value adjustments, and RMSEA all operate on the (N−1) values automatically.</p>
-<p>Note: for robust (MLR) references, each per-cluster fit is a single-level ML model, so the <em>robust</em> chi-square (<code>chisq.scaled</code>) under the Wishart likelihood is an approximation (typically within a few percent of a genuine <code>cfa(estimator = "MLR", likelihood = "wishart")</code> fit). The <em>unscaled</em> (N−1) chi-square and the Swain-corrected values are exact.</p>
+<p>Per-cluster robust fits inherit the reference estimator, test, and information settings, which can differ from a fresh lavaan call’s defaults. General covariance-model chi-square tests and Swain corrections remain approximations in finite samples under either likelihood.</p>
 </div>
 <div class="section level3">
-<h3 id="new-features-0-0-0-9000-1">New features<a class="anchor" aria-label="anchor" href="#new-features-0-0-0-9000-1"></a></h3>
+<h3 id="additional-features-0-0-0-9000">Additional features<a class="anchor" aria-label="anchor" href="#additional-features-0-0-0-9000"></a></h3>
 <ul><li><p><code><a href="../reference/cluster_fit.html">cluster_fit()</a></code> is now an S3 generic. The existing behavior (accepting a fitted <code>lavaan</code> MCFA object) is available via <code><a href="../reference/cluster_fit.html">cluster_fit.lavaan()</a></code>.</p></li>
-<li><p>Added <code><a href="../reference/cluster_fit.html">cluster_fit.data.frame()</a></code> method for fitting cluster-specific models from raw data. Users can supply a <code>data.frame</code>, a cluster column name, and a model specification (or pre-fitted lavaan object), along with an arbitrary <code>fit_function</code> (<code>cfa</code>, <code>sem</code>, <code>lavaan</code>, <code>efa</code>, etc.). This enables EFA cluster fits and removes the requirement for a two-level MCFA fit. (#Step 2)</p></li>
-<li><p>Added p-value adjustment across clusters via the new <code>adjust</code> argument (default <code>"BH"</code>). Adjusted p-values are added as <code>.adj</code> columns alongside every <code>pvalue</code>-like column present in the results. Set <code>adjust = "none"</code> to disable. (#Step 3)</p></li>
+<li><p>Added <code><a href="../reference/cluster_fit.html">cluster_fit.data.frame()</a></code> for fitting from raw data with a cluster column, model specification or reference fit, and a lavaan fitting function (<code>cfa</code>, <code>sem</code>, <code>lavaan</code>, or <code>efa</code>).</p></li>
+<li><p>Added p-value adjustment across clusters via <code>adjust</code> (default <code>"BH"</code>). Adjusted p-values appear in <code>.adj</code> columns. Set <code>adjust = "none"</code> or <code>NULL</code> to disable.</p></li>
 </ul></div>
 <div class="section level3">
 <h3 id="breaking-changes-0-0-0-9000">Breaking changes<a class="anchor" aria-label="anchor" href="#breaking-changes-0-0-0-9000"></a></h3>

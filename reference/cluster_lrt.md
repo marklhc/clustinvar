@@ -31,12 +31,16 @@ cluster_lrt(fit0, fit1, swain_correction = TRUE, adjust = "BH")
   computed from the difference degrees of freedom (`df.diff`), the
   cluster sample size (`n_j`), and the number of observed variables
   (`P`): `chisq.diff.swain = chisq.diff * c_swain(df.diff, n_j, P)`.
+  Under Wishart likelihood the effective sample size is `n_j - 1`. This
+  difference-df correction is a heuristic extension of Swain's
+  covariance-model correction, including when applied to robust LRTs.
 
 - adjust:
 
   Character. Method for p-value adjustment across clusters, passed to
   [`stats::p.adjust()`](https://rdrr.io/r/stats/p.adjust.html). Defaults
-  to `"BH"` (Benjamini-Hochberg). Set to `NULL` to skip adjustment.
+  to `"BH"` (Benjamini-Hochberg). Set to `NULL` or `"none"` to skip
+  adjustment.
 
 ## Value
 
@@ -49,7 +53,7 @@ containing:
 
 - n_j:
 
-  Sample size in the cluster (taken from `fit0`)
+  Sample size shared by the two per-cluster fits
 
 - chisq.diff:
 
@@ -77,17 +81,21 @@ If `swain_correction = TRUE`, additional columns are appended:
 
   Swain-corrected p-value
 
-If `adjust` is not `NULL`, adjusted p-value columns (`pvalue.adj` and/or
+If adjustment is enabled, adjusted p-value columns (`pvalue.adj` and/or
 `pvalue.swain.adj`) are also added.
 
 ## Details
 
-The function automatically determines which model is more restricted by
-comparing the base degrees of freedom from each fit, so it is safe to
-call as either `cluster_lrt(fit_restricted, fit_unrestricted)` or
-`cluster_lrt(fit_unrestricted, fit_restricted)`. Only clusters with
-valid lavaan objects in both fits are included; clusters with failed
-fits appear with `NA` values and an appropriate note.
+Orders models by their median degrees of freedom and delegates each
+comparison to
+[`lavaan::lavTestLRT()`](https://rdrr.io/pkg/lavaan/man/lavTestLRT.html).
+The caller must supply nested models; degrees of freedom alone do not
+establish nesting. Models must use the same observed variables,
+observations, likelihood, and compatible estimators. Failed or unmatched
+clusters appear with `NA` statistics and a diagnostic note. Stored
+lavaan fits supply df even when it was not requested as a fit measure.
+The result records likelihood and the difference in `n_constrained`
+counts for subsequent pooling.
 
 ## Examples
 
@@ -123,10 +131,10 @@ cluster_lrt(efa_1, efa_2)
 #>        3  15       8.06       5             6.32  0.153      0.229        0.276
 #>        4  20       5.31       5             4.46  0.380      0.380        0.485
 #>        5  NA         NA      NA               NA     NA         NA           NA
-#>  pvalue.swain.adj                     note
-#>                NA Cluster not in both fits
-#>             0.485                         
-#>             0.485                         
-#>             0.485                         
-#>                NA Cluster not in both fits
+#>  pvalue.swain.adj                                note
+#>                NA One or both per-cluster fits failed
+#>             0.485                                    
+#>             0.485                                    
+#>             0.485                                    
+#>                NA One or both per-cluster fits failed
 ```

@@ -48,7 +48,7 @@ fit <- lavaan::cfa(
 cf <- cluster_fit(fit, return_lavaan = TRUE)
 cluster_lavaan_fits(cf)
 #> $`1`
-#> lavaan 0.7-2 ended normally after 71 iterations
+#> lavaan 0.7-3 ended normally after 83 iterations
 #> 
 #>   Estimator                                         ML
 #>   Optimization method                           NLMINB
@@ -63,7 +63,7 @@ cluster_lavaan_fits(cf)
 #>   P-value (Chi-square)                           0.881
 #> 
 #> $`2`
-#> lavaan 0.7-2 ended normally after 31 iterations
+#> lavaan 0.7-3 ended normally after 34 iterations
 #> 
 #>   Estimator                                         ML
 #>   Optimization method                           NLMINB
@@ -78,7 +78,7 @@ cluster_lavaan_fits(cf)
 #>   P-value (Chi-square)                           0.254
 #> 
 #> $`3`
-#> lavaan 0.7-2 ended normally after 22 iterations
+#> lavaan 0.7-3 ended normally after 20 iterations
 #> 
 #>   Estimator                                         ML
 #>   Optimization method                           NLMINB
@@ -93,22 +93,10 @@ cluster_lavaan_fits(cf)
 #>   P-value (Chi-square)                           0.869
 #> 
 #> $`4`
-#> lavaan 0.7-2 ended normally after 5782 iterations
-#> 
-#>   Estimator                                         ML
-#>   Optimization method                           NLMINB
-#>   Number of model parameters                        12
-#> 
-#>   Number of observations                            20
-#> 
-#> Model Test User Model:
-#>                                                       
-#>   Test statistic                                 1.002
-#>   Degrees of freedom                                 2
-#>   P-value (Chi-square)                           0.606
+#> NULL
 #> 
 #> $`5`
-#> lavaan 0.7-2 ended normally after 25 iterations
+#> lavaan 0.7-3 ended normally after 24 iterations
 #> 
 #>   Estimator                                         ML
 #>   Optimization method                           NLMINB

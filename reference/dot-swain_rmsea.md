@@ -42,7 +42,7 @@ unscaled statistic. With `c_hat = 1` the chi-square is used as-is.
   Logical. If `TRUE`, the effective sample size is `n - 1` instead of
   `n` in the RMSEA denominator. Use `TRUE` when the chi-square statistic
   is based on the Wishart likelihood (`likelihood = "wishart"`), whose
-  reference distribution uses `n_j - 1` degrees of freedom.
+  chi-square multiplier is `n_j - 1`.
 
 ## Value
 

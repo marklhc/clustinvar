@@ -22,9 +22,8 @@ pool_cluster_chisq(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
 
 - cluster_results:
 
-  A data frame returned by
-  [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
-  containing per-cluster fit statistics, or a `cluster_fit` object.
+  A `cluster_fit` or `cluster_lrt` object, or a data frame containing
+  per-cluster chi-square and degrees-of-freedom columns.
 
 - use_swain:
 
@@ -55,7 +54,8 @@ A one-row data frame containing:
 
 - `n_clusters`: Number of valid clusters used in pooling
 
-- `chisq_*`: Summed or pooled chi-square statistic (name matches input)
+- Chi-square column matching the selected input, or `chisq.diff.pooled`
+  for a `cluster_lrt` object.
 
 - `df`: Pooled degrees of freedom
 
@@ -70,8 +70,8 @@ A one-row data frame containing:
 - `n_total`: Total sample size across valid clusters (from summing
   `n_j`)
 
-When called on a `cluster_fit` object, the result additionally has class
-`"cluster_fit_pooled"` and metadata attributes.
+When called on a `cluster_fit` or `cluster_lrt` object, the result has
+class `"cluster_fit_pooled"` and metadata attributes.
 
 ## Details
 
@@ -86,5 +86,25 @@ auto-detect for MLR fits) pools the scaled (MLR) omnibus.
 
 Note: with `use_swain = TRUE` (default), each per-cluster chi-square is
 shrunk by the Swain factor before summing, so the pooled statistic is
-conservative relative to a chi-square reference. For an exact omnibus
-test under cluster independence, use `use_swain = FALSE`.
+smaller than the corresponding uncorrected statistic. Both versions use
+an approximate chi-square reference distribution; disabling Swain
+correction does not make the test exact in finite samples.
+
+Pooling requires finite, nonnegative chi-square and df values. Scaled
+pooling also requires finite, positive `chisq.scaling.factor` values,
+except for saturated clusters with zero chi-square and df. Admissibility
+diagnostics do not otherwise exclude clusters; use
+[`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
+to apply that filter.
+
+For constrained `cluster_fit` objects, pooled df subtracts
+`n_constrained`, the number of reference parameters reused across
+clusters. For `cluster_lrt` objects, the corresponding difference in
+parameter counts is subtracted. This is a plug-in df adjustment, not a
+joint multi-group likelihood fit.
+
+Pooled RMSEA uses the pooled statistic directly, including its scaling
+when a scaled column is selected. Its denominator uses `N - J` under
+Wishart and `N` under normal likelihood, where `J` is the number of
+pooled clusters. Plain data frames without likelihood metadata retain
+the `N - J` convention.

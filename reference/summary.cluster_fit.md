@@ -25,7 +25,9 @@ summary(object, use_swain = TRUE, ...)
 
 - ...:
 
-  Unused.
+  Additional arguments passed to
+  [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md),
+  such as `chisq_col`.
 
 ## Value
 

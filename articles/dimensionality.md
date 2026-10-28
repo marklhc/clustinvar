@@ -2,10 +2,9 @@
 
 ## Introduction
 
-This vignette demonstrates how to evaluate cluster-specific
-dimensionality using the `clustinvar` package. The example uses the
-built-in `Demo.twolevel` dataset, which contains simulated two-level
-data with a continuous outcome variable and a clustering variable.
+This vignette evaluates cluster-specific dimensionality using
+`Demo.twolevel`, a simulated dataset with continuous indicators and a
+clustering variable.
 
 ## Setup
 
@@ -261,8 +260,7 @@ c(
 
 ``` r
 
-cluster_lrt(efa_1, efa_2) |>
-  subset(pvalue.adj < 0.05)
+subset(cluster_lrt(efa_1, efa_2), pvalue.adj < 0.05)
 #> <cluster_lrt>  0  clusters
 #>  [1] cluster          n_j              chisq.diff       df.diff         
 #>  [5] chisq.diff.swain pvalue           pvalue.adj       pvalue.swain    

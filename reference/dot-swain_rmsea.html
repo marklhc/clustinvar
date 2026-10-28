@@ -90,7 +90,7 @@ compute a Swain-corrected <em>robust</em> RMSEA, matching lavaan's <code>rmsea.r
 <dd><p>Logical. If <code>TRUE</code>, the effective sample size is <code>n - 1</code>
 instead of <code>n</code> in the RMSEA denominator. Use <code>TRUE</code> when the chi-square
 statistic is based on the Wishart likelihood (<code>likelihood = "wishart"</code>),
-whose reference distribution uses <code>n_j - 1</code> degrees of freedom.</p></dd>
+whose chi-square multiplier is <code>n_j - 1</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

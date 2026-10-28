@@ -11,8 +11,8 @@
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Cluster-Level Measurement Invariance Testing">
-<meta name="description" content="Functions to evaluate measurement invariance across clusters in multilevel confirmatory factor analysis (MCFA). Includes tools for fitting cluster-specific models with various constraint levels and pooling chi-square statistics from robust estimators.">
-<meta property="og:description" content="Functions to evaluate measurement invariance across clusters in multilevel confirmatory factor analysis (MCFA). Includes tools for fitting cluster-specific models with various constraint levels and pooling chi-square statistics from robust estimators.">
+<meta name="description" content="Evaluates cluster-specific model fit and measurement invariance using confirmatory or exploratory factor analysis. Fits models at several constraint levels, compares nested models, and pools standard or robust chi-square statistics, with optional small-sample and multiple-testing corrections.">
+<meta property="og:description" content="Evaluates cluster-specific model fit and measurement invariance using confirmatory or exploratory factor analysis. Fits models at several constraint levels, compares nested models, and pools standard or robust chi-square statistics, with optional small-sample and multiple-testing corrections.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -134,130 +134,14 @@
 <span><span class="co">#&gt;    appear to be positive definite! The smallest eigenvalue (= -1.913016e-03) </span></span>
 <span><span class="co">#&gt;    is smaller than zero. This may be a symptom that the model is not </span></span>
 <span><span class="co">#&gt;    identified.</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit</span>, fit.measures <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="co">#&gt; lavaan 0.7-2 ended normally after 18 iterations</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   Estimator                                         ML</span></span>
-<span><span class="co">#&gt;   Optimization method                           NLMINB</span></span>
-<span><span class="co">#&gt;   Number of model parameters                        22</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   Number of observations                           115</span></span>
-<span><span class="co">#&gt;   Number of clusters [cluster]                      10</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Model Test User Model:</span></span>
-<span><span class="co">#&gt;                                                       </span></span>
-<span><span class="co">#&gt;   Test statistic                                 1.210</span></span>
-<span><span class="co">#&gt;   Degrees of freedom                                 2</span></span>
-<span><span class="co">#&gt;   P-value (Chi-square)                           0.546</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Model Test Baseline Model:</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   Test statistic                               136.062</span></span>
-<span><span class="co">#&gt;   Degrees of freedom                                12</span></span>
-<span><span class="co">#&gt;   P-value                                        0.000</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; User Model versus Baseline Model:</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   Comparative Fit Index (CFI)                    1.000</span></span>
-<span><span class="co">#&gt;   Tucker-Lewis Index (TLI)                       1.038</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Loglikelihood and Information Criteria:</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   Loglikelihood user model (H0)               -734.729</span></span>
-<span><span class="co">#&gt;   Loglikelihood unrestricted model (H1)       -734.125</span></span>
-<span><span class="co">#&gt;                                                       </span></span>
-<span><span class="co">#&gt;   Akaike (AIC)                                1513.459</span></span>
-<span><span class="co">#&gt;   Bayesian (BIC)                              1573.848</span></span>
-<span><span class="co">#&gt;   Sample-size adjusted Bayesian (SABIC)       1504.310</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Root Mean Square Error of Approximation:</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   RMSEA                                          0.000</span></span>
-<span><span class="co">#&gt;   90 Percent confidence interval - lower         0.000</span></span>
-<span><span class="co">#&gt;   90 Percent confidence interval - upper         0.159</span></span>
-<span><span class="co">#&gt;   P-value H_0: RMSEA &lt;= 0.050                    0.632</span></span>
-<span><span class="co">#&gt;   P-value H_0: RMSEA &gt;= 0.080                    0.264</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Standardized Root Mean Square Residual (corr metric):</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   SRMR (within covariance matrix)                0.020</span></span>
-<span><span class="co">#&gt;   SRMR (between covariance matrix)               0.000</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Goodness of Fit Index:</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   Goodness of Fit Index (GFI)                    1.000</span></span>
-<span><span class="co">#&gt;   90 Percent confidence interval - lower         0.975</span></span>
-<span><span class="co">#&gt;   90 Percent confidence interval - upper         1.000</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Level-specific Fit Measures (other level saturated):</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;                                                 Within     Between</span></span>
-<span><span class="co">#&gt;   Test statistic                                 1.210       0.000</span></span>
-<span><span class="co">#&gt;   Degrees of freedom                                 2           0</span></span>
-<span><span class="co">#&gt;   P-value                                        0.546          NA</span></span>
-<span><span class="co">#&gt;   Comparative Fit Index (CFI)                    1.000       1.000</span></span>
-<span><span class="co">#&gt;   Tucker-Lewis Index (TLI)                       1.022       1.000</span></span>
-<span><span class="co">#&gt;   RMSEA                                          0.000       0.000</span></span>
-<span><span class="co">#&gt;   SRMR                                           0.020       0.000</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Parameter Estimates:</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   Standard errors                             Standard</span></span>
-<span><span class="co">#&gt;   Information                                 Observed</span></span>
-<span><span class="co">#&gt;   Observed information based on                Hessian</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Level 1 [within]:</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Latent Variables:</span></span>
-<span><span class="co">#&gt;                    Estimate  Std.Err  z-value  P(&gt;|z|)</span></span>
-<span><span class="co">#&gt;   fw =~                                               </span></span>
-<span><span class="co">#&gt;     y1                1.000                           </span></span>
-<span><span class="co">#&gt;     y2                1.136    0.179    6.344    0.000</span></span>
-<span><span class="co">#&gt;     y3                0.824    0.135    6.089    0.000</span></span>
-<span><span class="co">#&gt;     y4                0.466    0.127    3.656    0.000</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Variances:</span></span>
-<span><span class="co">#&gt;                    Estimate  Std.Err  z-value  P(&gt;|z|)</span></span>
-<span><span class="co">#&gt;    .y1                0.960    0.179    5.365    0.000</span></span>
-<span><span class="co">#&gt;    .y2                0.464    0.175    2.659    0.008</span></span>
-<span><span class="co">#&gt;    .y3                0.881    0.150    5.893    0.000</span></span>
-<span><span class="co">#&gt;    .y4                1.123    0.162    6.937    0.000</span></span>
-<span><span class="co">#&gt;     fw                0.995    0.264    3.762    0.000</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Level 2 [cluster]:</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Covariances:</span></span>
-<span><span class="co">#&gt;                    Estimate  Std.Err  z-value  P(&gt;|z|)</span></span>
-<span><span class="co">#&gt;  .y1 ~~                                               </span></span>
-<span><span class="co">#&gt;    .y2                0.613    0.395    1.551    0.121</span></span>
-<span><span class="co">#&gt;    .y3                0.847    0.463    1.828    0.068</span></span>
-<span><span class="co">#&gt;    .y4               -0.025    0.359   -0.070    0.944</span></span>
-<span><span class="co">#&gt;  .y2 ~~                                               </span></span>
-<span><span class="co">#&gt;    .y3                0.326    0.298    1.096    0.273</span></span>
-<span><span class="co">#&gt;    .y4               -0.023    0.281   -0.083    0.934</span></span>
-<span><span class="co">#&gt;  .y3 ~~                                               </span></span>
-<span><span class="co">#&gt;    .y4               -0.185    0.384   -0.481    0.630</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Intercepts:</span></span>
-<span><span class="co">#&gt;                    Estimate  Std.Err  z-value  P(&gt;|z|)</span></span>
-<span><span class="co">#&gt;    .y1               -0.073    0.385   -0.188    0.851</span></span>
-<span><span class="co">#&gt;    .y2               -0.091    0.269   -0.339    0.734</span></span>
-<span><span class="co">#&gt;    .y3               -0.436    0.284   -1.535    0.125</span></span>
-<span><span class="co">#&gt;    .y4                0.388    0.287    1.348    0.178</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Variances:</span></span>
-<span><span class="co">#&gt;                    Estimate  Std.Err  z-value  P(&gt;|z|)</span></span>
-<span><span class="co">#&gt;    .y1                1.268    0.656    1.932    0.053</span></span>
-<span><span class="co">#&gt;    .y2                0.529    0.325    1.629    0.103</span></span>
-<span><span class="co">#&gt;    .y3                0.639    0.388    1.646    0.100</span></span>
-<span><span class="co">#&gt;    .y4                0.682    0.426    1.601    0.109</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/pkg/lavaan/man/fitMeasures.html" class="external-link">fitMeasures</a></span><span class="op">(</span><span class="va">fit</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"chisq"</span>, <span class="st">"df"</span>, <span class="st">"pvalue"</span>, <span class="st">"rmsea"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;  chisq     df pvalue  rmsea</span></span>
+<span><span class="co">#&gt;  1.210  2.000  0.546  0.000</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="configural-fit-no-constraints">Configural Fit (No Constraints)<a class="anchor" aria-label="anchor" href="#configural-fit-no-constraints"></a>
 </h3>
-<p>Each parameter is freely estimated within each cluster. This tests whether the basic factor structure holds in every cluster.</p>
+<p>The model is re-estimated within each cluster, retaining identification constraints and any original fixed parameters. This tests whether the factor structure holds within each cluster.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">config_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span>
 <span>  <span class="va">fit</span>,</span>
@@ -273,23 +157,30 @@
 <span><span class="co">#&gt;        1   5  0.253  2 0.000 1.000 0.0708       0.121   0.478      0.0000</span></span>
 <span><span class="co">#&gt;        2  10  2.744  2 0.203 0.932 0.1122       2.108   0.768      0.0775</span></span>
 <span><span class="co">#&gt;        3  15  0.281  2 0.000 1.000 0.0142       0.239   0.851      0.0000</span></span>
-<span><span class="co">#&gt;        4  20  1.003  2 0.000 1.000 0.0670       0.893   0.890      0.0000</span></span>
+<span><span class="co">#&gt;        4  20     NA NA    NA    NA     NA          NA      NA          NA</span></span>
 <span><span class="co">#&gt;        5   5 10.564  2 1.035 0.000 0.2180       5.055   0.478      0.6179</span></span>
 <span><span class="co">#&gt;        6  10  0.448  2 0.000 1.000 0.0621       0.344   0.768      0.0000</span></span>
 <span><span class="co">#&gt;   pvalue pvalue.adj pvalue.swain pvalue.swain.adj admissible</span></span>
 <span><span class="co">#&gt;  0.88120     0.8812       0.9413            0.941      FALSE</span></span>
-<span><span class="co">#&gt;  0.25359     0.5045       0.3485            0.666      FALSE</span></span>
+<span><span class="co">#&gt;  0.25359     0.4541       0.3485            0.599      FALSE</span></span>
 <span><span class="co">#&gt;  0.86885     0.8812       0.8872            0.941       TRUE</span></span>
-<span><span class="co">#&gt;  0.60547     0.8650       0.6398            0.914      FALSE</span></span>
-<span><span class="co">#&gt;  0.00508     0.0254       0.0799            0.201      FALSE</span></span>
+<span><span class="co">#&gt;       NA         NA           NA               NA      FALSE</span></span>
+<span><span class="co">#&gt;  0.00508     0.0229       0.0799            0.181      FALSE</span></span>
 <span><span class="co">#&gt;  0.79936     0.8812       0.8419            0.941      FALSE</span></span>
-<span><span class="co">#&gt;                                     admissibility_note note</span></span>
-<span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)     </span></span>
-<span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)     </span></span>
-<span><span class="co">#&gt;                                                            </span></span>
-<span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)     </span></span>
-<span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)     </span></span>
-<span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)</span></span></code></pre></div>
+<span><span class="co">#&gt;                                     admissibility_note</span></span>
+<span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)</span></span>
+<span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)</span></span>
+<span><span class="co">#&gt;</span></span>
+<span><span class="co">#&gt;                                             Fit failed</span></span>
+<span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)</span></span>
+<span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)</span></span>
+<span><span class="co">#&gt;                                                                        note</span></span>
+<span><span class="co">#&gt;</span></span>
+<span><span class="co">#&gt;</span></span>
+<span><span class="co">#&gt;</span></span>
+<span><span class="co">#&gt;  Fit failed, did not converge, or produced an invalid robust scaling factor</span></span>
+<span><span class="co">#&gt;</span></span>
+<span><span class="co">#&gt;</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="metric-fit-fixed-loadings">Metric Fit (Fixed Loadings)<a class="anchor" aria-label="anchor" href="#metric-fit-fixed-loadings"></a>
@@ -321,11 +212,11 @@
 <span><span class="co">#&gt;      0.0895        0.206            0.571       TRUE</span></span>
 <span><span class="co">#&gt;      0.8652        0.854            0.949      FALSE</span></span>
 <span><span class="co">#&gt;                                     admissibility_note note</span></span>
-<span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)     </span></span>
-<span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)     </span></span>
-<span><span class="co">#&gt;                                                            </span></span>
-<span><span class="co">#&gt;                                                            </span></span>
-<span><span class="co">#&gt;                                                            </span></span>
+<span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)</span></span>
+<span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)</span></span>
+<span><span class="co">#&gt;</span></span>
+<span><span class="co">#&gt;</span></span>
+<span><span class="co">#&gt;</span></span>
 <span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)</span></span></code></pre></div>
 </div>
 <div class="section level3">
@@ -334,15 +225,15 @@
 <p>Combine per-cluster chi-squares into an omnibus test. The pooled result also reports a pooled RMSEA.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">config_fit</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Pooled chi-square(20) = 28.8, p = 0.0925, RMSEA = 0.0646</span></span>
+<span><span class="co">#&gt; Pooled chi-square(18) = 27.9, p = 0.0641, RMSEA = 0.0798</span></span>
 <span><span class="co">#&gt;  n_clusters chisq.swain df scaling.factor p.value  rmsea n_total</span></span>
-<span><span class="co">#&gt;          10        28.8 20             NA  0.0925 0.0646     115</span></span></code></pre></div>
+<span><span class="co">#&gt;           9        27.9 18             NA  0.0641 0.0798      95</span></span></code></pre></div>
 </div>
 </div>
 <div class="section level2">
 <h2 id="constraint-levels">Constraint Levels<a class="anchor" aria-label="anchor" href="#constraint-levels"></a>
 </h2>
-<p><code><a href="reference/cluster_fit.html">cluster_fit()</a></code> supports five constraint levels, arranged from least to most restrictive:</p>
+<p><code><a href="reference/cluster_fit.html">cluster_fit()</a></code> supports five constraint levels. Fixed latent variances and fixed residual variances are alternative extensions of metric invariance:</p>
 <table class="table">
 <colgroup>
 <col width="33%">
@@ -357,7 +248,7 @@
 <tbody>
 <tr>
 <td><code>"none"</code></td>
-<td>Configural — all parameters free</td>
+<td>Configural — original free parameters re-estimated</td>
 <td>Does the factor structure hold in each cluster?</td>
 </tr>
 <tr>
@@ -382,6 +273,7 @@
 </tr>
 </tbody>
 </table>
+<p>Continuous ML fits default to the Wishart (N−1) convention; use <code>likelihood = "normal"</code> for N-based statistics. Swain correction adds <code>.swain</code> columns alongside the base statistics. Both test references are approximate in finite samples. Use <code><a href="reference/filter_clusters.html">filter_clusters()</a></code> to exclude inadmissible fits explicitly; pooling otherwise uses all clusters with usable test statistics.</p>
 </div>
 <div class="section level2">
 <h2 id="data">Data<a class="anchor" aria-label="anchor" href="#data"></a>

@@ -96,6 +96,8 @@ A list with:
 
 - `fit`: The fitted lavaan object (or `NULL` if fitting failed).
 
+- `n_j`: Retained sample size for a successful fit.
+
 - `note`: Character string describing any issues, or empty string if
   none.
 

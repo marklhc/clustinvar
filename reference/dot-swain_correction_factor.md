@@ -32,10 +32,10 @@ observed variables; it does not depend on the chi-square value itself.
   Logical. If `TRUE`, the effective sample size is `n - 1` instead of
   `n` in the denominator. Use `TRUE` when the chi-square statistic is
   based on the Wishart likelihood (`likelihood = "wishart"`), whose
-  reference distribution uses `n_j - 1` degrees of freedom.
+  chi-square multiplier is `n_j - 1`.
 
 ## Value
 
 Numeric vector of correction factors, with length equal to the longest
-of `df`, `n`, and `p`. `NA` is returned wherever `df` is missing or
-`df <= 0` (saturated/just-identified models).
+of `df`, `n`, and `p`. Returns `NA` for nonfinite inputs, nonpositive
+effective sample sizes or factors, or df outside `(0, p * (p + 1) / 2]`.
