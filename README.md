@@ -119,11 +119,11 @@ head(config_fit)
 #>                                             Fit failed
 #>  Post-check failed (negative variance or Heywood case)
 #>  Post-check failed (negative variance or Heywood case)
-#>                            note
+#>                                                                        note
 #>
 #>
 #>
-#>  Fit failed or did not converge
+#>  Fit failed, did not converge, or produced an invalid robust scaling factor
 #>
 #>
 ```
