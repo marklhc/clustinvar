@@ -1,5 +1,21 @@
 # clustinvar 0.0.0.9000 (development version)
 
+## Behavior change: pooled RMSEA
+
+* Pooled RMSEA now applies the multigroup-style normalization: the excess
+  discrepancy `chisq - df` is multiplied by the number of pooled clusters `J`
+  (equivalently, the denominator uses the average group df `df / J`), with the
+  truncation at zero applied once after summation. One-cluster pooling is
+  unchanged. Duplicating all pooled clusters leaves the absolute pooled RMSEA
+  unchanged when the pooled df scales proportionally with the replication
+  (configural fits with `n_constrained = 0`); with a fixed shared
+  `n_constrained`, exact invariance no longer holds. For constrained fits
+  (`n_constrained > 0`), pooled RMSEA is a descriptive plug-in index computed
+  with the adjusted df. Pooled RMSEA is also `NA` unless every retained
+  cluster sample size is finite and positive. The pooled RMSEA reported for
+  `cluster_lrt` objects is unchanged (single-group normalization of the
+  difference statistic).
+
 ## Correctness and maintenance
 
 * Nonconverged cluster optimizations are no longer forced to report convergence.

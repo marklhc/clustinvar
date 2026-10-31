@@ -50,16 +50,29 @@
 #'
 #' Applies the standard RMSEA formula. When `c_hat != 1`, the corrected
 #' chi-square is divided by `c_hat` first (e.g., for robust estimators).
+#' When `n_groups > 1`, a multigroup-style normalization is applied: the
+#' excess discrepancy `chisq/c_hat - df` is multiplied by `n_groups`
+#' (equivalently, the denominator uses the average group df `df / n_groups`).
+#' This matches lavaan's multigroup RMSEA convention when the pooled
+#' statistic is a sum across `n_groups` independent groups.
 #'
 #' @param chisq Numeric. Chi-square statistic (may be Swain-corrected or pooled).
 #' @param df Numeric. Degrees of freedom.
 #' @param n Numeric. Total sample size.
 #' @param c_hat Numeric. Scaling/correction factor. Default `1` gives standard
 #'   RMSEA; for robust estimators, use the scaling factor.
+#' @param n_groups Numeric. Number of independent groups whose statistics were
+#'   summed into `chisq`. Must be a single finite positive integer; the
+#'   default `1` reproduces the single-group formula. Invalid values raise an
+#'   error, even when the other inputs are invalid.
 #'
 #' @return Numeric RMSEA value (single value or NA if inputs are invalid).
 #' @keywords internal
-.pooled_rmsea <- function(chisq, df, n, c_hat = 1) {
+.pooled_rmsea <- function(chisq, df, n, c_hat = 1, n_groups = 1) {
+    if (!is.numeric(n_groups) || length(n_groups) != 1L ||
+        !is.finite(n_groups) || n_groups <= 0 || n_groups != floor(n_groups)) {
+        stop("n_groups must be a single finite positive integer.")
+    }
     if (!all(c(
         is.numeric(chisq),
         is.numeric(df),
@@ -73,7 +86,7 @@
         return(NA_real_)
     }
 
-    sqrt(pmax(0, (chisq / c_hat - df) / (df * n)))
+    sqrt(pmax(0, n_groups * (chisq / c_hat - df) / (df * n)))
 }
 
 #' Compute Swain-corrected RMSEA

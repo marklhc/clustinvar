@@ -128,7 +128,7 @@ test_that("plain data.frame pooling remains unchanged (backward compat)", {
     expect_equal(result$df, 15)
 })
 
-test_that("RMSEA is recomputed with adjusted df when present", {
+test_that("RMSEA is recomputed with adjusted df and the pooled cluster count", {
     skip_if_not_installed("lavaan")
     library(lavaan)
 
@@ -148,10 +148,28 @@ test_that("RMSEA is recomputed with adjusted df when present", {
     result_all <- cluster_fit(fit, constraint = "all", warn = FALSE)
     pooled <- pool_cluster_chisq(result_all)
 
-    # If RMSEA exists and df > 0, it should be computed with adjusted df
-    if ("rmsea" %in% names(pooled) && !is.na(pooled$rmsea)) {
-        expect_true(pooled$df < sum(result_all$df, na.rm = TRUE))
-    }
+    # The adjusted df is unconditional: sum of per-cluster df minus n_constrained
+    sum_df <- sum(result_all$df, na.rm = TRUE)
+    n_constr <- attr(result_all, "n_constrained")
+    expect_equal(pooled$df, sum_df - n_constr)
+    expect_gt(pooled$df, 0)
+
+    # Independent numeric check: J = number of poolable clusters,
+    # E = N - J under the default Wishart likelihood,
+    # RMSEA = sqrt(J * (T - D) / (D * E)) with the ADJUSTED df.
+    # The default use_swain = TRUE pools the Swain-corrected statistic,
+    # so T must come from the chisq.swain column.
+    chisq_col <- attr(pooled, "chisq_col")
+    valid <- !is.na(result_all[[chisq_col]]) & !is.na(result_all$df)
+    J <- sum(valid)
+    N <- sum(result_all$n_j[valid])
+    E <- N - J
+    T_pooled <- sum(result_all[[chisq_col]][valid])
+    expect_equal(pooled$n_clusters, J)
+    expect_equal(pooled$n_total, N)
+    expect_equal(pooled$rmsea,
+                 sqrt(J * max(0, T_pooled - pooled$df) / (pooled$df * E)),
+                 tolerance = 1e-10)
 })
 
 test_that("pool_cluster_chisq stores n_constrained attribute", {

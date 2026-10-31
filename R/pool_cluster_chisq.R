@@ -45,9 +45,22 @@
 #' This is a plug-in df adjustment, not a joint multi-group likelihood fit.
 #'
 #' Pooled RMSEA uses the pooled statistic directly, including its scaling when
-#' a scaled column is selected. Its denominator uses `N - J` under Wishart and
+#' a scaled column is selected. Following the multigroup RMSEA convention, the
+#' excess discrepancy `chisq - df` is multiplied by the number of pooled
+#' clusters `J` (equivalently, the denominator uses the average group df
+#' `df / J`); the truncation at zero is applied once, after summation, so
+#' individual cluster excesses need not be nonnegative. Duplicating all pooled
+#' clusters leaves the absolute pooled RMSEA unchanged when the pooled df
+#' scales proportionally with the replication (configural fits with
+#' `n_constrained = 0`); with a fixed shared `n_constrained`, exact invariance
+#' no longer holds. For constrained
+#' `cluster_fit` objects (`n_constrained > 0`), the pooled RMSEA is a
+#' descriptive plug-in index computed with the adjusted df, not a
+#' joint-multigroup RMSEA. Its denominator uses `N - J` under Wishart and
 #' `N` under normal likelihood, where `J` is the number of pooled clusters.
 #' Plain data frames without likelihood metadata retain the `N - J` convention.
+#' The RMSEA reported for `cluster_lrt` objects is based on the difference
+#' statistic and deliberately retains the single-group normalization.
 #'
 #' @return A one-row data frame containing:
 #'   * `n_clusters`: Number of valid clusters used in pooling
@@ -114,8 +127,10 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     }
 
     if ("n_j" %in% names(valid_results)) {
-        total_n <- sum(valid_results[["n_j"]])
+        n_j_vec <- valid_results[["n_j"]]
+        total_n <- sum(n_j_vec)
     } else {
+        n_j_vec <- NULL
         total_n <- NA_real_
     }
 
@@ -148,7 +163,11 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     names(result_df)[names(result_df) == "chisq"] <- pool_col
 
     rmsea_n <- .pool_effective_n(total_n, J, attr(cluster_results, "likelihood"))
-    result_df$rmsea <- .pooled_rmsea(global_chisq, global_df, rmsea_n)
+    result_df$rmsea <- if (.pool_n_valid(n_j_vec)) {
+        .pooled_rmsea(global_chisq, global_df, rmsea_n, n_groups = J)
+    } else {
+        NA_real_
+    }
     result_df$n_total <- total_n
 
     result_df
@@ -156,6 +175,14 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 
 .pool_effective_n <- function(total_n, J, likelihood = NULL) {
     if (identical(likelihood, "normal")) total_n else total_n - J
+}
+
+# Validate retained per-cluster sample sizes individually. RMSEA is NA unless
+# every retained n_j is finite and positive; the pooling cohort itself is
+# unchanged. Gate 0 amendment 3 requires individual validation, not just the sum.
+.pool_n_valid <- function(n_j_vec) {
+    if (is.null(n_j_vec)) return(FALSE)
+    length(n_j_vec) > 0 && all(is.finite(n_j_vec) & n_j_vec > 0)
 }
 
 .pool_chisq_columns <- function(results, use_swain, chisq_col) {
@@ -227,11 +254,15 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
             )
 
             if ("rmsea" %in% names(pooled) && !is.na(pooled$rmsea)) {
+                # The default method already gated RMSEA on per-cluster
+                # n_j validity for the same pooling cohort (a non-NA rmsea
+                # here implies every retained n_j is finite and positive).
                 pooled$rmsea <- .pooled_rmsea(
                     chisq = pooled[[pooled_chisq_col]],
                     df = pooled$df,
                     n = .pool_effective_n(pooled$n_total, pooled$n_clusters,
-                                          attr(cluster_results, "likelihood"))
+                                          attr(cluster_results, "likelihood")),
+                    n_groups = pooled$n_clusters
                 )
             }
         }

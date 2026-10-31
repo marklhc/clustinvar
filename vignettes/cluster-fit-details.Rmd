@@ -215,11 +215,13 @@ When scaling factors are identical across clusters (a common case), this reduces
 
 ### Pooled RMSEA
 
-The pooled RMSEA uses the standard formula but with a corrected sample size:
+The pooled RMSEA applies a multigroup-style normalization to the pooled statistic:
 
-$$\text{RMSEA}_{\text{pooled}} = \sqrt{\max\left(0, \frac{\chi^2_{\text{pooled}} - df_{\text{pooled}}}{df_{\text{pooled}} \cdot N_{\text{eff}}}\right)}$$
+$$\text{RMSEA}_{\text{pooled}} = \sqrt{\max\left(0, \frac{J \cdot (\chi^2_{\text{pooled}} - df_{\text{pooled}})}{df_{\text{pooled}} \cdot N_{\text{eff}}}\right)}$$
 
-Here $N_{\text{eff}} = N - J$ for Wishart fits and $N_{\text{eff}} = N$ for normal-likelihood fits, where $N$ and $J$ include only pooled clusters. Plain data frames without likelihood metadata use $N - J$ for compatibility. For scaled pooling, $\chi^2_{\text{pooled}}$ is already scaled and is not divided by the scaling factor again. This reports scaled RMSEA, rather than lavaan's separate robust RMSEA index.
+The excess discrepancy $\chi^2_{\text{pooled}} - df_{\text{pooled}}$ is multiplied by the number of pooled clusters $J$ (equivalently, the denominator uses the average group df $df_{\text{pooled}} / J$), matching lavaan's multigroup RMSEA convention for a sum of $J$ independent groups. The truncation at zero is applied once, after summation, so individual cluster excesses need not be nonnegative. Duplicating all pooled clusters leaves the absolute pooled RMSEA unchanged when the pooled df scales proportionally with the replication (configural fits with $n_{\text{constrained}} = 0$); with a fixed shared $n_{\text{constrained}}$, exact invariance no longer holds.
+
+Here $N_{\text{eff}} = N - J$ for Wishart fits and $N_{\text{eff}} = N$ for normal-likelihood fits, where $N$ and $J$ include only pooled clusters. Plain data frames without likelihood metadata use $N - J$ for compatibility. For scaled pooling, $\chi^2_{\text{pooled}}$ is already scaled and is not divided by the scaling factor again. This reports scaled RMSEA, rather than lavaan's separate robust RMSEA index. For constrained fits ($n_{\text{constrained}} > 0$), the pooled RMSEA is a descriptive plug-in index computed with the adjusted df, not a joint-multigroup RMSEA. The RMSEA reported for `cluster_lrt` objects is based on the difference statistic and retains the single-group normalization.
 
 Pooling errors when no usable clusters remain. RMSEA returns `NA` when pooled $df \leq 0$, effective sample size is nonpositive, or sample size is unavailable.
 

@@ -82,7 +82,20 @@ objects, the corresponding difference in parameter counts is subtracted.
 This is a plug-in df adjustment, not a joint multi-group likelihood fit.
 
 Pooled RMSEA uses the pooled statistic directly, including its scaling when
-a scaled column is selected. Its denominator uses \code{N - J} under Wishart and
+a scaled column is selected. Following the multigroup RMSEA convention, the
+excess discrepancy \code{chisq - df} is multiplied by the number of pooled
+clusters \code{J} (equivalently, the denominator uses the average group df
+\code{df / J}); the truncation at zero is applied once, after summation, so
+individual cluster excesses need not be nonnegative. Duplicating all pooled
+clusters leaves the absolute pooled RMSEA unchanged when the pooled df
+scales proportionally with the replication (configural fits with
+\code{n_constrained = 0}); with a fixed shared \code{n_constrained}, exact invariance
+no longer holds. For constrained
+\code{cluster_fit} objects (\code{n_constrained > 0}), the pooled RMSEA is a
+descriptive plug-in index computed with the adjusted df, not a
+joint-multigroup RMSEA. Its denominator uses \code{N - J} under Wishart and
 \code{N} under normal likelihood, where \code{J} is the number of pooled clusters.
 Plain data frames without likelihood metadata retain the \code{N - J} convention.
+The RMSEA reported for \code{cluster_lrt} objects is based on the difference
+statistic and deliberately retains the single-group normalization.
 }

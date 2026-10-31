@@ -4,7 +4,7 @@
 \alias{.pooled_rmsea}
 \title{Compute standard RMSEA from chi-square, degrees of freedom, and sample size}
 \usage{
-.pooled_rmsea(chisq, df, n, c_hat = 1)
+.pooled_rmsea(chisq, df, n, c_hat = 1, n_groups = 1)
 }
 \arguments{
 \item{chisq}{Numeric. Chi-square statistic (may be Swain-corrected or pooled).}
@@ -15,6 +15,11 @@
 
 \item{c_hat}{Numeric. Scaling/correction factor. Default \code{1} gives standard
 RMSEA; for robust estimators, use the scaling factor.}
+
+\item{n_groups}{Numeric. Number of independent groups whose statistics were
+summed into \code{chisq}. Must be a single finite positive integer; the
+default \code{1} reproduces the single-group formula. Invalid values raise an
+error, even when the other inputs are invalid.}
 }
 \value{
 Numeric RMSEA value (single value or NA if inputs are invalid).
@@ -22,5 +27,10 @@ Numeric RMSEA value (single value or NA if inputs are invalid).
 \description{
 Applies the standard RMSEA formula. When \code{c_hat != 1}, the corrected
 chi-square is divided by \code{c_hat} first (e.g., for robust estimators).
+When \code{n_groups > 1}, a multigroup-style normalization is applied: the
+excess discrepancy \code{chisq/c_hat - df} is multiplied by \code{n_groups}
+(equivalently, the denominator uses the average group df \code{df / n_groups}).
+This matches lavaan's multigroup RMSEA convention when the pooled
+statistic is a sum across \code{n_groups} independent groups.
 }
 \keyword{internal}

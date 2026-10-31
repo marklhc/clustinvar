@@ -264,15 +264,180 @@ test_that("chisq_col=NULL (default) auto-detects unchanged", {
     expect_equal(result2$chisq.scaled, 26.08)
 })
 
-test_that("chisq_col='chisq' RMSEA uses c_hat=1", {
+test_that("chisq_col='chisq' RMSEA uses c_hat=1 and the multigroup J normalization", {
     df <- both_families_df()
     result <- pool_cluster_chisq(df, chisq_col = "chisq", use_swain = FALSE)
 
-    # RMSEA = sqrt(max(0, (chisq - df) / (df * (N - J))))
+    # RMSEA = sqrt(J * max(0, chisq - df) / (df * (N - J)))
     N <- sum(df$n_j)
     J <- 3
-    expected_rmsea <- sqrt(max(0, (31.5 - 15) / (15 * (N - J))))
+    expected_rmsea <- sqrt(J * max(0, (31.5 - 15)) / (15 * (N - J)))
     expect_equal(result$rmsea, expected_rmsea)
+})
+
+# ------------------------------------------------------------------
+# Absolute pooled RMSEA: independent fixtures (Stage A)
+# ------------------------------------------------------------------
+
+# Fixture from the implementation plan (frontier-approved). Independent of any
+# package helper: constants computed with base R only.
+stageA_fixture <- function(likelihood = NULL) {
+    df <- data.frame(
+        cluster = c("A", "B"),
+        n_j = c(101, 201),
+        chisq = c(25, 35),
+        df = c(20, 20)
+    )
+    if (!is.null(likelihood)) attr(df, "likelihood") <- likelihood
+    df
+}
+
+test_that("absolute pooled RMSEA matches independent Wishart and normal fixtures", {
+    # J = 2, N = 302, T = 60, D = 40, excess = 20
+    # Wishart: E = N - J = 300 -> sqrt(2 * 20 / (40 * 300)) = sqrt(1/300)
+    # Normal:  E = N       = 302 -> sqrt(2 * 20 / (40 * 302)) = sqrt(1/302)
+    rmsea_wishart <- pool_cluster_chisq(stageA_fixture())$rmsea
+    expect_equal(rmsea_wishart, sqrt(1 / 300), tolerance = 1e-11)
+    expect_equal(rmsea_wishart, 0.057735026919, tolerance = 1e-10)
+
+    rmsea_normal <- pool_cluster_chisq(stageA_fixture("normal"))$rmsea
+    expect_equal(rmsea_normal, sqrt(1 / 302), tolerance = 1e-11)
+    expect_equal(rmsea_normal, 0.057543533765, tolerance = 1e-10)
+})
+
+test_that("one-cluster pooling equals the previous single-group formula", {
+    df <- data.frame(
+        cluster = "A",
+        n_j = 101,
+        chisq = 25,
+        df = 20
+    )
+    result <- pool_cluster_chisq(df)
+    # J = 1 cancels: sqrt(1 * (25 - 20) / (20 * 100))
+    expect_equal(result$rmsea, sqrt(5 / 2000), tolerance = 1e-12)
+})
+
+test_that("duplicating all cluster rows under new IDs leaves absolute pooled RMSEA unchanged", {
+    df <- stageA_fixture()
+    result <- pool_cluster_chisq(df)
+
+    # Replicate rows under genuinely new, unique cluster IDs
+    dup <- rbind(df, df)
+    dup$cluster <- c("A-copy", "B-copy", "A-copy2", "B-copy2")
+    expect_true(!any(duplicated(dup$cluster)))
+    dup_result <- pool_cluster_chisq(dup)
+
+    # J, N, T, D all double: J=4, N=604, T=120, D=80
+    expect_equal(dup_result$n_clusters, 4)
+    expect_equal(dup_result$n_total, 604)
+    expect_equal(dup_result$chisq, 120)
+    expect_equal(dup_result$df, 80)
+    expect_equal(dup_result$rmsea, result$rmsea, tolerance = 1e-12)
+})
+
+test_that("zero pooled excess gives RMSEA 0 regardless of J", {
+    df <- data.frame(
+        cluster = c("A", "B"),
+        n_j = c(101, 201),
+        chisq = c(20, 20),
+        df = c(20, 20)
+    )
+    expect_equal(pool_cluster_chisq(df)$rmsea, 0)
+})
+
+test_that("pooled RMSEA is NA for missing/invalid sample size or nonpositive df", {
+    # Missing n_j: rmsea must be NA
+    df <- data.frame(cluster = c("A", "B"), chisq = c(25, 35), df = c(20, 20))
+    expect_true(is.na(pool_cluster_chisq(df)$rmsea))
+
+    # Nonpositive effective sample size: E = N - J <= 0 -> NA
+    df_small <- data.frame(cluster = c("A", "B"), n_j = c(1, 1),
+                           chisq = c(25, 35), df = c(20, 20))
+    expect_true(is.na(pool_cluster_chisq(df_small)$rmsea))
+
+    # Pooled df = 0 (saturated): NA, not a division by zero
+    df_sat <- data.frame(cluster = c("A", "B"), n_j = c(101, 201),
+                         chisq = c(0, 0), df = c(0, 0))
+    expect_true(is.na(pool_cluster_chisq(df_sat)$rmsea))
+})
+
+test_that("a single invalid retained n_j makes pooled RMSEA NA even when the sum is fine", {
+    # One nonpositive n_j with a positive total: the cohort is retained, the
+    # chi-square/df pooling is unchanged, but RMSEA must be NA.
+    df_bad <- data.frame(
+        cluster = c("A", "B"),
+        n_j = c(-1, 303),
+        chisq = c(25, 35),
+        df = c(20, 20)
+    )
+    result <- pool_cluster_chisq(df_bad)
+    expect_equal(result$n_clusters, 2)
+    expect_equal(result$chisq, 60)
+    expect_equal(result$df, 40)
+    expect_equal(result$n_total, 302)
+    expect_true(is.na(result$rmsea))
+
+    # Same with a zero n_j
+    df_zero <- df_bad
+    df_zero$n_j <- c(0, 302)
+    expect_true(is.na(pool_cluster_chisq(df_zero)$rmsea))
+
+    # Same with a nonfinite n_j
+    df_inf <- df_bad
+    df_inf$n_j <- c(Inf, 302)
+    expect_true(is.na(pool_cluster_chisq(df_inf)$rmsea))
+
+    # Control: all n_j valid -> finite RMSEA
+    df_ok <- data.frame(cluster = c("A", "B"), n_j = c(101, 201),
+                        chisq = c(25, 35), df = c(20, 20))
+    expect_false(is.na(pool_cluster_chisq(df_ok)$rmsea))
+})
+
+test_that("invalid individual n_j with n_constrained keeps NA through the constrained recompute", {
+    # Simulate a constrained cluster_fit: class + n_constrained attribute.
+    # The default method already returns NA rmsea; the constrained recompute
+    # in the cluster_fit method must not resurrect a finite value.
+    df_bad <- data.frame(
+        cluster = c("A", "B"),
+        n_j = c(-1, 303),
+        chisq = c(25, 35),
+        df = c(20, 20)
+    )
+    class(df_bad) <- c("cluster_fit", "data.frame")
+    attr(df_bad, "n_constrained") <- 5L
+    attr(df_bad, "likelihood") <- "wishart"
+
+    result <- pool_cluster_chisq(df_bad)
+    expect_equal(result$df, 40 - 5)
+    expect_true(is.na(result$rmsea))
+})
+
+test_that(".pooled_rmsea validates n_groups and handles boundaries", {
+    f <- clustinvar:::.pooled_rmsea
+
+    # Invalid n_groups: errors (not NA), even when other inputs are invalid
+    expect_error(f(60, 40, 300, n_groups = 0), "n_groups")
+    expect_error(f(60, 40, 300, n_groups = -1), "n_groups")
+    expect_error(f(60, 40, 300, n_groups = 2.5), "n_groups")
+    expect_error(f(60, 40, 300, n_groups = NA), "n_groups")
+    expect_error(f(60, 40, 300, n_groups = c(1, 2)), "n_groups")
+    expect_error(f(NA_real_, 40, 300, n_groups = 0), "n_groups")
+    expect_error(f(60, 40, 300, n_groups = Inf), "n_groups")
+    expect_error(f(60, 40, 300, n_groups = "2"), "n_groups")
+    expect_error(f(60, 40, 300, n_groups = numeric(0)), "n_groups")
+
+    # Valid n_groups applies the multiplier; n_groups = 1 is the old formula
+    expect_equal(f(60, 40, 300, n_groups = 2), sqrt(2 * 20 / (40 * 300)))
+    expect_equal(f(60, 40, 300), sqrt(20 / (40 * 300)))
+
+    # Negative excess truncates to 0 regardless of n_groups
+    expect_equal(f(30, 40, 300, n_groups = 2), 0)
+
+    # Invalid statistic/df/n inputs still return NA
+    expect_true(is.na(f(NA, 40, 300, n_groups = 2)))
+    expect_true(is.na(f(60, 0, 300, n_groups = 2)))
+    expect_true(is.na(f(60, 40, 0, n_groups = 2)))
+    expect_true(is.na(f(-1, 40, 300, n_groups = 2)))
 })
 
 test_that("invalid chisq_col produces informative error", {

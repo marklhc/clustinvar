@@ -144,10 +144,11 @@ test_that("scaled pooling applies scaling only once in RMSEA", {
     x <- data.frame(n_j = c(50, 60), chisq.scaled = c(12, 14),
                     df.scaled = c(5, 5), chisq.scaling.factor = c(1.2, 1.3))
     result <- pool_cluster_chisq(x, use_swain = FALSE)
-    expect_equal(result$rmsea, sqrt((26.08 - 10) / (10 * 108)))
+    # Absolute pooled RMSEA with J = 2: sqrt(2 * (26.08 - 10) / (10 * 108))
+    expect_equal(result$rmsea, sqrt(2 * (26.08 - 10) / (10 * 108)))
     attr(x, "likelihood") <- "normal"
     expect_equal(pool_cluster_chisq(x, use_swain = FALSE)$rmsea,
-                 sqrt((26.08 - 10) / (10 * 110)))
+                 sqrt(2 * (26.08 - 10) / (10 * 110)))
 })
 
 test_that("between-only variables do not enter within-level fits", {
