@@ -15,7 +15,8 @@
   P,
   fit_function = lavaan::lavaan,
   fit_function_args = list(),
-  chisq_family = NULL
+  chisq_family = NULL,
+  is_wishart = FALSE
 )
 }
 \arguments{
@@ -25,8 +26,8 @@
 \code{"loadings"} or \code{"all"}) or original model syntax/partable (for
 constraint \code{"none"}).}
 
-\item{lav_opts}{Cleaned lavaan options from \code{.clean_lavaan_options()} plus
-fast-fit options.}
+\item{lav_opts}{Resolved lavaan options, used as provenance fallback when
+the fit object is unavailable (passed to \code{.fit_provenance()}).}
 
 \item{run_do_fit}{Logical. If \code{FALSE}, evaluate at reference estimates
 without re-fitting (\code{do.fit = FALSE}).}
@@ -51,6 +52,9 @@ cluster size check \code{n_j <= P}).}
 
 \item{chisq_family}{Named list with \code{chisq} and \code{df} element names, or \code{NULL}.
 Used by the admissibility check to verify required pooling columns are present.}
+
+\item{is_wishart}{Logical. \code{TRUE} if the fits use the Wishart likelihood
+(passed to \code{.fit_provenance()}).}
 }
 \value{
 A list with:
@@ -62,6 +66,9 @@ A list with:
 \item \code{admissible}: Logical. \code{TRUE} if the cluster fit is structurally valid.
 \item \code{admissibility_note}: Character string explaining why inadmissible, or
 empty string if admissible.
+\item \code{provenance}: Named list of fitting provenance (estimator, robust test,
+likelihood, missing mode, categorical status) from the effective fit, or
+\code{NULL} on early-return failure paths.
 }
 }
 \description{

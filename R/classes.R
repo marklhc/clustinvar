@@ -62,13 +62,18 @@
 #' @param likelihood Optional. The lavaan `likelihood` option used for the
 #'   per-cluster fits (e.g., `"wishart"` or `"normal"`). Stored as an
 #'   attribute if non-`NULL`.
+#' @param provenance Optional. Named list (one element per cluster) of fitting
+#'   provenance lists (estimator, robust test, likelihood, missing mode,
+#'   categorical status) captured from the effective per-cluster fits. Stored
+#'   as an attribute if non-`NULL`.
 #'
 #' @return A `data.frame` with additional class `"cluster_fit"` and metadata attributes.
 #'
 #' @keywords internal
 new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_family,
                             swain_correction, adjust, P, n_constrained = 0L,
-                            lavaan_fits = NULL, call = NULL, likelihood = NULL) {
+                            lavaan_fits = NULL, call = NULL, likelihood = NULL,
+                            provenance = NULL) {
     df <- structure(
         df,
         class = c("cluster_fit", "data.frame"),
@@ -89,6 +94,9 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
     }
     if (!is.null(likelihood)) {
         attr(df, "likelihood") <- likelihood
+    }
+    if (!is.null(provenance)) {
+        attr(df, "provenance") <- provenance
     }
     df
 }

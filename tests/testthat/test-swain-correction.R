@@ -303,11 +303,13 @@ test_that("Swain correction warns when chisq/df unavailable", {
         cluster = "cluster"
     )
 
-    # Request fit measures that don't include chisq or chisq.scaled
+    # Request fit measures that don't include chisq or chisq.scaled.
+    # (Baseline-relative measures like cfi/tli now inject chisq/df, so use a
+    # target-only measure here.)
     expect_warning(
         cluster_fit(
             fit,
-            fit_measures = c("rmsea", "cfi"),
+            fit_measures = c("rmsea"),
             swain_correction = TRUE,
             warn = FALSE
         ),

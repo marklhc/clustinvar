@@ -1,5 +1,21 @@
 # clustinvar 0.0.0.9000 (development version)
 
+## New features (pooled fit indices, stage B groundwork)
+
+* `cluster_fit()` now collects per-cluster baseline chi-square and df
+  statistics whenever baseline-relative measures (e.g., `cfi`, `tli`) are
+  requested, from the same per-cluster fits — no additional model refits are
+  triggered. For robust (scaled) estimators, the baseline scaled statistics
+  and baseline scaling factor are collected as well. These columns support
+  pooled CFI/TLI computation in a later stage.
+* `cluster_fit()` results now carry a `"provenance"` attribute capturing the
+  fitting identity of each cluster's effective fit (original estimator, robust
+  test family, likelihood convention, missing-data mode, and categorical
+  status), retained regardless of `return_lavaan`. A conservative robust
+  eligibility guard (`.robust_provenance_guard()`) verifies that robust pooled
+  indices only combine supported multiplicative robust tests on complete,
+  continuous data.
+
 ## Behavior change: pooled RMSEA
 
 * Pooled RMSEA now applies the multigroup-style normalization: the excess

@@ -18,6 +18,14 @@
 #'   `NULL`, which auto-detects the column from the `chisq_family` attribute
 #'   (backward compatible). Use `"chisq"` to pool the unscaled (N-1) Wishart
 #'   omnibus statistic.
+#' @param fit_indices Character or NULL. Optional pooled fit indices to compute
+#'   (e.g., `"cfi"`, `"tli"`, `"rmsea.robust"`, `"srmr.rms"`). Currently
+#'   validated only: unsupported names are rejected, baseline-dependent
+#'   indices require collected baseline columns, and `cluster_lrt` objects
+#'   reject `fit_indices` entirely. Numerical computation of the optional
+#'   indices is planned for a later stage; requesting them now only checks
+#'   readiness and returns an error with guidance when the needed inputs are
+#'   absent.
 #' @param ... Additional arguments (not used).
 #'
 #' @details
@@ -77,17 +85,19 @@
 #' `"cluster_fit_pooled"` and metadata attributes.
 #'
 #' @export
-pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, chisq_col = NULL, ...) {
+pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, chisq_col = NULL,
+                               fit_indices = NULL, ...) {
     UseMethod("pool_cluster_chisq")
 }
 
 #' @rdname pool_cluster_chisq
 #' @export
 pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
-                                       chisq_col = NULL, ...) {
+                                       chisq_col = NULL, fit_indices = NULL, ...) {
     if (!is.data.frame(cluster_results)) {
         stop("cluster_results must be a data frame.")
     }
+    .validate_fit_indices(fit_indices, cluster_results)
     columns <- .pool_chisq_columns(cluster_results, use_swain, chisq_col)
     pool_col <- columns$chisq
     df_col <- columns$df
@@ -225,12 +235,75 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     list(chisq = pool_col, df = df_col, is_scaled = chisq_col == "chisq.scaled")
 }
 
+#' Validate optional pooled fit-index requests
+#'
+#' Stage B readiness validation for the `fit_indices` argument. The supported
+#' optional index names are fixed by the API contract; unknown names are
+#' rejected with an informative error. Requesting baseline-dependent indices
+#' (`cfi`, `tli`, `cfi.robust`, `tli.robust`) requires per-cluster baseline
+#' chi-square/df columns, which `cluster_fit()` collects only when
+#' baseline-relative measures were requested; when the needed columns are
+#' absent, an error with actionable guidance is raised. Robust indices
+#' additionally require provenance (Stage D evaluates eligibility).
+#'
+#' @param fit_indices Character vector or NULL.
+#' @param results The cluster_results input (used to check column availability).
+#' @param for_lrt Logical. TRUE when called on a cluster_lrt object.
+#'
+#' @return NULL invisibly; errors on invalid requests.
+#' @keywords internal
+.validate_fit_indices <- function(fit_indices, results, for_lrt = FALSE) {
+    if (is.null(fit_indices)) {
+        return(invisible(NULL))
+    }
+    supported <- c(
+        "rmsea.robust",
+        "cfi", "tli",
+        "cfi.robust", "tli.robust",
+        "srmr.rms"
+    )
+    if (!is.character(fit_indices) || anyNA(fit_indices) || any(!nzchar(fit_indices))) {
+        stop("fit_indices must be NULL or a character vector of index names.")
+    }
+    unknown <- setdiff(fit_indices, supported)
+    if (length(unknown) > 0L) {
+        stop(
+            "Unknown fit_indices: ", paste(unknown, collapse = ", "), ". ",
+            "Supported optional indices: ", paste(supported, collapse = ", "), "."
+        )
+    }
+    if (for_lrt) {
+        stop(
+            "Optional fit_indices are not supported for cluster_lrt objects; ",
+            "the pooled LRT RMSEA is based on the difference statistic and ",
+            "optional absolute-fit indices do not apply."
+        )
+    }
+    baseline_required <- c("cfi", "tli", "cfi.robust", "tli.robust")
+    if (any(baseline_required %in% fit_indices)) {
+        needed <- c("baseline.chisq", "baseline.df")
+        missing_cols <- setdiff(needed, names(results))
+        if (length(missing_cols) > 0L) {
+            stop(
+                "Cannot compute pooled CFI/TLI: baseline statistics are missing ",
+                "(", paste(missing_cols, collapse = ", "), "). ",
+                "Re-run cluster_fit() with fit_measures requesting a ",
+                "baseline-relative index (e.g., fit_measures = c('chisq', 'df', ",
+                "'pvalue', 'rmsea', 'cfi')) so the per-cluster baseline ",
+                "chi-square and df are collected."
+            )
+        }
+    }
+    invisible(NULL)
+}
+
 
 
 #' @rdname pool_cluster_chisq
 #' @export
 pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
-                                           chisq_col = NULL, ...) {
+                                           chisq_col = NULL, fit_indices = NULL, ...) {
+    .validate_fit_indices(fit_indices, cluster_results)
     pooled <- pool_cluster_chisq.default(cluster_results, use_swain = use_swain,
                                           chisq_col = chisq_col)
 
@@ -283,7 +356,8 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
 #' @rdname pool_cluster_chisq
 #' @export
 pool_cluster_chisq.cluster_lrt <- function(cluster_results, use_swain = TRUE,
-                                           chisq_col = NULL, ...) {
+                                           chisq_col = NULL, fit_indices = NULL, ...) {
+    .validate_fit_indices(fit_indices, cluster_results, for_lrt = TRUE)
     if (!is.null(chisq_col)) {
         stop("`chisq_col` is not supported for cluster_lrt objects; use NULL.")
     }

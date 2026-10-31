@@ -7,13 +7,37 @@
 \alias{pool_cluster_chisq.cluster_lrt}
 \title{Pool Cluster-Level Chi-Square Statistics into an Omnibus Test}
 \usage{
-pool_cluster_chisq(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
+pool_cluster_chisq(
+  cluster_results,
+  use_swain = TRUE,
+  chisq_col = NULL,
+  fit_indices = NULL,
+  ...
+)
 
-\method{pool_cluster_chisq}{default}(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
+\method{pool_cluster_chisq}{default}(
+  cluster_results,
+  use_swain = TRUE,
+  chisq_col = NULL,
+  fit_indices = NULL,
+  ...
+)
 
-\method{pool_cluster_chisq}{cluster_fit}(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
+\method{pool_cluster_chisq}{cluster_fit}(
+  cluster_results,
+  use_swain = TRUE,
+  chisq_col = NULL,
+  fit_indices = NULL,
+  ...
+)
 
-\method{pool_cluster_chisq}{cluster_lrt}(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
+\method{pool_cluster_chisq}{cluster_lrt}(
+  cluster_results,
+  use_swain = TRUE,
+  chisq_col = NULL,
+  fit_indices = NULL,
+  ...
+)
 }
 \arguments{
 \item{cluster_results}{A \code{cluster_fit} or \code{cluster_lrt} object, or a data frame
@@ -33,6 +57,15 @@ MLR). The corresponding Swain-corrected column (\code{"chisq.swain"} or
 \code{NULL}, which auto-detects the column from the \code{chisq_family} attribute
 (backward compatible). Use \code{"chisq"} to pool the unscaled (N-1) Wishart
 omnibus statistic.}
+
+\item{fit_indices}{Character or NULL. Optional pooled fit indices to compute
+(e.g., \code{"cfi"}, \code{"tli"}, \code{"rmsea.robust"}, \code{"srmr.rms"}). Currently
+validated only: unsupported names are rejected, baseline-dependent
+indices require collected baseline columns, and \code{cluster_lrt} objects
+reject \code{fit_indices} entirely. Numerical computation of the optional
+indices is planned for a later stage; requesting them now only checks
+readiness and returns an error with guidance when the needed inputs are
+absent.}
 
 \item{...}{Additional arguments (not used).}
 }

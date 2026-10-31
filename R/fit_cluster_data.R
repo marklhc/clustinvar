@@ -168,6 +168,7 @@ cluster_fit.data.frame <- function(
         factor(match(cluster_vec, unique_clusters), levels = seq_len(n_clusters)))
 
     result_rows <- vector("list", n_clusters)
+    cluster_provenance <- vector("list", n_clusters)
     lavaan_objects <- vector("list", n_clusters)
     names(lavaan_objects) <- as.character(unique_clusters)
 
@@ -186,7 +187,8 @@ cluster_fit.data.frame <- function(
             fit_measures = fit_measures,
             P = P,
             fit_function = fit_function,
-            chisq_family = chisq_family
+            chisq_family = chisq_family,
+            is_wishart = is_wishart
         )
 
         row <- c(list(cluster = cl, n_j = cluster_result$n_j %||% n_j), as.list(cluster_result$fm))
@@ -194,6 +196,10 @@ cluster_fit.data.frame <- function(
         row$admissible <- cluster_result$admissible
         row$admissibility_note <- cluster_result$admissibility_note
         result_rows[[i]] <- row
+        cluster_provenance[[i]] <- cluster_result$provenance %||%
+            list(estimator = NA_character_, test = NA_character_,
+                 likelihood = if (is_wishart) "wishart" else "normal",
+                 missing = NA_character_, categorical = NA_character_)
 
         if (return_lavaan) {
             lavaan_objects[i] <- list(cluster_result$fit)
@@ -221,6 +227,7 @@ cluster_fit.data.frame <- function(
         P = P,
         n_constrained = n_constrained,
         lavaan_fits = if (return_lavaan) lavaan_objects else NULL,
-        likelihood = lav_opts$likelihood
+        likelihood = lav_opts$likelihood,
+        provenance = cluster_provenance
     )
 }

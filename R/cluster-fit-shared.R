@@ -50,6 +50,23 @@
 
     lav_opts$baseline <- .needs_baseline_measures(fit_measures)
 
+    # Collect baseline statistics alongside the target statistics when
+    # baseline-relative indices are requested (opt-in; no refits).
+    fit_measures <- .inject_baseline_measures(fit_measures, is_scaled)
+
+    # Contradictory request guard: baseline-relative measures need lavaan's
+    # baseline model. With `baseline = FALSE` lavaan would silently compute
+    # an independence model during fitMeasures() extraction, which defeats
+    # the opt-in rule; reject the combination with actionable guidance.
+    if (isTRUE(lav_opts$baseline) && identical(dots[["baseline"]], FALSE)) {
+        stop(
+            "Baseline-relative fit measures (cfi, tli, nfi, ...) were requested ",
+            "but baseline fitting is disabled via `baseline = FALSE`. Either ",
+            "remove the baseline-relative measures or omit `baseline = FALSE` ",
+            "so the baseline model is fitted within the per-cluster fits."
+        )
+    }
+
     fast_opts <- .fast_lavaan_options(fit_measures)
     for (opt in names(fast_opts)) {
         lav_opts[[opt]] <- fast_opts[[opt]]
@@ -58,12 +75,16 @@
         lav_opts[[opt]] <- dots[[opt]]
     }
 
-    # NULL likelihood overrides also use the package default.
+    # NULL likelihood overrides also use the package default; user-supplied
+    # values are normalized case-insensitively (lavaan accepts e.g. "Wishart").
     user_likelihood <- if ("likelihood" %in% names(dots)) dots[["likelihood"]] else NULL
     if (is.null(user_likelihood)) {
         lav_opts$likelihood <- "wishart"
+    } else if (is.character(user_likelihood) && length(user_likelihood) == 1L &&
+               !is.na(user_likelihood) && tolower(user_likelihood) == "wishart") {
+        lav_opts$likelihood <- "wishart"
     }
-    is_wishart <- identical(lav_opts$likelihood, "wishart")
+    is_wishart <- identical(tolower(as.character(lav_opts$likelihood)), "wishart")
     # Recompute this likelihood-dependent default rather than inheriting it.
     if (!"sample.cov.rescale" %in% names(dots)) {
         lav_opts$sample.cov.rescale <- !is_wishart
@@ -88,7 +109,8 @@
         chisq_family = chisq_family,
         swain_enabled = swain_enabled,
         is_wishart = is_wishart,
-        is_scaled = is_scaled
+        is_scaled = is_scaled,
+        baseline_needed = lav_opts$baseline
     )
 }
 

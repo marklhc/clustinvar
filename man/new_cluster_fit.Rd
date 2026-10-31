@@ -16,7 +16,8 @@ new_cluster_fit(
   n_constrained = 0L,
   lavaan_fits = NULL,
   call = NULL,
-  likelihood = NULL
+  likelihood = NULL,
+  provenance = NULL
 )
 }
 \arguments{
@@ -49,6 +50,11 @@ adjustment). Defaults to \code{0} for backward compatibility.}
 \item{likelihood}{Optional. The lavaan \code{likelihood} option used for the
 per-cluster fits (e.g., \code{"wishart"} or \code{"normal"}). Stored as an
 attribute if non-\code{NULL}.}
+
+\item{provenance}{Optional. Named list (one element per cluster) of fitting
+provenance lists (estimator, robust test, likelihood, missing mode,
+categorical status) captured from the effective per-cluster fits. Stored
+as an attribute if non-\code{NULL}.}
 }
 \value{
 A \code{data.frame} with additional class \code{"cluster_fit"} and metadata attributes.
