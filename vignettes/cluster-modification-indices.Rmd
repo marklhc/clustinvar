@@ -57,6 +57,7 @@ config_results <- cluster_fit(
   constraint = "none",
   check.gradient = FALSE,
   warn = FALSE,
+  likelihood = "normal",
   return_lavaan = TRUE
 )
 saveRDS(config_results, "westhoff_config_results2.rds")
@@ -82,13 +83,15 @@ pooled_mi[, c(
 ```
 
 `mi.pooled` sums the finite cluster MIs; `df.pooled` counts the contributing
-clusters. Under valid one-df score tests and independent clusters, the sum is
-approximately chi-square distributed. BH adjustment is computed across the
-returned candidates.
+clusters. Under the joint null that the candidate covariance is zero in every
+contributing cluster, valid independent one-df score tests give an
+approximate chi-square reference with `df.pooled` degrees of freedom. BH
+adjustment is computed across the returned candidates.
 
-`median_sepc.all` summarizes the standardized expected change;
-`proportion_epc_positive` summarizes its direction (EPC summaries use finite
-EPC values only, so their denominators may differ from `n_clusters`).
+`median_sepc.all` is the median finite fully standardized EPC; `n_sepc`
+counts those values. `proportion_epc_positive` is the proportion of finite
+unstandardized EPCs above zero. These denominators may differ from
+`n_clusters`.
 
 Select the highest-ranked candidate and summarize its participant-level
 contributions:
@@ -145,8 +148,9 @@ and information, and does not test effect heterogeneity.
 ## Refit after freeing a suggested path
 
 Refit only the model with the selected covariance, then pool both models over
-clusters admissible in both. Swain correction applies to fit statistics, not
-MIs; for robust fits it is approximate.
+clusters admissible in both. The cached refit frees `anxious ~~ stressed`.
+Swain correction applies to fit statistics, not MIs; its use with MLR/FIML
+here is heuristic.
 
 ```{r, message = FALSE, eval = FALSE}
 fits <- cluster_lavaan_fits(config_results)
@@ -207,11 +211,10 @@ rbind(
 )
 ```
 
-This is a matched descriptive comparison of pooled absolute fit, not a
-likelihood-ratio test. Because the path was selected from the MIs, the refit is
-exploratory. The archived baseline's `n_j` counts input rows rather than
-retained observations, so its `n_total` (and hence RMSEA) differs slightly
-from the refit.
+This compares pooled absolute fit over the same participants; it is not a
+likelihood-ratio test. The selected path and refit are exploratory. The
+archived baseline counts input rows rather than retained observations in
+`n_j`, which also affects the sample-size-based Swain correction and RMSEA.
 
 ## Inspect unavailable indices
 
@@ -223,8 +226,7 @@ attr(pooled_mi, "mi_failures")
 ```
 
 MIs are one-at-a-time diagnostics, not joint tests of adding several paths.
-Their chi-square reference requires valid participant-level score tests and
-independent participants; unmodeled serial dependence can invalidate it. MLR
-does not robustly scale ordinary MIs, and neither BH adjustment nor
-admissibility checks fix invalid tests. Treat the output as exploratory and
-interpret it for the contributing subset only.
+Unmodeled serial dependence can invalidate both the participant-level MI and
+pooled-fit reference distributions. MLR does not robustly scale ordinary MIs,
+and neither BH adjustment nor admissibility checks fix invalid tests. Treat
+the output as exploratory and interpret it for the contributing subset only.
