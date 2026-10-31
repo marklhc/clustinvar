@@ -233,6 +233,8 @@ The package includes one bundled dataset:
   : Filter Clusters by Admissibility and Fit Thresholds
 - [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
   : Pool Cluster-Level Chi-Square Statistics into an Omnibus Test
+- [`pool_cluster_mi()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_mi.md)
+  : Compute and Pool Cluster-Level Modification Indices
 - [`print(`*`<cluster_fit>`*`)`](https://marklhc.github.io/clustinvar/reference/print.cluster_fit.md)
   : Print a cluster_fit object
 - [`print(`*`<cluster_fit_pooled>`*`)`](https://marklhc.github.io/clustinvar/reference/print.cluster_fit_pooled.md)
