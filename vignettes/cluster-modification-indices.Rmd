@@ -183,6 +183,9 @@ westhoff_freed <- cluster_fit(
   warn = FALSE,
   check.gradient = FALSE
 )
+```
+
+```{r eval = FALSE, echo = FALSE}
 saveRDS(westhoff_freed, "westhoff_freed_results.rds")
 ```
 
@@ -191,6 +194,11 @@ westhoff_freed <- readRDS("westhoff_freed_results.rds")
 ```
 
 ```{r free-path}
+stopifnot(identical(
+  paste(top_candidate$lhs, top_candidate$op, top_candidate$rhs),
+  "anxious ~~ stressed"
+))
+
 common_ids <- intersect(
   as.character(config_results$cluster[config_results$admissible]),
   as.character(westhoff_freed$cluster[westhoff_freed$admissible])
