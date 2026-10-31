@@ -18,6 +18,8 @@ Theory and implementation details behind the package’s algorithms.
 
 - [Example with Real Intensive Longitudinal
   Data](https://marklhc.github.io/clustinvar/articles/example-esm.md):
+- [Pooling Cluster-Level Modification
+  Indices](https://marklhc.github.io/clustinvar/articles/cluster-modification-indices.md):
 
 ### Dimensionality Discovery
 
