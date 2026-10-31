@@ -93,13 +93,17 @@ test_that("pool_cluster_mi rejects statistic-dependent filters and invalid optio
   attr(cf, "lavaan_fits") <- fits[good]
   expect_error(pool_cluster_mi(cf, minimum_value = 0.1), "filter candidate parameters")
   expect_error(pool_cluster_mi(cf, minimum_val = 0.1), "filter candidate parameters")
+  expect_error(pool_cluster_mi(cf, minimum.value = 0.1), "filter candidate parameters")
   expect_error(pool_cluster_mi(cf, maximum_number = 5), "filter candidate parameters")
   expect_error(pool_cluster_mi(cf, maximum_num = 1), "filter candidate parameters")
+  expect_error(pool_cluster_mi(cf, maximum.number = 1), "filter candidate parameters")
   expect_error(pool_cluster_mi(cf, free_remove = FALSE), "already-free")
+  expect_error(pool_cluster_mi(cf, free.remove = FALSE), "already-free")
   expect_error(pool_cluster_mi(cf, free_remove = 0), "must be TRUE")
   expect_error(pool_cluster_mi(cf, free_remove = NA), "must be TRUE")
   expect_error(pool_cluster_mi(cf, free_rem = 0), "must be TRUE")
   expect_error(pool_cluster_mi(cf, na_remove = TRUE), "controlled internally")
+  expect_error(pool_cluster_mi(cf, na.remove = TRUE), "controlled internally")
   for (bad in list(NA, numeric(), c(TRUE, FALSE), 1, "TRUE")) {
     expect_error(pool_cluster_mi(cf, admissible = bad), "non-missing logical")
   }

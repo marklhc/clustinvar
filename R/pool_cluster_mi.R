@@ -88,7 +88,10 @@ pool_cluster_mi <- function(x, op = NULL, admissible = TRUE, adjust = "BH",
     }
     mi_formals <- names(formals(lavaan::modindices))
     mi_formals <- setdiff(mi_formals, c("object", "..."))
-    matched <- pmatch(dot_names, mi_formals, duplicates.ok = FALSE)
+    normalize_mi_name <- function(name) gsub("\\.", "_", name)
+    normalized_formals <- normalize_mi_name(mi_formals)
+    matched <- pmatch(normalize_mi_name(dot_names), normalized_formals,
+                      duplicates.ok = FALSE)
     if (anyNA(matched)) {
         stop("Unrecognized or ambiguous lavaan modindices() argument: '",
              dot_names[which(is.na(matched))[1]], "'.")
@@ -97,20 +100,26 @@ pool_cluster_mi <- function(x, op = NULL, admissible = TRUE, adjust = "BH",
     if (anyDuplicated(names(dots))) {
         stop("Additional arguments contain duplicate lavaan modindices() options.")
     }
-    forbidden <- intersect(names(dots), c("minimum_value", "maximum_number"))
+    normalized_names <- normalize_mi_name(names(dots))
+    forbidden <- intersect(normalized_names, c("minimum_value", "maximum_number"))
     if (length(forbidden)) {
         stop("'", forbidden[1], "' is not supported; filter candidate parameters only after pooling.")
     }
-    if ("free_remove" %in% names(dots) &&
-        !identical(dots$free_remove, TRUE)) {
+    free_remove <- match("free_remove", normalized_names)
+    if (!is.na(free_remove) && !identical(dots[[free_remove]], TRUE)) {
         stop("'free_remove' must be TRUE because already-free parameters are not candidates.")
     }
-    if ("na_remove" %in% names(dots)) {
+    if ("na_remove" %in% normalized_names) {
         stop("'na_remove' is controlled internally to diagnose unavailable candidate MIs.")
     }
-    if ("information" %in% names(dots)) {
+    if ("information" %in% normalized_names) {
         stop("Pass the information matrix using the 'information' argument.")
     }
+    na_remove_idx <- match("na_remove", normalized_formals)
+    if (is.na(na_remove_idx)) {
+        stop("This lavaan version does not expose an NA-removal option in modindices().")
+    }
+    na_remove_formal <- mi_formals[na_remove_idx]
 
     selected <- rep(TRUE, nrow(x))
     if (admissible && "admissible" %in% names(x)) {
@@ -146,7 +155,8 @@ pool_cluster_mi <- function(x, op = NULL, admissible = TRUE, adjust = "BH",
         }
         mi <- tryCatch(
             do.call(lavaan::modindices, c(
-                list(object = fit, information = information, na_remove = FALSE), dots
+                list(object = fit, information = information),
+                stats::setNames(list(FALSE), na_remove_formal), dots
             )),
             error = function(e) e
         )
