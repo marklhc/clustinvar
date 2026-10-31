@@ -154,10 +154,7 @@ pool_cluster_mi <- function(x, op = NULL, admissible = TRUE, adjust = "BH",
             return(NULL)
         }
         mi <- tryCatch(
-            do.call(lavaan::modindices, c(
-                list(object = fit, information = information),
-                stats::setNames(list(FALSE), na_remove_formal), dots
-            )),
+            .cluster_modindices(fit, information, na_remove_formal, dots),
             error = function(e) e
         )
         if (inherits(mi, "error")) {
@@ -258,6 +255,13 @@ pool_cluster_mi <- function(x, op = NULL, admissible = TRUE, adjust = "BH",
     result <- result[order(result$mi.pooled, decreasing = TRUE), , drop = FALSE]
     rownames(result) <- NULL
     result
+}
+
+.cluster_modindices <- function(fit, information, na_remove_formal, dots) {
+    do.call(lavaan::modindices, c(
+        list(object = fit, information = information),
+        stats::setNames(list(FALSE), na_remove_formal), dots
+    ))
 }
 
 .unavailable_mi_rows <- function(mi, fixed_parameters) {

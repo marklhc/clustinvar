@@ -155,6 +155,71 @@ test_that("pool_cluster_mi exposes partial failure and inference qualifications"
   expect_error(pool_cluster_mi(cf), "No selected clusters")
 })
 
+test_that("pool_cluster_mi accounts for candidate-level unavailable indices", {
+  skip_if_not_installed("lavaan")
+  dat <- lavaan::Demo.twolevel
+  dat <- dat[dat$cluster <= 3, , drop = FALSE]
+  model <- '
+    level: 1
+      fw =~ y1 + y2 + y3 + y4
+    level: 2
+      y1 ~~ y2 + y3 + y4
+      y2 ~~ y3 + y4
+      y3 ~~ y4
+  '
+  ref <- suppressWarnings(lavaan::cfa(model, data = dat, cluster = "cluster"))
+  cf <- cluster_fit(ref, constraint = "none", return_lavaan = TRUE,
+                    warn = FALSE, check.gradient = FALSE)
+  fits <- cluster_lavaan_fits(cf)
+  good <- names(fits)[vapply(fits, inherits, logical(1), what = "lavaan")]
+  cf <- cf[as.character(cf$cluster) %in% good, , drop = FALSE]
+  fits <- fits[good]
+  attr(cf, "lavaan_fits") <- fits
+  cf$admissible <- TRUE
+
+  original <- clustinvar:::.cluster_modindices
+  calls <- 0L
+  target <- NULL
+  fixed_key <- NULL
+  injected <- function(fit, information, na_remove_formal, dots) {
+    calls <<- calls + 1L
+    mi <- original(fit, information, na_remove_formal, dots)
+    if (calls == 1L) {
+      candidate <- which(is.finite(mi$mi))[1L]
+      target <<- mi[candidate, c("lhs", "op", "rhs"), drop = FALSE]
+      mi$mi[candidate] <- NA_real_
+
+      fixed <- lavaan::parameterTable(fit)
+      fixed <- fixed[fixed$free == 0L, c("lhs", "op", "rhs"), drop = FALSE]
+      fixed_key <<- paste(fixed$lhs[1], fixed$op[1], fixed$rhs[1])
+      fixed_row <- mi[1, , drop = FALSE]
+      fixed_row$lhs <- fixed$lhs[1]
+      fixed_row$op <- fixed$op[1]
+      fixed_row$rhs <- fixed$rhs[1]
+      fixed_row$mi <- NA_real_
+      mi <- rbind(mi, fixed_row)
+    }
+    mi
+  }
+  local_mocked_bindings(.cluster_modindices = injected)
+
+  expect_warning(result <- pool_cluster_mi(cf), "1 of 3 selected cluster")
+  failures <- attr(result, "mi_failures")
+  target_key <- paste(target$lhs, target$op, target$rhs)
+  failure_key <- paste(failures$lhs, failures$op, failures$rhs)
+  expect_true(any(failures$cluster == names(fits)[1] & failure_key == target_key),
+              info = paste("target:", target_key, "failures:",
+                           paste(failures$cluster, failure_key, failures$reason,
+                                 collapse = ";")))
+  expect_false(any(failure_key == fixed_key))
+
+  pooled <- result[result$lhs == target$lhs & result$op == target$op &
+                     result$rhs == target$rhs, , drop = FALSE]
+  expect_equal(pooled$df.pooled, length(fits) - 1L)
+  expect_equal(pooled$n_clusters, length(fits) - 1L)
+  expect_setequal(pooled$clusters[[1]], names(fits)[-1L])
+})
+
 test_that("finite EPC summaries discard infinite and missing values", {
   expect_equal(clustinvar:::.finite_median(c(1, Inf, NA, 3)), 2)
   expect_equal(clustinvar:::.finite_median(c(1, Inf, NA, 3), absolute = TRUE), 2)
