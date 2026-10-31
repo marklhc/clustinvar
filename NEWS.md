@@ -56,6 +56,17 @@
   alongside the scaled Swain columns. This enables direct pooling of the
   (N−1) Wishart omnibus via `pool_cluster_chisq(cfg, chisq_col = "chisq")`.
 
+* `cluster_fit()` is now an S3 generic. The existing behavior (accepting a
+  fitted `lavaan` MCFA object) is available via `cluster_fit.lavaan()`.
+
+* Added `cluster_fit.data.frame()` for fitting from raw data with a cluster
+  column, model specification or reference fit, and a lavaan fitting function
+  (`cfa`, `sem`, `lavaan`, or `efa`).
+
+* Added p-value adjustment across clusters via `adjust` (default `"BH"`).
+  Adjusted p-values appear in `.adj` columns. Set `adjust = "none"` or `NULL`
+  to disable.
+
 ## Behavior change: Default likelihood is now Wishart (N−1)
 
 `cluster_fit()` now defaults to `likelihood = "wishart"`, which makes lavaan
@@ -79,14 +90,6 @@ Per-cluster robust fits inherit the reference estimator, test, and information
 settings, which can differ from a fresh lavaan call's defaults. General
 covariance-model chi-square tests and Swain corrections remain approximations
 in finite samples under either likelihood.
-
-## Additional features
-
-* `cluster_fit()` is now an S3 generic. The existing behavior (accepting a fitted `lavaan` MCFA object) is available via `cluster_fit.lavaan()`.
-
-* Added `cluster_fit.data.frame()` for fitting from raw data with a cluster column, model specification or reference fit, and a lavaan fitting function (`cfa`, `sem`, `lavaan`, or `efa`).
-
-* Added p-value adjustment across clusters via `adjust` (default `"BH"`). Adjusted p-values appear in `.adj` columns. Set `adjust = "none"` or `NULL` to disable.
 
 ## Breaking changes
 
