@@ -21,3 +21,5 @@
 ^IMPLEMENTATION_CHECKLIST\.txt$
 ^_plan\.md$
 ^pooled-fit-indices-implementation-plan\.md$
+^doc$
+^Meta$

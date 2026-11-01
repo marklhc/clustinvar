@@ -545,6 +545,38 @@ When Swain correction is enabled, the function prefers corrected columns (`rmsea
 
 **Recommended practice:** Apply `filter_clusters()` before running `pool_cluster_chisq()` or `cluster_lrt()` if you want to exclude clusters with structural validity concerns from the omnibus test. Without explicit filtering, `pool_cluster_chisq()` includes all clusters that have non-missing chi-square and df values, regardless of admissibility status.
 
+### Summarizing the distribution of per-cluster fit measures
+
+Beyond the pooled omnibus result, it is often useful to describe how a fit
+measure is distributed *across* clusters. `summarize_cluster_fit()` provides
+that summary:
+
+```{r summarize-example, message = FALSE, eval = FALSE}
+# Default: every RMSEA variant column present (plus srmr when collected)
+dist <- summarize_cluster_fit(config_res)
+
+# Explicit measures with an RMSEA cutoff
+dist <- summarize_cluster_fit(
+  config_res,
+  measures = c("rmsea", "srmr"),
+  cutoffs = c(rmsea = 0.10)
+)
+```
+
+The result is a data frame with one row per measure containing `n_total`,
+`n_eligible`, `n_used`, `n_unusable`, `n_inadmissible`,
+`n_admissibility_unknown`, quantiles (`q25`, `median`, `q75`, `q90`, `iqr`,
+from `quantile(..., type = 7)`), and, when a cutoff is supplied,
+`proportion_at_or_below` (the fraction of used values at or below the
+cutoff). `measures = NULL` selects every RMSEA variant column present in the
+result plus `srmr`; explicit names select exactly those columns, so
+`"rmsea"`, `"rmsea.scaled"`, and `"rmsea.robust"` are never substituted for
+one another. With `admissible = TRUE` (default), only clusters whose
+`admissible` column is explicitly `TRUE` are eligible; the admissibility
+counts always describe the full input independently of whether the filter is
+applied. This is a descriptive distribution summary and is separate from
+`summary.cluster_fit()`, which continues to return the pooled omnibus result.
+
 ## Practical interpretation guidance
 
 Cluster-specific fit results are diagnostic tools, not definitive verdicts. A few principles:

@@ -21,6 +21,22 @@
   complete matched baseline cohort. These are approximate descriptive indices,
   not exact finite-sample corrections or validated joint multigroup inference.
 
+## New features (pooled fit indices, stage E)
+
+* New exported helper `summarize_cluster_fit()` summarizes the distribution of
+  per-cluster fit measures from a `cluster_fit` result: one row per measure
+  with `n_total`, `n_eligible`, `n_used`, `n_unusable`, `n_inadmissible`, and
+  `n_admissibility_unknown` counts, quantiles (`q25`, `median`, `q75`, `q90`,
+  `iqr`, `quantile(type = 7)`), and an optional `cutoff` /
+  `proportion_at_or_below` (fraction of used values at or below the cutoff).
+  `measures = NULL` selects every RMSEA variant column present plus `srmr`;
+  explicit names select exactly those columns (RMSEA variants are never
+  substituted for one another). `admissible = TRUE` (default) restricts
+  eligible rows to explicitly `admissible == TRUE` clusters, while the
+  admissibility counts always describe the full input. This is a descriptive
+  distribution summary, separate from `summary.cluster_fit()`, which remains
+  unchanged.
+
 ## New features (pooled fit indices, stage C)
 
 * `pool_cluster_chisq()` now computes optional pooled fit indices via
