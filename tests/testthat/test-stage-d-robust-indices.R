@@ -177,6 +177,21 @@ test_that("named robust provenance follows cluster IDs after row reordering/subs
     expect_true(is.finite(p$rmsea.robust))
 })
 
+test_that("named robust provenance cannot fall back to positions for missing IDs", {
+    x <- robust_stage_d_fixture()
+    provenance <- attr(x, "provenance")
+    attr(x, "provenance") <- list(A = provenance[["A"]], C = provenance[["B"]])
+
+    p <- pool_cluster_chisq(x, chisq_col = "chisq",
+                            fit_indices = c("rmsea.robust", "cfi.robust"),
+                            use_swain = FALSE)
+    expect_true(is.na(p$rmsea.robust))
+    expect_true(is.na(p$cfi.robust))
+    notes <- attr(p, "fit_index_notes")
+    expect_match(notes[["rmsea.robust"]], "missing or ambiguous")
+    expect_match(notes[["cfi.robust"]], "missing or ambiguous")
+})
+
 test_that("constrained or unknown-constraint robust fits are unavailable", {
     x <- robust_stage_d_fixture()
     attr(x, "constraint") <- "loadings"

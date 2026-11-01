@@ -649,3 +649,231 @@ test_that("print.cluster_fit_pooled shows optional indices and notes", {
     base_out <- capture.output(print(base))
     expect_false(any(grepl("Fit-index notes:", base_out)))
 })
+
+# Final-gate regression tests: ordinary CFI/TLI compatibility guards ---------
+
+test_that("scaled family never silently mixes raw baseline statistics", {
+    # Scaled target selected; scaled baseline pair ABSENT (only the raw pair
+    # and a baseline scaling factor exist). Gate 0 amendment 5: no family
+    # mixing, NA with a diagnostic instead of a silently mixed reconstruction.
+    fx <- stageC_fixture()
+    fx$chisq.scaled <- fx$chisq / 1.2
+    fx$df.scaled <- fx$df
+    fx$chisq.scaling.factor <- c(1.2, 1.2)
+    fx$baseline.chisq.scaling.factor <- c(1.1, 1.1)
+    attr(fx, "chisq_family") <- list(family = "scaled", chisq = "chisq.scaled",
+                                     df = "df.scaled")
+    p <- pool_cluster_chisq(fx, chisq_col = "chisq.scaled",
+                            fit_indices = c("cfi", "tli"), use_swain = FALSE)
+    expect_true(is.na(p$cfi))
+    expect_true(is.na(p$tli))
+    notes <- attr(p, "fit_index_notes")
+    expect_match(notes[["cfi"]], "scaled baseline pair")
+    expect_match(notes[["tli"]], "scaled baseline pair")
+
+    # The silent-mixing result (CFI 0.9, TLI 0.75) must NOT be returned
+    expect_false(isTRUE(all.equal(p$cfi, 0.9)))
+    expect_false(isTRUE(all.equal(p$tli, 0.75)))
+})
+
+test_that("ordinary CFI/TLI reject mixed likelihood/test provenance", {
+    fx <- stageC_fixture()
+    class(fx) <- c("cluster_fit", "data.frame")
+    attr(fx, "likelihood") <- "wishart"
+    # Cluster A Wishart, cluster B normal: incompatible conventions
+    attr(fx, "provenance") <- list(
+        A = list(likelihood = "wishart", test = "standard"),
+        B = list(likelihood = "normal", test = "standard")
+    )
+    p <- pool_cluster_chisq(fx, fit_indices = c("cfi", "tli"), use_swain = FALSE)
+    expect_true(is.na(p$cfi))
+    expect_true(is.na(p$tli))
+    notes <- attr(p, "fit_index_notes")
+    expect_match(notes[["cfi"]], "provenance")
+    expect_match(notes[["tli"]], "provenance")
+
+    # Mixed robust test family is likewise rejected
+    fx2 <- fx
+    attr(fx2, "provenance") <- list(
+        A = list(likelihood = "wishart", test = "standard"),
+        B = list(likelihood = "wishart", test = "satorra.bentler")
+    )
+    p2 <- pool_cluster_chisq(fx2, fit_indices = "cfi", use_swain = FALSE)
+    expect_true(is.na(p2$cfi))
+    expect_match(attr(p2, "fit_index_notes")[["cfi"]], "provenance")
+
+    # Homogeneous provenance still computes the fixture values
+    fx3 <- fx
+    attr(fx3, "provenance") <- list(
+        A = list(likelihood = "wishart", test = "standard"),
+        B = list(likelihood = "wishart", test = "standard")
+    )
+    p3 <- pool_cluster_chisq(fx3, fit_indices = c("cfi", "tli"), use_swain = FALSE)
+    expect_equal(p3$cfi, 0.8, tolerance = 1e-12)
+    expect_equal(p3$tli, 0.5, tolerance = 1e-12)
+
+    # No provenance at all (plain data frame): still computes (compatibility)
+    p4 <- pool_cluster_chisq(stageC_fixture(), fit_indices = "cfi",
+                             use_swain = FALSE)
+    expect_equal(p4$cfi, 0.8, tolerance = 1e-12)
+})
+
+test_that("ordinary CFI/TLI reject duplicate or missing cluster IDs", {
+    fx <- stageC_fixture()
+    class(fx) <- c("cluster_fit", "data.frame")
+
+    fx_dup <- fx
+    fx_dup$cluster <- c("A", "A")
+    p_dup <- pool_cluster_chisq(fx_dup, fit_indices = c("cfi", "tli"),
+                                use_swain = FALSE)
+    expect_true(is.na(p_dup$cfi))
+    expect_true(is.na(p_dup$tli))
+    notes <- attr(p_dup, "fit_index_notes")
+    expect_match(notes[["cfi"]], "unique, known cluster IDs")
+    expect_match(notes[["tli"]], "unique, known cluster IDs")
+
+    fx_na <- fx
+    fx_na$cluster <- c("A", NA)
+    p_na <- pool_cluster_chisq(fx_na, fit_indices = "cfi", use_swain = FALSE)
+    expect_true(is.na(p_na$cfi))
+    expect_match(attr(p_na, "fit_index_notes")[["cfi"]], "unique, known cluster IDs")
+
+    # Unique IDs restore the fixture values
+    p_ok <- pool_cluster_chisq(fx, fit_indices = "cfi", use_swain = FALSE)
+    expect_equal(p_ok$cfi, 0.8, tolerance = 1e-12)
+})
+
+test_that("srmr.rms reports its own cluster count and total weight", {
+    p <- pool_cluster_chisq(stageC_fixture(), fit_indices = "srmr.rms",
+                            use_swain = FALSE)
+    methods <- attr(p, "fit_index_methods")
+    expect_match(methods[["srmr.rms"]], "2 of 2 clusters used")
+    expect_match(methods[["srmr.rms"]], "total weight 300")
+
+    # Partial cohort: counts and weight reflect only used clusters
+    fx <- stageC_fixture()
+    fx$srmr[2] <- NA
+    p2 <- pool_cluster_chisq(fx, fit_indices = "srmr.rms", use_swain = FALSE)
+    methods2 <- attr(p2, "fit_index_methods")
+    expect_match(methods2[["srmr.rms"]], "1 of 2 clusters used")
+    expect_match(methods2[["srmr.rms"]], "total weight 100")
+    expect_match(attr(p2, "fit_index_notes")[["srmr.rms"]], "1 of 2 clusters")
+})
+
+test_that("ordinary provenance guard uses exactly the computed matched cohort", {
+    # Scaled target and scaled baseline pairs define the cohort. A missing raw
+    # baseline in B must not make B appear included in the compatibility guard.
+    fx <- stageC_fixture()
+    fx$chisq.scaled <- fx$chisq / c(1.2, 1.4)
+    fx$df.scaled <- fx$df
+    fx$chisq.scaling.factor <- c(1.2, 1.4)
+    fx$baseline.chisq.scaled <- fx$baseline.chisq / c(1.1, 1.3)
+    fx$baseline.df.scaled <- fx$baseline.df
+    fx$baseline.chisq.scaling.factor <- c(1.1, 1.3)
+    attr(fx, "chisq_family") <- list(family = "scaled", chisq = "chisq.scaled",
+                                     df = "df.scaled")
+    class(fx) <- c("cluster_fit", "data.frame")
+    attr(fx, "likelihood") <- "wishart"
+    attr(fx, "provenance") <- list(
+        A = list(likelihood = "wishart", test = "standard"),
+        B = list(likelihood = "normal", test = "standard")
+    )
+
+    # Make B absent from the actual scaled matched cohort. Its mixed metadata
+    # and missing cluster ID must not cause a false compatibility rejection.
+    fx$baseline.chisq.scaled[2] <- NA_real_
+    fx$cluster[2] <- NA_character_
+    p <- pool_cluster_chisq(fx, fit_indices = c("cfi", "tli"), use_swain = FALSE)
+    expect_false(is.na(p$cfi))
+    expect_false(is.na(p$tli))
+    expect_length(attr(p, "fit_index_notes"), 0L)
+
+    # With both scaled blocks complete, the heterogeneous provenance does
+    # invalidate the actual cohort.
+    fx$baseline.chisq.scaled[2] <- stageC_fixture()$baseline.chisq[2] / 1.3
+    fx$cluster[2] <- "B"
+    p_mixed <- pool_cluster_chisq(fx, fit_indices = c("cfi", "tli"), use_swain = FALSE)
+    expect_true(is.na(p_mixed$cfi))
+    expect_match(attr(p_mixed, "fit_index_notes")[["cfi"]], "provenance")
+
+    # A scaled-only baseline with homogeneous provenance must form a valid
+    # cohort; the raw baseline columns are not required by the guard.
+    fx$baseline.chisq <- NULL
+    fx$baseline.df <- NULL
+    attr(fx, "provenance") <- list(
+        A = list(likelihood = "wishart", test = "standard"),
+        B = list(likelihood = "wishart", test = "standard")
+    )
+    p_scaled_only <- pool_cluster_chisq(fx, fit_indices = "cfi", use_swain = FALSE)
+    expect_false(is.na(p_scaled_only$cfi))
+    expect_length(attr(p_scaled_only, "fit_index_notes"), 0L)
+})
+
+test_that("ordinary CFI/TLI diagnose unknown and incomplete provenance", {
+    fx <- stageC_fixture()
+    class(fx) <- c("cluster_fit", "data.frame")
+    attr(fx, "provenance") <- list(A = list(), B = list())
+    p_empty <- pool_cluster_chisq(fx, fit_indices = "cfi", use_swain = FALSE)
+    expect_true(is.na(p_empty$cfi))
+    expect_match(attr(p_empty, "fit_index_notes")[["cfi"]], "provenance")
+
+    attr(fx, "provenance") <- list(
+        A = list(likelihood = NA_character_, test = NA_character_),
+        B = list(likelihood = NA_character_, test = NA_character_)
+    )
+    p_unknown <- pool_cluster_chisq(fx, fit_indices = c("cfi", "tli"), use_swain = FALSE)
+    expect_true(is.na(p_unknown$cfi))
+    expect_true(is.na(p_unknown$tli))
+    expect_match(attr(p_unknown, "fit_index_notes")[["cfi"]], "incomplete or unknown")
+
+    # The provenance failure should be preceded by the more actionable
+    # complete-cohort diagnostic when no candidate pairs are usable.
+    fx$baseline.chisq[] <- NA_real_
+    p_none <- pool_cluster_chisq(fx, fit_indices = "cfi", use_swain = FALSE)
+    expect_true(is.na(p_none$cfi))
+    expect_match(attr(p_none, "fit_index_notes")[["cfi"]], "No clusters have complete")
+})
+
+test_that("named or malformed provenance never silently falls back", {
+    fx <- stageC_fixture()
+    class(fx) <- c("cluster_fit", "data.frame")
+    good <- list(likelihood = "wishart", test = "standard")
+
+    # A named list with a missing included cluster ID must not fall back to
+    # positional metadata just because its length equals nrow(results).
+    attr(fx, "provenance") <- list(A = good, C = good)
+    p_missing <- pool_cluster_chisq(fx, fit_indices = "cfi", use_swain = FALSE)
+    expect_true(is.na(p_missing$cfi))
+    expect_match(attr(p_missing, "fit_index_notes")[["cfi"]], "missing or ambiguous")
+
+    # Present but malformed metadata is distinct from absent metadata (plain
+    # data frames without provenance remain supported).
+    attr(fx, "provenance") <- "invalid"
+    p_bad <- pool_cluster_chisq(fx, fit_indices = "cfi", use_swain = FALSE)
+    expect_true(is.na(p_bad$cfi))
+    expect_match(attr(p_bad, "fit_index_notes")[["cfi"]], "malformed")
+
+    # Blank/whitespace IDs are unknown; the guard applies only to the actual
+    # calculation cohort.
+    attr(fx, "provenance") <- NULL
+    fx$cluster[2] <- "  "
+    p_blank <- pool_cluster_chisq(fx, fit_indices = "cfi", use_swain = FALSE)
+    expect_true(is.na(p_blank$cfi))
+    expect_match(attr(p_blank, "fit_index_notes")[["cfi"]], "unique, known cluster IDs")
+
+    # Genuinely unnamed positional provenance remains accepted for backward
+    # compatibility when it has one entry per input row.
+    attr(fx, "provenance") <- list(good, good)
+    fx$cluster <- c("A", "B")
+    p_positional <- pool_cluster_chisq(fx, fit_indices = "cfi", use_swain = FALSE)
+    expect_equal(p_positional$cfi, 0.8, tolerance = 1e-12)
+
+    # A names attribute containing only empty strings is still named metadata,
+    # not a genuinely unnamed positional list.
+    empty_named <- list(good, good)
+    names(empty_named) <- c("", "")
+    attr(fx, "provenance") <- empty_named
+    p_empty_names <- pool_cluster_chisq(fx, fit_indices = "cfi", use_swain = FALSE)
+    expect_true(is.na(p_empty_names$cfi))
+    expect_match(attr(p_empty_names, "fit_index_notes")[["cfi"]], "missing or ambiguous")
+})

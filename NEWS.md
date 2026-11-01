@@ -53,12 +53,17 @@
   RMS summary of per-cluster SRMR (`w_j = n_j - 1` under Wishart, `n_j` under
   normal likelihood) computed over its own cohort of clusters with finite,
   nonnegative SRMR values; it is a weighted residual summary, not
-  automatically the conventional multilevel SRMR-within. `"rmsea.robust"`,
-  `"cfi.robust"`, and `"tli.robust"` are reserved for a later stage and
-  return `NA` columns with diagnostics. Pooled results carry
+  automatically the conventional multilevel SRMR-within, and it reports its
+  own cluster count and total weight. The `"rmsea.robust"`, `"cfi.robust"`,
+  and `"tli.robust"` names, reserved at this stage, are computed by the
+  Stage D support table described above. Pooled results carry
   `fit_index_methods` and `fit_index_notes` attributes describing how each
   index was computed and why unavailable ones are `NA`; the pooled print
-  method shows optional indices and these notes.
+  method shows optional indices and these notes. Ordinary pooled CFI/TLI
+  require unique cluster IDs and homogeneous likelihood/test provenance
+  whenever provenance metadata is available; incompatible inputs return `NA`
+  with a diagnostic, and a scaled target statistic is never combined with raw
+  baseline statistics.
 
 ## New features (pooled fit indices, stage B groundwork)
 
@@ -67,7 +72,7 @@
   requested, from the same per-cluster fits — no additional model refits are
   triggered. For robust (scaled) estimators, the baseline scaled statistics
   and baseline scaling factor are collected as well. These columns support
-  pooled CFI/TLI computation in a later stage.
+  the pooled CFI/TLI computation described under stage C.
 * `cluster_fit()` results now carry a `"provenance"` attribute capturing the
   fitting identity of each cluster's effective fit (original estimator, robust
   test family, likelihood convention, missing-data mode, and categorical

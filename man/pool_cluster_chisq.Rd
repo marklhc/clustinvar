@@ -127,11 +127,17 @@ computed separately (model-specific: they depend on each model's df, the
 cluster sample sizes, and P); the baseline target-model factor is never
 reused. \code{cfi} and \code{tli} require per-cluster \code{baseline.chisq} and
 \code{baseline.df} columns (collected by \code{\link[=cluster_fit]{cluster_fit()}} when baseline-relative
-measures were requested) and \code{n_j} sample sizes. \code{srmr.rms} is a
+measures were requested) and \code{n_j} sample sizes. Ordinary CFI/TLI require
+unique, known cluster IDs; when per-cluster provenance is available,
+likelihood and robust test family must be homogeneous across the matched
+cohort. Missing or incompatible provenance returns \code{NA} with a diagnostic.
+Scaled target statistics require the matching scaled baseline pair and are
+never combined with raw baseline statistics. \code{srmr.rms} is a
 sample-size-weighted residual summary, \code{sqrt(sum(w_j * srmr_j^2) / sum(w_j))} with \code{w_j = n_j - 1} under Wishart and \code{w_j = n_j} under normal
 likelihood; it is not automatically the conventional multilevel
 SRMR-within and is computed over its own cohort of clusters with finite,
-nonnegative SRMR values.
+nonnegative SRMR values. Its method metadata reports the number of
+contributing clusters and their total weight.
 
 Robust pooled indices are approximate configural-only indices. For an
 included cohort, each raw target/baseline statistic is corrected by its own

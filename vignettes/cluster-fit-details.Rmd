@@ -259,7 +259,9 @@ sample-size-weighted root mean square:
 $$\text{SRMR}_{\text{RMS}} = \sqrt{\frac{\sum_j w_j \, \text{SRMR}_j^2}{\sum_j w_j}}, \qquad w_j = \begin{cases} n_j - 1 & \text{Wishart} \\ n_j & \text{normal} \end{cases}$$
 
 It is computed over its own cohort (clusters with finite, nonnegative SRMR
-values and positive finite weights) and reports which clusters were used.
+values and positive finite weights). The pooled result's `fit_index_methods`
+metadata reports both the number of contributing clusters and the total weight
+for this cohort, which can differ from the omnibus pooling cohort.
 This is a weighted residual summary across clusters, not automatically the
 conventional multilevel SRMR-within, and it is not immune to residual
 sampling variability. `"rmsea.robust"`, `"cfi.robust"`, and `"tli.robust"`

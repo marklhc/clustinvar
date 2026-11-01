@@ -15,9 +15,10 @@
 }
 \arguments{
 \item{results}{A data frame with columns \code{cluster}, \code{n_j}, the selected
-target chi-square/df columns (base and, optionally, \code{.swain}), and
-\code{baseline.chisq}/\code{baseline.df} (plus Swain-corrected baseline columns
-when available).}
+target chi-square/df columns (base and, optionally, \code{.swain}), and the
+matching-family baseline pair: \code{baseline.chisq}/\code{baseline.df} for the
+unscaled family, or \code{baseline.chisq.scaled}/\code{baseline.df.scaled} for the
+scaled family (the families are never mixed).}
 
 \item{chisq_col}{The selected base chi-square column ("chisq" or
 "chisq.scaled").}
