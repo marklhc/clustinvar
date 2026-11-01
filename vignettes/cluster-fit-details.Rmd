@@ -263,8 +263,68 @@ values and positive finite weights) and reports which clusters were used.
 This is a weighted residual summary across clusters, not automatically the
 conventional multilevel SRMR-within, and it is not immune to residual
 sampling variability. `"rmsea.robust"`, `"cfi.robust"`, and `"tli.robust"`
-are reserved for a later stage and currently return `NA` columns with
-diagnostics.
+are available for the conservative configural support described below.
+
+### Robust pooled indices
+
+For complete continuous data and independent configural fits, the robust
+indices use each per-cluster model's raw statistic and its own overall robust
+scaling factor. Let $c_j$ and $c_{0j}$ be the target and baseline factors,
+respectively, and let $d_j$ and $d_{0j}$ be their original model dfs:
+
+$$A = \sum_j (T_j - c_j d_j), \qquad A_0 = \sum_j (T_{0j} - c_{0j}d_{0j})$$
+
+Then `rmsea.robust` is
+
+$$\sqrt{\frac{J\max(A,0)}{D E}}, \qquad E=N-J \text{ (Wishart)},\quad E=N \text{ (normal)}$$
+
+and robust CFI/TLI use the pooled excess terms:
+
+$$\text{CFI}_{\text{robust}}=1-\frac{\max(A,0)}{\max(A,A_0,0)}, \qquad
+\text{TLI}_{\text{robust}}=1-\frac{A/D}{A_0/D_0}$$
+
+The target and baseline bias terms are computed separately; a target scaling
+factor is never substituted for a baseline factor. Truncation is applied after
+summing, and robust TLI is not truncated. A saturated block with raw statistic
+and df both zero contributes zero bias without a scaling factor and remains in
+the matched cohort. Zero df with a nonzero statistic is invalid.
+
+This implementation supports effective lavaan estimator `ML` with homogeneous
+original estimator `ML`, `MLM`, or `MLR`; one homogeneous `satorra.bentler`,
+`yuan.bentler`, or `yuan.bentler.mplus` test; known homogeneous Wishart/normal
+likelihood; continuous complete/listwise data; and known `n_constrained = 0`.
+Shifted tests, FIML/other missing-data paths, categorical data, constrained or
+unknown-provenance fits, and robust-plus-Swain selection return `NA` with a
+diagnostic. Use `fit_measures` to collect raw `chisq`, original `df`, and
+`chisq.scaling.factor` for robust RMSEA. Robust CFI/TLI additionally require
+baseline raw chi-square, baseline df, and baseline scaling factors from the
+same fits and same matched cohort. Request `use_swain = FALSE` when pooling
+robust indices; Swain and robust bias terms are not combined.
+
+These are approximate descriptive pooled indices. The mean-bias representation
+is supported for the listed robust test families under their regularity
+conditions; the `yuan.bentler.mplus` trace-difference correction is itself an
+approximation. This does not establish exact finite-sample correction or
+equivalence to a jointly estimated multigroup model.
+
+For robust pooling, request raw target ingredients and (for robust CFI/TLI)
+baseline ingredients in `fit_measures`; for example:
+
+```{r robust-pooled-indices, eval = FALSE}
+robust_res <- cluster_fit(
+  ref_fit,
+  constraint = "none",
+  fit_measures = c("chisq", "df", "cfi", "tli"),
+  estimator = "MLR",
+  swain_correction = FALSE,
+  warn = FALSE
+)
+pool_cluster_chisq(
+  robust_res,
+  fit_indices = c("rmsea.robust", "cfi.robust", "tli.robust"),
+  use_swain = FALSE
+)
+```
 
 The pooled result carries `fit_index_methods` (how each index was computed)
 and `fit_index_notes` (why an unavailable index is `NA`) attributes, and the

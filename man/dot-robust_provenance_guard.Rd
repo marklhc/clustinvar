@@ -14,9 +14,9 @@ A list with \code{eligible} (logical) and \code{reason} (character,
 empty when eligible).
 }
 \description{
-Conservative Stage B guard mirroring the Gate 0 support table: robust
-pooled indices require complete continuous data, an ML-family original
-estimator, and a supported purely multiplicative robust test
+Conservative Stage D guard mirroring the Gate 0 support table: robust
+pooled indices require complete continuous data, an effective ML estimator,
+an original estimator in ML/MLM/MLR, and a supported mean-bias robust test
 (\code{yuan.bentler}, \code{yuan.bentler.mplus}, \code{satorra.bentler}). Shifted tests
 (\code{scaled.shifted}, \code{mean.var.adjusted}), FIML missing-data handling (and
 its variants), categorical outcomes, and any missing or unknown provenance

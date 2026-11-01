@@ -31,6 +31,16 @@
 #' @return Character vector with dependency measures added as needed.
 #' @keywords internal
 .inject_dependent_fit_measures <- function(fit_measures, is_scaled) {
+    # Robust RMSEA is defined from the raw chi-square, original df, and the
+    # model's own scaling factor. Collect these components when it is requested
+    # directly; unlike CFI/TLI it does not require a baseline fit.
+    if ("rmsea.robust" %in% fit_measures) {
+        fit_measures <- unique(c(
+            fit_measures,
+            "chisq", "df", "chisq.scaling.factor"
+        ))
+    }
+
     if ("chisq" %in% fit_measures) {
         fit_measures <- unique(c(fit_measures, "df", "pvalue"))
     }
@@ -144,6 +154,8 @@
 #'
 #' @return A named list with character elements:
 #'   * `estimator`: The original estimator requested (e.g., `"ML"`, `"MLR"`).
+#'   * `estimator.effective`: The effective lavaan estimator (usually `"ML"`
+#'     for supported robust ML-family fits).
 #'   * `test`: The robust test family (e.g., `"standard"`,
 #'     `"yuan.bentler.mplus"`, `"satorra.bentler"`, `"scaled.shifted"`).
 #'   * `likelihood`: `"wishart"` or `"normal"` (from the effective fit's
@@ -163,6 +175,7 @@
         opts <- lav_opts
     }
     estimator <- opts$estimator.orig %||% opts$estimator %||% NA_character_
+    estimator_effective <- opts$estimator %||% NA_character_
     test <- opts$test %||% NA_character_
     if (length(test) > 1L) test <- paste(test, collapse = ",")
     # Prefer the effective fit's likelihood option; fall back to the resolved
@@ -179,6 +192,7 @@
     categorical <- opts$categorical %||% NA
     list(
         estimator = as.character(estimator),
+        estimator.effective = as.character(estimator_effective),
         test = as.character(test),
         likelihood = as.character(likelihood),
         missing = as.character(opts$missing %||% NA_character_),
@@ -192,9 +206,9 @@
 
 #' Check whether robust pooled-index provenance is eligible
 #'
-#' Conservative Stage B guard mirroring the Gate 0 support table: robust
-#' pooled indices require complete continuous data, an ML-family original
-#' estimator, and a supported purely multiplicative robust test
+#' Conservative Stage D guard mirroring the Gate 0 support table: robust
+#' pooled indices require complete continuous data, an effective ML estimator,
+#' an original estimator in ML/MLM/MLR, and a supported mean-bias robust test
 #' (`yuan.bentler`, `yuan.bentler.mplus`, `satorra.bentler`). Shifted tests
 #' (`scaled.shifted`, `mean.var.adjusted`), FIML missing-data handling (and
 #' its variants), categorical outcomes, and any missing or unknown provenance
@@ -210,7 +224,8 @@
     if (is.null(provenance) || !is.list(provenance)) {
         return(list(eligible = FALSE, reason = "No provenance available"))
     }
-    required <- c("estimator", "test", "likelihood", "missing", "categorical")
+    required <- c("estimator", "estimator.effective", "test", "likelihood",
+                  "missing", "categorical")
     if (!all(required %in% names(provenance))) {
         return(list(eligible = FALSE, reason = "Missing provenance fields"))
     }
@@ -241,10 +256,18 @@
             reason = paste0("Missing-data handling '", provenance$missing, "' not supported")
         ))
     }
-    if (!identical(provenance$estimator, "ML")) {
+    if (!identical(provenance$estimator.effective, "ML")) {
         return(list(
             eligible = FALSE,
-            reason = paste0("Estimator '", provenance$estimator, "' not supported")
+            reason = paste0("Effective estimator '", provenance$estimator.effective,
+                            "' not supported")
+        ))
+    }
+    if (!provenance$estimator %in% c("ML", "MLM", "MLR")) {
+        return(list(
+            eligible = FALSE,
+            reason = paste0("Original estimator '", provenance$estimator,
+                            "' not supported")
         ))
     }
     # The lavaan `test` option may be a vector (e.g., c("standard",

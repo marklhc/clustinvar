@@ -36,8 +36,10 @@ added (returned unchanged when no indices are requested).
 }
 \description{
 Computes the requested optional indices (pooled CFI/TLI, weighted-RMS SRMR)
-and attaches \code{fit_index_methods} / \code{fit_index_notes} attributes. Reserved
-robust names (\code{rmsea.robust}, \code{cfi.robust}, \code{tli.robust}) produce NA
-columns with diagnostics (Stage D implements them).
+and attaches \code{fit_index_methods} / \code{fit_index_notes} attributes. Robust
+indices use raw target/baseline statistics and separate model/baseline
+mean-bias terms only for the supported configural provenance. Unsupported
+robust cases, including effective Swain selection, produce NA with a
+diagnostic.
 }
 \keyword{internal}

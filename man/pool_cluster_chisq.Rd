@@ -63,8 +63,10 @@ Supported names: \code{"cfi"} and \code{"tli"} (computed from pooled target and
 baseline totals, honoring the \code{use_swain} selection with a separate,
 model-specific baseline Swain factor), and \code{"srmr.rms"} (a sample-size-weighted
 RMS summary of per-cluster SRMR). \code{"rmsea.robust"}, \code{"cfi.robust"}, and
-\code{"tli.robust"} are reserved for a later stage and currently produce \code{NA}
-with a diagnostic. \code{cluster_lrt} objects reject \code{fit_indices} entirely.}
+\code{"tli.robust"} are available for the conservative supported provenance
+table; unsupported cases produce \code{NA} with a diagnostic.
+Robust-plus-Swain is unsupported. \code{cluster_lrt} objects reject
+\code{fit_indices} entirely.}
 
 \item{...}{Additional arguments (not used).}
 }
@@ -80,8 +82,9 @@ estimator, otherwise \code{NA}
 \item \code{p.value}: Omnibus p-value from the pooled chi-square test
 \item \code{rmsea}: Pooled RMSEA (computed when \code{n_j} column is available), or \code{NA}
 \item \code{n_total}: Total sample size across valid clusters (from summing \code{n_j})
-\item Optional columns requested via \code{fit_indices}: \code{cfi}, \code{tli}, \code{srmr.rms}
-(and reserved robust names as \code{NA} with diagnostics).
+\item Optional columns requested via \code{fit_indices}: \code{cfi}, \code{tli}, \code{srmr.rms},
+and supported robust indices \code{rmsea.robust}, \code{cfi.robust}, \code{tli.robust}
+(unsupported robust cases are \code{NA} with diagnostics).
 }
 
 When called on a \code{cluster_fit} or \code{cluster_lrt} object, the result has class
@@ -129,6 +132,21 @@ sample-size-weighted residual summary, \code{sqrt(sum(w_j * srmr_j^2) / sum(w_j)
 likelihood; it is not automatically the conventional multilevel
 SRMR-within and is computed over its own cohort of clusters with finite,
 nonnegative SRMR values.
+
+Robust pooled indices are approximate configural-only indices. For an
+included cohort, each raw target/baseline statistic is corrected by its own
+mean-bias term \code{c_j * df_j} (saturated zero-statistic/zero-df blocks
+contribute zero bias); robust RMSEA/CFI/TLI use these summed excesses and
+each model's own overall scaling factors. Supported provenance is effective
+ML with homogeneous original ML/MLM/MLR estimators, one homogeneous
+\code{satorra.bentler}, \code{yuan.bentler}, or \code{yuan.bentler.mplus} test, continuous
+complete/listwise data, known homogeneous likelihood, and known
+\code{n_constrained = 0}. Other robust paths, constrained fits, mismatched or
+unknown provenance, invalid scaling factors, and robust-plus-Swain selection
+return \code{NA} with diagnostics. These are descriptive approximations, not
+validated joint multigroup inference or exact finite-sample corrections.
+\code{rmsea.robust} does not need baseline statistics; robust CFI/TLI do, for the
+same complete matched cohort.
 
 For constrained \code{cluster_fit} objects, pooled df subtracts \code{n_constrained},
 the number of reference parameters reused across clusters. For \code{cluster_lrt}

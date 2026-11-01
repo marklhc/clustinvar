@@ -169,6 +169,7 @@ cluster_fit.data.frame <- function(
 
     result_rows <- vector("list", n_clusters)
     cluster_provenance <- vector("list", n_clusters)
+    names(cluster_provenance) <- as.character(unique_clusters)
     lavaan_objects <- vector("list", n_clusters)
     names(lavaan_objects) <- as.character(unique_clusters)
 
@@ -197,7 +198,8 @@ cluster_fit.data.frame <- function(
         row$admissibility_note <- cluster_result$admissibility_note
         result_rows[[i]] <- row
         cluster_provenance[[i]] <- cluster_result$provenance %||%
-            list(estimator = NA_character_, test = NA_character_,
+            list(estimator = NA_character_, estimator.effective = NA_character_,
+                 test = NA_character_,
                  likelihood = if (is_wishart) "wishart" else "normal",
                  missing = NA_character_, categorical = NA_character_)
 

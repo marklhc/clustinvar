@@ -1,5 +1,26 @@
 # clustinvar 0.0.0.9000 (development version)
 
+## New features (pooled fit indices, stage D)
+
+* `pool_cluster_chisq()` now computes optional `rmsea.robust`, `cfi.robust`,
+  and `tli.robust` indices for the conservative, methodologist-approved
+  configural support table. They use raw target and baseline statistics with
+  each model's own overall scaling factors and additive mean-bias terms
+  (`c_j * df_j`); robust RMSEA uses the Stage A multigroup normalization and
+  Wishart `E = N - J` / normal `E = N`. `rmsea` remains the selected-statistic
+  scaled/unscaled index. A truly saturated zero-statistic/zero-df block
+  contributes zero bias without an estimable factor and remains in the cohort.
+* Robust pooling requires effective ML with homogeneous original estimator
+  ML/MLM/MLR and one homogeneous supported `satorra.bentler`, `yuan.bentler`,
+  or `yuan.bentler.mplus` test, continuous complete/listwise data, known
+  homogeneous likelihood, and a known configural fit with
+  `n_constrained = 0`. Shifted tests, FIML/other missing-data paths,
+  categorical data, constrained or incompatible/unknown-provenance fits, and
+  effective robust-plus-Swain selection return `NA` with explicit diagnostics.
+  Robust RMSEA does not require baseline inputs; robust CFI/TLI require a
+  complete matched baseline cohort. These are approximate descriptive indices,
+  not exact finite-sample corrections or validated joint multigroup inference.
+
 ## New features (pooled fit indices, stage C)
 
 * `pool_cluster_chisq()` now computes optional pooled fit indices via

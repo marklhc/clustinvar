@@ -20,6 +20,8 @@ options are unavailable.}
 A named list with character elements:
 \itemize{
 \item \code{estimator}: The original estimator requested (e.g., \code{"ML"}, \code{"MLR"}).
+\item \code{estimator.effective}: The effective lavaan estimator (usually \code{"ML"}
+for supported robust ML-family fits).
 \item \code{test}: The robust test family (e.g., \code{"standard"},
 \code{"yuan.bentler.mplus"}, \code{"satorra.bentler"}, \code{"scaled.shifted"}).
 \item \code{likelihood}: \code{"wishart"} or \code{"normal"} (from the effective fit's

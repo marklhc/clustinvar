@@ -322,9 +322,9 @@ test_that("reserved robust indices return NA columns with diagnostics", {
     p <- pool_cluster_chisq(fx, use_swain = FALSE, fit_indices = c("rmsea.robust", "cfi.robust", "tli.robust"))
     expect_true(all(is.na(c(p$rmsea.robust, p$cfi.robust, p$tli.robust))))
     notes <- attr(p, "fit_index_notes")
-    expect_match(notes[["rmsea.robust"]], "later stage")
-    expect_match(notes[["cfi.robust"]], "later stage")
-    expect_match(notes[["tli.robust"]], "later stage")
+    expect_match(notes[["rmsea.robust"]], "cluster_fit provenance metadata")
+    expect_match(notes[["cfi.robust"]], "cluster_fit provenance metadata")
+    expect_match(notes[["tli.robust"]], "cluster_fit provenance metadata")
 })
 
 test_that("requesting CFI/TLI without baseline columns errors with guidance", {
@@ -381,7 +381,7 @@ test_that("srmr.rms and reserved robust names work without baseline columns", {
     expect_equal(p$srmr.rms, sqrt(0.0068), tolerance = 1e-12)
     expect_true(is.na(p$rmsea.robust))
     notes <- attr(p, "fit_index_notes")
-    expect_match(notes[["rmsea.robust"]], "later stage")
+    expect_match(notes[["rmsea.robust"]], "configural fit with known n_constrained")
     methods <- attr(p, "fit_index_methods")
     expect_match(methods[["srmr.rms"]], "n_j - 1")
 
@@ -399,8 +399,8 @@ test_that("srmr.rms and reserved robust names work without baseline columns", {
     expect_true(is.na(p3$cfi.robust))
     expect_true(is.na(p3$tli.robust))
     notes3 <- attr(p3, "fit_index_notes")
-    expect_match(notes3[["cfi.robust"]], "later stage")
-    expect_match(notes3[["tli.robust"]], "later stage")
+    expect_match(notes3[["cfi.robust"]], "cluster_fit provenance metadata")
+    expect_match(notes3[["tli.robust"]], "cluster_fit provenance metadata")
 })
 
 test_that("srmr.rms without srmr column is NA with a note", {

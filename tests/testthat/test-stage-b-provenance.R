@@ -213,8 +213,10 @@ test_that("provenance is stored even with return_lavaan = FALSE", {
 test_that("robust eligibility guard rejects unsupported and mixed provenance", {
     guard <- clustinvar:::.robust_provenance_guard
 
-    # (a) Supported positive control: ML + yuan.bentler.mplus, complete continuous
-    ok <- list(estimator = "ML", test = "standard,yuan.bentler.mplus",
+    # (a) Supported positive control: effective ML + original MLR with
+    # yuan.bentler.mplus, complete continuous.
+    ok <- list(estimator = "MLR", estimator.effective = "ML",
+               test = "standard,yuan.bentler.mplus",
                likelihood = "wishart", missing = "listwise", categorical = "FALSE")
     expect_true(guard(ok)$eligible)
     expect_equal(guard(ok)$reason, "")
@@ -236,10 +238,16 @@ test_that("robust eligibility guard rejects unsupported and mixed provenance", {
     mva <- ok; mva$test <- "standard,mean.var.adjusted"
     expect_false(guard(mva)$eligible)
 
-    # (e) Non-ML original estimator rejected (e.g., MLR collapsed)
-    mlr <- ok; mlr$estimator <- "MLR"
-    expect_false(guard(mlr)$eligible)
-    expect_match(guard(mlr)$reason, "not supported")
+    # (e) Supported ML-family original estimators require effective ML;
+    # unrelated estimators and incompatible effective estimator are rejected.
+    mlm <- ok; mlm$estimator <- "MLM"
+    expect_true(guard(mlm)$eligible)
+    wls <- ok; wls$estimator <- "WLSMV"
+    expect_false(guard(wls)$eligible)
+    expect_match(guard(wls)$reason, "Original estimator")
+    non_ml_eff <- ok; non_ml_eff$estimator.effective <- "GLS"
+    expect_false(guard(non_ml_eff)$eligible)
+    expect_match(guard(non_ml_eff)$reason, "Effective estimator")
 
     # (f) Unknown test rejected
     unknown <- ok; unknown$test <- "standard,bogus.test"
@@ -270,12 +278,9 @@ test_that("robust eligibility guard rejects unsupported and mixed provenance", {
         expect_match(guard(fiml_variant)$reason, "not supported")
     }
 
-    # (h) Deliberately mixed estimator/test metadata cannot pass
-    mixed <- ok; mixed$estimator <- "MLR"; mixed$test <- "standard,satorra.bentler"
-    expect_false(guard(mixed)$eligible)
-    # Estimator/test mismatch: WLS-family estimator with a supported robust test
-    wls <- ok; wls$estimator <- "WLSMV"
-    expect_false(guard(wls)$eligible)
+    # (h) Deliberately unsupported estimator/test metadata cannot pass
+    mixed <- ok; mixed$estimator <- "MLM"; mixed$test <- "standard,yuan.bentler.mplus"
+    expect_true(guard(mixed)$eligible)
 })
 
 test_that(".fit_provenance reads effective fit options with lav_opts fallback", {
@@ -290,6 +295,7 @@ test_that(".fit_provenance reads effective fit options with lav_opts fallback", 
     fit <- cfa("f =~ y1 + y2 + y3 + y4", d, estimator = "MLR", warn = FALSE)
     prov <- fp(fit, list(), is_wishart = TRUE)
     expect_identical(prov$estimator, "MLR")
+    expect_identical(prov$estimator.effective, "ML")
     expect_true(grepl("yuan.bentler.mplus", prov$test))
     # Likelihood must come from the EFFECTIVE fit options, not the flag
     expect_identical(prov$likelihood, "normal")
@@ -304,6 +310,7 @@ test_that(".fit_provenance reads effective fit options with lav_opts fallback", 
                              missing = "listwise", categorical = FALSE),
                   is_wishart = FALSE)
     expect_identical(prov_fb$estimator, "ML")
+    expect_identical(prov_fb$estimator.effective, "ML")
     expect_identical(prov_fb$likelihood, "normal")
 
     # Unknown categorical status stays unknown (not coerced to FALSE)

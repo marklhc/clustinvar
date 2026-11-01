@@ -23,8 +23,10 @@
 #'   baseline totals, honoring the `use_swain` selection with a separate,
 #'   model-specific baseline Swain factor), and `"srmr.rms"` (a sample-size-weighted
 #'   RMS summary of per-cluster SRMR). `"rmsea.robust"`, `"cfi.robust"`, and
-#'   `"tli.robust"` are reserved for a later stage and currently produce `NA`
-#'   with a diagnostic. `cluster_lrt` objects reject `fit_indices` entirely.
+#'   `"tli.robust"` are available for the conservative supported provenance
+#'   table; unsupported cases produce `NA` with a diagnostic.
+#'   Robust-plus-Swain is unsupported. `cluster_lrt` objects reject
+#'   `fit_indices` entirely.
 #' @param ... Additional arguments (not used).
 #'
 #' @details
@@ -64,6 +66,21 @@
 #' SRMR-within and is computed over its own cohort of clusters with finite,
 #' nonnegative SRMR values.
 #'
+#' Robust pooled indices are approximate configural-only indices. For an
+#' included cohort, each raw target/baseline statistic is corrected by its own
+#' mean-bias term `c_j * df_j` (saturated zero-statistic/zero-df blocks
+#' contribute zero bias); robust RMSEA/CFI/TLI use these summed excesses and
+#' each model's own overall scaling factors. Supported provenance is effective
+#' ML with homogeneous original ML/MLM/MLR estimators, one homogeneous
+#' `satorra.bentler`, `yuan.bentler`, or `yuan.bentler.mplus` test, continuous
+#' complete/listwise data, known homogeneous likelihood, and known
+#' `n_constrained = 0`. Other robust paths, constrained fits, mismatched or
+#' unknown provenance, invalid scaling factors, and robust-plus-Swain selection
+#' return `NA` with diagnostics. These are descriptive approximations, not
+#' validated joint multigroup inference or exact finite-sample corrections.
+#' `rmsea.robust` does not need baseline statistics; robust CFI/TLI do, for the
+#' same complete matched cohort.
+#'
 #' For constrained `cluster_fit` objects, pooled df subtracts `n_constrained`,
 #' the number of reference parameters reused across clusters. For `cluster_lrt`
 #' objects, the corresponding difference in parameter counts is subtracted.
@@ -97,8 +114,9 @@
 #'   * `p.value`: Omnibus p-value from the pooled chi-square test
 #'   * `rmsea`: Pooled RMSEA (computed when `n_j` column is available), or `NA`
 #'   * `n_total`: Total sample size across valid clusters (from summing `n_j`)
-#'   * Optional columns requested via `fit_indices`: `cfi`, `tli`, `srmr.rms`
-#'     (and reserved robust names as `NA` with diagnostics).
+#'   * Optional columns requested via `fit_indices`: `cfi`, `tli`, `srmr.rms`,
+#'     and supported robust indices `rmsea.robust`, `cfi.robust`, `tli.robust`
+#'     (unsupported robust cases are `NA` with diagnostics).
 #'
 #' When called on a `cluster_fit` or `cluster_lrt` object, the result has class
 #' `"cluster_fit_pooled"` and metadata attributes. When `fit_indices` are
@@ -402,6 +420,319 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     )
 }
 
+#' Check robust-index provenance for the selected cluster cohort
+#'
+#' Robust pooled indices require configural, independent fits with known
+#' effective/original estimators, test family, likelihood, missing-data mode,
+#' and categorical status. The accepted original estimators are ML/MLM/MLR
+#' with effective ML and one homogeneous supported mean-bias test.
+#'
+#' @param results A `cluster_fit` data frame with provenance metadata.
+#' @param rows Integer row indices in the fixed target pooling cohort.
+#'
+#' @return A list with `eligible` and `reason`.
+#' @keywords internal
+.robust_pool_eligibility <- function(results, rows) {
+    if (!inherits(results, "cluster_fit")) {
+        return(list(eligible = FALSE,
+                    reason = "Robust pooled indices require cluster_fit provenance metadata."))
+    }
+    constraint <- attr(results, "constraint")
+    n_constrained <- attr(results, "n_constrained")
+    if (is.null(constraint) || !identical(constraint, "none") ||
+        is.null(n_constrained) || length(n_constrained) != 1L ||
+        !is.finite(n_constrained) || n_constrained != 0) {
+        return(list(
+            eligible = FALSE,
+            reason = paste(
+                "Robust pooled indices require a configural fit with known",
+                "n_constrained = 0; constrained or unverified fits are unsupported."
+            )
+        ))
+    }
+    if (!"cluster" %in% names(results) || anyNA(results$cluster[rows]) ||
+        anyDuplicated(results$cluster[rows])) {
+        return(list(eligible = FALSE,
+                    reason = "Robust pooled indices require unique, known cluster IDs."))
+    }
+    provenance <- attr(results, "provenance")
+    if (!is.list(provenance)) {
+        return(list(eligible = FALSE,
+                    reason = "Per-cluster robust provenance is missing or incomplete."))
+    }
+    cluster_ids <- as.character(results$cluster[rows])
+    provenance_names <- names(provenance)
+    named_match <- !is.null(provenance_names) && all(cluster_ids %in% provenance_names)
+    if (named_match) {
+        # Named provenance survives ordinary data-frame row permutations and
+        # subsets; match by the original cluster ID rather than stale position.
+        selected <- provenance[match(cluster_ids, provenance_names)]
+    } else {
+        if (length(provenance) != nrow(results)) {
+            return(list(eligible = FALSE,
+                        reason = "Per-cluster robust provenance is missing or incomplete."))
+        }
+        selected <- provenance[rows]
+    }
+    checks <- lapply(selected, .robust_provenance_guard)
+    bad <- which(!vapply(checks, `[[`, logical(1), "eligible"))
+    if (length(bad)) {
+        reason <- checks[[bad[1L]]]$reason
+        return(list(
+            eligible = FALSE,
+            reason = paste0(
+                "Robust provenance is unsupported for cluster '",
+                as.character(results$cluster[rows[bad[1L]]]), "': ", reason, "."
+            )
+        ))
+    }
+    signature <- vapply(selected, function(p) {
+        parts <- unlist(strsplit(p$test, ",", fixed = TRUE))
+        paste(
+            p$estimator, p$estimator.effective,
+            parts[parts != "standard"], p$likelihood,
+            p$missing, p$categorical, sep = "|"
+        )
+    }, character(1))
+    if (length(unique(signature)) != 1L) {
+        return(list(
+            eligible = FALSE,
+            reason = "Robust estimator/test/likelihood/data provenance differs across included clusters."
+        ))
+    }
+    list(eligible = TRUE, reason = "")
+}
+
+#' Compute the summed mean-bias contribution for raw robust statistics
+#'
+#' A genuinely saturated block (`T = d = 0`) contributes exactly zero and
+#' requires no estimable scaling factor. Other blocks require positive df and
+#' a finite positive overall scaling factor. Zero df with nonzero statistic,
+#' or any invalid required input, makes the result unavailable rather than
+#' silently excluding a cluster.
+#'
+#' @param chisq Raw per-cluster chi-square statistics.
+#' @param df Original per-cluster model degrees of freedom.
+#' @param factor Overall per-cluster robust scaling factors.
+#'
+#' @return A list with `bias` (sum of c_j*d_j or NULL) and `reason`.
+#' @keywords internal
+.robust_bias_sum <- function(chisq, df, factor) {
+    if (!is.numeric(chisq) || !is.numeric(df) || !is.numeric(factor) ||
+        length(chisq) != length(df) || length(chisq) != length(factor) ||
+        length(chisq) == 0L) {
+        return(list(bias = NULL, reason = "Robust statistics, dfs, or scaling factors have incompatible lengths."))
+    }
+    if (any(!is.finite(chisq) | chisq < 0) ||
+        any(!is.finite(df) | df < 0)) {
+        return(list(bias = NULL, reason = "Raw robust chi-square statistics and dfs must be finite and nonnegative."))
+    }
+    saturated <- df == 0 & chisq == 0
+    inconsistent_zero_df <- df == 0 & chisq != 0
+    if (any(inconsistent_zero_df)) {
+        return(list(bias = NULL, reason = "A zero-df robust block has a nonzero chi-square and is not a valid saturated block."))
+    }
+    nonsaturated <- !saturated
+    if (any(nonsaturated & (!is.finite(factor) | factor <= 0))) {
+        return(list(bias = NULL, reason = "A nonsaturated robust block lacks a finite positive overall scaling factor."))
+    }
+    bias <- sum(factor[nonsaturated] * df[nonsaturated])
+    if (!is.finite(bias)) {
+        return(list(bias = NULL, reason = "The summed robust mean-bias contribution is nonfinite."))
+    }
+    list(bias = bias, reason = "")
+}
+
+#' Compute robust pooled RMSEA/CFI/TLI for an included cluster cohort
+#'
+#' Uses raw target and baseline statistics and each side's own overall robust
+#' scaling factors. The cohort is fixed by the selected omnibus pooling inputs;
+#' missing robust ingredients make the requested index unavailable rather
+#' than shrinking the cohort. Baseline ingredients are required only for CFI
+#' and TLI, not robust RMSEA.
+#'
+#' @param results The per-cluster results.
+#' @param rows Integer rows in the selected omnibus cohort.
+#' @param fit_indices Requested robust index names.
+#' @param likelihood Effective likelihood convention.
+#' @return A list with index values and named `methods`/`notes` vectors.
+#' @keywords internal
+.compute_robust_indices <- function(results, rows, fit_indices, likelihood,
+                                    selected_chisq_col) {
+    requested <- intersect(
+        c("rmsea.robust", "cfi.robust", "tli.robust"),
+        unique(fit_indices)
+    )
+    values <- stats::setNames(as.list(rep(NA_real_, length(requested))), requested)
+    methods <- notes <- character(0)
+    if (!length(requested)) {
+        return(list(values = values, methods = methods, notes = notes))
+    }
+
+    note_all <- function(reason, indexes = requested) {
+        list(
+            values = values,
+            methods = methods,
+            notes = stats::setNames(rep(reason, length(indexes)), indexes)
+        )
+    }
+
+    # Robust-plus-Swain has no approved bias composition. Detect the effective
+    # selected target column, including fallback-to-Swain behavior.
+    if (grepl("\\.swain$", selected_chisq_col)) {
+        return(note_all(
+            "Robust-plus-Swain pooled indices are unsupported: request `use_swain = FALSE` and retain raw statistics."
+        ))
+    }
+
+    eligibility <- .robust_pool_eligibility(results, rows)
+    if (!eligibility$eligible) {
+        return(note_all(eligibility$reason))
+    }
+    provenance <- attr(results, "provenance")
+    provenance_names <- names(provenance)
+    first_cluster <- as.character(results$cluster[rows[1L]])
+    first_provenance <- if (!is.null(provenance_names) &&
+                            first_cluster %in% provenance_names) {
+        provenance[[match(first_cluster, provenance_names)]]
+    } else {
+        provenance[[rows[1L]]]
+    }
+    robust_test <- unlist(strsplit(first_provenance$test, ",", fixed = TRUE))
+    robust_test <- robust_test[robust_test != "standard"]
+    robust_method <- paste0(
+        "approximate ", robust_test, " additive mean-bias correction"
+    )
+    if (is.null(likelihood)) likelihood <- first_provenance$likelihood
+    if (!likelihood %in% c("wishart", "normal") ||
+        !identical(likelihood, first_provenance$likelihood)) {
+        return(note_all("Robust pooled indices require a known likelihood attribute consistent with per-cluster provenance."))
+    }
+    if (!all(c("n_j", "chisq", "df") %in% names(results))) {
+        return(note_all(
+            "Robust pooled RMSEA requires raw `chisq`, original `df`, and `n_j`; request them in cluster_fit(fit_measures=...)."
+        ))
+    }
+
+    x <- results[rows, , drop = FALSE]
+    n_j <- x$n_j
+    if (!is.numeric(n_j) || length(n_j) != nrow(x)) {
+        return(note_all(
+            "Robust pooled indices require one numeric n_j value for every included cluster."
+        ))
+    }
+    if (any(!is.finite(n_j) | n_j <= 0) ||
+        (identical(likelihood, "wishart") && any(n_j - 1 <= 0))) {
+        return(note_all(
+            "Robust pooled indices require finite positive n_j and, under Wishart, finite positive n_j - 1 for every included cluster."
+        ))
+    }
+    T <- x$chisq
+    d <- x$df
+    if (any(!is.finite(T) | T < 0) || any(!is.finite(d) | d < 0)) {
+        return(note_all(
+            "Robust pooled indices require finite nonnegative raw target chi-square and original df for every included cluster."
+        ))
+    }
+    target_factor <- if ("chisq.scaling.factor" %in% names(x)) {
+        x$chisq.scaling.factor
+    } else {
+        rep(NA_real_, nrow(x))
+    }
+    target_bias <- .robust_bias_sum(T, d, target_factor)
+    if (is.null(target_bias$bias)) {
+        return(note_all(paste0("Target ", target_bias$reason)))
+    }
+    target_total <- sum(T)
+    if (!is.finite(target_total)) {
+        return(note_all("The summed raw target robust chi-square is nonfinite."))
+    }
+    A <- target_total - target_bias$bias
+    if (!is.finite(A)) {
+        return(note_all("The target bias-adjusted robust excess is nonfinite."))
+    }
+    J <- nrow(x)
+    N <- sum(n_j)
+    if (!is.finite(N)) {
+        return(note_all("The total robust-index sample size is nonfinite."))
+    }
+    E <- if (identical(likelihood, "wishart")) N - J else N
+    D <- sum(d)
+
+    if ("rmsea.robust" %in% requested) {
+        if (!is.finite(D) || D <= 0 || !is.finite(E) || E <= 0) {
+            notes[["rmsea.robust"]] <- paste(
+                "rmsea.robust is NA: pooled original df D and effective sample size E must be finite and positive."
+            )
+        } else {
+            values[["rmsea.robust"]] <- sqrt(J * max(A, 0) / (D * E))
+            methods[["rmsea.robust"]] <- paste(
+                robust_method, "using raw target chi-square minus summed c_j*d_j;",
+                "multigroup normalization; E =", if (identical(likelihood, "wishart")) "N-J (Wishart)" else "N (normal)"
+            )
+        }
+    }
+
+    incremental <- intersect(c("cfi.robust", "tli.robust"), requested)
+    if (length(incremental)) {
+        baseline_required <- c("baseline.chisq", "baseline.df")
+        missing_base <- setdiff(baseline_required, names(results))
+        if (length(missing_base)) {
+            note <- paste0(
+                "Robust CFI/TLI require raw baseline chi-square, baseline df, and baseline overall scaling factor for every included cluster (missing columns: ",
+                paste(missing_base, collapse = ", "), "). Request baseline-relative fit measures in cluster_fit()."
+            )
+            for (idx in incremental) notes[[idx]] <- note
+        } else {
+            T0 <- x$baseline.chisq
+            d0 <- x$baseline.df
+            c0 <- if ("baseline.chisq.scaling.factor" %in% names(x)) {
+                x$baseline.chisq.scaling.factor
+            } else {
+                rep(NA_real_, nrow(x))
+            }
+            baseline_bias <- .robust_bias_sum(T0, d0, c0)
+            if (is.null(baseline_bias$bias)) {
+                note <- paste0("Baseline ", baseline_bias$reason)
+                for (idx in incremental) notes[[idx]] <- note
+            } else {
+                baseline_total <- sum(T0)
+                A0 <- baseline_total - baseline_bias$bias
+                D0 <- sum(d0)
+                if (!is.finite(baseline_total) || !is.finite(A0) || !is.finite(D0)) {
+                    note <- "Baseline robust totals, bias-adjusted excess, and pooled df must be finite."
+                    for (idx in incremental) notes[[idx]] <- note
+                    return(list(values = values, methods = methods, notes = notes))
+                }
+                if ("cfi.robust" %in% incremental) {
+                    denom <- max(A, A0, 0)
+                    values[["cfi.robust"]] <- if (denom == 0) 1 else 1 - max(A, 0) / denom
+                    methods[["cfi.robust"]] <- paste(
+                        robust_method,
+                        "using matched raw target/baseline totals and their separate summed c_j*d_j terms"
+                    )
+                }
+                if ("tli.robust" %in% incremental) {
+                    if (!is.finite(D) || D <= 0 || !is.finite(D0) || D0 <= 0 ||
+                        !is.finite(A0 / D0) || A0 / D0 <= 0) {
+                        notes[["tli.robust"]] <- paste(
+                            "tli.robust is NA: target/baseline pooled original df and the baseline bias-adjusted excess ratio must be positive and finite."
+                        )
+                    } else {
+                        values[["tli.robust"]] <- 1 - (A / D) / (A0 / D0)
+                        methods[["tli.robust"]] <- paste(
+                            robust_method,
+                            "using matched raw target/baseline totals and separate summed c_j*d_j terms; TLI is untruncated"
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    list(values = values, methods = methods, notes = notes)
+}
+
 #' Compute Stage C pooled indices for a cluster_fit-shaped input
 #'
 #' Matches target and baseline cohorts on cluster IDs (rows with finite target
@@ -614,9 +945,11 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 #' Attach Stage C optional indices to a pooled result
 #'
 #' Computes the requested optional indices (pooled CFI/TLI, weighted-RMS SRMR)
-#' and attaches `fit_index_methods` / `fit_index_notes` attributes. Reserved
-#' robust names (`rmsea.robust`, `cfi.robust`, `tli.robust`) produce NA
-#' columns with diagnostics (Stage D implements them).
+#' and attaches `fit_index_methods` / `fit_index_notes` attributes. Robust
+#' indices use raw target/baseline statistics and separate model/baseline
+#' mean-bias terms only for the supported configural provenance. Unsupported
+#' robust cases, including effective Swain selection, produce NA with a
+#' diagnostic.
 #'
 #' @param cluster_results The original input (cluster_fit or data frame).
 #' @param pooled The pooled one-row data frame built so far (its `df` already
@@ -735,13 +1068,30 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         }
     }
 
-    # --- reserved robust indices (Stage D) ---
-    reserved <- intersect(requested, c("rmsea.robust", "cfi.robust", "tli.robust"))
-    for (idx in reserved) {
-        pooled[[idx]] <- NA_real_
-        notes[[idx]] <- paste0(
-            idx, " is not computed yet; robust pooled indices are planned for a later stage."
+    # --- robust pooled indices (Stage D) ---
+    robust_requested <- intersect(
+        requested, c("rmsea.robust", "cfi.robust", "tli.robust")
+    )
+    if (length(robust_requested)) {
+        pool_chisq <- cluster_results[[columns$chisq]]
+        pool_df <- cluster_results[[columns$df]]
+        robust_rows <- is.finite(pool_chisq) & pool_chisq >= 0 &
+            is.finite(pool_df) & pool_df >= 0
+        # Do not apply the scaled-omnibus scaling-factor filter here. A row
+        # with finite selected target statistic/df belongs to the robust
+        # cohort even when its robust factor is missing; the robust helper
+        # must report NA for invalid ingredients rather than silently shrinking
+        # J/N/D by dropping that cluster.
+        robust_result <- .compute_robust_indices(
+            cluster_results, which(robust_rows), robust_requested,
+            likelihood = attr(cluster_results, "likelihood"),
+            selected_chisq_col = columns$chisq
         )
+        for (idx in robust_requested) {
+            pooled[[idx]] <- robust_result$values[[idx]] %||% NA_real_
+        }
+        methods <- c(methods, robust_result$methods)
+        notes <- c(notes, robust_result$notes)
     }
 
     if (length(methods) > 0L) {
