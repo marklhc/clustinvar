@@ -227,12 +227,91 @@ Pooling errors when no usable clusters remain. RMSEA returns `NA` when pooled $d
 
 These pooling formulas reflect the package's current implementation choices and may differ from approaches used in other software for multilevel SEM.
 
+### Optional pooled CFI/TLI and SRMR summary
+
+When the per-cluster fits collected baseline statistics (request a
+baseline-relative measure such as `cfi` or `tli` in `fit_measures`),
+`pool_cluster_chisq()` can compute pooled incremental indices via its
+`fit_indices` argument. These are computed from pooled target and baseline
+totals over the same matched cluster IDs — clusters enter the CFI/TLI cohort
+only when both their target and baseline statistics are complete — and not by
+averaging per-cluster CFI/TLI values:
+
+$$\text{CFI}_{\text{pooled}} = 1 - \frac{\max(T - D, 0)}{\max(T - D,\; T_0 - D_0,\; 0)}, \qquad \text{TLI}_{\text{pooled}} = 1 - \frac{(T - D)/D}{(T_0 - D_0)/D_0}$$
+
+where $T, D$ are the pooled target statistic and df (including the
+`n_constrained` adjustment for constrained fits) and $T_0, D_0$ are the pooled
+baseline statistic and df over the same cohort. CFI is 1 when the denominator
+is zero; TLI is `NA` when a required df or the baseline excess ratio
+$(T_0 - D_0)/D_0$ is nonpositive or undefined, and is not truncated to
+$[0, 1]$. For scaled (robust) families the totals follow the same
+df-weighted scaling reconstruction as the pooled omnibus statistic, and the
+baseline uses its own scaling factor — raw and scaled families are never
+mixed. When `use_swain = TRUE`, the target totals come from the
+Swain-corrected columns and a separate, model-specific baseline Swain factor
+(computed from the baseline dfs, the cluster sample sizes, and $P$) is
+applied to the baseline statistic; the target-model factor is never reused
+for the baseline.
+
+The `srmr.rms` index summarizes the per-cluster SRMR values as a
+sample-size-weighted root mean square:
+
+$$\text{SRMR}_{\text{RMS}} = \sqrt{\frac{\sum_j w_j \, \text{SRMR}_j^2}{\sum_j w_j}}, \qquad w_j = \begin{cases} n_j - 1 & \text{Wishart} \\ n_j & \text{normal} \end{cases}$$
+
+It is computed over its own cohort (clusters with finite, nonnegative SRMR
+values and positive finite weights) and reports which clusters were used.
+This is a weighted residual summary across clusters, not automatically the
+conventional multilevel SRMR-within, and it is not immune to residual
+sampling variability. `"rmsea.robust"`, `"cfi.robust"`, and `"tli.robust"`
+are reserved for a later stage and currently return `NA` columns with
+diagnostics.
+
+The pooled result carries `fit_index_methods` (how each index was computed)
+and `fit_index_notes` (why an unavailable index is `NA`) attributes, and the
+print method shows the optional indices and any notes:
+
 ### Examples
 
 ```{r setup, message = FALSE}
 library(lavaan)
 library(clustinvar)
+```
 
+The pooled CFI/TLI/SRMR example below reuses the `ref_fit` object defined in
+the setup chunk.
+
+```{r pooled-indices-setup, include = FALSE, message = FALSE}
+data(Demo.twolevel)
+demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+
+model <- '
+  level: 1
+    fw =~ y1 + y2 + y3 + y4
+  level: 2
+    y1 ~~ y2 + y3 + y4
+    y2 ~~ y3 + y4
+    y3 ~~ y4
+'
+ref_fit <- cfa(model, data = demo_subset, cluster = "cluster")
+```
+
+```{r pooled-indices, message = FALSE}
+config_res_cfi <- cluster_fit(
+  ref_fit,
+  constraint = "none",
+  fit_measures = c("chisq", "df", "pvalue", "rmsea", "cfi", "tli", "srmr"),
+  check.gradient = FALSE,
+  warn = FALSE
+)
+pooled_idx <- pool_cluster_chisq(
+  config_res_cfi,
+  fit_indices = c("cfi", "tli", "srmr.rms")
+)
+pooled_idx
+```
+
+```{r setup2, message = FALSE}
+# (Re-established here so later examples are self-contained.)
 data(Demo.twolevel)
 
 # Use a subset with fewer clusters for modest runtime

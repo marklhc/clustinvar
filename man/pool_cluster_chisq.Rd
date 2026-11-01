@@ -58,14 +58,13 @@ MLR). The corresponding Swain-corrected column (\code{"chisq.swain"} or
 (backward compatible). Use \code{"chisq"} to pool the unscaled (N-1) Wishart
 omnibus statistic.}
 
-\item{fit_indices}{Character or NULL. Optional pooled fit indices to compute
-(e.g., \code{"cfi"}, \code{"tli"}, \code{"rmsea.robust"}, \code{"srmr.rms"}). Currently
-validated only: unsupported names are rejected, baseline-dependent
-indices require collected baseline columns, and \code{cluster_lrt} objects
-reject \code{fit_indices} entirely. Numerical computation of the optional
-indices is planned for a later stage; requesting them now only checks
-readiness and returns an error with guidance when the needed inputs are
-absent.}
+\item{fit_indices}{Character or NULL. Optional pooled fit indices to compute.
+Supported names: \code{"cfi"} and \code{"tli"} (computed from pooled target and
+baseline totals, honoring the \code{use_swain} selection with a separate,
+model-specific baseline Swain factor), and \code{"srmr.rms"} (a sample-size-weighted
+RMS summary of per-cluster SRMR). \code{"rmsea.robust"}, \code{"cfi.robust"}, and
+\code{"tli.robust"} are reserved for a later stage and currently produce \code{NA}
+with a diagnostic. \code{cluster_lrt} objects reject \code{fit_indices} entirely.}
 
 \item{...}{Additional arguments (not used).}
 }
@@ -81,10 +80,15 @@ estimator, otherwise \code{NA}
 \item \code{p.value}: Omnibus p-value from the pooled chi-square test
 \item \code{rmsea}: Pooled RMSEA (computed when \code{n_j} column is available), or \code{NA}
 \item \code{n_total}: Total sample size across valid clusters (from summing \code{n_j})
+\item Optional columns requested via \code{fit_indices}: \code{cfi}, \code{tli}, \code{srmr.rms}
+(and reserved robust names as \code{NA} with diagnostics).
 }
 
 When called on a \code{cluster_fit} or \code{cluster_lrt} object, the result has class
-\code{"cluster_fit_pooled"} and metadata attributes.
+\code{"cluster_fit_pooled"} and metadata attributes. When \code{fit_indices} are
+requested, the result also carries \code{fit_index_methods} (how each index was
+computed) and \code{fit_index_notes} (why an unavailable index is \code{NA}) named
+attributes.
 }
 \description{
 Combines cluster-specific chi-square test statistics into a single omnibus
@@ -108,6 +112,23 @@ Pooling requires finite, nonnegative chi-square and df values. Scaled pooling
 also requires finite, positive \code{chisq.scaling.factor} values, except for
 saturated clusters with zero chi-square and df. Admissibility diagnostics do
 not otherwise exclude clusters; use \code{\link[=filter_clusters]{filter_clusters()}} to apply that filter.
+
+Pooled CFI/TLI are computed from pooled target and baseline totals over the
+same included cluster IDs (not by averaging per-cluster CFI/TLI values):
+\code{CFI = 1 - max(T - D, 0) / max(T - D, T0 - D0, 0)} (CFI is 1 when the
+denominator is zero) and \code{TLI = 1 - ((T - D)/D) / ((T0 - D0)/D0)} (TLI is
+\code{NA} when a required df or the baseline ratio denominator is nonpositive or
+undefined, and is not truncated to the interval from 0 to 1). When \code{use_swain = TRUE} and the
+selected statistic is Swain-corrected, target and baseline Swain factors are
+computed separately (model-specific: they depend on each model's df, the
+cluster sample sizes, and P); the baseline target-model factor is never
+reused. \code{cfi} and \code{tli} require per-cluster \code{baseline.chisq} and
+\code{baseline.df} columns (collected by \code{\link[=cluster_fit]{cluster_fit()}} when baseline-relative
+measures were requested) and \code{n_j} sample sizes. \code{srmr.rms} is a
+sample-size-weighted residual summary, \code{sqrt(sum(w_j * srmr_j^2) / sum(w_j))} with \code{w_j = n_j - 1} under Wishart and \code{w_j = n_j} under normal
+likelihood; it is not automatically the conventional multilevel
+SRMR-within and is computed over its own cohort of clusters with finite,
+nonnegative SRMR values.
 
 For constrained \code{cluster_fit} objects, pooled df subtracts \code{n_constrained},
 the number of reference parameters reused across clusters. For \code{cluster_lrt}

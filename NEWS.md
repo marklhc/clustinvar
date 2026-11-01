@@ -1,5 +1,28 @@
 # clustinvar 0.0.0.9000 (development version)
 
+## New features (pooled fit indices, stage C)
+
+* `pool_cluster_chisq()` now computes optional pooled fit indices via
+  `fit_indices`: `"cfi"` and `"tli"` are calculated from pooled target and
+  baseline totals over the same matched cluster IDs (not by averaging
+  per-cluster values), with `CFI = 1 - max(T - D, 0) / max(T - D, T0 - D0, 0)`
+  (CFI is 1 when the denominator is zero) and
+  `TLI = 1 - ((T - D)/D) / ((T0 - D0)/D0)` (TLI is `NA` when a required df or
+  the baseline excess ratio is nonpositive/undefined, and is not truncated to
+  [0, 1]). With `use_swain = TRUE` the target statistics come from the
+  Swain-corrected columns and a separate, model-specific baseline Swain
+  factor is computed at pooling time from the baseline dfs (the target factor
+  is never reused for the baseline). `"srmr.rms"` is a sample-size-weighted
+  RMS summary of per-cluster SRMR (`w_j = n_j - 1` under Wishart, `n_j` under
+  normal likelihood) computed over its own cohort of clusters with finite,
+  nonnegative SRMR values; it is a weighted residual summary, not
+  automatically the conventional multilevel SRMR-within. `"rmsea.robust"`,
+  `"cfi.robust"`, and `"tli.robust"` are reserved for a later stage and
+  return `NA` columns with diagnostics. Pooled results carry
+  `fit_index_methods` and `fit_index_notes` attributes describing how each
+  index was computed and why unavailable ones are `NA`; the pooled print
+  method shows optional indices and these notes.
+
 ## New features (pooled fit indices, stage B groundwork)
 
 * `cluster_fit()` now collects per-cluster baseline chi-square and df

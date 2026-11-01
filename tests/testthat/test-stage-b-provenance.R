@@ -551,13 +551,14 @@ test_that("pool_cluster_chisq(fit_indices) readiness: baseline missing errors, p
     result <- pool_cluster_chisq(plain)
     expect_equal(result$chisq, 22)
 
-    # Plain frame WITH baseline columns: readiness passes; no Stage C pooling
-    # columns are returned yet (validation-only at Stage B).
+    # Plain frame WITH baseline columns: readiness passes and Stage C now
+    # computes the requested index (pooled CFI from target/baseline totals).
     with_base <- data.frame(cluster = c(1, 2), n_j = c(50, 60),
                             chisq = c(10, 12), df = c(5, 5),
                             baseline.chisq = c(30, 36), baseline.df = c(12, 12))
     result_b <- expect_silent(pool_cluster_chisq(with_base, fit_indices = "cfi"))
-    expect_false(any(c("cfi", "tli") %in% names(result_b)))
+    # CFI = 1 - max(22-10, 0)/max(22-10, 66-24, 0) = 1 - 12/42
+    expect_equal(result_b$cfi, 1 - 12 / 42, tolerance = 1e-12)
 
     # cluster_lrt objects reject fit_indices with an informative error
     demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]

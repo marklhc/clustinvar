@@ -17,13 +17,14 @@
 NULL invisibly; errors on invalid requests.
 }
 \description{
-Stage B readiness validation for the \code{fit_indices} argument. The supported
+Stage B/C validation for the \code{fit_indices} argument. The supported
 optional index names are fixed by the API contract; unknown names are
-rejected with an informative error. Requesting baseline-dependent indices
-(\code{cfi}, \code{tli}, \code{cfi.robust}, \code{tli.robust}) requires per-cluster baseline
-chi-square/df columns, which \code{cluster_fit()} collects only when
-baseline-relative measures were requested; when the needed columns are
-absent, an error with actionable guidance is raised. Robust indices
-additionally require provenance (Stage D evaluates eligibility).
+rejected with an informative error. Requesting \code{cfi} or \code{tli} requires
+per-cluster baseline chi-square/df columns, which \code{cluster_fit()} collects
+only when baseline-relative measures were requested; when the needed
+columns are absent, an error with actionable guidance is raised. The
+reserved robust indices (\code{rmsea.robust}, \code{cfi.robust}, \code{tli.robust}) pass
+validation and return \code{NA} columns with diagnostics (Stage D evaluates
+eligibility).
 }
 \keyword{internal}
