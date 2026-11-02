@@ -1,0 +1,240 @@
+---
+title: "Pooling Cluster-Level Modification Indices"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Pooling Cluster-Level Modification Indices}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+```{r setup, message = FALSE}
+library(clustinvar)
+library(lavaan)
+```
+
+This vignette displays archived outputs from an earlier package version. The
+unevaluated fitting chunks show how to rerun the analysis; current estimates
+may differ from the archived results.
+
+## Prepare the Westhoff data and fit participant models
+
+The four affect items are divided by 20. The model estimates a within-person
+factor and allows covariances among the between-person components of the
+items.
+
+```{r, eval = FALSE}
+westhoff_dat <- openesm::get_dataset("0008_westhoff")$data
+# Drop rows with missing id
+westhoff_dat <- westhoff_dat[!is.na(westhoff_dat$id), ]
+# Rescale the items by dividing by 20 to bring them close to the 0-5 range
+items <- c("depressed", "anxious", "stressed", "angry")
+westhoff_dat[items] <- westhoff_dat[items] / 20
+```
+
+```{r mcfa_fit, message = FALSE, eval = FALSE}
+model <- '
+  level: 1
+    fw =~ depressed + anxious + stressed + angry
+  level: 2
+    depressed ~~ anxious + stressed + angry
+    anxious ~~ stressed + angry
+    stressed ~~ angry
+'
+fit <- cfa(model, data = westhoff_dat, cluster = "id", missing = "fiml", estimator = "MLR")
+```
+
+```{r, message = FALSE, eval = FALSE}
+config_results <- cluster_fit(
+  fit,
+  fit_measures = c("chisq.scaled", "rmsea.robust", "cfi.robust", "srmr"),
+  constraint = "none",
+  check.gradient = FALSE,
+  warn = FALSE,
+  likelihood = "normal",
+  return_lavaan = TRUE
+)
+saveRDS(config_results, "westhoff_config_results2.rds")
+```
+
+```{r echo = FALSE}
+config_results <- readRDS("westhoff_config_results2.rds")
+table(config_results$admissible)
+```
+
+## Pool residual-covariance modification indices
+
+One loading is fixed as a marker; residual covariances are among the omitted
+within-person parameters. Restricting `op` to `"~~"` focuses on these paths:
+
+```{r pool-mis}
+pooled_mi <- pool_cluster_mi(config_results, op = "~~")
+pooled_mi[, c(
+  "lhs", "op", "rhs", "n_clusters", "mi.pooled", "df.pooled",
+  "p.value", "p.value.adj", "median_sepc.all",
+  "n_sepc", "proportion_epc_positive"
+)]
+```
+
+`mi.pooled` sums the finite cluster MIs; `df.pooled` counts the contributing
+clusters. Under the joint null that the candidate covariance is zero in every
+contributing cluster, valid independent one-df score tests give an
+approximate chi-square reference with `df.pooled` degrees of freedom. BH
+adjustment is computed across the returned candidates.
+
+`median_sepc.all` is the median finite fully standardized EPC; `n_sepc`
+counts those values. `proportion_epc_positive` is the proportion of finite
+unstandardized EPCs above zero. These denominators may differ from
+`n_clusters`.
+
+Select the highest-ranked candidate and summarize its participant-level
+contributions:
+
+```{r top-candidate}
+top_candidate <- pooled_mi[1, c("lhs", "op", "rhs")]
+top_candidate
+```
+
+```{r participant-mis}
+fits <- cluster_lavaan_fits(config_results)
+contributing_clusters <- pooled_mi$clusters[[1]]
+
+participant_mi <- do.call(rbind, lapply(contributing_clusters, function(id) {
+  fit <- fits[[id]]
+  mi <- lavaan::modindices(fit, op = top_candidate$op)
+  keep <- mi$lhs == top_candidate$lhs &
+    mi$op == top_candidate$op &
+    mi$rhs == top_candidate$rhs
+  if (!any(keep)) return(NULL)
+  data.frame(
+    cluster = id,
+    mi = mi$mi[keep][1],
+    sepc.all = mi$sepc.all[keep][1]
+  )
+}))
+
+participant_mi <- participant_mi[is.finite(participant_mi$mi), ]
+summary(participant_mi[, c("mi", "sepc.all")])
+```
+
+```{r participant-mi-plot, fig.width = 7, fig.height = 7}
+old_par <- par(mfrow = c(2, 1))
+participant_id <- as.numeric(as.character(participant_mi$cluster))
+plot(
+  participant_id, participant_mi$mi,
+  xlab = "Participant (cluster ID)", ylab = "Modification index",
+  main = paste(top_candidate$lhs, top_candidate$op, top_candidate$rhs),
+  type = "h", col = "steelblue"
+)
+points(participant_id, participant_mi$mi, pch = 1, col = "steelblue")
+plot(
+  participant_id, participant_mi$sepc.all,
+  xlab = "Participant (cluster ID)", ylab = "Standardized EPC",
+  type = "h", col = "darkorange"
+)
+points(participant_id, participant_mi$sepc.all, pch = 1, col = "darkorange")
+par(old_par)
+```
+
+The plot is descriptive: MI magnitude also reflects participant sample size
+and information, and does not test effect heterogeneity.
+
+## Refit after freeing a suggested path
+
+Refit only the model with the selected covariance, then pool both models over
+clusters admissible in both. The cached refit frees `anxious ~~ stressed`.
+Swain correction applies to fit statistics, not MIs; its use with MLR/FIML
+here is heuristic.
+
+```{r, message = FALSE, eval = FALSE}
+fits <- cluster_lavaan_fits(config_results)
+fits <- fits[vapply(fits, inherits, logical(1), what = "lavaan")]
+westhoff_cluster_data <- do.call(rbind, lapply(names(fits), function(id) {
+  participant_data <- as.data.frame(lavaan::lavInspect(fits[[id]], "data"))
+  participant_data <- participant_data[, items, drop = FALSE]
+  participant_data$participant <- id
+  participant_data
+}))
+rownames(westhoff_cluster_data) <- NULL
+
+freed_path <- paste(top_candidate$lhs, top_candidate$op, top_candidate$rhs)
+model_freed <- paste(
+  "fw =~ depressed + anxious + stressed + angry",
+  freed_path,
+  sep = "\n"
+)
+
+westhoff_freed <- cluster_fit(
+  westhoff_cluster_data,
+  cluster = "participant",
+  model = model_freed,
+  constraint = "none",
+  fit_measures = c("chisq.scaled", "rmsea.robust", "cfi.robust", "srmr"),
+  swain_correction = TRUE,
+  estimator = "MLR",
+  missing = "fiml",
+  likelihood = "normal",
+  warn = FALSE,
+  check.gradient = FALSE
+)
+```
+
+```{r eval = FALSE, echo = FALSE}
+saveRDS(westhoff_freed, "westhoff_freed_results.rds")
+```
+
+```{r echo = FALSE}
+westhoff_freed <- readRDS("westhoff_freed_results.rds")
+```
+
+```{r free-path}
+stopifnot(identical(
+  paste(top_candidate$lhs, top_candidate$op, top_candidate$rhs),
+  "anxious ~~ stressed"
+))
+
+common_ids <- intersect(
+  as.character(config_results$cluster[config_results$admissible]),
+  as.character(westhoff_freed$cluster[westhoff_freed$admissible])
+)
+
+base_pooled <- pool_cluster_chisq(
+  config_results[as.character(config_results$cluster) %in% common_ids, , drop = FALSE],
+  chisq_col = "chisq.scaled", use_swain = TRUE
+)
+freed_pooled <- pool_cluster_chisq(
+  westhoff_freed[as.character(westhoff_freed$cluster) %in% common_ids, , drop = FALSE],
+  chisq_col = "chisq.scaled", use_swain = TRUE
+)
+
+rbind(
+  data.frame(model = "original", base_pooled),
+  data.frame(model = "freed path", freed_pooled)
+)
+```
+
+This compares pooled absolute fit over the same participants; it is not a
+likelihood-ratio test. The selected path and refit are exploratory. The
+archived baseline counts input rows rather than retained observations in
+`n_j`, which also affects the sample-size-based Swain correction and RMSEA.
+
+## Inspect unavailable indices
+
+Unavailable candidate MIs are omitted from pooling and recorded in
+`mi_failures`:
+
+```{r failures}
+attr(pooled_mi, "mi_failures")
+```
+
+MIs are one-at-a-time diagnostics, not joint tests of adding several paths.
+Unmodeled serial dependence can invalidate both the participant-level MI and
+pooled-fit reference distributions. MLR does not robustly scale ordinary MIs,
+and neither BH adjustment nor admissibility checks fix invalid tests. Treat
+the output as exploratory and interpret it for the contributing subset only.
