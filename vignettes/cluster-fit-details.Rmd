@@ -559,7 +559,7 @@ dist <- summarize_cluster_fit(config_res)
 
 # Explicit measures with an RMSEA cutoff
 dist <- summarize_cluster_fit(
-  config_res,
+  config_res_cfi,
   measures = c("rmsea", "srmr"),
   cutoffs = c(rmsea = 0.10)
 )
