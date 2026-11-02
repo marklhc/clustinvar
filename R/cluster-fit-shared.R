@@ -75,14 +75,16 @@
         lav_opts[[opt]] <- dots[[opt]]
     }
 
-    # NULL likelihood overrides also use the package default; user-supplied
-    # values are normalized case-insensitively (lavaan accepts e.g. "Wishart").
+    # NULL likelihood overrides also use the package default. Normalize the
+    # recognized values so stored metadata and downstream sample-size choices
+    # use the same canonical spelling as fitting provenance.
     user_likelihood <- if ("likelihood" %in% names(dots)) dots[["likelihood"]] else NULL
     if (is.null(user_likelihood)) {
         lav_opts$likelihood <- "wishart"
     } else if (is.character(user_likelihood) && length(user_likelihood) == 1L &&
-               !is.na(user_likelihood) && tolower(user_likelihood) == "wishart") {
-        lav_opts$likelihood <- "wishart"
+               !is.na(user_likelihood) &&
+               tolower(user_likelihood) %in% c("normal", "wishart")) {
+        lav_opts$likelihood <- tolower(user_likelihood)
     }
     is_wishart <- identical(tolower(as.character(lav_opts$likelihood)), "wishart")
     # Recompute this likelihood-dependent default rather than inheriting it.

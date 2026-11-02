@@ -210,6 +210,45 @@ test_that("provenance is stored even with return_lavaan = FALSE", {
     expect_false(is.null(attr(result, "chisq_family")))
 })
 
+test_that("recognized likelihood values are normalized for pooling metadata", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
+    model <- '
+      level: 1
+        fw =~ y1 + y2 + y3 + y4
+      level: 2
+        y1 ~~ y2 + y3 + y4
+        y2 ~~ y3 + y4
+        y3 ~~ y4
+    '
+    ref <- cfa(model, demo_subset, cluster = "cluster", warn = FALSE)
+    result <- cluster_fit(
+        ref, likelihood = "Normal",
+        fit_measures = c("chisq", "df", "pvalue", "rmsea", "cfi", "srmr"),
+        warn = FALSE
+    )
+
+    expect_identical(attr(result, "likelihood"), "normal")
+    expect_true(all(vapply(attr(result, "provenance"),
+                           function(p) identical(p$likelihood, "normal"),
+                           logical(1))))
+
+    pooled <- pool_cluster_chisq(
+        result, fit_indices = c("cfi", "srmr.rms"), use_swain = TRUE
+    )
+    expect_match(attr(pooled, "fit_index_methods")[["cfi"]], "n_j effective sample size")
+    expect_match(attr(pooled, "fit_index_methods")[["srmr.rms"]], "w_j = n_j,")
+
+    valid <- is.finite(result$chisq.swain) & is.finite(result$df) & result$df >= 0
+    N <- sum(result$n_j[valid])
+    J <- sum(valid)
+    T <- sum(result$chisq.swain[valid])
+    D <- sum(result$df[valid])
+    expect_equal(pooled$rmsea, sqrt(J * max(T - D, 0) / (D * N)), tolerance = 1e-10)
+})
+
 test_that("robust eligibility guard rejects unsupported and mixed provenance", {
     guard <- clustinvar:::.robust_provenance_guard
 

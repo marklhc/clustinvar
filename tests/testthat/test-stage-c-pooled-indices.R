@@ -537,6 +537,33 @@ test_that("pooled CFI/TLI respect use_swain = FALSE when Swain columns exist", {
     expect_match(attr(p_unc, "fit_index_methods")[["cfi"]], "^pooled totals")
 })
 
+test_that("pooled CFI/TLI follow Swain fallback when the base target is absent", {
+    fx <- stageC_fixture()
+    fx$chisq.swain <- c(18, 34)
+    fx$chisq <- NULL
+    attr(fx, "P") <- 10
+
+    expect_warning(
+        pooled <- pool_cluster_chisq(
+            fx, fit_indices = c("cfi", "tli"), use_swain = FALSE
+        ),
+        "Defaulting to 'chisq.swain'"
+    )
+
+    c_baseline <- clustinvar:::.swain_correction_factor(
+        df = fx$baseline.df, n = fx$n_j, p = 10, n_minus = TRUE
+    )
+    target_excess <- max(sum(fx$chisq.swain) - sum(fx$df), 0)
+    baseline_excess <- sum(fx$baseline.chisq * c_baseline) - sum(fx$baseline.df)
+    expected_cfi <- 1 - target_excess / max(target_excess, baseline_excess, 0)
+    expected_tli <- 1 - (target_excess / sum(fx$df)) /
+        (baseline_excess / sum(fx$baseline.df))
+
+    expect_equal(pooled$cfi, expected_cfi, tolerance = 1e-12)
+    expect_equal(pooled$tli, expected_tli, tolerance = 1e-12)
+    expect_match(attr(pooled, "fit_index_methods")[["cfi"]], "Swain-corrected")
+})
+
 test_that("scaled-family CFI/TLI pooling uses the scaled columns and baseline scaled pair", {
     # Simulate a scaled cluster_fit with both families present (as MLR runs do)
     fx <- stageC_fixture()

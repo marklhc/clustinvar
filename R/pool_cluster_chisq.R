@@ -1123,7 +1123,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     methods <- character(0)
     notes <- character(0)
 
-    likelihood <- attr(cluster_results, "likelihood")
+    likelihood <- tolower(as.character(attr(cluster_results, "likelihood") %||% "wishart"))
     is_wishart <- !identical(likelihood, "normal")
     P <- attr(cluster_results, "P")
 
@@ -1157,12 +1157,12 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
                 notes[["tli"]] <- note
             }
         } else {
-            # Pass the BASE chi-square column; .compute_pooled_cfi_tli performs
-            # its own Swain-pair selection (columns$chisq may already be the
-            # selected `.swain` column when use_swain is active). The pooled
-            # target df is computed inside from the matched cohort minus the
-            # n_constrained adjustment (a global count of shared parameters).
+            # Pass the base family and the effective Swain selection. This
+            # also handles the fallback where only a Swain column exists even
+            # when the caller requested use_swain = FALSE.
             base_chisq_col <- sub("\\.swain$", "", columns$chisq)
+            effective_use_swain <- grepl("\\.swain$", columns$chisq)
+            compute_use_swain <- isTRUE(use_swain) || effective_use_swain
             n_con <- attr(cluster_results, "n_constrained") %||% 0L
             # Cohort compatibility: the candidate cohort is the set of rows
             # with complete, finite target AND baseline statistics (matching
@@ -1172,11 +1172,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
             # Build the same matched cohort as .compute_pooled_cfi_tli():
             # selected target (including effective Swain selection), matching
             # baseline family, positive dfs/n_j, and nonnegative statistics.
-            selected_target <- base_chisq_col
-            target_swain <- paste0(base_chisq_col, ".swain")
-            if (isTRUE(use_swain) && target_swain %in% names(cluster_results)) {
-                selected_target <- target_swain
-            }
+            selected_target <- columns$chisq
             scaled_family <- base_chisq_col == "chisq.scaled"
             baseline_chisq_col <- if (scaled_family) {
                 "baseline.chisq.scaled"
@@ -1239,7 +1235,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
                 }
             } else {
             res <- .compute_pooled_cfi_tli(
-                cluster_results, base_chisq_col, use_swain,
+                cluster_results, base_chisq_col, compute_use_swain,
                 n_con = n_con, P = P, is_wishart = is_wishart
             )
             if ("cfi" %in% requested) {
