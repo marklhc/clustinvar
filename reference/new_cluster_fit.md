@@ -18,7 +18,8 @@ new_cluster_fit(
   n_constrained = 0L,
   lavaan_fits = NULL,
   call = NULL,
-  likelihood = NULL
+  likelihood = NULL,
+  provenance = NULL
 )
 ```
 
@@ -77,6 +78,13 @@ new_cluster_fit(
   Optional. The lavaan `likelihood` option used for the per-cluster fits
   (e.g., `"wishart"` or `"normal"`). Stored as an attribute if
   non-`NULL`.
+
+- provenance:
+
+  Optional. Named list (one element per cluster) of fitting provenance
+  lists (estimator, robust test, likelihood, missing mode, categorical
+  status) captured from the effective per-cluster fits. Stored as an
+  attribute if non-`NULL`.
 
 ## Value
 

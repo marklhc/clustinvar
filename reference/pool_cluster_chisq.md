@@ -6,16 +6,40 @@ omnibus test, handling both scaled (robust) and unscaled estimators.
 ## Usage
 
 ``` r
-pool_cluster_chisq(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
+pool_cluster_chisq(
+  cluster_results,
+  use_swain = TRUE,
+  chisq_col = NULL,
+  fit_indices = NULL,
+  ...
+)
 
 # Default S3 method
-pool_cluster_chisq(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
+pool_cluster_chisq(
+  cluster_results,
+  use_swain = TRUE,
+  chisq_col = NULL,
+  fit_indices = NULL,
+  ...
+)
 
 # S3 method for class 'cluster_fit'
-pool_cluster_chisq(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
+pool_cluster_chisq(
+  cluster_results,
+  use_swain = TRUE,
+  chisq_col = NULL,
+  fit_indices = NULL,
+  ...
+)
 
 # S3 method for class 'cluster_lrt'
-pool_cluster_chisq(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
+pool_cluster_chisq(
+  cluster_results,
+  use_swain = TRUE,
+  chisq_col = NULL,
+  fit_indices = NULL,
+  ...
+)
 ```
 
 ## Arguments
@@ -44,6 +68,18 @@ pool_cluster_chisq(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
   attribute (backward compatible). Use `"chisq"` to pool the unscaled
   (N-1) Wishart omnibus statistic.
 
+- fit_indices:
+
+  Character or NULL. Optional pooled fit indices to compute. Supported
+  names: `"cfi"` and `"tli"` (computed from pooled target and baseline
+  totals, honoring the `use_swain` selection with a separate,
+  model-specific baseline Swain factor), and `"srmr.rms"` (a
+  sample-size-weighted RMS summary of per-cluster SRMR).
+  `"rmsea.robust"`, `"cfi.robust"`, and `"tli.robust"` are available for
+  the conservative supported provenance table; unsupported cases produce
+  `NA` with a diagnostic. Robust-plus-Swain is unsupported.
+  `cluster_lrt` objects reject `fit_indices` entirely.
+
 - ...:
 
   Additional arguments (not used).
@@ -64,14 +100,21 @@ A one-row data frame containing:
 
 - `p.value`: Omnibus p-value from the pooled chi-square test
 
-- `rmsea`: Pooled RMSEA (computed when `n_j` column is available), or
-  `NA`
+- `rmsea`: Pooled RMSEA, or `NA` when sample sizes or df are invalid
+  (see Details)
 
 - `n_total`: Total sample size across valid clusters (from summing
   `n_j`)
 
+- Optional columns requested via `fit_indices`: `cfi`, `tli`,
+  `srmr.rms`, and supported robust indices `rmsea.robust`, `cfi.robust`,
+  `tli.robust` (unsupported robust cases are `NA` with diagnostics).
+
 When called on a `cluster_fit` or `cluster_lrt` object, the result has
-class `"cluster_fit_pooled"` and metadata attributes.
+class `"cluster_fit_pooled"` and metadata attributes. When `fit_indices`
+are requested, the result also carries `fit_index_methods` (how each
+index was computed) and `fit_index_notes` (why an unavailable index is
+`NA`) named attributes.
 
 ## Details
 
@@ -97,14 +140,70 @@ diagnostics do not otherwise exclude clusters; use
 [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
 to apply that filter.
 
+Pooled CFI/TLI are computed from pooled target and baseline totals over
+the same included cluster IDs (not by averaging per-cluster CFI/TLI
+values): `CFI = 1 - max(T - D, 0) / max(T - D, T0 - D0, 0)` (CFI is 1
+when the denominator is zero) and
+`TLI = 1 - ((T - D)/D) / ((T0 - D0)/D0)` (TLI is `NA` when a required df
+or the baseline ratio denominator is nonpositive or undefined, and is
+not truncated to the interval from 0 to 1). When `use_swain = TRUE` and
+the selected statistic is Swain-corrected, target and baseline Swain
+factors are computed separately (model-specific: they depend on each
+model's df, the cluster sample sizes, and P); the baseline target-model
+factor is never reused. `cfi` and `tli` require per-cluster
+`baseline.chisq` and `baseline.df` columns (collected by
+[`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+when baseline-relative measures were requested) and `n_j` sample sizes.
+Ordinary CFI/TLI require unique, known cluster IDs; when per-cluster
+provenance is available, likelihood and robust test family must be
+homogeneous across the matched cohort. Missing or incompatible
+provenance returns `NA` with a diagnostic. Scaled target statistics
+require the matching scaled baseline pair and are never combined with
+raw baseline statistics. `srmr.rms` is a sample-size-weighted residual
+summary, `sqrt(sum(w_j * srmr_j^2) / sum(w_j))` with `w_j = n_j - 1`
+under Wishart and `w_j = n_j` under normal likelihood; it is not
+automatically the conventional multilevel SRMR-within and is computed
+over its own cohort of clusters with finite, nonnegative SRMR values.
+Its method metadata reports the number of contributing clusters and
+their total weight.
+
+Robust pooled indices are approximate configural-only indices. For an
+included cohort, each raw target/baseline statistic is corrected by its
+own mean-bias term `c_j * df_j` (saturated zero-statistic/zero-df blocks
+contribute zero bias); robust RMSEA/CFI/TLI use these summed excesses
+and each model's own overall scaling factors. Supported provenance is
+effective ML with homogeneous original ML/MLM/MLR estimators, one
+homogeneous `satorra.bentler`, `yuan.bentler`, or `yuan.bentler.mplus`
+test, continuous complete/listwise data, known homogeneous likelihood,
+and known `n_constrained = 0`. Other robust paths, constrained fits,
+mismatched or unknown provenance, invalid scaling factors, and
+robust-plus-Swain selection return `NA` with diagnostics. These are
+descriptive approximations, not validated joint multigroup inference or
+exact finite-sample corrections. `rmsea.robust` does not need baseline
+statistics; robust CFI/TLI do, for the same complete matched cohort.
+
 For constrained `cluster_fit` objects, pooled df subtracts
 `n_constrained`, the number of reference parameters reused across
 clusters. For `cluster_lrt` objects, the corresponding difference in
-parameter counts is subtracted. This is a plug-in df adjustment, not a
-joint multi-group likelihood fit.
+parameter counts is subtracted. Results with reused reference estimates
+are approximate because the models are fitted separately rather than
+jointly across clusters.
 
-Pooled RMSEA uses the pooled statistic directly, including its scaling
-when a scaled column is selected. Its denominator uses `N - J` under
-Wishart and `N` under normal likelihood, where `J` is the number of
-pooled clusters. Plain data frames without likelihood metadata retain
-the `N - J` convention.
+Pooled RMSEA summarizes approximate model misfit across the included
+clusters. It uses the pooled chi-square and adjusted df, rather than an
+average of cluster RMSEA values, and accounts for the number of clusters
+following the multigroup RMSEA convention. For constrained fits,
+interpret it as a descriptive fit index based on estimates from the
+reference model. Selecting a scaled chi-square gives scaled RMSEA, which
+differs from lavaan's robust RMSEA.
+
+The effective sample size is `N - J` under Wishart and `N` under normal
+likelihood, where `N` is the total sample size and `J` the number of
+included clusters. Plain data frames without a `likelihood` attribute
+use `N - J`. RMSEA is `NA` if any included cluster's sample size is
+missing, nonfinite, or nonpositive, or if pooled df or effective sample
+size is nonpositive. The RMSEA calculation for `cluster_lrt` model
+comparisons is unchanged; it does not include the cluster-count
+multiplier. See the
+[`vignette("cluster-fit-details", package = "clustinvar")`](https://marklhc.github.io/clustinvar/articles/cluster-fit-details.md)
+for formulas.

@@ -61,7 +61,8 @@ fallback. Generalized to work with any lavaan fitting function (e.g.,
 <span>  <span class="va">P</span>,</span>
 <span>  fit_function <span class="op">=</span> <span class="fu">lavaan</span><span class="fu">::</span><span class="va"><a href="https://rdrr.io/pkg/lavaan/man/lavaan.html" class="external-link">lavaan</a></span>,</span>
 <span>  fit_function_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>  chisq_family <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  chisq_family <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  is_wishart <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -80,8 +81,8 @@ constraint <code>"none"</code>).</p></dd>
 
 
 <dt id="arg-lav-opts">lav_opts<a class="anchor" aria-label="anchor" href="#arg-lav-opts"></a></dt>
-<dd><p>Cleaned lavaan options from <code><a href="dot-clean_lavaan_options.html">.clean_lavaan_options()</a></code> plus
-fast-fit options.</p></dd>
+<dd><p>Resolved lavaan options, used as provenance fallback when
+the fit object is unavailable (passed to <code><a href="dot-fit_provenance.html">.fit_provenance()</a></code>).</p></dd>
 
 
 <dt id="arg-run-do-fit">run_do_fit<a class="anchor" aria-label="anchor" href="#arg-run-do-fit"></a></dt>
@@ -123,6 +124,11 @@ cluster size check <code>n_j &lt;= P</code>).</p></dd>
 <dd><p>Named list with <code>chisq</code> and <code>df</code> element names, or <code>NULL</code>.
 Used by the admissibility check to verify required pooling columns are present.</p></dd>
 
+
+<dt id="arg-is-wishart">is_wishart<a class="anchor" aria-label="anchor" href="#arg-is-wishart"></a></dt>
+<dd><p>Logical. <code>TRUE</code> if the fits use the Wishart likelihood
+(passed to <code><a href="dot-fit_provenance.html">.fit_provenance()</a></code>).</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -133,6 +139,9 @@ Used by the admissibility check to verify required pooling columns are present.<
 <li><p><code>admissible</code>: Logical. <code>TRUE</code> if the cluster fit is structurally valid.</p></li>
 <li><p><code>admissibility_note</code>: Character string explaining why inadmissible, or
 empty string if admissible.</p></li>
+<li><p><code>provenance</code>: Named list of fitting provenance (estimator, robust test,
+likelihood, missing mode, categorical status) from the effective fit, or
+<code>NULL</code> on early-return failure paths.</p></li>
 </ul></div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

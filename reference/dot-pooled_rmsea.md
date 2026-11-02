@@ -1,12 +1,13 @@
 # Compute standard RMSEA from chi-square, degrees of freedom, and sample size
 
-Applies the standard RMSEA formula. When `c_hat != 1`, the corrected
-chi-square is divided by `c_hat` first (e.g., for robust estimators).
+Computes `sqrt(n_groups * max(chisq / c_hat - df, 0) / (df * n))`. The
+group count follows the multigroup RMSEA convention. Using `c_hat`
+scales the chi-square; it does not compute robust RMSEA.
 
 ## Usage
 
 ``` r
-.pooled_rmsea(chisq, df, n, c_hat = 1)
+.pooled_rmsea(chisq, df, n, c_hat = 1, n_groups = 1)
 ```
 
 ## Arguments
@@ -21,12 +22,20 @@ chi-square is divided by `c_hat` first (e.g., for robust estimators).
 
 - n:
 
-  Numeric. Total sample size.
+  Numeric. Effective sample size: `N - J` under Wishart or `N` under
+  normal likelihood, for total sample size `N` and cluster count `J`.
 
 - c_hat:
 
-  Numeric. Scaling/correction factor. Default `1` gives standard RMSEA;
-  for robust estimators, use the scaling factor.
+  Numeric. Chi-square scaling factor. Default `1` leaves the supplied
+  statistic unchanged.
+
+- n_groups:
+
+  Numeric. Number of independent groups whose statistics were summed
+  into `chisq`. Must be a single finite positive integer; the default
+  `1` reproduces the single-group formula. Invalid values raise an
+  error, even when the other inputs are invalid.
 
 ## Value
 

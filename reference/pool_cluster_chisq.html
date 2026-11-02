@@ -44,16 +44,40 @@ test, handling both scaled (robust) and unscaled estimators.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">pool_cluster_chisq</span><span class="op">(</span><span class="va">cluster_results</span>, use_swain <span class="op">=</span> <span class="cn">TRUE</span>, chisq_col <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">pool_cluster_chisq</span><span class="op">(</span></span>
+<span>  <span class="va">cluster_results</span>,</span>
+<span>  use_swain <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  chisq_col <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  fit_indices <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span></span>
+<span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Default S3 method</span></span>
-<span><span class="fu">pool_cluster_chisq</span><span class="op">(</span><span class="va">cluster_results</span>, use_swain <span class="op">=</span> <span class="cn">TRUE</span>, chisq_col <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span>
+<span><span class="fu">pool_cluster_chisq</span><span class="op">(</span></span>
+<span>  <span class="va">cluster_results</span>,</span>
+<span>  use_swain <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  chisq_col <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  fit_indices <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span></span>
+<span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'cluster_fit'</span></span>
-<span><span class="fu">pool_cluster_chisq</span><span class="op">(</span><span class="va">cluster_results</span>, use_swain <span class="op">=</span> <span class="cn">TRUE</span>, chisq_col <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span>
+<span><span class="fu">pool_cluster_chisq</span><span class="op">(</span></span>
+<span>  <span class="va">cluster_results</span>,</span>
+<span>  use_swain <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  chisq_col <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  fit_indices <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span></span>
+<span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'cluster_lrt'</span></span>
-<span><span class="fu">pool_cluster_chisq</span><span class="op">(</span><span class="va">cluster_results</span>, use_swain <span class="op">=</span> <span class="cn">TRUE</span>, chisq_col <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">pool_cluster_chisq</span><span class="op">(</span></span>
+<span>  <span class="va">cluster_results</span>,</span>
+<span>  use_swain <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  chisq_col <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  fit_indices <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -84,6 +108,18 @@ MLR). The corresponding Swain-corrected column (<code>"chisq.swain"</code> or
 omnibus statistic.</p></dd>
 
 
+<dt id="arg-fit-indices">fit_indices<a class="anchor" aria-label="anchor" href="#arg-fit-indices"></a></dt>
+<dd><p>Character or NULL. Optional pooled fit indices to compute.
+Supported names: <code>"cfi"</code> and <code>"tli"</code> (computed from pooled target and
+baseline totals, honoring the <code>use_swain</code> selection with a separate,
+model-specific baseline Swain factor), and <code>"srmr.rms"</code> (a sample-size-weighted
+RMS summary of per-cluster SRMR). <code>"rmsea.robust"</code>, <code>"cfi.robust"</code>, and
+<code>"tli.robust"</code> are available for the conservative supported provenance
+table; unsupported cases produce <code>NA</code> with a diagnostic.
+Robust-plus-Swain is unsupported. <code>cluster_lrt</code> objects reject
+<code>fit_indices</code> entirely.</p></dd>
+
+
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Additional arguments (not used).</p></dd>
 
@@ -97,10 +133,17 @@ for a <code>cluster_lrt</code> object.</p></li>
 <li><p><code>scaling.factor</code>: df-weighted mean scaling factor if using a scaled
 estimator, otherwise <code>NA</code></p></li>
 <li><p><code>p.value</code>: Omnibus p-value from the pooled chi-square test</p></li>
-<li><p><code>rmsea</code>: Pooled RMSEA (computed when <code>n_j</code> column is available), or <code>NA</code></p></li>
+<li><p><code>rmsea</code>: Pooled RMSEA, or <code>NA</code> when sample sizes or df are invalid
+(see Details)</p></li>
 <li><p><code>n_total</code>: Total sample size across valid clusters (from summing <code>n_j</code>)</p></li>
+<li><p>Optional columns requested via <code>fit_indices</code>: <code>cfi</code>, <code>tli</code>, <code>srmr.rms</code>,
+and supported robust indices <code>rmsea.robust</code>, <code>cfi.robust</code>, <code>tli.robust</code>
+(unsupported robust cases are <code>NA</code> with diagnostics).</p></li>
 </ul><p>When called on a <code>cluster_fit</code> or <code>cluster_lrt</code> object, the result has class
-<code>"cluster_fit_pooled"</code> and metadata attributes.</p>
+<code>"cluster_fit_pooled"</code> and metadata attributes. When <code>fit_indices</code> are
+requested, the result also carries <code>fit_index_methods</code> (how each index was
+computed) and <code>fit_index_notes</code> (why an unavailable index is <code>NA</code>) named
+attributes.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -119,14 +162,62 @@ does not make the test exact in finite samples.</p>
 also requires finite, positive <code>chisq.scaling.factor</code> values, except for
 saturated clusters with zero chi-square and df. Admissibility diagnostics do
 not otherwise exclude clusters; use <code><a href="filter_clusters.html">filter_clusters()</a></code> to apply that filter.</p>
+<p>Pooled CFI/TLI are computed from pooled target and baseline totals over the
+same included cluster IDs (not by averaging per-cluster CFI/TLI values):
+<code>CFI = 1 - max(T - D, 0) / max(T - D, T0 - D0, 0)</code> (CFI is 1 when the
+denominator is zero) and <code>TLI = 1 - ((T - D)/D) / ((T0 - D0)/D0)</code> (TLI is
+<code>NA</code> when a required df or the baseline ratio denominator is nonpositive or
+undefined, and is not truncated to the interval from 0 to 1). When <code>use_swain = TRUE</code> and the
+selected statistic is Swain-corrected, target and baseline Swain factors are
+computed separately (model-specific: they depend on each model's df, the
+cluster sample sizes, and P); the baseline target-model factor is never
+reused. <code>cfi</code> and <code>tli</code> require per-cluster <code>baseline.chisq</code> and
+<code>baseline.df</code> columns (collected by <code><a href="cluster_fit.html">cluster_fit()</a></code> when baseline-relative
+measures were requested) and <code>n_j</code> sample sizes. Ordinary CFI/TLI require
+unique, known cluster IDs; when per-cluster provenance is available,
+likelihood and robust test family must be homogeneous across the matched
+cohort. Missing or incompatible provenance returns <code>NA</code> with a diagnostic.
+Scaled target statistics require the matching scaled baseline pair and are
+never combined with raw baseline statistics. <code>srmr.rms</code> is a
+sample-size-weighted residual summary, <code>sqrt(sum(w_j * srmr_j^2) / sum(w_j))</code> with <code>w_j = n_j - 1</code> under Wishart and <code>w_j = n_j</code> under normal
+likelihood; it is not automatically the conventional multilevel
+SRMR-within and is computed over its own cohort of clusters with finite,
+nonnegative SRMR values. Its method metadata reports the number of
+contributing clusters and their total weight.</p>
+<p>Robust pooled indices are approximate configural-only indices. For an
+included cohort, each raw target/baseline statistic is corrected by its own
+mean-bias term <code>c_j * df_j</code> (saturated zero-statistic/zero-df blocks
+contribute zero bias); robust RMSEA/CFI/TLI use these summed excesses and
+each model's own overall scaling factors. Supported provenance is effective
+ML with homogeneous original ML/MLM/MLR estimators, one homogeneous
+<code>satorra.bentler</code>, <code>yuan.bentler</code>, or <code>yuan.bentler.mplus</code> test, continuous
+complete/listwise data, known homogeneous likelihood, and known
+<code>n_constrained = 0</code>. Other robust paths, constrained fits, mismatched or
+unknown provenance, invalid scaling factors, and robust-plus-Swain selection
+return <code>NA</code> with diagnostics. These are descriptive approximations, not
+validated joint multigroup inference or exact finite-sample corrections.
+<code>rmsea.robust</code> does not need baseline statistics; robust CFI/TLI do, for the
+same complete matched cohort.</p>
 <p>For constrained <code>cluster_fit</code> objects, pooled df subtracts <code>n_constrained</code>,
 the number of reference parameters reused across clusters. For <code>cluster_lrt</code>
 objects, the corresponding difference in parameter counts is subtracted.
-This is a plug-in df adjustment, not a joint multi-group likelihood fit.</p>
-<p>Pooled RMSEA uses the pooled statistic directly, including its scaling when
-a scaled column is selected. Its denominator uses <code>N - J</code> under Wishart and
-<code>N</code> under normal likelihood, where <code>J</code> is the number of pooled clusters.
-Plain data frames without likelihood metadata retain the <code>N - J</code> convention.</p>
+Results with reused reference estimates are approximate because the models
+are fitted separately rather than jointly across clusters.</p>
+<p>Pooled RMSEA summarizes approximate model misfit across the included
+clusters. It uses the pooled chi-square and adjusted df, rather than an
+average of cluster RMSEA values, and accounts for the number of clusters
+following the multigroup RMSEA convention. For constrained fits, interpret
+it as a descriptive fit index based on estimates from the reference model.
+Selecting a scaled chi-square gives scaled RMSEA, which differs from
+lavaan's robust RMSEA.</p>
+<p>The effective sample size is <code>N - J</code> under Wishart and <code>N</code> under normal
+likelihood, where <code>N</code> is the total sample size and <code>J</code> the number of included
+clusters. Plain data frames without a <code>likelihood</code> attribute use <code>N - J</code>.
+RMSEA is <code>NA</code> if any included cluster's sample size is missing, nonfinite,
+or nonpositive, or if pooled df or effective sample size is nonpositive.
+The RMSEA calculation for <code>cluster_lrt</code> model comparisons is unchanged;
+it does not include the cluster-count multiplier. See the
+<code><a href="../articles/cluster-fit-details.html">vignette("cluster-fit-details", package = "clustinvar")</a></code> for formulas.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

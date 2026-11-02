@@ -278,9 +278,9 @@ invariance is violated).
 ``` r
 
 pool_cluster_chisq(config_results)
-#> Pooled chi-square(208) = 704, p = <0.001, RMSEA = 0.0149
-#>  n_clusters chisq.scaled.swain  df scaling.factor p.value  rmsea n_total
-#>         104                704 208           1.06  <0.001 0.0149   10919
+#> Pooled chi-square(208) = 704, p = <0.001, RMSEA = 0.151
+#>  n_clusters chisq.scaled.swain  df scaling.factor p.value rmsea n_total
+#>         104                704 208           1.06  <0.001 0.151   10919
 ```
 
 Here are the clusters with the largest chi-square statistics
@@ -472,9 +472,9 @@ saveRDS(within_cluster_fit, "westhoff_within_cluster_fit.rds")
 ``` r
 
 pool_cluster_chisq(within_cluster_fit)
-#> Pooled chi-square(1102) = 7376, p = <0.001, RMSEA = 0.0222
-#>  n_clusters chisq.scaled.swain   df scaling.factor p.value  rmsea n_total
-#>         111               7376 1102           3.63  <0.001 0.0222   11654
+#> Pooled chi-square(1102) = 7376, p = <0.001, RMSEA = 0.234
+#>  n_clusters chisq.scaled.swain   df scaling.factor p.value rmsea n_total
+#>         111               7376 1102           3.63  <0.001 0.234   11654
 ```
 
 ``` r
@@ -584,9 +584,9 @@ summary(alignment)
 #> Call:
 #> invariance.alignment(lambda = lambda_std, nu = nu, meth = 3)
 #> 
-#> Date of Analysis: 2026-10-31 12:06:33.630036 
-#> Time difference of 1.05328 mins
-#> Computation Time: 1.05328 
+#> Date of Analysis: 2026-11-02 14:04:41.575569 
+#> Time difference of 1.039258 mins
+#> Computation Time: 1.039258 
 #> 
 #> -----------------------------------------------------------------
 #> Optimization Function Value = 4.175 

@@ -176,6 +176,32 @@ The function extracts the within-level parameter table from the MCFA
 model, applies the requested constraint level, and then fits the local
 model to each cluster separately.
 
+When `fit_measures` includes baseline-relative indices (e.g., `cfi`,
+`tli`), the per-cluster target chi-square/df and baseline chi-square/df
+statistics are collected automatically from the same per-cluster fits
+(lavaan computes the baseline model in the same fit when needed); no
+additional model refits are triggered. For robust (scaled) estimators,
+the raw and scaled target statistics, their scaling factor, and the
+baseline scaled statistics and baseline scaling factor are collected as
+well. Requesting a baseline-relative measure while disabling baseline
+fitting via `baseline = FALSE` is rejected with an error, because lavaan
+would otherwise implicitly compute the independence model during
+fit-measure extraction. These baseline columns prepare pooled CFI/TLI
+computation in
+[`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+(a later stage); calling
+`pool_cluster_chisq(..., fit_indices = c('cfi', ...))` without them
+currently errors with guidance on how to collect them.
+
+Per-cluster fitting provenance (the original estimator, robust test
+family, likelihood convention, missing-data mode, and categorical
+status, taken from the effective per-cluster fits including fallbacks)
+is stored as a `"provenance"` attribute on the result. It is retained
+regardless of `return_lavaan`, and a conservative eligibility guard
+([`.robust_provenance_guard()`](https://marklhc.github.io/clustinvar/reference/dot-robust_provenance_guard.md))
+is available for later stages to verify that robust pooled indices
+combine statistics from compatible fits.
+
 - **Configural (`"none"`)**: Re-estimates the reference model structure,
   retaining its identification constraints, fixed covariance parameters,
   and labels. Observed intercepts are estimated locally.

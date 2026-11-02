@@ -55,7 +55,7 @@
       <h1>Cluster-Specific Dimensionality Testing</h1>
                         <h4 data-toc-skip class="author">Mark Lai</h4>
             
-            <h4 data-toc-skip class="date">2026-10-31</h4>
+            <h4 data-toc-skip class="date">2026-11-02</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/vignettes/dimensionality.Rmd" class="external-link"><code>vignettes/dimensionality.Rmd</code></a></small>
       <div class="d-none name"><code>dimensionality.Rmd</code></div>
@@ -105,9 +105,9 @@ pre-specified multilevel factor model.</p>
 <p>Here is the overall test:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">efa_1</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Pooled chi-square(1350) = 1416, p = 0.104, RMSEA = 0.00482</span></span>
-<span><span class="co">#&gt;  n_clusters chisq.swain   df scaling.factor p.value   rmsea n_total</span></span>
-<span><span class="co">#&gt;         150        1416 1350             NA   0.104 0.00482    2250</span></span></code></pre></div>
+<span><span class="co">#&gt; Pooled chi-square(1350) = 1416, p = 0.104, RMSEA = 0.059</span></span>
+<span><span class="co">#&gt;  n_clusters chisq.swain   df scaling.factor p.value rmsea n_total</span></span>
+<span><span class="co">#&gt;         150        1416 1350             NA   0.104 0.059    2250</span></span></code></pre></div>
 <p>And the clusters with poor fit (by
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>χ</mi><mn>2</mn></msup><annotation encoding="application/x-tex">\chi^2</annotation></semantics></math>
 test and by RMSEA):</p>

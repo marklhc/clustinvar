@@ -55,7 +55,7 @@
       <h1>How clustinvar Computes Cluster-Specific Fit</h1>
                         <h4 data-toc-skip class="author">Mark Lai</h4>
             
-            <h4 data-toc-skip class="date">2026-10-31</h4>
+            <h4 data-toc-skip class="date">2026-11-02</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/vignettes/cluster-fit-details.Rmd" class="external-link"><code>vignettes/cluster-fit-details.Rmd</code></a></small>
       <div class="d-none name"><code>cluster-fit-details.Rmd</code></div>
@@ -462,12 +462,14 @@ reference estimates:</p>
 </tr>
 </tbody>
 </table>
-<p>The package recomputes <code>p.value</code> and RMSEA using adjusted
-df for both scaled and unscaled statistics. This plug-in adjustment
-accounts for reused parameter estimates but does not establish
-equivalence to a joint multigroup likelihood test. Inference is
-approximate when the reference was estimated from different observations
-or clusters were selected using fit thresholds.</p>
+<p>The package recomputes <code>p.value</code> and RMSEA using the
+adjusted degrees of freedom. This accounts for parameters estimated in
+the reference model, but fitting clusters separately need not give the
+same results as a joint multigroup model. For constrained fits, treat
+pooled RMSEA as a descriptive fit index based on the reference
+estimates. Inference is approximate when the reference was estimated
+from different observations or clusters were selected using fit
+thresholds.</p>
 <p>The <code>n_constrained</code> attribute on <code>cluster_fit</code>
 objects stores the value of <code>q</code> for transparency, and
 <code><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> forwards this attribute to its pooled
@@ -522,40 +524,192 @@ equals that common factor.</p>
 <div class="section level3">
 <h3 id="pooled-rmsea">Pooled RMSEA<a class="anchor" aria-label="anchor" href="#pooled-rmsea"></a>
 </h3>
-<p>The pooled RMSEA uses the standard formula but with a corrected
-sample size:</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mtext mathvariant="normal">RMSEA</mtext><mtext mathvariant="normal">pooled</mtext></msub><mo>=</mo><msqrt><mrow><mrow><mi mathvariant="normal">max</mi><mo>⁡</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo>,</mo><mfrac><mrow><msubsup><mi>χ</mi><mtext mathvariant="normal">pooled</mtext><mn>2</mn></msubsup><mo>−</mo><mi>d</mi><msub><mi>f</mi><mtext mathvariant="normal">pooled</mtext></msub></mrow><mrow><mi>d</mi><msub><mi>f</mi><mtext mathvariant="normal">pooled</mtext></msub><mo>⋅</mo><msub><mi>N</mi><mtext mathvariant="normal">eff</mtext></msub></mrow></mfrac><mo stretchy="true" form="postfix">)</mo></mrow></mrow></msqrt></mrow><annotation encoding="application/x-tex">\text{RMSEA}_{\text{pooled}} = \sqrt{\max\left(0, \frac{\chi^2_{\text{pooled}} - df_{\text{pooled}}}{df_{\text{pooled}} \cdot N_{\text{eff}}}\right)}</annotation></semantics></math></p>
-<p>Here
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>N</mi><mtext mathvariant="normal">eff</mtext></msub><mo>=</mo><mi>N</mi><mo>−</mo><mi>J</mi></mrow><annotation encoding="application/x-tex">N_{\text{eff}} = N - J</annotation></semantics></math>
-for Wishart fits and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>N</mi><mtext mathvariant="normal">eff</mtext></msub><mo>=</mo><mi>N</mi></mrow><annotation encoding="application/x-tex">N_{\text{eff}} = N</annotation></semantics></math>
-for normal-likelihood fits, where
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>
-and
+<p>Pooled RMSEA summarizes approximate model misfit across the included
+clusters. It is calculated from the pooled chi-square and degrees of
+freedom, rather than by averaging cluster-specific RMSEA values. The
+calculation accounts for the number of clusters, following the
+multigroup RMSEA convention:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mtext mathvariant="normal">RMSEA</mtext><mtext mathvariant="normal">pooled</mtext></msub><mo>=</mo><msqrt><mrow><mrow><mi mathvariant="normal">max</mi><mo>⁡</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo>,</mo><mfrac><mrow><mi>J</mi><mo>⋅</mo><mo stretchy="false" form="prefix">(</mo><msubsup><mi>χ</mi><mtext mathvariant="normal">pooled</mtext><mn>2</mn></msubsup><mo>−</mo><mi>d</mi><msub><mi>f</mi><mtext mathvariant="normal">pooled</mtext></msub><mo stretchy="false" form="postfix">)</mo></mrow><mrow><mi>d</mi><msub><mi>f</mi><mtext mathvariant="normal">pooled</mtext></msub><mo>⋅</mo><msub><mi>N</mi><mtext mathvariant="normal">eff</mtext></msub></mrow></mfrac><mo stretchy="true" form="postfix">)</mo></mrow></mrow></msqrt></mrow><annotation encoding="application/x-tex">\text{RMSEA}_{\text{pooled}} = \sqrt{\max\left(0, \frac{J \cdot (\chi^2_{\text{pooled}} - df_{\text{pooled}})}{df_{\text{pooled}} \cdot N_{\text{eff}}}\right)}</annotation></semantics></math></p>
+<p>Here:</p>
+<ul>
+<li>
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>J</mi><annotation encoding="application/x-tex">J</annotation></semantics></math>
-include only pooled clusters. Plain data frames without likelihood
-metadata use
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>−</mo><mi>J</mi></mrow><annotation encoding="application/x-tex">N - J</annotation></semantics></math>
-for compatibility. For scaled pooling,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mi>χ</mi><mtext mathvariant="normal">pooled</mtext><mn>2</mn></msubsup><annotation encoding="application/x-tex">\chi^2_{\text{pooled}}</annotation></semantics></math>
-is already scaled and is not divided by the scaling factor again. This
-reports scaled RMSEA, rather than lavaan’s separate robust RMSEA
-index.</p>
-<p>Pooling errors when no usable clusters remain. RMSEA returns
-<code>NA</code> when pooled
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mi>f</mi><mo>≤</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">df \leq 0</annotation></semantics></math>,
-effective sample size is nonpositive, or sample size is unavailable.</p>
-<p>These pooling formulas reflect the package’s current implementation
-choices and may differ from approaches used in other software for
-multilevel SEM.</p>
+is the number of included clusters and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>
+their total sample size.</li>
+<li>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>N</mi><mtext mathvariant="normal">eff</mtext></msub><mo>=</mo><mi>N</mi><mo>−</mo><mi>J</mi></mrow><annotation encoding="application/x-tex">N_{\text{eff}} = N - J</annotation></semantics></math>
+under the default Wishart likelihood, or
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>
+under normal likelihood. Plain data frames without a
+<code>likelihood</code> attribute use
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>−</mo><mi>J</mi></mrow><annotation encoding="application/x-tex">N - J</annotation></semantics></math>.</li>
+<li>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><msub><mi>f</mi><mtext mathvariant="normal">pooled</mtext></msub></mrow><annotation encoding="application/x-tex">df_{\text{pooled}}</annotation></semantics></math>
+includes the adjustment for reference parameters described above.</li>
+</ul>
+<p>The chi-square and degrees of freedom are combined before applying
+the lower bound of zero. The factor
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>J</mi><annotation encoding="application/x-tex">J</annotation></semantics></math>
+prevents RMSEA from becoming smaller merely because more clusters with
+the same fit are included, when each cluster is fitted independently
+(<code>constraint = "none"</code>).</p>
+<p>For scaled pooling, the formula uses the pooled scaled chi-square
+directly. This gives <strong>scaled RMSEA</strong>, which differs from
+lavaan’s robust RMSEA. If Swain-corrected chi-squares are selected,
+RMSEA uses those corrected values.</p>
+<p>RMSEA is <code>NA</code> if any included cluster has a missing,
+nonfinite, or nonpositive sample size, or if pooled degrees of freedom
+or effective sample size is nonpositive. Pooling stops with an error
+when no usable clusters remain.</p>
+</div>
+<div class="section level3">
+<h3 id="optional-pooled-cfitli-and-srmr-summary">Optional pooled CFI/TLI and SRMR summary<a class="anchor" aria-label="anchor" href="#optional-pooled-cfitli-and-srmr-summary"></a>
+</h3>
+<p>When the per-cluster fits collected baseline statistics (request a
+baseline-relative measure such as <code>cfi</code> or <code>tli</code>
+in <code>fit_measures</code>), <code><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> can
+compute pooled incremental indices via its <code>fit_indices</code>
+argument. These are computed from pooled target and baseline totals over
+the same matched cluster IDs — clusters enter the CFI/TLI cohort only
+when both their target and baseline statistics are complete — and not by
+averaging per-cluster CFI/TLI values:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mtext mathvariant="normal">CFI</mtext><mtext mathvariant="normal">pooled</mtext></msub><mo>=</mo><mn>1</mn><mo>−</mo><mfrac><mrow><mrow><mi mathvariant="normal">max</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>T</mi><mo>−</mo><mi>D</mi><mo>,</mo><mn>0</mn><mo stretchy="false" form="postfix">)</mo></mrow><mrow><mrow><mi mathvariant="normal">max</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>T</mi><mo>−</mo><mi>D</mi><mo>,</mo><mspace width="0.278em"></mspace><msub><mi>T</mi><mn>0</mn></msub><mo>−</mo><msub><mi>D</mi><mn>0</mn></msub><mo>,</mo><mspace width="0.278em"></mspace><mn>0</mn><mo stretchy="false" form="postfix">)</mo></mrow></mfrac><mo>,</mo><mspace width="2.0em"></mspace><msub><mtext mathvariant="normal">TLI</mtext><mtext mathvariant="normal">pooled</mtext></msub><mo>=</mo><mn>1</mn><mo>−</mo><mfrac><mrow><mo stretchy="false" form="prefix">(</mo><mi>T</mi><mo>−</mo><mi>D</mi><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mi>D</mi></mrow><mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>T</mi><mn>0</mn></msub><mo>−</mo><msub><mi>D</mi><mn>0</mn></msub><mo stretchy="false" form="postfix">)</mo><mi>/</mi><msub><mi>D</mi><mn>0</mn></msub></mrow></mfrac></mrow><annotation encoding="application/x-tex">\text{CFI}_{\text{pooled}} = 1 - \frac{\max(T - D, 0)}{\max(T - D,\; T_0 - D_0,\; 0)}, \qquad \text{TLI}_{\text{pooled}} = 1 - \frac{(T - D)/D}{(T_0 - D_0)/D_0}</annotation></semantics></math></p>
+<p>where
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>,</mo><mi>D</mi></mrow><annotation encoding="application/x-tex">T, D</annotation></semantics></math>
+are the pooled target statistic and df (including the
+<code>n_constrained</code> adjustment for constrained fits) and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>T</mi><mn>0</mn></msub><mo>,</mo><msub><mi>D</mi><mn>0</mn></msub></mrow><annotation encoding="application/x-tex">T_0, D_0</annotation></semantics></math>
+are the pooled baseline statistic and df over the same cohort. CFI is 1
+when the denominator is zero; TLI is <code>NA</code> when a required df
+or the baseline excess ratio
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>T</mi><mn>0</mn></msub><mo>−</mo><msub><mi>D</mi><mn>0</mn></msub><mo stretchy="false" form="postfix">)</mo><mi>/</mi><msub><mi>D</mi><mn>0</mn></msub></mrow><annotation encoding="application/x-tex">(T_0 - D_0)/D_0</annotation></semantics></math>
+is nonpositive or undefined, and is not truncated to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[0, 1]</annotation></semantics></math>.
+For scaled (robust) families the totals follow the same df-weighted
+scaling reconstruction as the pooled omnibus statistic, and the baseline
+uses its own scaling factor — raw and scaled families are never mixed.
+When <code>use_swain = TRUE</code>, the target totals come from the
+Swain-corrected columns and a separate, model-specific baseline Swain
+factor (computed from the baseline dfs, the cluster sample sizes, and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>P</mi><annotation encoding="application/x-tex">P</annotation></semantics></math>)
+is applied to the baseline statistic; the target-model factor is never
+reused for the baseline.</p>
+<p>The <code>srmr.rms</code> index summarizes the per-cluster SRMR
+values as a sample-size-weighted root mean square:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mtext mathvariant="normal">SRMR</mtext><mtext mathvariant="normal">RMS</mtext></msub><mo>=</mo><msqrt><mfrac><mrow><munder><mo>∑</mo><mi>j</mi></munder><msub><mi>w</mi><mi>j</mi></msub><mspace width="0.167em"></mspace><msubsup><mtext mathvariant="normal">SRMR</mtext><mi>j</mi><mn>2</mn></msubsup></mrow><mrow><munder><mo>∑</mo><mi>j</mi></munder><msub><mi>w</mi><mi>j</mi></msub></mrow></mfrac></msqrt><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>w</mi><mi>j</mi></msub><mo>=</mo><mrow><mo stretchy="true" form="prefix">{</mo><mtable><mtr><mtd columnalign="left" style="text-align: left"><msub><mi>n</mi><mi>j</mi></msub><mo>−</mo><mn>1</mn></mtd><mtd columnalign="left" style="text-align: left"><mtext mathvariant="normal">Wishart</mtext></mtd></mtr><mtr><mtd columnalign="left" style="text-align: left"><msub><mi>n</mi><mi>j</mi></msub></mtd><mtd columnalign="left" style="text-align: left"><mtext mathvariant="normal">normal</mtext></mtd></mtr></mtable></mrow></mrow><annotation encoding="application/x-tex">\text{SRMR}_{\text{RMS}} = \sqrt{\frac{\sum_j w_j \, \text{SRMR}_j^2}{\sum_j w_j}}, \qquad w_j = \begin{cases} n_j - 1 &amp; \text{Wishart} \\ n_j &amp; \text{normal} \end{cases}</annotation></semantics></math></p>
+<p>It is computed over its own cohort (clusters with finite, nonnegative
+SRMR values and positive finite weights). The pooled result’s
+<code>fit_index_methods</code> metadata reports both the number of
+contributing clusters and the total weight for this cohort, which can
+differ from the omnibus pooling cohort. This is a weighted residual
+summary across clusters, not automatically the conventional multilevel
+SRMR-within, and it is not immune to residual sampling variability.
+<code>"rmsea.robust"</code>, <code>"cfi.robust"</code>, and
+<code>"tli.robust"</code> are available for the conservative configural
+support described below.</p>
+</div>
+<div class="section level3">
+<h3 id="robust-pooled-indices">Robust pooled indices<a class="anchor" aria-label="anchor" href="#robust-pooled-indices"></a>
+</h3>
+<p>For complete continuous data and independent configural fits, the
+robust indices use each per-cluster model’s raw statistic and its own
+overall robust scaling factor. Let
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>c</mi><mi>j</mi></msub><annotation encoding="application/x-tex">c_j</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>c</mi><mrow><mn>0</mn><mi>j</mi></mrow></msub><annotation encoding="application/x-tex">c_{0j}</annotation></semantics></math>
+be the target and baseline factors, respectively, and let
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mi>j</mi></msub><annotation encoding="application/x-tex">d_j</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mrow><mn>0</mn><mi>j</mi></mrow></msub><annotation encoding="application/x-tex">d_{0j}</annotation></semantics></math>
+be their original model dfs:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><munder><mo>∑</mo><mi>j</mi></munder><mo stretchy="false" form="prefix">(</mo><msub><mi>T</mi><mi>j</mi></msub><mo>−</mo><msub><mi>c</mi><mi>j</mi></msub><msub><mi>d</mi><mi>j</mi></msub><mo stretchy="false" form="postfix">)</mo><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>A</mi><mn>0</mn></msub><mo>=</mo><munder><mo>∑</mo><mi>j</mi></munder><mo stretchy="false" form="prefix">(</mo><msub><mi>T</mi><mrow><mn>0</mn><mi>j</mi></mrow></msub><mo>−</mo><msub><mi>c</mi><mrow><mn>0</mn><mi>j</mi></mrow></msub><msub><mi>d</mi><mrow><mn>0</mn><mi>j</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">A = \sum_j (T_j - c_j d_j), \qquad A_0 = \sum_j (T_{0j} - c_{0j}d_{0j})</annotation></semantics></math></p>
+<p>Then <code>rmsea.robust</code> is</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msqrt><mfrac><mrow><mi>J</mi><mrow><mi mathvariant="normal">max</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>A</mi><mo>,</mo><mn>0</mn><mo stretchy="false" form="postfix">)</mo></mrow><mrow><mi>D</mi><mi>E</mi></mrow></mfrac></msqrt><mo>,</mo><mspace width="2.0em"></mspace><mi>E</mi><mo>=</mo><mi>N</mi><mo>−</mo><mi>J</mi><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> (Wishart)</mtext></mrow><mo>,</mo><mspace width="1.0em"></mspace><mi>E</mi><mo>=</mo><mi>N</mi><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> (normal)</mtext></mrow></mrow><annotation encoding="application/x-tex">\sqrt{\frac{J\max(A,0)}{D E}}, \qquad E=N-J \text{ (Wishart)},\quad E=N \text{ (normal)}</annotation></semantics></math></p>
+<p>and robust CFI/TLI use the pooled excess terms:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mtext mathvariant="normal">CFI</mtext><mtext mathvariant="normal">robust</mtext></msub><mo>=</mo><mn>1</mn><mo>−</mo><mfrac><mrow><mrow><mi mathvariant="normal">max</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>A</mi><mo>,</mo><mn>0</mn><mo stretchy="false" form="postfix">)</mo></mrow><mrow><mrow><mi mathvariant="normal">max</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>A</mi><mo>,</mo><msub><mi>A</mi><mn>0</mn></msub><mo>,</mo><mn>0</mn><mo stretchy="false" form="postfix">)</mo></mrow></mfrac><mo>,</mo><mspace width="2.0em"></mspace><msub><mtext mathvariant="normal">TLI</mtext><mtext mathvariant="normal">robust</mtext></msub><mo>=</mo><mn>1</mn><mo>−</mo><mfrac><mrow><mi>A</mi><mi>/</mi><mi>D</mi></mrow><mrow><msub><mi>A</mi><mn>0</mn></msub><mi>/</mi><msub><mi>D</mi><mn>0</mn></msub></mrow></mfrac></mrow><annotation encoding="application/x-tex">\text{CFI}_{\text{robust}}=1-\frac{\max(A,0)}{\max(A,A_0,0)}, \qquad
+\text{TLI}_{\text{robust}}=1-\frac{A/D}{A_0/D_0}</annotation></semantics></math></p>
+<p>The target and baseline bias terms are computed separately; a target
+scaling factor is never substituted for a baseline factor. Truncation is
+applied after summing, and robust TLI is not truncated. A saturated
+block with raw statistic and df both zero contributes zero bias without
+a scaling factor and remains in the matched cohort. Zero df with a
+nonzero statistic is invalid.</p>
+<p>This implementation supports effective lavaan estimator
+<code>ML</code> with homogeneous original estimator <code>ML</code>,
+<code>MLM</code>, or <code>MLR</code>; one homogeneous
+<code>satorra.bentler</code>, <code>yuan.bentler</code>, or
+<code>yuan.bentler.mplus</code> test; known homogeneous Wishart/normal
+likelihood; continuous complete/listwise data; and known
+<code>n_constrained = 0</code>. Shifted tests, FIML/other missing-data
+paths, categorical data, constrained or unknown-provenance fits, and
+robust-plus-Swain selection return <code>NA</code> with a diagnostic.
+Use <code>fit_measures</code> to collect raw <code>chisq</code>,
+original <code>df</code>, and <code>chisq.scaling.factor</code> for
+robust RMSEA. Robust CFI/TLI additionally require baseline raw
+chi-square, baseline df, and baseline scaling factors from the same fits
+and same matched cohort. Request <code>use_swain = FALSE</code> when
+pooling robust indices; Swain and robust bias terms are not
+combined.</p>
+<p>These are approximate descriptive pooled indices. The mean-bias
+representation is supported for the listed robust test families under
+their regularity conditions; the <code>yuan.bentler.mplus</code>
+trace-difference correction is itself an approximation. This does not
+establish exact finite-sample correction or equivalence to a jointly
+estimated multigroup model.</p>
+<p>For robust pooling, request raw target ingredients and (for robust
+CFI/TLI) baseline ingredients in <code>fit_measures</code>; for
+example:</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">robust_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span>
+<span>  <span class="va">ref_fit</span>,</span>
+<span>  constraint <span class="op">=</span> <span class="st">"none"</span>,</span>
+<span>  fit_measures <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"chisq"</span>, <span class="st">"df"</span>, <span class="st">"cfi"</span>, <span class="st">"tli"</span><span class="op">)</span>,</span>
+<span>  estimator <span class="op">=</span> <span class="st">"MLR"</span>,</span>
+<span>  swain_correction <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  warn <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span></span>
+<span>  <span class="va">robust_res</span>,</span>
+<span>  fit_indices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rmsea.robust"</span>, <span class="st">"cfi.robust"</span>, <span class="st">"tli.robust"</span><span class="op">)</span>,</span>
+<span>  use_swain <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p>The pooled result carries <code>fit_index_methods</code> (how each
+index was computed) and <code>fit_index_notes</code> (why an unavailable
+index is <code>NA</code>) attributes, and the print method shows the
+optional indices and any notes:</p>
 </div>
 <div class="section level3">
 <h3 id="examples">Examples<a class="anchor" aria-label="anchor" href="#examples"></a>
 </h3>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://lavaan.ugent.be" class="external-link">lavaan</a></span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/marklhc/clustinvar" class="external-link">clustinvar</a></span><span class="op">)</span></span>
-<span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/marklhc/clustinvar" class="external-link">clustinvar</a></span><span class="op">)</span></span></code></pre></div>
+<p>The pooled CFI/TLI/SRMR example below reuses the <code>ref_fit</code>
+object defined in the setup chunk.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">config_res_cfi</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span>
+<span>  <span class="va">ref_fit</span>,</span>
+<span>  constraint <span class="op">=</span> <span class="st">"none"</span>,</span>
+<span>  fit_measures <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"chisq"</span>, <span class="st">"df"</span>, <span class="st">"pvalue"</span>, <span class="st">"rmsea"</span>, <span class="st">"cfi"</span>, <span class="st">"tli"</span>, <span class="st">"srmr"</span><span class="op">)</span>,</span>
+<span>  check.gradient <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  warn <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">pooled_idx</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span></span>
+<span>  <span class="va">config_res_cfi</span>,</span>
+<span>  fit_indices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cfi"</span>, <span class="st">"tli"</span>, <span class="st">"srmr.rms"</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">pooled_idx</span></span>
+<span><span class="co">#&gt; Pooled chi-square(8) = 7.52, p = 0.481, RMSEA = 0, cfi = 1, tli = 1.05, srmr.rms = 0.103</span></span>
+<span><span class="co">#&gt;  n_clusters chisq.swain df scaling.factor p.value rmsea n_total cfi  tli</span></span>
+<span><span class="co">#&gt;           4        7.52  8             NA   0.481     0      35   1 1.05</span></span>
+<span><span class="co">#&gt;  srmr.rms</span></span>
+<span><span class="co">#&gt;     0.103</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Fit-index notes:</span></span>
+<span><span class="co">#&gt;   - srmr.rms: srmr.rms uses 4 of 5 clusters (excludes missing/nonfinite/invalid srmr or weights).</span></span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># (Re-established here so later examples are self-contained.)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">Demo.twolevel</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Use a subset with fewer clusters for modest runtime</span></span>
@@ -576,7 +730,7 @@ multilevel SEM.</p>
 <span><span class="co">#&gt;    is smaller than zero. This may be a symptom that the model is not </span></span>
 <span><span class="co">#&gt;    identified.</span></span></code></pre></div>
 <p><strong>Configural invariance (no constraints):</strong></p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">config_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span>
 <span>  <span class="va">ref_fit</span>,</span>
 <span>  constraint <span class="op">=</span> <span class="st">"none"</span>,</span>
@@ -613,7 +767,7 @@ multilevel SEM.</p>
 Swain-corrected counterparts. The <code>c.swain</code> column shows the
 correction factor applied per cluster.</p>
 <p><strong>Metric invariance (loadings fixed):</strong></p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">metric_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span>
 <span>  <span class="va">ref_fit</span>,</span>
 <span>  constraint <span class="op">=</span> <span class="st">"loadings"</span>,</span>
@@ -644,7 +798,7 @@ correction factor applied per cluster.</p>
 values generally rise compared to the configural case, reflecting the
 added restriction.</p>
 <p><strong>Pooled chi-square:</strong></p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">config_res</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Pooled chi-square(8) = 7.52, p = 0.481, RMSEA = 0</span></span>
 <span><span class="co">#&gt;  n_clusters chisq.swain df scaling.factor p.value rmsea n_total</span></span>
@@ -654,7 +808,7 @@ omnibus test. With Swain correction enabled, it pools the corrected
 chi-squares.</p>
 <p><strong>Pooled chi-square with constrained model (df
 adjustment):</strong></p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pooled_config</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">config_res</span><span class="op">)</span></span>
 <span><span class="va">pooled_metric</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">metric_res</span><span class="op">)</span></span>
 <span></span>
@@ -677,7 +831,7 @@ difference between <code>sum_of_cluster_df</code> and
 <div class="section level3">
 <h3 id="robust-estimator-example">Robust estimator example<a class="anchor" aria-label="anchor" href="#robust-estimator-example"></a>
 </h3>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ref_fit_r</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/lavaan/man/cfa.html" class="external-link">cfa</a></span><span class="op">(</span></span>
 <span>  <span class="va">model</span>,</span>
 <span>  data <span class="op">=</span> <span class="va">demo_subset</span>,</span>
@@ -730,9 +884,9 @@ difference between <code>sum_of_cluster_df</code> and
 <span><span class="co">#&gt; </span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">robust_res</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Pooled chi-square(8) = 18.4, p = 0.0184, RMSEA = 0.205</span></span>
+<span><span class="co">#&gt; Pooled chi-square(8) = 18.4, p = 0.0184, RMSEA = 0.41</span></span>
 <span><span class="co">#&gt;  n_clusters chisq.scaled.swain df scaling.factor p.value rmsea n_total</span></span>
-<span><span class="co">#&gt;           4               18.4  8          0.409  0.0184 0.205      35</span></span></code></pre></div>
+<span><span class="co">#&gt;           4               18.4  8          0.409  0.0184  0.41      35</span></span></code></pre></div>
 <p>With an MLR estimator, the results include scaled chi-square columns
 (<code>chisq.scaled</code>, <code>df.scaled</code>) and their
 Swain-corrected versions. The pooled chi-square reconstructs the omnibus
@@ -752,13 +906,15 @@ freedom and calls <code><a href="https://rdrr.io/pkg/lavaan/man/lavTestLRT.html"
 Ordering does not establish nesting: the caller must supply nested
 models fitted to the same observations and observed variables with
 compatible likelihoods and estimators.</p>
-<p>The optional difference-df Swain correction is a heuristic extension
-of the covariance-model correction. It applies when
-<code>df.diff &gt; 0</code>, including when the larger model is
-saturated. Pooled LRTs sum the difference statistics and subtract the
-difference in reused reference-parameter counts from pooled df. RMSEA
-uses the same likelihood-dependent sample-size convention as other
-pooled results.</p>
+<p>The optional Swain correction uses the difference in degrees of
+freedom. This is an approximate extension of the covariance-model
+correction and applies when <code>df.diff &gt; 0</code>, including when
+the larger model is saturated. Pooled LRTs sum the difference statistics
+and adjust pooled df for the difference in reused reference-parameter
+counts. Their RMSEA describes the model comparison, rather than overall
+model fit: it uses the same effective sample size as above but omits the
+cluster-count multiplier
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>J</mi><annotation encoding="application/x-tex">J</annotation></semantics></math>.</p>
 </div>
 <div class="section level2">
 <h2 id="cluster-admissibility-and-filtering">Cluster Admissibility and Filtering<a class="anchor" aria-label="anchor" href="#cluster-admissibility-and-filtering"></a>
@@ -855,14 +1011,14 @@ exclude post-check failures explicitly.</p>
 </h3>
 <p>The <code><a href="../reference/filter_clusters.html">filter_clusters()</a></code> helper provides a convenient way
 to keep only usable clusters before downstream analysis:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Keep only admissible clusters</span></span>
 <span><span class="va">valid_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/filter_clusters.html">filter_clusters</a></span><span class="op">(</span><span class="va">config_res</span><span class="op">)</span></span>
 <span><span class="co">#&gt; filter_clusters: 1 of 5 clusters retained</span></span>
 <span><span class="co">#&gt;   - 4 dropped for inadmissibility</span></span></code></pre></div>
 <p>You can also apply fit-quality thresholds on top of the admissibility
 filter:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Also drop clusters with RMSEA &gt; 0.15 or p &lt; 0.001</span></span>
 <span><span class="va">strict_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/filter_clusters.html">filter_clusters</a></span><span class="op">(</span></span>
 <span>  <span class="va">config_res</span>,</span>
@@ -874,7 +1030,7 @@ clusters (those that failed to converge, had Heywood cases, or produced
 missing fit statistics). If you want to keep structurally invalid
 clusters and only apply fit-quality thresholds, set
 <code>admissible = FALSE</code>:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Skip admissibility filter, only check RMSEA threshold</span></span>
 <span><span class="va">loose_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/filter_clusters.html">filter_clusters</a></span><span class="op">(</span></span>
 <span>  <span class="va">config_res</span>,</span>
@@ -893,6 +1049,42 @@ omnibus test. Without explicit filtering,
 <code><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> includes all clusters that have
 non-missing chi-square and df values, regardless of admissibility
 status.</p>
+</div>
+<div class="section level3">
+<h3 id="summarizing-the-distribution-of-per-cluster-fit-measures">Summarizing the distribution of per-cluster fit measures<a class="anchor" aria-label="anchor" href="#summarizing-the-distribution-of-per-cluster-fit-measures"></a>
+</h3>
+<p>Beyond the pooled omnibus result, it is often useful to describe how
+a fit measure is distributed <em>across</em> clusters.
+<code><a href="../reference/summarize_cluster_fit.html">summarize_cluster_fit()</a></code> provides that summary:</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Default: every RMSEA variant column present (plus srmr when collected)</span></span>
+<span><span class="va">dist</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/summarize_cluster_fit.html">summarize_cluster_fit</a></span><span class="op">(</span><span class="va">config_res</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Explicit measures with an RMSEA cutoff</span></span>
+<span><span class="va">dist</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/summarize_cluster_fit.html">summarize_cluster_fit</a></span><span class="op">(</span></span>
+<span>  <span class="va">config_res_cfi</span>,</span>
+<span>  measures <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rmsea"</span>, <span class="st">"srmr"</span><span class="op">)</span>,</span>
+<span>  cutoffs <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>rmsea <span class="op">=</span> <span class="fl">0.10</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p>The result is a data frame with one row per measure containing
+<code>n_total</code>, <code>n_eligible</code>, <code>n_used</code>,
+<code>n_unusable</code>, <code>n_inadmissible</code>,
+<code>n_admissibility_unknown</code>, quantiles (<code>q25</code>,
+<code>median</code>, <code>q75</code>, <code>q90</code>,
+<code>iqr</code>, from <code>quantile(..., type = 7)</code>), and, when
+a cutoff is supplied, <code>proportion_at_or_below</code> (the fraction
+of used values at or below the cutoff). <code>measures = NULL</code>
+selects every RMSEA variant column present in the result plus
+<code>srmr</code>; explicit names select exactly those columns, so
+<code>"rmsea"</code>, <code>"rmsea.scaled"</code>, and
+<code>"rmsea.robust"</code> are never substituted for one another. With
+<code>admissible = TRUE</code> (default), only clusters whose
+<code>admissible</code> column is explicitly <code>TRUE</code> are
+eligible; the admissibility counts always describe the full input
+independently of whether the filter is applied. This is a descriptive
+distribution summary and is separate from
+<code><a href="../reference/summary.cluster_fit.html">summary.cluster_fit()</a></code>, which continues to return the pooled
+omnibus result.</p>
 </div>
 </div>
 <div class="section level2">

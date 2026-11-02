@@ -56,7 +56,8 @@ for printing and summary methods.</p>
 <span>  n_constrained <span class="op">=</span> <span class="fl">0L</span>,</span>
 <span>  lavaan_fits <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  call <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  likelihood <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  likelihood <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  provenance <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -116,6 +117,13 @@ adjustment). Defaults to <code>0</code> for backward compatibility.</p></dd>
 <dd><p>Optional. The lavaan <code>likelihood</code> option used for the
 per-cluster fits (e.g., <code>"wishart"</code> or <code>"normal"</code>). Stored as an
 attribute if non-<code>NULL</code>.</p></dd>
+
+
+<dt id="arg-provenance">provenance<a class="anchor" aria-label="anchor" href="#arg-provenance"></a></dt>
+<dd><p>Optional. Named list (one element per cluster) of fitting
+provenance lists (estimator, robust test, likelihood, missing mode,
+categorical status) captured from the effective per-cluster fits. Stored
+as an attribute if non-<code>NULL</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

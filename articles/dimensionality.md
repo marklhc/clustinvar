@@ -46,9 +46,9 @@ Here is the overall test:
 ``` r
 
 summary(efa_1)
-#> Pooled chi-square(1350) = 1416, p = 0.104, RMSEA = 0.00482
-#>  n_clusters chisq.swain   df scaling.factor p.value   rmsea n_total
-#>         150        1416 1350             NA   0.104 0.00482    2250
+#> Pooled chi-square(1350) = 1416, p = 0.104, RMSEA = 0.059
+#>  n_clusters chisq.swain   df scaling.factor p.value rmsea n_total
+#>         150        1416 1350             NA   0.104 0.059    2250
 ```
 
 And the clusters with poor fit (by $`\chi^2`$ test and by RMSEA):

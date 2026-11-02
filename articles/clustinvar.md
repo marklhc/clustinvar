@@ -228,20 +228,27 @@ config_results <- cluster_fit(
 
 head(config_results)
 #> <cluster_fit> 6 clusters, constraint = 'none', likelihood = wishart (N-1)
-#>  cluster n_j  chisq df rmsea   cfi   srmr chisq.swain c.swain rmsea.swain
-#>        1   5  0.253  2 0.000 1.000 0.0708       0.121   0.478      0.0000
-#>        2  10  2.744  2 0.203 0.932 0.1122       2.108   0.768      0.0775
-#>        3  15  0.281  2 0.000 1.000 0.0142       0.239   0.851      0.0000
-#>        4  20     NA NA    NA    NA     NA          NA      NA          NA
-#>        5   5 10.564  2 1.035 0.000 0.2180       5.055   0.478      0.6179
-#>        6  10  0.448  2 0.000 1.000 0.0621       0.344   0.768      0.0000
-#>   pvalue pvalue.adj pvalue.swain pvalue.swain.adj admissible
-#>  0.88120     0.8812       0.9413            0.941      FALSE
-#>  0.25359     0.4541       0.3485            0.599      FALSE
-#>  0.86885     0.8812       0.8872            0.941       TRUE
-#>       NA         NA           NA               NA      FALSE
-#>  0.00508     0.0229       0.0799            0.181      FALSE
-#>  0.79936     0.8812       0.8419            0.941      FALSE
+#>  cluster n_j  chisq df rmsea   cfi   srmr baseline.chisq baseline.df
+#>        1   5  0.253  2 0.000 1.000 0.0708           4.94           6
+#>        2  10  2.744  2 0.203 0.932 0.1122          16.98           6
+#>        3  15  0.281  2 0.000 1.000 0.0142          31.33           6
+#>        4  20     NA NA    NA    NA     NA             NA          NA
+#>        5   5 10.564  2 1.035 0.000 0.2180          13.67           6
+#>        6  10  0.448  2 0.000 1.000 0.0621          13.62           6
+#>  chisq.swain c.swain rmsea.swain  pvalue pvalue.adj pvalue.swain
+#>        0.121   0.478      0.0000 0.88120     0.8812       0.9413
+#>        2.108   0.768      0.0775 0.25359     0.4541       0.3485
+#>        0.239   0.851      0.0000 0.86885     0.8812       0.8872
+#>           NA      NA          NA      NA         NA           NA
+#>        5.055   0.478      0.6179 0.00508     0.0229       0.0799
+#>        0.344   0.768      0.0000 0.79936     0.8812       0.8419
+#>  pvalue.swain.adj admissible
+#>             0.941      FALSE
+#>             0.599      FALSE
+#>             0.941       TRUE
+#>                NA      FALSE
+#>             0.181      FALSE
+#>             0.941      FALSE
 #>                                     admissibility_note
 #>  Post-check failed (negative variance or Heywood case)
 #>  Post-check failed (negative variance or Heywood case)
@@ -450,23 +457,26 @@ straightforward:
 ``` r
 
 pool_cluster_chisq(config_results)
-#> Pooled chi-square(18) = 27.9, p = 0.0641, RMSEA = 0.0798
-#>  n_clusters chisq.swain df scaling.factor p.value  rmsea n_total
-#>           9        27.9 18             NA  0.0641 0.0798      95
+#> Pooled chi-square(18) = 27.9, p = 0.0641, RMSEA = 0.24
+#>  n_clusters chisq.swain df scaling.factor p.value rmsea n_total
+#>           9        27.9 18             NA  0.0641  0.24      95
 ```
 
-For constrained fits (`constraint != "none"`), the pooled degrees of
-freedom are adjusted downward to account for parameters that were
-estimated once in the pooled reference model and then reused across all
-clusters. Specifically, `pooled_df = sum(cluster_df) - q`, where `q` is
-the number of distinct within-level free parameters fixed to pooled
-estimates (e.g., factor loadings under metric invariance). This
-correction ensures the omnibus test reflects that those parameters were
-not fixed constants but rather estimated from the data. The adjusted
-`p.value` and `rmsea` are recomputed using the corrected degrees of
-freedom. See the [technical
+The result includes pooled RMSEA, a summary of approximate misfit across
+clusters. Lower values indicate closer fit. It is calculated from the
+pooled chi-square and degrees of freedom, accounting for the number of
+clusters, rather than by averaging cluster-specific RMSEA values.
+Inspect individual clusters too, because a single summary cannot show
+where misfit occurs.
+
+For constrained fits (`constraint != "none"`), pooled degrees of freedom
+are reduced to account for parameters estimated in the reference model
+and reused across clusters. The p-value and RMSEA use these adjusted
+degrees of freedom. Treat constrained pooled RMSEA as descriptive, since
+the reference estimates are held fixed in the cluster fits. See the
+[technical
 vignette](https://marklhc.github.io/clustinvar/articles/cluster-fit-details.md)
-for details on the adjustment.
+for formulas.
 
 ### Scaled Estimator Example
 
@@ -537,9 +547,9 @@ head(scaled_results)
 # Pool the scaled chi-squares
 omnibus_result <- pool_cluster_chisq(scaled_results)
 print(omnibus_result)
-#> Pooled chi-square(18) = 52, p = <0.001, RMSEA = 0.148
+#> Pooled chi-square(18) = 52, p = <0.001, RMSEA = 0.445
 #>  n_clusters chisq.scaled.swain df scaling.factor p.value rmsea n_total
-#>           9                 52 18          0.536  <0.001 0.148      95
+#>           9                 52 18          0.536  <0.001 0.445      95
 ```
 
 The output includes:

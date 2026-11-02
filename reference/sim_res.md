@@ -66,7 +66,16 @@ A data frame with 12 rows (one per design condition) and 43 columns:
 - `Valid_Reps`: Proportion of replications that produced a valid pooled
   test.
 
-- `repetitions`, `seed`, `completed`: Monte Carlo provenance.
+- `repetitions`, `seed`, `completed`: Number of simulation replications,
+  random seed, and completion date.
+
+The saved `Mean_RMSEA*` columns were computed with the historical pooled
+RMSEA convention in effect when the data were generated (single-group
+normalization, no multigroup `sqrt(J)` adjustment). They do not match
+the current
+[`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+RMSEA for the same statistics and should not be compared against it
+without regenerating the simulation.
 
 ## Source
 

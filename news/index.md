@@ -2,6 +2,111 @@
 
 ## clustinvar 0.0.0.9000 (development version)
 
+### New features (pooled fit indices, stage D)
+
+- [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+  now computes optional `rmsea.robust`, `cfi.robust`, and `tli.robust`
+  indices for the conservative, methodologist-approved configural
+  support table. They use raw target and baseline statistics with each
+  model’s own overall scaling factors and additive mean-bias terms
+  (`c_j * df_j`); robust RMSEA uses the Stage A multigroup normalization
+  and Wishart `E = N - J` / normal `E = N`. `rmsea` remains the
+  selected-statistic scaled/unscaled index. A truly saturated
+  zero-statistic/zero-df block contributes zero bias without an
+  estimable factor and remains in the cohort.
+- Robust pooling requires effective ML with homogeneous original
+  estimator ML/MLM/MLR and one homogeneous supported `satorra.bentler`,
+  `yuan.bentler`, or `yuan.bentler.mplus` test, continuous
+  complete/listwise data, known homogeneous likelihood, and a known
+  configural fit with `n_constrained = 0`. Shifted tests, FIML/other
+  missing-data paths, categorical data, constrained or
+  incompatible/unknown-provenance fits, and effective robust-plus-Swain
+  selection return `NA` with explicit diagnostics. Robust RMSEA does not
+  require baseline inputs; robust CFI/TLI require a complete matched
+  baseline cohort. These are approximate descriptive indices, not exact
+  finite-sample corrections or validated joint multigroup inference.
+
+### New features (pooled fit indices, stage E)
+
+- New exported helper
+  [`summarize_cluster_fit()`](https://marklhc.github.io/clustinvar/reference/summarize_cluster_fit.md)
+  summarizes the distribution of per-cluster fit measures from a
+  `cluster_fit` result: one row per measure with `n_total`,
+  `n_eligible`, `n_used`, `n_unusable`, `n_inadmissible`, and
+  `n_admissibility_unknown` counts, quantiles (`q25`, `median`, `q75`,
+  `q90`, `iqr`, `quantile(type = 7)`), and an optional `cutoff` /
+  `proportion_at_or_below` (fraction of used values at or below the
+  cutoff). `measures = NULL` selects every RMSEA variant column present
+  plus `srmr`; explicit names select exactly those columns (RMSEA
+  variants are never substituted for one another). `admissible = TRUE`
+  (default) restricts eligible rows to explicitly `admissible == TRUE`
+  clusters, while the admissibility counts always describe the full
+  input. This is a descriptive distribution summary, separate from
+  [`summary.cluster_fit()`](https://marklhc.github.io/clustinvar/reference/summary.cluster_fit.md),
+  which remains unchanged.
+
+### New features (pooled fit indices, stage C)
+
+- [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+  now computes optional pooled fit indices via `fit_indices`: `"cfi"`
+  and `"tli"` are calculated from pooled target and baseline totals over
+  the same matched cluster IDs (not by averaging per-cluster values),
+  with `CFI = 1 - max(T - D, 0) / max(T - D, T0 - D0, 0)` (CFI is 1 when
+  the denominator is zero) and `TLI = 1 - ((T - D)/D) / ((T0 - D0)/D0)`
+  (TLI is `NA` when a required df or the baseline excess ratio is
+  nonpositive/undefined, and is not truncated to \[0, 1\]). With
+  `use_swain = TRUE` the target statistics come from the Swain-corrected
+  columns and a separate, model-specific baseline Swain factor is
+  computed at pooling time from the baseline dfs (the target factor is
+  never reused for the baseline). `"srmr.rms"` is a sample-size-weighted
+  RMS summary of per-cluster SRMR (`w_j = n_j - 1` under Wishart, `n_j`
+  under normal likelihood) computed over its own cohort of clusters with
+  finite, nonnegative SRMR values; it is a weighted residual summary,
+  not automatically the conventional multilevel SRMR-within, and it
+  reports its own cluster count and total weight. The `"rmsea.robust"`,
+  `"cfi.robust"`, and `"tli.robust"` names, reserved at this stage, are
+  computed by the Stage D support table described above. Pooled results
+  carry `fit_index_methods` and `fit_index_notes` attributes describing
+  how each index was computed and why unavailable ones are `NA`; the
+  pooled print method shows optional indices and these notes. Ordinary
+  pooled CFI/TLI require unique cluster IDs and homogeneous
+  likelihood/test provenance whenever provenance metadata is available;
+  incompatible inputs return `NA` with a diagnostic, and a scaled target
+  statistic is never combined with raw baseline statistics.
+
+### New features (pooled fit indices, stage B groundwork)
+
+- [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+  now collects per-cluster baseline chi-square and df statistics
+  whenever baseline-relative measures (e.g., `cfi`, `tli`) are
+  requested, from the same per-cluster fits — no additional model refits
+  are triggered. For robust (scaled) estimators, the baseline scaled
+  statistics and baseline scaling factor are collected as well. These
+  columns support the pooled CFI/TLI computation described under stage
+  C.
+- [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+  results now carry a `"provenance"` attribute capturing the fitting
+  identity of each cluster’s effective fit (original estimator, robust
+  test family, likelihood convention, missing-data mode, and categorical
+  status), retained regardless of `return_lavaan`. A conservative robust
+  eligibility guard
+  ([`.robust_provenance_guard()`](https://marklhc.github.io/clustinvar/reference/dot-robust_provenance_guard.md))
+  verifies that robust pooled indices only combine supported
+  multiplicative robust tests on complete, continuous data.
+
+### Behavior change: pooled RMSEA
+
+- Pooled RMSEA now accounts for the number of clusters, following the
+  multigroup RMSEA convention. Earlier versions underestimated pooled
+  RMSEA when combining multiple clusters. Results for a single cluster
+  and RMSEA from
+  [`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md)
+  are unchanged.
+- Pooled RMSEA is `NA` if any included cluster has a missing, nonfinite,
+  or nonpositive sample size. The bundled `sim_res` data retain RMSEA
+  values from the earlier calculation; this is noted in the dataset
+  help.
+
 ### Correctness and maintenance
 
 - Nonconverged cluster optimizations are no longer forced to report
@@ -71,6 +176,21 @@
   pooling of the (N−1) Wishart omnibus via
   `pool_cluster_chisq(cfg, chisq_col = "chisq")`.
 
+- [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+  is now an S3 generic. The existing behavior (accepting a fitted
+  `lavaan` MCFA object) is available via
+  [`cluster_fit.lavaan()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md).
+
+- Added
+  [`cluster_fit.data.frame()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+  for fitting from raw data with a cluster column, model specification
+  or reference fit, and a lavaan fitting function (`cfa`, `sem`,
+  `lavaan`, or `efa`).
+
+- Added p-value adjustment across clusters via `adjust` (default
+  `"BH"`). Adjusted p-values appear in `.adj` columns. Set
+  `adjust = "none"` or `NULL` to disable.
+
 ### Behavior change: Default likelihood is now Wishart (N−1)
 
 [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
@@ -99,23 +219,6 @@ information settings, which can differ from a fresh lavaan call’s
 defaults. General covariance-model chi-square tests and Swain
 corrections remain approximations in finite samples under either
 likelihood.
-
-### Additional features
-
-- [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
-  is now an S3 generic. The existing behavior (accepting a fitted
-  `lavaan` MCFA object) is available via
-  [`cluster_fit.lavaan()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md).
-
-- Added
-  [`cluster_fit.data.frame()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
-  for fitting from raw data with a cluster column, model specification
-  or reference fit, and a lavaan fitting function (`cfa`, `sem`,
-  `lavaan`, or `efa`).
-
-- Added p-value adjustment across clusters via `adjust` (default
-  `"BH"`). Adjusted p-values appear in `.adj` columns. Set
-  `adjust = "none"` or `NULL` to disable.
 
 ### Breaking changes
 

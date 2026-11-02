@@ -31,7 +31,10 @@ chi-square statistics.
 - [`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md) -
   Performs cluster-level likelihood ratio tests comparing two nested
   models fitted via
-  [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+  [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md).
+  Verifies both fits used the same estimator and robust test (via
+  `estimator.orig`/`test`); mismatches (e.g. MLR vs MLM) are rejected
+  with an error.
 - [`cluster_lavaan_fits()`](https://marklhc.github.io/clustinvar/reference/cluster_lavaan_fits.md) -
   Accessor for per-cluster lavaan objects stored as attribute
 
@@ -47,11 +50,14 @@ chi-square statistics.
   ([`.fit_one_cluster()`](https://marklhc.github.io/clustinvar/reference/dot-fit_one_cluster.md),
   [`.unwrap_efa_fit()`](https://marklhc.github.io/clustinvar/reference/dot-unwrap_efa_fit.md),
   [`.is_valid_cluster_fit()`](https://marklhc.github.io/clustinvar/reference/dot-is_valid_cluster_fit.md),
-  [`.cluster_admissibility()`](https://marklhc.github.io/clustinvar/reference/dot-cluster_admissibility.md))
+  [`.cluster_admissibility()`](https://marklhc.github.io/clustinvar/reference/dot-cluster_admissibility.md),
+  `.valid_scaling_factor()` — validates robust c-hat; invalid factors
+  make the cluster inadmissible with a specific note)
 - `cluster-fit-shared.R` - Shared post-loop helpers used by both
-  `cluster_fit` methods:
+  `cluster_fit` methods: `.within_names()`,
   [`.resolve_fit_measures()`](https://marklhc.github.io/clustinvar/reference/dot-resolve_fit_measures.md),
-  [`.assemble_cluster_results()`](https://marklhc.github.io/clustinvar/reference/dot-assemble_cluster_results.md),
+  [`.assemble_cluster_results()`](https://marklhc.github.io/clustinvar/reference/dot-assemble_cluster_results.md)
+  (column-wise),
   [`.post_process_cluster_results()`](https://marklhc.github.io/clustinvar/reference/dot-post_process_cluster_results.md)
 - `filter-valid-clusters.R` - Exported helper
   [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
@@ -59,12 +65,23 @@ chi-square statistics.
   `admissible = TRUE`; set to `FALSE` to skip admissibility check)
 - `cluster-lrt.R` - Likelihood ratio tests:
   [`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md),
-  helper functions,
+  [`.lrt_estimator_signature()`](https://marklhc.github.io/clustinvar/reference/dot-lrt_estimator_signature.md)
+  (estimator/test compatibility guard),
+  [`.apply_swain_to_lrt()`](https://marklhc.github.io/clustinvar/reference/dot-apply_swain_to_lrt.md),
   [`new_cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/new_cluster_lrt.md)
-- `pool_cluster_chisq.R` - Chi-square pooling implementation and
+- `pool_cluster_chisq.R` - Chi-square pooling implementation:
+  [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+  generic + `.default`/`.cluster_fit`/`.cluster_lrt` methods, helpers
+  `.pool_effective_n()` (RMSEA N: `N − J` under Wishart, `N` under
+  normal), `.pool_chisq_columns()`,
+  [`.identify_chisq_col()`](https://marklhc.github.io/clustinvar/reference/dot-identify_chisq_col.md),
+  and
   [`print.cluster_fit_pooled()`](https://marklhc.github.io/clustinvar/reference/print.cluster_fit_pooled.md)
 - `classes.R` - S3 classes (`cluster_fit`, `cluster_fit_pooled`,
-  `cluster_lrt`) and print/summary methods
+  `cluster_lrt`), print/summary methods,
+  [`cluster_lavaan_fits()`](https://marklhc.github.io/clustinvar/reference/cluster_lavaan_fits.md),
+  [`.is_scaled_estimator()`](https://marklhc.github.io/clustinvar/reference/dot-is_scaled_estimator.md),
+  [`.format_cluster_fit_column()`](https://marklhc.github.io/clustinvar/reference/dot-format_cluster_fit_column.md)
 - `swain-correction.R` - Small-sample chi-square corrections:
   [`.swain_correction_factor()`](https://marklhc.github.io/clustinvar/reference/dot-swain_correction_factor.md),
   [`.pooled_rmsea()`](https://marklhc.github.io/clustinvar/reference/dot-pooled_rmsea.md),
@@ -91,7 +108,7 @@ chi-square statistics.
 
 ## Dependencies
 
-- **Required**: lavaan (core dependency), stats
+- **Required**: lavaan (core dependency), stats, utils
 - **Testing**: testthat \>= 3.0.0, knitr, rmarkdown
 
 ## Test Setup
@@ -123,7 +140,13 @@ chi-square statistics.
   [`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md):
   basic LRT correctness, nesting auto-detection, Swain correction math
   (Wishart N-1), BH p-value adjustment, Wishart vs Normal comparison,
-  likelihood mismatch guard, `swain_correction=FALSE`, `adjust=NULL`
+  estimator/test mismatch guard (incl. positive controls and edge
+  cases), `swain_correction=FALSE`, `adjust=NULL`
+- `test-review-regressions.R` - Regression tests for every fix from the
+  October 2026 review correctness pass (convergence reporting,
+  `constraint = "all"`, data-frame observation handling, cluster ID
+  handling, pooled RMSEA N, scaling-factor validation, LRT df handling,
+  `n_constrained` equality labels, `fit_function_args` NA names)
 - Tests use lavaan’s `Demo.twolevel` dataset for MCFA models
 
 ## S3 Classes
@@ -194,6 +217,66 @@ All 11 issues from the code review have been resolved:
 
 All tests pass without modification. See
 CODE_REVIEW_IMPLEMENTATION_SUMMARY.md for details.
+
+## Recent Changes (October 2026 - Review Correctness Pass, PR \#7)
+
+1.  **Package-wide correctness pass**: ~20 issues found in a full
+    package review were fixed (net code reduction across all R files).
+    See the “Correctness and maintenance” section of `NEWS.md` for the
+    full list. Highlights:
+    - Nonconverged fits are no longer forced to report convergence;
+      failed clusters retain named `NULL` entries in `return_lavaan`
+      results, and constrained fits require a converged reference.
+    - `constraint = "all"` correctly fixes within-level covariance
+      parameters (implied fit) while retaining cluster-specific observed
+      means.
+    - [`cluster_fit.data.frame()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+      uses the observations in `x` (even when a pre-fitted reference
+      came from another dataset), warns and excludes missing cluster
+      IDs, preserves row alignment under missing-data filtering, and `n`
+      reports the sample size lavaan actually retained.
+    - [`cluster_fit.lavaan()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+      returns original cluster IDs and excludes between-only variables
+      from within-level fits; multiple-group references give a clear
+      error.
+    - Pooled scaled RMSEA no longer divides by the scaling factor twice;
+      effective N is `N − J` under Wishart, `N` under normal
+      (`.pool_effective_n()`).
+    - LRT data-compatibility checks, stored-df fallback, positive
+      difference df correction (incl. saturated larger model), and
+      pooled constrained LRT df adjustment for the difference in reused
+      parameter counts.
+    - Equality-labeled reference parameters counted once in
+      `n_constrained`; missing admissibility values no longer create
+      `NA` rows in
+      [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md).
+    - `utils` added to DESCRIPTION Imports; package Description
+      rewritten.
+2.  **[`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md)
+    estimator guard**:
+    [`.lrt_estimator_signature()`](https://marklhc.github.io/clustinvar/reference/dot-lrt_estimator_signature.md)
+    compares the original `estimator.orig` and robust `test` options of
+    both fits (not just the scaled/unscaled flag); mismatches are
+    rejected with a clear error instead of uninterpretable `NA` rows.
+3.  **Scaling-factor validation**: `.valid_scaling_factor()` added; a
+    converged fit with an invalid (non-finite/non-positive) robust
+    scaling factor is reported specifically in the admissibility
+    diagnostics, and saturated robust models retain base statistics.
+    Invalid Swain inputs return `NA` without numerical warnings.
+4.  **`fit_function_args` with `NA` names** is rejected with the
+    documented error instead of an opaque
+    `missing value where TRUE/FALSE needed`.
+5.  **Performance/simplification**: column-wise result assembly,
+    precomputed LRT cluster matching, removal of redundant data copies,
+    baseline fits, and fallback fits;
+    `.get_df_from_fit()`/`.get_df_column()` helpers removed.
+6.  **Tests**: new `test-review-regressions.R` (one regression test per
+    fixed issue) plus LRT guard positive controls and edge cases in
+    `test-cluster-lrt.R`. Suite: 416 passing, 0 failures.
+7.  **Docs**: README output example updated for fit-failure notes;
+    vignettes revised (approximate chi-square inference vs Wishart
+    covariance scaling, corrected robust/pooled RMSEA formulas,
+    documented sirt fields in the alignment vignette).
 
 ## Recent Changes (August 2026 - Admissibility Diagnostics)
 

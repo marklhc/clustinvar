@@ -22,6 +22,8 @@
   : Print a cluster_lrt object
 - [`sim_res`](https://marklhc.github.io/clustinvar/reference/sim_res.md)
   : Simulation results for pooled omnibus measurement-invariance tests
+- [`summarize_cluster_fit()`](https://marklhc.github.io/clustinvar/reference/summarize_cluster_fit.md)
+  : Summarize the Distribution of Per-Cluster Fit Measures
 - [`summary(`*`<cluster_fit>`*`)`](https://marklhc.github.io/clustinvar/reference/summary.cluster_fit.md)
   : Summary of a cluster_fit object
 - [`summary(`*`<cluster_lrt>`*`)`](https://marklhc.github.io/clustinvar/reference/summary.cluster_lrt.md)

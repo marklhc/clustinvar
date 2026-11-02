@@ -22,7 +22,8 @@ fitting function (e.g.,
   P,
   fit_function = lavaan::lavaan,
   fit_function_args = list(),
-  chisq_family = NULL
+  chisq_family = NULL,
+  is_wishart = FALSE
 )
 ```
 
@@ -39,9 +40,9 @@ fitting function (e.g.,
 
 - lav_opts:
 
-  Cleaned lavaan options from
-  [`.clean_lavaan_options()`](https://marklhc.github.io/clustinvar/reference/dot-clean_lavaan_options.md)
-  plus fast-fit options.
+  Resolved lavaan options, used as provenance fallback when the fit
+  object is unavailable (passed to
+  [`.fit_provenance()`](https://marklhc.github.io/clustinvar/reference/dot-fit_provenance.md)).
 
 - run_do_fit:
 
@@ -87,6 +88,11 @@ fitting function (e.g.,
   Named list with `chisq` and `df` element names, or `NULL`. Used by the
   admissibility check to verify required pooling columns are present.
 
+- is_wishart:
+
+  Logical. `TRUE` if the fits use the Wishart likelihood (passed to
+  [`.fit_provenance()`](https://marklhc.github.io/clustinvar/reference/dot-fit_provenance.md)).
+
 ## Value
 
 A list with:
@@ -106,3 +112,7 @@ A list with:
 
 - `admissibility_note`: Character string explaining why inadmissible, or
   empty string if admissible.
+
+- `provenance`: Named list of fitting provenance (estimator, robust
+  test, likelihood, missing mode, categorical status) from the effective
+  fit, or `NULL` on early-return failure paths.

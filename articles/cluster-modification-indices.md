@@ -238,9 +238,9 @@ rbind(
 #>        model n_clusters chisq.scaled.swain  df scaling.factor      p.value
 #> 1   original         64          376.25087 128      1.1686400 2.927626e-26
 #> 2 freed path         64           99.72575  64      0.9657899 2.840024e-03
-#>         rmsea n_total
-#> 1 0.017071292    6719
-#> 2 0.009522509    6156
+#>        rmsea n_total
+#> 1 0.13657033    6719
+#> 2 0.07618007    6156
 ```
 
 This compares pooled absolute fit over the same participants; it is not

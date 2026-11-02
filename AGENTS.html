@@ -52,8 +52,7 @@
 <li>
 <code><a href="reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> - Pools chi-square statistics across clusters for omnibus tests; has methods for <code>cluster_fit</code> and <code>cluster_lrt</code> objects. <code>chisq_col</code> param selects the base column: <code>"chisq"</code> (unscaled, gives the (N−1) Wishart omnibus) or <code>"chisq.scaled"</code> (robust MLR omnibus); <code>NULL</code> auto-detects. For constrained fits, adjusts pooled df downward by subtracting <code>n_constrained</code> (number of pooled parameters estimated once in reference fit and reused across clusters).</li>
 <li>
-<code><a href="reference/cluster_lrt.html">cluster_lrt()</a></code> - Performs cluster-level likelihood ratio tests comparing two nested models fitted via <code><a href="reference/cluster_fit.html">cluster_fit()</a></code>
-</li>
+<code><a href="reference/cluster_lrt.html">cluster_lrt()</a></code> - Performs cluster-level likelihood ratio tests comparing two nested models fitted via <code><a href="reference/cluster_fit.html">cluster_fit()</a></code>. Verifies both fits used the same estimator and robust test (via <code>estimator.orig</code>/<code>test</code>); mismatches (e.g. MLR vs MLM) are rejected with an error.</li>
 <li>
 <code><a href="reference/cluster_lavaan_fits.html">cluster_lavaan_fits()</a></code> - Accessor for per-cluster lavaan objects stored as attribute</li>
 </ul></div>
@@ -65,20 +64,21 @@
 <li>
 <code>fit_cluster_data.R</code> - <code><a href="reference/cluster_fit.html">cluster_fit.data.frame()</a></code> method</li>
 <li>
-<code>cluster-fit.R</code> - Core cluster fitting logic (<code><a href="reference/dot-fit_one_cluster.html">.fit_one_cluster()</a></code>, <code><a href="reference/dot-unwrap_efa_fit.html">.unwrap_efa_fit()</a></code>, <code><a href="reference/dot-is_valid_cluster_fit.html">.is_valid_cluster_fit()</a></code>, <code><a href="reference/dot-cluster_admissibility.html">.cluster_admissibility()</a></code>)</li>
+<code>cluster-fit.R</code> - Core cluster fitting logic (<code><a href="reference/dot-fit_one_cluster.html">.fit_one_cluster()</a></code>, <code><a href="reference/dot-unwrap_efa_fit.html">.unwrap_efa_fit()</a></code>, <code><a href="reference/dot-is_valid_cluster_fit.html">.is_valid_cluster_fit()</a></code>, <code><a href="reference/dot-cluster_admissibility.html">.cluster_admissibility()</a></code>, <code>.valid_scaling_factor()</code> — validates robust c-hat; invalid factors make the cluster inadmissible with a specific note)</li>
 <li>
-<code>cluster-fit-shared.R</code> - Shared post-loop helpers used by both <code>cluster_fit</code> methods: <code><a href="reference/dot-resolve_fit_measures.html">.resolve_fit_measures()</a></code>, <code><a href="reference/dot-assemble_cluster_results.html">.assemble_cluster_results()</a></code>, <code><a href="reference/dot-post_process_cluster_results.html">.post_process_cluster_results()</a></code>
+<code>cluster-fit-shared.R</code> - Shared post-loop helpers used by both <code>cluster_fit</code> methods: <code>.within_names()</code>, <code><a href="reference/dot-resolve_fit_measures.html">.resolve_fit_measures()</a></code>, <code><a href="reference/dot-assemble_cluster_results.html">.assemble_cluster_results()</a></code> (column-wise), <code><a href="reference/dot-post_process_cluster_results.html">.post_process_cluster_results()</a></code>
 </li>
 <li>
 <code>filter-valid-clusters.R</code> - Exported helper <code><a href="reference/filter_clusters.html">filter_clusters()</a></code> for filtering clusters by admissibility and fit thresholds (default <code>admissible = TRUE</code>; set to <code>FALSE</code> to skip admissibility check)</li>
 <li>
-<code>cluster-lrt.R</code> - Likelihood ratio tests: <code><a href="reference/cluster_lrt.html">cluster_lrt()</a></code>, helper functions, <code><a href="reference/new_cluster_lrt.html">new_cluster_lrt()</a></code>
+<code>cluster-lrt.R</code> - Likelihood ratio tests: <code><a href="reference/cluster_lrt.html">cluster_lrt()</a></code>, <code><a href="reference/dot-lrt_estimator_signature.html">.lrt_estimator_signature()</a></code> (estimator/test compatibility guard), <code><a href="reference/dot-apply_swain_to_lrt.html">.apply_swain_to_lrt()</a></code>, <code><a href="reference/new_cluster_lrt.html">new_cluster_lrt()</a></code>
 </li>
 <li>
-<code>pool_cluster_chisq.R</code> - Chi-square pooling implementation and <code><a href="reference/print.cluster_fit_pooled.html">print.cluster_fit_pooled()</a></code>
+<code>pool_cluster_chisq.R</code> - Chi-square pooling implementation: <code><a href="reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> generic + <code>.default</code>/<code>.cluster_fit</code>/<code>.cluster_lrt</code> methods, helpers <code>.pool_effective_n()</code> (RMSEA N: <code>N − J</code> under Wishart, <code>N</code> under normal), <code>.pool_chisq_columns()</code>, <code><a href="reference/dot-identify_chisq_col.html">.identify_chisq_col()</a></code>, and <code><a href="reference/print.cluster_fit_pooled.html">print.cluster_fit_pooled()</a></code>
 </li>
 <li>
-<code>classes.R</code> - S3 classes (<code>cluster_fit</code>, <code>cluster_fit_pooled</code>, <code>cluster_lrt</code>) and print/summary methods</li>
+<code>classes.R</code> - S3 classes (<code>cluster_fit</code>, <code>cluster_fit_pooled</code>, <code>cluster_lrt</code>), print/summary methods, <code><a href="reference/cluster_lavaan_fits.html">cluster_lavaan_fits()</a></code>, <code><a href="reference/dot-is_scaled_estimator.html">.is_scaled_estimator()</a></code>, <code><a href="reference/dot-format_cluster_fit_column.html">.format_cluster_fit_column()</a></code>
+</li>
 <li>
 <code>swain-correction.R</code> - Small-sample chi-square corrections: <code><a href="reference/dot-swain_correction_factor.html">.swain_correction_factor()</a></code>, <code><a href="reference/dot-pooled_rmsea.html">.pooled_rmsea()</a></code>, <code><a href="reference/dot-swain_rmsea.html">.swain_rmsea()</a></code>, <code><a href="reference/dot-apply_swain_correction.html">.apply_swain_correction()</a></code>. Swain correction ADDS <code>.swain</code>-suffixed columns alongside base columns (does not overwrite or rename).</li>
 <li>
@@ -95,7 +95,7 @@
 <div class="section level2">
 <h2 id="dependencies">Dependencies<a class="anchor" aria-label="anchor" href="#dependencies"></a></h2>
 <ul><li>
-<strong>Required</strong>: lavaan (core dependency), stats</li>
+<strong>Required</strong>: lavaan (core dependency), stats, utils</li>
 <li>
 <strong>Testing</strong>: testthat &gt;= 3.0.0, knitr, rmarkdown</li>
 </ul></div>
@@ -113,8 +113,10 @@
 <li>
 <code>test-wishart.R</code> - Tests for Wishart default: likelihood attribute, N-1 vs N chi-square ratio, Swain <code>n_minus</code> coherence, RMSEA with N-1, pooling with Wishart, print indicator</li>
 <li>
-<code>test-cluster-lrt.R</code> - Tests for <code><a href="reference/cluster_lrt.html">cluster_lrt()</a></code>: basic LRT correctness, nesting auto-detection, Swain correction math (Wishart N-1), BH p-value adjustment, Wishart vs Normal comparison, likelihood mismatch guard, <code>swain_correction=FALSE</code>, <code>adjust=NULL</code>
+<code>test-cluster-lrt.R</code> - Tests for <code><a href="reference/cluster_lrt.html">cluster_lrt()</a></code>: basic LRT correctness, nesting auto-detection, Swain correction math (Wishart N-1), BH p-value adjustment, Wishart vs Normal comparison, estimator/test mismatch guard (incl. positive controls and edge cases), <code>swain_correction=FALSE</code>, <code>adjust=NULL</code>
 </li>
+<li>
+<code>test-review-regressions.R</code> - Regression tests for every fix from the October 2026 review correctness pass (convergence reporting, <code>constraint = "all"</code>, data-frame observation handling, cluster ID handling, pooled RMSEA N, scaling-factor validation, LRT df handling, <code>n_constrained</code> equality labels, <code>fit_function_args</code> NA names)</li>
 <li>Tests use lavaan’s <code>Demo.twolevel</code> dataset for MCFA models</li>
 </ul></div>
 <div class="section level2">
@@ -154,6 +156,36 @@
 <li><p>✅ <strong>Minor style improvements</strong>: Cleaner variable removal in <code>swain_info</code> handling</p></li>
 </ol><p>All tests pass without modification. See CODE_REVIEW_IMPLEMENTATION_SUMMARY.md for details.</p>
 </div>
+<div class="section level2">
+<h2 id="recent-changes-october-2026---review-correctness-pass-pr-7">Recent Changes (October 2026 - Review Correctness Pass, PR #7)<a class="anchor" aria-label="anchor" href="#recent-changes-october-2026---review-correctness-pass-pr-7"></a></h2>
+<ol style="list-style-type: decimal"><li>
+<strong>Package-wide correctness pass</strong>: ~20 issues found in a full package review were fixed (net code reduction across all R files). See the “Correctness and maintenance” section of <code>NEWS.md</code> for the full list. Highlights:
+<ul><li>Nonconverged fits are no longer forced to report convergence; failed clusters retain named <code>NULL</code> entries in <code>return_lavaan</code> results, and constrained fits require a converged reference.</li>
+<li>
+<code>constraint = "all"</code> correctly fixes within-level covariance parameters (implied fit) while retaining cluster-specific observed means.</li>
+<li>
+<code><a href="reference/cluster_fit.html">cluster_fit.data.frame()</a></code> uses the observations in <code>x</code> (even when a pre-fitted reference came from another dataset), warns and excludes missing cluster IDs, preserves row alignment under missing-data filtering, and <code>n</code> reports the sample size lavaan actually retained.</li>
+<li>
+<code><a href="reference/cluster_fit.html">cluster_fit.lavaan()</a></code> returns original cluster IDs and excludes between-only variables from within-level fits; multiple-group references give a clear error.</li>
+<li>Pooled scaled RMSEA no longer divides by the scaling factor twice; effective N is <code>N − J</code> under Wishart, <code>N</code> under normal (<code>.pool_effective_n()</code>).</li>
+<li>LRT data-compatibility checks, stored-df fallback, positive difference df correction (incl. saturated larger model), and pooled constrained LRT df adjustment for the difference in reused parameter counts.</li>
+<li>Equality-labeled reference parameters counted once in <code>n_constrained</code>; missing admissibility values no longer create <code>NA</code> rows in <code><a href="reference/filter_clusters.html">filter_clusters()</a></code>.</li>
+<li>
+<code>utils</code> added to DESCRIPTION Imports; package Description rewritten.</li>
+</ul></li>
+<li>
+<strong><code><a href="reference/cluster_lrt.html">cluster_lrt()</a></code> estimator guard</strong>: <code><a href="reference/dot-lrt_estimator_signature.html">.lrt_estimator_signature()</a></code> compares the original <code>estimator.orig</code> and robust <code>test</code> options of both fits (not just the scaled/unscaled flag); mismatches are rejected with a clear error instead of uninterpretable <code>NA</code> rows.</li>
+<li>
+<strong>Scaling-factor validation</strong>: <code>.valid_scaling_factor()</code> added; a converged fit with an invalid (non-finite/non-positive) robust scaling factor is reported specifically in the admissibility diagnostics, and saturated robust models retain base statistics. Invalid Swain inputs return <code>NA</code> without numerical warnings.</li>
+<li>
+<strong><code>fit_function_args</code> with <code>NA</code> names</strong> is rejected with the documented error instead of an opaque <code>missing value where TRUE/FALSE needed</code>.</li>
+<li>
+<strong>Performance/simplification</strong>: column-wise result assembly, precomputed LRT cluster matching, removal of redundant data copies, baseline fits, and fallback fits; <code>.get_df_from_fit()</code>/<code>.get_df_column()</code> helpers removed.</li>
+<li>
+<strong>Tests</strong>: new <code>test-review-regressions.R</code> (one regression test per fixed issue) plus LRT guard positive controls and edge cases in <code>test-cluster-lrt.R</code>. Suite: 416 passing, 0 failures.</li>
+<li>
+<strong>Docs</strong>: README output example updated for fit-failure notes; vignettes revised (approximate chi-square inference vs Wishart covariance scaling, corrected robust/pooled RMSEA formulas, documented sirt fields in the alignment vignette).</li>
+</ol></div>
 <div class="section level2">
 <h2 id="recent-changes-august-2026---admissibility-diagnostics">Recent Changes (August 2026 - Admissibility Diagnostics)<a class="anchor" aria-label="anchor" href="#recent-changes-august-2026---admissibility-diagnostics"></a></h2>
 <ol style="list-style-type: decimal"><li>Added <code><a href="reference/dot-cluster_admissibility.html">.cluster_admissibility()</a></code> function to evaluate cluster fit structural validity, returning <code>admissible</code> (logical) and <code>admissibility_note</code> (character) columns</li>
