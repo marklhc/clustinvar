@@ -31,6 +31,16 @@
 #' @return Character vector with dependency measures added as needed.
 #' @keywords internal
 .inject_dependent_fit_measures <- function(fit_measures, is_scaled) {
+    # Robust RMSEA is defined from the raw chi-square, original df, and the
+    # model's own scaling factor. Collect these components when it is requested
+    # directly; unlike CFI/TLI it does not require a baseline fit.
+    if ("rmsea.robust" %in% fit_measures) {
+        fit_measures <- unique(c(
+            fit_measures,
+            "chisq", "df", "chisq.scaling.factor"
+        ))
+    }
+
     if ("chisq" %in% fit_measures) {
         fit_measures <- unique(c(fit_measures, "df", "pvalue"))
     }
@@ -126,4 +136,189 @@
         fit_measures,
         ignore.case = TRUE
     ))
+}
+
+#' Capture fitting provenance from a lavaan fit
+#'
+#' Records the estimator/test/likelihood/data-mode identity needed later to
+#' verify that pooled indices (Stage C/D) combine statistics from compatible
+#' fits. Reads the *effective* options of the fit actually used, so overrides
+#' and fallback behavior are reflected.
+#'
+#' @param fit A fitted lavaan object, or `NULL` when the fit failed.
+#' @param lav_opts Resolved lavaan options used for the fit (from
+#'   `.resolve_fit_measures()`), used as a fallback when `fit` is unavailable.
+#' @param is_wishart Logical. `TRUE` if the resolved options intended the
+#'   Wishart likelihood. Used only as a fallback when the fit's effective
+#'   options are unavailable.
+#'
+#' @return A named list with character elements:
+#'   * `estimator`: The original estimator requested (e.g., `"ML"`, `"MLR"`).
+#'   * `estimator.effective`: The effective lavaan estimator (usually `"ML"`
+#'     for supported robust ML-family fits).
+#'   * `test`: The robust test family (e.g., `"standard"`,
+#'     `"yuan.bentler.mplus"`, `"satorra.bentler"`, `"scaled.shifted"`).
+#'   * `likelihood`: `"wishart"` or `"normal"` (from the effective fit's
+#'     options when available).
+#'   * `missing`: The lavaan missing-data mode (`"listwise"`, `"ml"`, ...).
+#'   * `categorical`: `"TRUE"`, `"FALSE"`, or `NA_character_` when the status
+#'     is unknown.
+#' @keywords internal
+.fit_provenance <- function(fit, lav_opts, is_wishart) {
+    opts <- if (inherits(fit, "lavaan")) {
+        try(lavaan::lavInspect(fit, "options"), silent = TRUE)
+    } else {
+        NULL
+    }
+    effective <- !inherits(opts, "try-error") && !is.null(opts)
+    if (!effective) {
+        opts <- lav_opts
+    }
+    estimator <- opts$estimator.orig %||% opts$estimator %||% NA_character_
+    estimator_effective <- opts$estimator %||% NA_character_
+    test <- opts$test %||% NA_character_
+    if (length(test) > 1L) test <- paste(test, collapse = ",")
+    # Prefer the effective fit's likelihood option; fall back to the resolved
+    # convention only when the fit's options are unavailable. lavaan may
+    # normalize the option casing, so compare case-insensitively.
+    likelihood_eff <- opts$likelihood %||% NULL
+    likelihood <- if (effective && !is.null(likelihood_eff) &&
+                      length(likelihood_eff) == 1L && !is.na(likelihood_eff)) {
+        if (tolower(likelihood_eff) == "wishart") "wishart" else "normal"
+    } else {
+        if (isTRUE(is_wishart)) "wishart" else "normal"
+    }
+    # Unknown categorical status must stay unknown, not be coerced to FALSE.
+    categorical <- opts$categorical %||% NA
+    list(
+        estimator = as.character(estimator),
+        estimator.effective = as.character(estimator_effective),
+        test = as.character(test),
+        likelihood = as.character(likelihood),
+        missing = as.character(opts$missing %||% NA_character_),
+        categorical = if (is.null(categorical) || is.na(categorical)) {
+            NA_character_
+        } else {
+            as.character(isTRUE(categorical))
+        }
+    )
+}
+
+#' Check whether robust pooled-index provenance is eligible
+#'
+#' Conservative Stage D guard mirroring the Gate 0 support table: robust
+#' pooled indices require complete continuous data, an effective ML estimator,
+#' an original estimator in ML/MLM/MLR, and a supported mean-bias robust test
+#' (`yuan.bentler`, `yuan.bentler.mplus`, `satorra.bentler`). Shifted tests
+#' (`scaled.shifted`, `mean.var.adjusted`), FIML missing-data handling (and
+#' its variants), categorical outcomes, and any missing or unknown provenance
+#' field are NOT eligible and must produce `NA` with a diagnostic in Stage D.
+#' Unknown categorical status is not treated as continuous.
+#'
+#' @param provenance A named list as returned by `.fit_provenance()`.
+#'
+#' @return A list with `eligible` (logical) and `reason` (character,
+#'   empty when eligible).
+#' @keywords internal
+.robust_provenance_guard <- function(provenance) {
+    if (is.null(provenance) || !is.list(provenance)) {
+        return(list(eligible = FALSE, reason = "No provenance available"))
+    }
+    required <- c("estimator", "estimator.effective", "test", "likelihood",
+                  "missing", "categorical")
+    if (!all(required %in% names(provenance))) {
+        return(list(eligible = FALSE, reason = "Missing provenance fields"))
+    }
+    # Every field must be a single, nonmissing, recognized value.
+    for (field in required) {
+        val <- provenance[[field]]
+        if (!is.character(val) || length(val) != 1L || is.na(val) || !nzchar(val)) {
+            return(list(
+                eligible = FALSE,
+                reason = paste0("Unknown '", field, "' provenance")
+            ))
+        }
+    }
+    if (!provenance$likelihood %in% c("wishart", "normal")) {
+        return(list(
+            eligible = FALSE,
+            reason = paste0("Unknown likelihood convention '", provenance$likelihood, "'")
+        ))
+    }
+    if (!isTRUE(provenance$categorical == "FALSE")) {
+        return(list(eligible = FALSE, reason = "Categorical outcomes not supported"))
+    }
+    # Only explicit non-FIML missing-data handling is supported; this rejects
+    # FIML variants such as "ml.x", "fiml.x", and "direct.x" as well.
+    if (!provenance$missing %in% c("listwise")) {
+        return(list(
+            eligible = FALSE,
+            reason = paste0("Missing-data handling '", provenance$missing, "' not supported")
+        ))
+    }
+    if (!identical(provenance$estimator.effective, "ML")) {
+        return(list(
+            eligible = FALSE,
+            reason = paste0("Effective estimator '", provenance$estimator.effective,
+                            "' not supported")
+        ))
+    }
+    if (!provenance$estimator %in% c("ML", "MLM", "MLR")) {
+        return(list(
+            eligible = FALSE,
+            reason = paste0("Original estimator '", provenance$estimator,
+                            "' not supported")
+        ))
+    }
+    # The lavaan `test` option may be a vector (e.g., c("standard",
+    # "yuan.bentler.mplus")). The robust family is the non-standard component.
+    test_parts <- unlist(strsplit(provenance$test, ",", fixed = TRUE))
+    nonstandard <- test_parts[test_parts != "standard"]
+    supported_tests <- c("yuan.bentler", "yuan.bentler.mplus", "satorra.bentler")
+    if (length(nonstandard) != 1L || !nonstandard %in% supported_tests) {
+        return(list(
+            eligible = FALSE,
+            reason = paste0("Robust test '", provenance$test, "' not supported")
+        ))
+    }
+    list(eligible = TRUE, reason = "")
+}
+
+#' Inject baseline chi-square/df measures for pooled CFI/TLI support
+#'
+#' When the user requests fit measures that need a baseline model (CFI, TLI,
+#' and friends), pooled CFI/TLI computation (a later stage) needs BOTH the
+#' target statistics and the baseline statistics. This ensures the target
+#' chi-square/df (raw and, for robust estimators, scaled variants and scaling
+#' factors) and the baseline chi-square/df (with matching family columns) are
+#' collected too. No additional refits are triggered: the baseline statistics
+#' ride on the per-cluster fits, which lavaan computes in the same fit when
+#' `baseline = TRUE`.
+#'
+#' @param fit_measures Character vector of resolved fit measure names.
+#' @param is_scaled Logical indicating whether the estimator is robust/scaled.
+#'
+#' @return Character vector with target and baseline columns added as needed.
+#' @keywords internal
+.inject_baseline_measures <- function(fit_measures, is_scaled) {
+    if (!.needs_baseline_measures(fit_measures)) {
+        return(fit_measures)
+    }
+    # Target statistics needed for pooled CFI/TLI: raw chi-square and df are
+    # always required (Gate 0 robust support uses raw statistics); robust
+    # requests additionally need the scaled statistics and scaling factor.
+    fit_measures <- unique(c(fit_measures, "chisq", "df"))
+    if (is_scaled || "chisq.scaled" %in% fit_measures) {
+        fit_measures <- unique(c(
+            fit_measures,
+            "chisq.scaled", "df.scaled",
+            "chisq.scaling.factor",
+            "baseline.chisq", "baseline.df",
+            "baseline.chisq.scaled", "baseline.df.scaled",
+            "baseline.chisq.scaling.factor"
+        ))
+    } else {
+        fit_measures <- unique(c(fit_measures, "baseline.chisq", "baseline.df"))
+    }
+    fit_measures
 }

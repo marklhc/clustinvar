@@ -132,6 +132,28 @@ resolved lavaan missing-data option.
 The function extracts the within-level parameter table from the MCFA model,
 applies the requested constraint level, and then fits the local model to each
 cluster separately.
+
+When \code{fit_measures} includes baseline-relative indices (e.g., \code{cfi}, \code{tli}),
+the per-cluster target chi-square/df and baseline chi-square/df statistics
+are collected automatically from the same per-cluster fits (lavaan computes
+the baseline model in the same fit when needed); no additional model refits
+are triggered. For robust (scaled) estimators, the raw and scaled target
+statistics, their scaling factor, and the baseline scaled statistics and
+baseline scaling factor are collected as well. Requesting a baseline-relative
+measure while disabling baseline fitting via \code{baseline = FALSE} is rejected
+with an error, because lavaan would otherwise implicitly compute the
+independence model during fit-measure extraction. These baseline columns
+prepare pooled CFI/TLI computation in \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}} (a later
+stage); calling \code{pool_cluster_chisq(..., fit_indices = c('cfi', ...))}
+without them currently errors with guidance on how to collect them.
+
+Per-cluster fitting provenance (the original estimator, robust test family,
+likelihood convention, missing-data mode, and categorical status, taken from
+the effective per-cluster fits including fallbacks) is stored as a
+\code{"provenance"} attribute on the result. It is retained regardless of
+\code{return_lavaan}, and a conservative eligibility guard
+(\code{.robust_provenance_guard()}) is available for later stages to verify that
+robust pooled indices combine statistics from compatible fits.
 \itemize{
 \item \strong{Configural (\code{"none"})}: Re-estimates the reference model structure,
 retaining its identification constraints, fixed covariance parameters,

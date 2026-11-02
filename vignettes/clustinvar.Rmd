@@ -177,7 +177,9 @@ If you used a standard maximum likelihood estimator, pooling is straightforward:
 pool_cluster_chisq(config_results)
 ```
 
-For constrained fits (`constraint != "none"`), the pooled degrees of freedom are adjusted downward to account for parameters that were estimated once in the pooled reference model and then reused across all clusters. Specifically, `pooled_df = sum(cluster_df) - q`, where `q` is the number of distinct within-level free parameters fixed to pooled estimates (e.g., factor loadings under metric invariance). This correction ensures the omnibus test reflects that those parameters were not fixed constants but rather estimated from the data. The adjusted `p.value` and `rmsea` are recomputed using the corrected degrees of freedom. See the [technical vignette](cluster-fit-details.html) for details on the adjustment.
+The result includes pooled RMSEA, a summary of approximate misfit across clusters. Lower values indicate closer fit. It is calculated from the pooled chi-square and degrees of freedom, accounting for the number of clusters, rather than by averaging cluster-specific RMSEA values. Inspect individual clusters too, because a single summary cannot show where misfit occurs.
+
+For constrained fits (`constraint != "none"`), pooled degrees of freedom are reduced to account for parameters estimated in the reference model and reused across clusters. The p-value and RMSEA use these adjusted degrees of freedom. Treat constrained pooled RMSEA as descriptive, since the reference estimates are held fixed in the cluster fits. See the [technical vignette](cluster-fit-details.html) for formulas.
 
 ### Scaled Estimator Example
 

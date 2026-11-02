@@ -363,3 +363,48 @@ test_that("cluster_lrt adjust = NULL drops .adj columns", {
     ) %in% names(lrt)))
     expect_null(attr(lrt, "adjust"))
 })
+
+test_that("pooled LRT RMSEA keeps the single-group normalization (Stage A sentinel)", {
+    skip_if_not_installed("lavaan")
+    library(lavaan)
+
+    # The pooled LRT RMSEA is based on the difference statistic and must NOT
+    # gain the sqrt(J) multigroup multiplier that applies to absolute pooled
+    # RMSEA. This sentinel pins the current behavior; do not update it when
+    # absolute pooled RMSEA changes.
+
+    # (a) Fixed-input sentinel on a plain data frame shaped like cluster_lrt
+    #     output (deterministic, no lavaan dependence): J = 5 clusters,
+    #     df.diff = 1 each -> pooled df = 5, N = 200 -> E = N - J = 195
+    #     (plain frames retain the N - J convention). Pooled difference
+    #     statistic T = 40. Single-group RMSEA = sqrt((40 - 5) / (5 * 195)) =
+    #     sqrt(35/975), an independently computed constant. The J-multiplied
+    #     value would be sqrt(5 * 35 / 975) and must differ.
+    fixed <- data.frame(
+        cluster = 1:5,
+        n_j = rep(40, 5),
+        chisq.diff = rep(8, 5),
+        df.diff = rep(1, 5)
+    )
+    class(fixed) <- c("cluster_lrt", "data.frame")
+    attr(fixed, "swain_correction") <- FALSE
+    attr(fixed, "likelihood") <- "wishart"
+    sentinel <- pool_cluster_chisq(fixed, use_swain = FALSE)
+    expect_equal(sentinel$n_clusters, 5L)
+    expect_equal(sentinel$df, 5)
+    expect_equal(sentinel$rmsea, sqrt(35 / 975), tolerance = 1e-12)
+    expect_equal(sentinel$rmsea, 0.189466186686, tolerance = 1e-11)
+    expect_false(isTRUE(all.equal(sentinel$rmsea, sqrt(5 * 35 / 975), tolerance = 1e-8)))
+
+    # (b) Runtime cross-check on the lavaan fixture: same formula with the
+    #     observed pooled difference statistic.
+    fx <- lrt_fixture()
+    lrt <- cluster_lrt(fx$fit_1f, fx$fit_2f, swain_correction = FALSE)
+    pooled <- pool_cluster_chisq(lrt, use_swain = FALSE)
+    T <- pooled$chisq.diff.pooled
+    expect_equal(pooled$n_clusters, 5L)
+    expect_equal(pooled$df, 5)
+    expect_equal(pooled$rmsea, sqrt(max(0, T - 5) / (5 * 195)), tolerance = 1e-10)
+    rmsea_multigroup <- sqrt(5 * max(0, T - 5) / (5 * 195))
+    expect_false(isTRUE(all.equal(pooled$rmsea, rmsea_multigroup, tolerance = 1e-8)))
+})

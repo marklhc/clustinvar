@@ -18,6 +18,15 @@
 #'   `NULL`, which auto-detects the column from the `chisq_family` attribute
 #'   (backward compatible). Use `"chisq"` to pool the unscaled (N-1) Wishart
 #'   omnibus statistic.
+#' @param fit_indices Character or NULL. Optional pooled fit indices to compute.
+#'   Supported names: `"cfi"` and `"tli"` (computed from pooled target and
+#'   baseline totals, honoring the `use_swain` selection with a separate,
+#'   model-specific baseline Swain factor), and `"srmr.rms"` (a sample-size-weighted
+#'   RMS summary of per-cluster SRMR). `"rmsea.robust"`, `"cfi.robust"`, and
+#'   `"tli.robust"` are available for the conservative supported provenance
+#'   table; unsupported cases produce `NA` with a diagnostic.
+#'   Robust-plus-Swain is unsupported. `cluster_lrt` objects reject
+#'   `fit_indices` entirely.
 #' @param ... Additional arguments (not used).
 #'
 #' @details
@@ -39,15 +48,67 @@
 #' saturated clusters with zero chi-square and df. Admissibility diagnostics do
 #' not otherwise exclude clusters; use [filter_clusters()] to apply that filter.
 #'
+#' Pooled CFI/TLI are computed from pooled target and baseline totals over the
+#' same included cluster IDs (not by averaging per-cluster CFI/TLI values):
+#' `CFI = 1 - max(T - D, 0) / max(T - D, T0 - D0, 0)` (CFI is 1 when the
+#' denominator is zero) and `TLI = 1 - ((T - D)/D) / ((T0 - D0)/D0)` (TLI is
+#' `NA` when a required df or the baseline ratio denominator is nonpositive or
+#' undefined, and is not truncated to the interval from 0 to 1). When `use_swain = TRUE` and the
+#' selected statistic is Swain-corrected, target and baseline Swain factors are
+#' computed separately (model-specific: they depend on each model's df, the
+#' cluster sample sizes, and P); the baseline target-model factor is never
+#' reused. `cfi` and `tli` require per-cluster `baseline.chisq` and
+#' `baseline.df` columns (collected by [cluster_fit()] when baseline-relative
+#' measures were requested) and `n_j` sample sizes. Ordinary CFI/TLI require
+#' unique, known cluster IDs; when per-cluster provenance is available,
+#' likelihood and robust test family must be homogeneous across the matched
+#' cohort. Missing or incompatible provenance returns `NA` with a diagnostic.
+#' Scaled target statistics require the matching scaled baseline pair and are
+#' never combined with raw baseline statistics. `srmr.rms` is a
+#' sample-size-weighted residual summary, `sqrt(sum(w_j * srmr_j^2) /
+#' sum(w_j))` with `w_j = n_j - 1` under Wishart and `w_j = n_j` under normal
+#' likelihood; it is not automatically the conventional multilevel
+#' SRMR-within and is computed over its own cohort of clusters with finite,
+#' nonnegative SRMR values. Its method metadata reports the number of
+#' contributing clusters and their total weight.
+#'
+#' Robust pooled indices are approximate configural-only indices. For an
+#' included cohort, each raw target/baseline statistic is corrected by its own
+#' mean-bias term `c_j * df_j` (saturated zero-statistic/zero-df blocks
+#' contribute zero bias); robust RMSEA/CFI/TLI use these summed excesses and
+#' each model's own overall scaling factors. Supported provenance is effective
+#' ML with homogeneous original ML/MLM/MLR estimators, one homogeneous
+#' `satorra.bentler`, `yuan.bentler`, or `yuan.bentler.mplus` test, continuous
+#' complete/listwise data, known homogeneous likelihood, and known
+#' `n_constrained = 0`. Other robust paths, constrained fits, mismatched or
+#' unknown provenance, invalid scaling factors, and robust-plus-Swain selection
+#' return `NA` with diagnostics. These are descriptive approximations, not
+#' validated joint multigroup inference or exact finite-sample corrections.
+#' `rmsea.robust` does not need baseline statistics; robust CFI/TLI do, for the
+#' same complete matched cohort.
+#'
 #' For constrained `cluster_fit` objects, pooled df subtracts `n_constrained`,
 #' the number of reference parameters reused across clusters. For `cluster_lrt`
 #' objects, the corresponding difference in parameter counts is subtracted.
-#' This is a plug-in df adjustment, not a joint multi-group likelihood fit.
+#' Results with reused reference estimates are approximate because the models
+#' are fitted separately rather than jointly across clusters.
 #'
-#' Pooled RMSEA uses the pooled statistic directly, including its scaling when
-#' a scaled column is selected. Its denominator uses `N - J` under Wishart and
-#' `N` under normal likelihood, where `J` is the number of pooled clusters.
-#' Plain data frames without likelihood metadata retain the `N - J` convention.
+#' Pooled RMSEA summarizes approximate model misfit across the included
+#' clusters. It uses the pooled chi-square and adjusted df, rather than an
+#' average of cluster RMSEA values, and accounts for the number of clusters
+#' following the multigroup RMSEA convention. For constrained fits, interpret
+#' it as a descriptive fit index based on estimates from the reference model.
+#' Selecting a scaled chi-square gives scaled RMSEA, which differs from
+#' lavaan's robust RMSEA.
+#'
+#' The effective sample size is `N - J` under Wishart and `N` under normal
+#' likelihood, where `N` is the total sample size and `J` the number of included
+#' clusters. Plain data frames without a `likelihood` attribute use `N - J`.
+#' RMSEA is `NA` if any included cluster's sample size is missing, nonfinite,
+#' or nonpositive, or if pooled df or effective sample size is nonpositive.
+#' The RMSEA calculation for `cluster_lrt` model comparisons is unchanged;
+#' it does not include the cluster-count multiplier. See the
+#' `vignette("cluster-fit-details", package = "clustinvar")` for formulas.
 #'
 #' @return A one-row data frame containing:
 #'   * `n_clusters`: Number of valid clusters used in pooling
@@ -57,24 +118,33 @@
 #'   * `scaling.factor`: df-weighted mean scaling factor if using a scaled
 #'     estimator, otherwise `NA`
 #'   * `p.value`: Omnibus p-value from the pooled chi-square test
-#'   * `rmsea`: Pooled RMSEA (computed when `n_j` column is available), or `NA`
+#'   * `rmsea`: Pooled RMSEA, or `NA` when sample sizes or df are invalid
+#'     (see Details)
 #'   * `n_total`: Total sample size across valid clusters (from summing `n_j`)
+#'   * Optional columns requested via `fit_indices`: `cfi`, `tli`, `srmr.rms`,
+#'     and supported robust indices `rmsea.robust`, `cfi.robust`, `tli.robust`
+#'     (unsupported robust cases are `NA` with diagnostics).
 #'
 #' When called on a `cluster_fit` or `cluster_lrt` object, the result has class
-#' `"cluster_fit_pooled"` and metadata attributes.
+#' `"cluster_fit_pooled"` and metadata attributes. When `fit_indices` are
+#' requested, the result also carries `fit_index_methods` (how each index was
+#' computed) and `fit_index_notes` (why an unavailable index is `NA`) named
+#' attributes.
 #'
 #' @export
-pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, chisq_col = NULL, ...) {
+pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, chisq_col = NULL,
+                               fit_indices = NULL, ...) {
     UseMethod("pool_cluster_chisq")
 }
 
 #' @rdname pool_cluster_chisq
 #' @export
 pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
-                                       chisq_col = NULL, ...) {
+                                       chisq_col = NULL, fit_indices = NULL, ...) {
     if (!is.data.frame(cluster_results)) {
         stop("cluster_results must be a data frame.")
     }
+    .validate_fit_indices(fit_indices, cluster_results)
     columns <- .pool_chisq_columns(cluster_results, use_swain, chisq_col)
     pool_col <- columns$chisq
     df_col <- columns$df
@@ -114,8 +184,10 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     }
 
     if ("n_j" %in% names(valid_results)) {
-        total_n <- sum(valid_results[["n_j"]])
+        n_j_vec <- valid_results[["n_j"]]
+        total_n <- sum(n_j_vec)
     } else {
+        n_j_vec <- NULL
         total_n <- NA_real_
     }
 
@@ -148,14 +220,30 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     names(result_df)[names(result_df) == "chisq"] <- pool_col
 
     rmsea_n <- .pool_effective_n(total_n, J, attr(cluster_results, "likelihood"))
-    result_df$rmsea <- .pooled_rmsea(global_chisq, global_df, rmsea_n)
+    result_df$rmsea <- if (.pool_n_valid(n_j_vec)) {
+        .pooled_rmsea(global_chisq, global_df, rmsea_n, n_groups = J)
+    } else {
+        NA_real_
+    }
     result_df$n_total <- total_n
+
+    result_df <- .apply_stage_c_indices(
+        cluster_results, result_df, fit_indices, columns, use_swain
+    )
 
     result_df
 }
 
 .pool_effective_n <- function(total_n, J, likelihood = NULL) {
     if (identical(likelihood, "normal")) total_n else total_n - J
+}
+
+# Validate retained per-cluster sample sizes individually. RMSEA is NA unless
+# every retained n_j is finite and positive; the pooling cohort itself is
+# unchanged. Gate 0 amendment 3 requires individual validation, not just the sum.
+.pool_n_valid <- function(n_j_vec) {
+    if (is.null(n_j_vec)) return(FALSE)
+    length(n_j_vec) > 0 && all(is.finite(n_j_vec) & n_j_vec > 0)
 }
 
 .pool_chisq_columns <- function(results, use_swain, chisq_col) {
@@ -198,14 +286,1060 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     list(chisq = pool_col, df = df_col, is_scaled = chisq_col == "chisq.scaled")
 }
 
+#' Validate optional pooled fit-index requests
+#'
+#' Stage B/C validation for the `fit_indices` argument. The supported
+#' optional index names are fixed by the API contract; unknown names are
+#' rejected with an informative error. Requesting `cfi` or `tli` requires
+#' per-cluster baseline chi-square/df columns, which `cluster_fit()` collects
+#' only when baseline-relative measures were requested; when the needed
+#' columns are absent, an error with actionable guidance is raised. The
+#' reserved robust indices (`rmsea.robust`, `cfi.robust`, `tli.robust`) pass
+#' validation and return `NA` columns with diagnostics (Stage D evaluates
+#' eligibility).
+#'
+#' @param fit_indices Character vector or NULL.
+#' @param results The cluster_results input (used to check column availability).
+#' @param for_lrt Logical. TRUE when called on a cluster_lrt object.
+#'
+#' @return NULL invisibly; errors on invalid requests.
+#' @keywords internal
+.validate_fit_indices <- function(fit_indices, results, for_lrt = FALSE) {
+    if (is.null(fit_indices)) {
+        return(invisible(NULL))
+    }
+    supported <- c(
+        "rmsea.robust",
+        "cfi", "tli",
+        "cfi.robust", "tli.robust",
+        "srmr.rms"
+    )
+    if (!is.character(fit_indices) || anyNA(fit_indices) || any(!nzchar(fit_indices))) {
+        stop("fit_indices must be NULL or a character vector of index names.")
+    }
+    unknown <- setdiff(fit_indices, supported)
+    if (length(unknown) > 0L) {
+        stop(
+            "Unknown fit_indices: ", paste(unknown, collapse = ", "), ". ",
+            "Supported optional indices: ", paste(supported, collapse = ", "), "."
+        )
+    }
+    if (for_lrt) {
+        stop(
+            "Optional fit_indices are not supported for cluster_lrt objects; ",
+            "the pooled LRT RMSEA is based on the difference statistic and ",
+            "optional absolute-fit indices do not apply."
+        )
+    }
+    baseline_required <- c("cfi", "tli")
+    if (any(baseline_required %in% fit_indices)) {
+        # Scaled-family frames may carry only the scaled baseline pair; the
+        # raw pair is required otherwise. (Real cluster_fit() results always
+        # inject both families.)
+        has_scaled_baseline <- all(c(
+            "baseline.chisq.scaled", "baseline.df.scaled"
+        ) %in% names(results))
+        needed <- if (has_scaled_baseline) {
+            character(0)
+        } else {
+            c("baseline.chisq", "baseline.df")
+        }
+        missing_cols <- setdiff(needed, names(results))
+        if (length(missing_cols) > 0L) {
+            stop(
+                "Cannot compute pooled CFI/TLI: baseline statistics are missing ",
+                "(", paste(missing_cols, collapse = ", "), "). ",
+                "Re-run cluster_fit() with fit_measures requesting a ",
+                "baseline-relative index (e.g., fit_measures = c('chisq', 'df', ",
+                "'pvalue', 'rmsea', 'cfi')) so the per-cluster baseline ",
+                "chi-square and df are collected."
+            )
+        }
+    }
+    invisible(NULL)
+}
+
+# Stage C: pooled CFI/TLI and weighted-RMS SRMR ----------------------------
+
+# Order fit_indices consistently for column/method/note bookkeeping.
+.stage_c_index_order <- c("rmsea.robust", "cfi", "tli", "cfi.robust", "tli.robust", "srmr.rms")
+
+#' Compute pooled CFI/TLI from pooled target and baseline totals
+#'
+#' Gate 0 approved formulas (boundary conventions included):
+#' `CFI = 1 - max(T - D, 0) / max(T - D, T0 - D0, 0)` with CFI = 1 when the
+#' denominator is zero; `TLI = 1 - ((T - D)/D) / ((T0 - D0)/D0)` with TLI = NA
+#' when a required df or the baseline excess-ratio denominator is nonpositive
+#' or undefined. TLI is not truncated.
+#'
+#' @param T_pooled Pooled target statistic.
+#' @param D_pooled Pooled target df (positive).
+#' @param T0_pooled Pooled baseline statistic.
+#' @param D0_pooled Pooled baseline df (positive).
+#'
+#' @return A list with `cfi` and `tli` values (possibly NA).
+#' @keywords internal
+.pooled_cfi_tli <- function(T_pooled, D_pooled, T0_pooled, D0_pooled) {
+    invalid <- !is.finite(T_pooled) || !is.finite(D_pooled) ||
+        !is.finite(T0_pooled) || !is.finite(D0_pooled) ||
+        T_pooled < 0 || T0_pooled < 0 || D_pooled <= 0 || D0_pooled <= 0
+    if (invalid) {
+        return(list(cfi = NA_real_, tli = NA_real_))
+    }
+
+    excess <- T_pooled - D_pooled
+    excess0 <- T0_pooled - D0_pooled
+
+    cfi_den <- max(excess, excess0, 0)
+    cfi <- if (cfi_den == 0) {
+        1
+    } else {
+        1 - max(excess, 0) / cfi_den
+    }
+
+    # TLI denominator is the baseline excess-ratio (T0 - D0)/D0; it is
+    # nonpositive/undefined exactly when excess0 <= 0 (D0 > 0 is enforced).
+    tli <- if (excess0 <= 0) NA_real_ else 1 - (excess / D_pooled) / (excess0 / D0_pooled)
+
+    list(cfi = cfi, tli = tli)
+}
+
+#' Compute the sample-size-weighted RMS summary of per-cluster SRMR
+#'
+#' `sqrt(sum(w_j * srmr_j^2) / sum(w_j))` over a cohort of clusters with
+#' finite, nonnegative SRMR values and positive finite weights.
+#'
+#' @param srmr Numeric vector of per-cluster SRMR values (may contain NA).
+#' @param w Numeric vector of weights (same length as `srmr`).
+#'
+#' @return A list with `value` (the RMS summary or NA) and `n_used` (number
+#'   of values entering the summary).
+#' @keywords internal
+.srmr_rms_summary <- function(srmr, w) {
+    usable <- is.finite(srmr) & srmr >= 0 & is.finite(w) & w > 0
+    n_used <- sum(usable)
+    if (n_used == 0L) {
+        return(list(value = NA_real_, n_used = 0L))
+    }
+    list(
+        value = sqrt(sum(w[usable] * srmr[usable]^2) / sum(w[usable])),
+        n_used = n_used
+    )
+}
+
+#' Check robust-index provenance for the selected cluster cohort
+#'
+#' Robust pooled indices require configural, independent fits with known
+#' effective/original estimators, test family, likelihood, missing-data mode,
+#' and categorical status. The accepted original estimators are ML/MLM/MLR
+#' with effective ML and one homogeneous supported mean-bias test.
+#'
+#' @param results A `cluster_fit` data frame with provenance metadata.
+#' @param rows Integer row indices in the fixed target pooling cohort.
+#'
+#' @return A list with `eligible` and `reason`.
+#' @keywords internal
+.robust_pool_eligibility <- function(results, rows) {
+    if (!inherits(results, "cluster_fit")) {
+        return(list(eligible = FALSE,
+                    reason = "Robust pooled indices require cluster_fit provenance metadata."))
+    }
+    constraint <- attr(results, "constraint")
+    n_constrained <- attr(results, "n_constrained")
+    if (is.null(constraint) || !identical(constraint, "none") ||
+        is.null(n_constrained) || length(n_constrained) != 1L ||
+        !is.finite(n_constrained) || n_constrained != 0) {
+        return(list(
+            eligible = FALSE,
+            reason = paste(
+                "Robust pooled indices require a configural fit with known",
+                "n_constrained = 0; constrained or unverified fits are unsupported."
+            )
+        ))
+    }
+    cluster_ids <- if ("cluster" %in% names(results)) {
+        as.character(results$cluster[rows])
+    } else {
+        NULL
+    }
+    if (is.null(cluster_ids) || anyNA(cluster_ids) ||
+        any(!nzchar(trimws(cluster_ids))) || anyDuplicated(cluster_ids)) {
+        return(list(eligible = FALSE,
+                    reason = "Robust pooled indices require unique, known cluster IDs."))
+    }
+    provenance <- attr(results, "provenance")
+    if (!is.list(provenance)) {
+        return(list(eligible = FALSE,
+                    reason = "Per-cluster robust provenance is missing or incomplete."))
+    }
+    cluster_ids <- as.character(results$cluster[rows])
+    provenance_names <- names(provenance)
+    if (!is.null(provenance_names)) {
+        if (anyDuplicated(provenance_names) || !all(cluster_ids %in% provenance_names)) {
+            return(list(
+                eligible = FALSE,
+                reason = paste(
+                    "Per-cluster robust provenance is missing or ambiguous for",
+                    "one or more included cluster IDs."
+                )
+            ))
+        }
+        # Named provenance survives ordinary data-frame row permutations and
+        # subsets; match by the original cluster ID rather than stale position.
+        selected <- provenance[match(cluster_ids, provenance_names)]
+    } else {
+        if (length(provenance) != nrow(results)) {
+            return(list(eligible = FALSE,
+                        reason = "Per-cluster robust provenance is missing or incomplete."))
+        }
+        selected <- provenance[rows]
+    }
+    checks <- lapply(selected, .robust_provenance_guard)
+    bad <- which(!vapply(checks, `[[`, logical(1), "eligible"))
+    if (length(bad)) {
+        reason <- checks[[bad[1L]]]$reason
+        return(list(
+            eligible = FALSE,
+            reason = paste0(
+                "Robust provenance is unsupported for cluster '",
+                as.character(results$cluster[rows[bad[1L]]]), "': ", reason, "."
+            )
+        ))
+    }
+    signature <- vapply(selected, function(p) {
+        parts <- unlist(strsplit(p$test, ",", fixed = TRUE))
+        paste(
+            p$estimator, p$estimator.effective,
+            parts[parts != "standard"], p$likelihood,
+            p$missing, p$categorical, sep = "|"
+        )
+    }, character(1))
+    if (length(unique(signature)) != 1L) {
+        return(list(
+            eligible = FALSE,
+            reason = "Robust estimator/test/likelihood/data provenance differs across included clusters."
+        ))
+    }
+    list(eligible = TRUE, reason = "")
+}
+
+#' Compute the summed mean-bias contribution for raw robust statistics
+#'
+#' A genuinely saturated block (`T = d = 0`) contributes exactly zero and
+#' requires no estimable scaling factor. Other blocks require positive df and
+#' a finite positive overall scaling factor. Zero df with nonzero statistic,
+#' or any invalid required input, makes the result unavailable rather than
+#' silently excluding a cluster.
+#'
+#' @param chisq Raw per-cluster chi-square statistics.
+#' @param df Original per-cluster model degrees of freedom.
+#' @param factor Overall per-cluster robust scaling factors.
+#'
+#' @return A list with `bias` (sum of c_j*d_j or NULL) and `reason`.
+#' @keywords internal
+.robust_bias_sum <- function(chisq, df, factor) {
+    if (!is.numeric(chisq) || !is.numeric(df) || !is.numeric(factor) ||
+        length(chisq) != length(df) || length(chisq) != length(factor) ||
+        length(chisq) == 0L) {
+        return(list(bias = NULL, reason = "Robust statistics, dfs, or scaling factors have incompatible lengths."))
+    }
+    if (any(!is.finite(chisq) | chisq < 0) ||
+        any(!is.finite(df) | df < 0)) {
+        return(list(bias = NULL, reason = "Raw robust chi-square statistics and dfs must be finite and nonnegative."))
+    }
+    saturated <- df == 0 & chisq == 0
+    inconsistent_zero_df <- df == 0 & chisq != 0
+    if (any(inconsistent_zero_df)) {
+        return(list(bias = NULL, reason = "A zero-df robust block has a nonzero chi-square and is not a valid saturated block."))
+    }
+    nonsaturated <- !saturated
+    if (any(nonsaturated & (!is.finite(factor) | factor <= 0))) {
+        return(list(bias = NULL, reason = "A nonsaturated robust block lacks a finite positive overall scaling factor."))
+    }
+    bias <- sum(factor[nonsaturated] * df[nonsaturated])
+    if (!is.finite(bias)) {
+        return(list(bias = NULL, reason = "The summed robust mean-bias contribution is nonfinite."))
+    }
+    list(bias = bias, reason = "")
+}
+
+#' Compute robust pooled RMSEA/CFI/TLI for an included cluster cohort
+#'
+#' Uses raw target and baseline statistics and each side's own overall robust
+#' scaling factors. The cohort is fixed by the selected omnibus pooling inputs;
+#' missing robust ingredients make the requested index unavailable rather
+#' than shrinking the cohort. Baseline ingredients are required only for CFI
+#' and TLI, not robust RMSEA.
+#'
+#' @param results The per-cluster results.
+#' @param rows Integer rows in the selected omnibus cohort.
+#' @param fit_indices Requested robust index names.
+#' @param likelihood Effective likelihood convention.
+#' @return A list with index values and named `methods`/`notes` vectors.
+#' @keywords internal
+.compute_robust_indices <- function(results, rows, fit_indices, likelihood,
+                                    selected_chisq_col) {
+    requested <- intersect(
+        c("rmsea.robust", "cfi.robust", "tli.robust"),
+        unique(fit_indices)
+    )
+    values <- stats::setNames(as.list(rep(NA_real_, length(requested))), requested)
+    methods <- notes <- character(0)
+    if (!length(requested)) {
+        return(list(values = values, methods = methods, notes = notes))
+    }
+
+    note_all <- function(reason, indexes = requested) {
+        list(
+            values = values,
+            methods = methods,
+            notes = stats::setNames(rep(reason, length(indexes)), indexes)
+        )
+    }
+
+    # Robust-plus-Swain has no approved bias composition. Detect the effective
+    # selected target column, including fallback-to-Swain behavior.
+    if (grepl("\\.swain$", selected_chisq_col)) {
+        return(note_all(
+            "Robust-plus-Swain pooled indices are unsupported: request `use_swain = FALSE` and retain raw statistics."
+        ))
+    }
+
+    eligibility <- .robust_pool_eligibility(results, rows)
+    if (!eligibility$eligible) {
+        return(note_all(eligibility$reason))
+    }
+    provenance <- attr(results, "provenance")
+    provenance_names <- names(provenance)
+    first_cluster <- as.character(results$cluster[rows[1L]])
+    first_provenance <- if (!is.null(provenance_names) &&
+                            first_cluster %in% provenance_names) {
+        provenance[[match(first_cluster, provenance_names)]]
+    } else {
+        provenance[[rows[1L]]]
+    }
+    robust_test <- unlist(strsplit(first_provenance$test, ",", fixed = TRUE))
+    robust_test <- robust_test[robust_test != "standard"]
+    robust_method <- paste0(
+        "approximate ", robust_test, " additive mean-bias correction"
+    )
+    if (is.null(likelihood)) likelihood <- first_provenance$likelihood
+    if (!likelihood %in% c("wishart", "normal") ||
+        !identical(likelihood, first_provenance$likelihood)) {
+        return(note_all("Robust pooled indices require a known likelihood attribute consistent with per-cluster provenance."))
+    }
+    if (!all(c("n_j", "chisq", "df") %in% names(results))) {
+        return(note_all(
+            "Robust pooled RMSEA requires raw `chisq`, original `df`, and `n_j`; request them in cluster_fit(fit_measures=...)."
+        ))
+    }
+
+    x <- results[rows, , drop = FALSE]
+    n_j <- x$n_j
+    if (!is.numeric(n_j) || length(n_j) != nrow(x)) {
+        return(note_all(
+            "Robust pooled indices require one numeric n_j value for every included cluster."
+        ))
+    }
+    if (any(!is.finite(n_j) | n_j <= 0) ||
+        (identical(likelihood, "wishart") && any(n_j - 1 <= 0))) {
+        return(note_all(
+            "Robust pooled indices require finite positive n_j and, under Wishart, finite positive n_j - 1 for every included cluster."
+        ))
+    }
+    T <- x$chisq
+    d <- x$df
+    if (any(!is.finite(T) | T < 0) || any(!is.finite(d) | d < 0)) {
+        return(note_all(
+            "Robust pooled indices require finite nonnegative raw target chi-square and original df for every included cluster."
+        ))
+    }
+    target_factor <- if ("chisq.scaling.factor" %in% names(x)) {
+        x$chisq.scaling.factor
+    } else {
+        rep(NA_real_, nrow(x))
+    }
+    target_bias <- .robust_bias_sum(T, d, target_factor)
+    if (is.null(target_bias$bias)) {
+        return(note_all(paste0("Target ", target_bias$reason)))
+    }
+    target_total <- sum(T)
+    if (!is.finite(target_total)) {
+        return(note_all("The summed raw target robust chi-square is nonfinite."))
+    }
+    A <- target_total - target_bias$bias
+    if (!is.finite(A)) {
+        return(note_all("The target bias-adjusted robust excess is nonfinite."))
+    }
+    J <- nrow(x)
+    N <- sum(n_j)
+    if (!is.finite(N)) {
+        return(note_all("The total robust-index sample size is nonfinite."))
+    }
+    E <- if (identical(likelihood, "wishart")) N - J else N
+    D <- sum(d)
+
+    if ("rmsea.robust" %in% requested) {
+        if (!is.finite(D) || D <= 0 || !is.finite(E) || E <= 0) {
+            notes[["rmsea.robust"]] <- paste(
+                "rmsea.robust is NA: pooled original df D and effective sample size E must be finite and positive."
+            )
+        } else {
+            values[["rmsea.robust"]] <- sqrt(J * max(A, 0) / (D * E))
+            methods[["rmsea.robust"]] <- paste(
+                robust_method, "using raw target chi-square minus summed c_j*d_j;",
+                "multigroup normalization; E =", if (identical(likelihood, "wishart")) "N-J (Wishart)" else "N (normal)"
+            )
+        }
+    }
+
+    incremental <- intersect(c("cfi.robust", "tli.robust"), requested)
+    if (length(incremental)) {
+        baseline_required <- c("baseline.chisq", "baseline.df")
+        missing_base <- setdiff(baseline_required, names(results))
+        if (length(missing_base)) {
+            note <- paste0(
+                "Robust CFI/TLI require raw baseline chi-square, baseline df, and baseline overall scaling factor for every included cluster (missing columns: ",
+                paste(missing_base, collapse = ", "), "). Request baseline-relative fit measures in cluster_fit()."
+            )
+            for (idx in incremental) notes[[idx]] <- note
+        } else {
+            T0 <- x$baseline.chisq
+            d0 <- x$baseline.df
+            c0 <- if ("baseline.chisq.scaling.factor" %in% names(x)) {
+                x$baseline.chisq.scaling.factor
+            } else {
+                rep(NA_real_, nrow(x))
+            }
+            baseline_bias <- .robust_bias_sum(T0, d0, c0)
+            if (is.null(baseline_bias$bias)) {
+                note <- paste0("Baseline ", baseline_bias$reason)
+                for (idx in incremental) notes[[idx]] <- note
+            } else {
+                baseline_total <- sum(T0)
+                A0 <- baseline_total - baseline_bias$bias
+                D0 <- sum(d0)
+                if (!is.finite(baseline_total) || !is.finite(A0) || !is.finite(D0)) {
+                    note <- "Baseline robust totals, bias-adjusted excess, and pooled df must be finite."
+                    for (idx in incremental) notes[[idx]] <- note
+                    return(list(values = values, methods = methods, notes = notes))
+                }
+                if ("cfi.robust" %in% incremental) {
+                    denom <- max(A, A0, 0)
+                    values[["cfi.robust"]] <- if (denom == 0) 1 else 1 - max(A, 0) / denom
+                    methods[["cfi.robust"]] <- paste(
+                        robust_method,
+                        "using matched raw target/baseline totals and their separate summed c_j*d_j terms"
+                    )
+                }
+                if ("tli.robust" %in% incremental) {
+                    if (!is.finite(D) || D <= 0 || !is.finite(D0) || D0 <= 0 ||
+                        !is.finite(A0 / D0) || A0 / D0 <= 0) {
+                        notes[["tli.robust"]] <- paste(
+                            "tli.robust is NA: target/baseline pooled original df and the baseline bias-adjusted excess ratio must be positive and finite."
+                        )
+                    } else {
+                        values[["tli.robust"]] <- 1 - (A / D) / (A0 / D0)
+                        methods[["tli.robust"]] <- paste(
+                            robust_method,
+                            "using matched raw target/baseline totals and separate summed c_j*d_j terms; TLI is untruncated"
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    list(values = values, methods = methods, notes = notes)
+}
+
+#' Compute Stage C pooled indices for a cluster_fit-shaped input
+#'
+#' Matches target and baseline cohorts on cluster IDs (rows with finite target
+#' AND baseline statistics/df AND valid n_j), pools the totals over that
+#' matched cohort, and applies the selected-statistic Swain convention: when
+#' `use_swain` is active and Swain-corrected columns exist, the corrected
+#' target and baseline columns are used as-is (they were corrected once
+#' per cluster); no factor is reapplied. The pooled target df D is the cohort
+#' df sum minus `n_con` (the caller's `n_constrained` adjustment, which is a
+#' global count of shared parameters and therefore applies to any cohort of
+#' the same constrained fits).
+#'
+#' @param results A data frame with columns `cluster`, `n_j`, the selected
+#'   target chi-square/df columns (base and, optionally, `.swain`), and the
+#'   matching-family baseline pair: `baseline.chisq`/`baseline.df` for the
+#'   unscaled family, or `baseline.chisq.scaled`/`baseline.df.scaled` for the
+#'   scaled family (the families are never mixed).
+#' @param chisq_col The selected base chi-square column ("chisq" or
+#'   "chisq.scaled").
+#' @param use_swain Logical. Whether Swain-corrected statistics are selected.
+#' @param n_con Integer. Number of pooled parameters to subtract from the
+#'   cohort target df (the `n_constrained` adjustment; 0 for unconstrained).
+#' @param P Number of observed variables (required to compute the baseline
+#'   Swain factor when a Swain-corrected target column is selected).
+#' @param is_wishart Logical. TRUE when the Wishart likelihood is in effect
+#'   (the baseline Swain factor then uses `n_j - 1` as the effective sample
+#'   size).
+#'
+#' @return A list with:
+#'   * `cfi`, `tli`: pooled values or NA with a `note` explaining NA results.
+#'   * `methods`, `notes`: named character vectors keyed by requested index.
+#' @keywords internal
+.compute_pooled_cfi_tli <- function(results, chisq_col, use_swain, n_con = 0L,
+                                    P = NULL, is_wishart = FALSE) {
+    notes <- character(0)
+    methods <- character(0)
+
+    df_col <- if (chisq_col == "chisq.scaled") "df.scaled" else "df"
+    target_col <- chisq_col
+    # Family matching: the baseline must use the same statistic family as the
+    # target (raw baseline for the unscaled family, scaled baseline columns
+    # for the scaled family). Never mix raw and scaled families: a scaled
+    # target with only a raw baseline pair has no compatible baseline and
+    # must yield NA with a diagnostic, not a silently mixed reconstruction.
+    scaled_family <- chisq_col == "chisq.scaled"
+    if (scaled_family) {
+        has_scaled_baseline <- "baseline.chisq.scaled" %in% names(results) &&
+            "baseline.df.scaled" %in% names(results)
+        if (!has_scaled_baseline) {
+            note <- paste(
+                "Pooled CFI/TLI unavailable: the scaled family requires the",
+                "scaled baseline pair (baseline.chisq.scaled, baseline.df.scaled);",
+                "raw baseline statistics are not compatible and are never mixed",
+                "with a scaled target. Re-run cluster_fit() requesting a",
+                "baseline-relative fit measure so the scaled baseline statistics",
+                "are collected."
+            )
+            notes <- c(notes, cfi = note, tli = note)
+            return(list(cfi = NA_real_, tli = NA_real_, methods = methods, notes = notes))
+        }
+        baseline_target_col <- "baseline.chisq.scaled"
+        baseline_df_col <- "baseline.df.scaled"
+    } else {
+        baseline_target_col <- "baseline.chisq"
+        baseline_df_col <- "baseline.df"
+    }
+    # Swain selection: the target `.swain` column was already corrected once
+    # per cluster at cluster_fit() time. The baseline chi-square is NOT
+    # corrected, so its model-specific baseline Swain factor is computed here
+    # (needs P; Gate 0: target and baseline factors are model-specific).
+    apply_baseline_swain <- FALSE
+    if (isTRUE(use_swain)) {
+        swain_col <- paste0(chisq_col, ".swain")
+        if (swain_col %in% names(results)) {
+            target_col <- swain_col
+            apply_baseline_swain <- TRUE
+        }
+    }
+
+    # Cohort: finite target chisq/df AND baseline chisq/df AND valid n_j.
+    required <- c(target_col, df_col, baseline_target_col, baseline_df_col, "n_j")
+    ok <- rep(TRUE, nrow(results))
+    for (col in required) {
+        ok <- ok & is.finite(results[[col]])
+    }
+    ok <- ok & results[[df_col]] > 0 & results[[baseline_df_col]] > 0 &
+        results[[target_col]] >= 0 & results[[baseline_target_col]] >= 0 &
+        results[["n_j"]] > 0
+
+    if (!any(ok)) {
+        note <- paste(
+            "No clusters have complete, finite target and baseline",
+            "chi-square/df with positive df and n_j; pooled CFI/TLI unavailable."
+        )
+        notes <- c(notes, cfi = note, tli = note)
+        return(list(cfi = NA_real_, tli = NA_real_, methods = methods, notes = notes))
+    }
+
+    cohort <- results[ok, , drop = FALSE]
+    n_j <- cohort[["n_j"]]
+    df_t <- cohort[[df_col]]
+    df_b <- cohort[[baseline_df_col]]
+    T_vec <- cohort[[target_col]]
+    T0_vec <- cohort[[baseline_target_col]]
+
+    # Family-consistent totals: for the scaled family, the omnibus pooling
+    # reconstructs raw statistics per cluster and divides by the df-weighted
+    # mean scaling factor; CFI/TLI totals follow the same convention so the
+    # incremental indices are consistent with the pooled omnibus statistic.
+    T_scale <- T0_scale <- NA_real_
+    if (scaled_family) {
+        missing_scaled <- setdiff(
+            c("chisq.scaling.factor", "baseline.chisq.scaling.factor"),
+            names(results)
+        )
+        if (length(missing_scaled) > 0L) {
+            note <- paste0(
+                "Pooled CFI/TLI unavailable: the scaled family requires ",
+                "per-cluster target and baseline scaling factors (missing: ",
+                paste(missing_scaled, collapse = ", "),
+                "). Re-run cluster_fit() requesting the baseline-relative ",
+                "measures so the baseline scaling factor is collected."
+            )
+            notes <- c(notes, cfi = note, tli = note)
+            return(list(cfi = NA_real_, tli = NA_real_, methods = methods, notes = notes))
+        }
+        c_t <- results[["chisq.scaling.factor"]][ok]
+        c_b <- results[["baseline.chisq.scaling.factor"]][ok]
+        if (!all(is.finite(c_t) & c_t > 0) || !all(is.finite(c_b) & c_b > 0)) {
+            note <- paste(
+                "Pooled CFI/TLI unavailable: the scaled family requires finite,",
+                "positive target and baseline scaling factors."
+            )
+            notes <- c(notes, cfi = note, tli = note)
+            return(list(cfi = NA_real_, tli = NA_real_, methods = methods, notes = notes))
+        }
+        D_t_sum <- sum(df_t)
+        D_b_sum <- sum(df_b)
+        T_scale <- if (D_t_sum > 0) sum(c_t * df_t) / D_t_sum else NA_real_
+        T0_scale <- if (D_b_sum > 0) sum(c_b * df_b) / D_b_sum else NA_real_
+        if (is.na(T_scale) || is.na(T0_scale) || T_scale <= 0 || T0_scale <= 0) {
+            note <- paste(
+                "Pooled CFI/TLI unavailable: the pooled scaling factors are",
+                "invalid (nonpositive df or scaling factors)."
+            )
+            notes <- c(notes, cfi = note, tli = note)
+            return(list(cfi = NA_real_, tli = NA_real_, methods = methods, notes = notes))
+        }
+    }
+
+    method_label <- paste0("pooled totals (", target_col, " over matched baseline cohort)")
+
+    if (apply_baseline_swain) {
+        # The target column is already Swain-corrected; compute the SEPARATE
+        # baseline factor now from the baseline dfs (model-specific; the
+        # target factor is never reused). Requires P.
+        if (is.null(P)) {
+            note <- paste(
+                "Swain-selected pooled CFI/TLI unavailable: the number of",
+                "observed variables (P) is required to compute the",
+                "model-specific baseline Swain factor."
+            )
+            notes <- c(notes, cfi = note, tli = note)
+            return(list(cfi = NA_real_, tli = NA_real_, methods = methods, notes = notes))
+        }
+        c_baseline <- .swain_correction_factor(
+            cohort[[baseline_df_col]], n_j, P, n_minus = is_wishart
+        )
+        if (anyNA(c_baseline)) {
+            note <- paste(
+                "Baseline Swain factors are NA for some cohort clusters",
+                "(invalid df/n_j/P inputs); pooled Swain-selected CFI/TLI",
+                "unavailable."
+            )
+            notes <- c(notes, cfi = note, tli = note)
+            return(list(cfi = NA_real_, tli = NA_real_, methods = methods, notes = notes))
+        }
+        T0_vec <- T0_vec * c_baseline
+        method_label <- paste0(
+            "pooled Swain-corrected totals (target ", target_col,
+            " corrected per cluster; separate model-specific baseline Swain factor; ",
+            if (isTRUE(is_wishart)) "n_j - 1" else "n_j",
+            " effective sample size)"
+        )
+    } else {
+        if (isTRUE(use_swain)) {
+            method_label <- paste0(method_label, " (uncorrected: no Swain columns available)")
+        }
+    }
+
+    T_pooled <- sum(T_vec)
+    T0_pooled <- sum(T0_vec)
+    if (scaled_family) {
+        # Reconstruct the df-weighted scaled totals exactly like the omnibus
+        # scaled pooling: sum(raw) / df-weighted mean scaling factor.
+        T_pooled <- sum(T_vec * c_t) / T_scale
+        T0_pooled <- sum(T0_vec * c_b) / T0_scale
+    }
+    D_final <- sum(df_t) - n_con
+    D0_final <- sum(df_b)
+    # When the caller adjusted the target df (n_constrained), the baseline df
+    # is left unadjusted: the baseline independence model shares no pooled
+    # parameters, so no subtraction applies to D0.
+    vals <- .pooled_cfi_tli(T_pooled, D_final, T0_pooled, D0_final)
+    methods <- c(cfi = method_label, tli = method_label)
+    if (is.na(vals$cfi)) {
+        notes <- c(notes, cfi = paste(
+            "Pooled CFI is NA: the cohort target df is nonpositive after the",
+            "n_constrained adjustment, or pooled totals/df are invalid."
+        ))
+    }
+    if (is.na(vals$tli)) {
+        note <- paste(
+            "Pooled TLI is NA: the baseline excess ratio (T0 - D0)/D0 is",
+            "nonpositive or undefined (including a zero baseline excess)."
+        )
+        notes <- c(notes, tli = note)
+    }
+    list(cfi = vals$cfi, tli = vals$tli, methods = methods, notes = notes)
+}
+
+#' Check ordinary pooled CFI/TLI cohort compatibility
+#'
+#' The ordinary incremental indices combine target and baseline statistics
+#' from the same fits, so the included clusters must have unique, known IDs
+#' and homogeneous fitting provenance (likelihood convention and robust test
+#' family must not differ across the cohort). Plain data frames without
+#' provenance metadata are accepted (compatibility convention), but any
+#' available provenance must be internally consistent.
+#'
+#' @param results The cluster_fit-shaped input.
+#' @param rows Integer row indices of the candidate cohort (complete target
+#'   and baseline pairs).
+#'
+#' @return A list with `eligible` and `reason`.
+#' @keywords internal
+.ordinary_cfi_tli_eligibility <- function(results, rows) {
+    if (!length(rows)) {
+        return(list(
+            eligible = FALSE,
+            reason = paste(
+                "No clusters have complete, finite target and matching-family",
+                "baseline statistics with positive dfs and n_j; pooled CFI/TLI",
+                "are unavailable."
+            )
+        ))
+    }
+    cluster_ids <- if ("cluster" %in% names(results)) {
+        as.character(results$cluster[rows])
+    } else {
+        NULL
+    }
+    if (is.null(cluster_ids) || anyNA(cluster_ids) ||
+        any(!nzchar(trimws(cluster_ids))) || anyDuplicated(cluster_ids)) {
+        return(list(
+            eligible = FALSE,
+            reason = paste(
+                "Pooled CFI/TLI require unique, known cluster IDs; duplicate",
+                "or missing IDs prevent matching target and baseline cohorts."
+            )
+        ))
+    }
+    provenance <- attr(results, "provenance")
+    if (is.null(provenance)) {
+        return(list(eligible = TRUE, reason = ""))
+    }
+    if (!is.list(provenance)) {
+        return(list(
+            eligible = FALSE,
+            reason = paste(
+                "Per-cluster provenance is malformed; expected a named list",
+                "of fitting metadata for pooled CFI/TLI."
+            )
+        ))
+    }
+    provenance_names <- names(provenance)
+    has_names <- !is.null(provenance_names)
+    if (has_names) {
+        if (anyDuplicated(provenance_names) || !all(cluster_ids %in% provenance_names)) {
+            return(list(
+                eligible = FALSE,
+                reason = paste(
+                    "Per-cluster provenance is missing or ambiguous for one or",
+                    "more included cluster IDs; pooled CFI/TLI are unavailable."
+                )
+            ))
+        }
+        selected <- provenance[match(cluster_ids, provenance_names)]
+    } else {
+        if (length(provenance) != nrow(results)) {
+            return(list(
+                eligible = FALSE,
+                reason = paste(
+                    "Per-cluster provenance is incomplete; pooled CFI/TLI",
+                    "cannot verify fitting compatibility."
+                )
+            ))
+        }
+        selected <- provenance[rows]
+    }
+    # Validate each field before constructing signatures. Pasting missing
+    # values would turn NA into the literal string "NA" and can falsely make
+    # unknown provenance look homogeneous.
+    fields_valid <- vapply(selected, function(p) {
+        is.list(p) &&
+            is.character(p$likelihood) && length(p$likelihood) == 1L &&
+            !is.na(p$likelihood) && p$likelihood %in% c("wishart", "normal") &&
+            is.character(p$test) && length(p$test) == 1L &&
+            !is.na(p$test) && nzchar(p$test)
+    }, logical(1))
+    if (!all(fields_valid)) {
+        return(list(
+            eligible = FALSE,
+            reason = paste(
+                "Per-cluster provenance is incomplete or unknown (likelihood",
+                "and test family must be known); pooled CFI/TLI are unavailable."
+            )
+        ))
+    }
+    signature <- vapply(selected, function(p) {
+        paste(p$likelihood, p$test, sep = "|")
+    }, character(1))
+    if (length(unique(signature)) != 1L) {
+        return(list(
+            eligible = FALSE,
+            reason = paste(
+                "Fitting provenance (likelihood convention or robust test",
+                "family) differs across the included clusters; pooled CFI/TLI",
+                "would mix incompatible statistic families and are unavailable."
+            )
+        ))
+    }
+    list(eligible = TRUE, reason = "")
+}
+
+#' Attach Stage C optional indices to a pooled result
+#'
+#' Computes the requested optional indices (pooled CFI/TLI, weighted-RMS SRMR)
+#' and attaches `fit_index_methods` / `fit_index_notes` attributes. Robust
+#' indices use raw target/baseline statistics and separate model/baseline
+#' mean-bias terms only for the supported configural provenance. Unsupported
+#' robust cases, including effective Swain selection, produce NA with a
+#' diagnostic.
+#'
+#' @param cluster_results The original input (cluster_fit or data frame).
+#' @param pooled The pooled one-row data frame built so far (its `df` already
+#'   includes the caller's n_constrained adjustment for cluster_fit objects).
+#' @param fit_indices Character vector of requested optional indices (may be
+#'   NULL or empty).
+#' @param columns Output of `.pool_chisq_columns()` for the selected
+#'   chi-square/df columns.
+#' @param use_swain Logical as passed to `pool_cluster_chisq()`.
+#' @param is_lrt Logical. TRUE for cluster_lrt inputs (indices are rejected
+#'   earlier; this is a safety net).
+#'
+#' @return The pooled data frame with optional index columns and attributes
+#'   added (returned unchanged when no indices are requested).
+#' @keywords internal
+.apply_stage_c_indices <- function(cluster_results, pooled, fit_indices,
+                                   columns, use_swain, is_lrt = FALSE) {
+    if (is.null(fit_indices) || length(fit_indices) == 0L || is_lrt) {
+        return(pooled)
+    }
+
+    requested <- unique(fit_indices)
+    requested <- .stage_c_index_order[.stage_c_index_order %in% requested]
+
+    methods <- character(0)
+    notes <- character(0)
+
+    likelihood <- tolower(as.character(attr(cluster_results, "likelihood") %||% "wishart"))
+    is_wishart <- !identical(likelihood, "normal")
+    P <- attr(cluster_results, "P")
+
+    # --- pooled CFI/TLI ---
+    if (any(c("cfi", "tli") %in% requested)) {
+        # Scaled-family frames may carry only the scaled baseline pair;
+        # the raw pair is required otherwise. (Real cluster_fit() results
+        # always inject both families.)
+        has_scaled_baseline <- all(c(
+            "baseline.chisq.scaled", "baseline.df.scaled"
+        ) %in% names(cluster_results))
+        has_baseline <- if (has_scaled_baseline) {
+            TRUE
+        } else {
+            all(c("baseline.chisq", "baseline.df") %in% names(cluster_results))
+        }
+        if (!has_baseline) {
+            note <- paste(
+                "Pooled CFI/TLI unavailable: baseline statistics are missing. ",
+                "Re-run cluster_fit() with fit_measures requesting a ",
+                "baseline-relative index (e.g., fit_measures = c('chisq', 'df', ",
+                "'pvalue', 'rmsea', 'cfi')) so the per-cluster baseline ",
+                "chi-square and df are collected."
+            )
+            if ("cfi" %in% requested) {
+                pooled$cfi <- NA_real_
+                notes[["cfi"]] <- note
+            }
+            if ("tli" %in% requested) {
+                pooled$tli <- NA_real_
+                notes[["tli"]] <- note
+            }
+        } else {
+            # Pass the base family and the effective Swain selection. This
+            # also handles the fallback where only a Swain column exists even
+            # when the caller requested use_swain = FALSE.
+            base_chisq_col <- sub("\\.swain$", "", columns$chisq)
+            effective_use_swain <- grepl("\\.swain$", columns$chisq)
+            compute_use_swain <- isTRUE(use_swain) || effective_use_swain
+            n_con <- attr(cluster_results, "n_constrained") %||% 0L
+            # Cohort compatibility: the candidate cohort is the set of rows
+            # with complete, finite target AND baseline statistics (matching
+            # the cohort .compute_pooled_cfi_tli() would select). IDs must be
+            # unique and available provenance homogeneous; otherwise NA with
+            # a diagnostic (no silent mixing).
+            # Build the same matched cohort as .compute_pooled_cfi_tli():
+            # selected target (including effective Swain selection), matching
+            # baseline family, positive dfs/n_j, and nonnegative statistics.
+            selected_target <- columns$chisq
+            scaled_family <- base_chisq_col == "chisq.scaled"
+            baseline_chisq_col <- if (scaled_family) {
+                "baseline.chisq.scaled"
+            } else {
+                "baseline.chisq"
+            }
+            baseline_df_col <- if (scaled_family) {
+                "baseline.df.scaled"
+            } else {
+                "baseline.df"
+            }
+            target_df_col <- columns$df
+            needed_cols <- c(selected_target, target_df_col, baseline_chisq_col,
+                             baseline_df_col, "n_j")
+            candidate <- rep(TRUE, nrow(cluster_results))
+            for (col in needed_cols) {
+                if (col %in% names(cluster_results)) {
+                    candidate <- candidate & is.finite(cluster_results[[col]])
+                } else {
+                    candidate[] <- FALSE
+                }
+            }
+            if (all(needed_cols %in% names(cluster_results))) {
+                candidate <- candidate &
+                    cluster_results[[selected_target]] >= 0 &
+                    cluster_results[[target_df_col]] > 0 &
+                    cluster_results[[baseline_chisq_col]] >= 0 &
+                    cluster_results[[baseline_df_col]] > 0 &
+                    cluster_results$n_j > 0
+            }
+            if (scaled_family && all(c(
+                "chisq.scaling.factor", "baseline.chisq.scaling.factor"
+            ) %in% names(cluster_results))) {
+                candidate <- candidate &
+                    is.finite(cluster_results$chisq.scaling.factor) &
+                    cluster_results$chisq.scaling.factor > 0 &
+                    is.finite(cluster_results$baseline.chisq.scaling.factor) &
+                    cluster_results$baseline.chisq.scaling.factor > 0
+            }
+            missing_scaled_pair <- scaled_family && !all(c(
+                "baseline.chisq.scaled", "baseline.df.scaled"
+            ) %in% names(cluster_results))
+            eligibility <- if (missing_scaled_pair) {
+                # Let the computation helper return its specific family-mismatch
+                # diagnostic; there is no compatible baseline cohort to check.
+                list(eligible = TRUE, reason = "")
+            } else {
+                .ordinary_cfi_tli_eligibility(
+                    cluster_results, which(candidate)
+                )
+            }
+            if (!eligibility$eligible) {
+                if ("cfi" %in% requested) {
+                    pooled$cfi <- NA_real_
+                    notes[["cfi"]] <- eligibility$reason
+                }
+                if ("tli" %in% requested) {
+                    pooled$tli <- NA_real_
+                    notes[["tli"]] <- eligibility$reason
+                }
+            } else {
+            res <- .compute_pooled_cfi_tli(
+                cluster_results, base_chisq_col, compute_use_swain,
+                n_con = n_con, P = P, is_wishart = is_wishart
+            )
+            if ("cfi" %in% requested) {
+                pooled$cfi <- res$cfi
+                if ("cfi" %in% names(res$methods)) methods[["cfi"]] <- res$methods[["cfi"]]
+                if ("cfi" %in% names(res$notes)) notes[["cfi"]] <- res$notes[["cfi"]]
+            }
+            if ("tli" %in% requested) {
+                pooled$tli <- res$tli
+                if ("tli" %in% names(res$methods)) methods[["tli"]] <- res$methods[["tli"]]
+                if ("tli" %in% names(res$notes)) notes[["tli"]] <- res$notes[["tli"]]
+            }
+            }
+        }
+    }
+
+    # --- srmr.rms ---
+    if ("srmr.rms" %in% requested) {
+        if ("srmr" %in% names(cluster_results)) {
+            srmr <- cluster_results[["srmr"]]
+            n_j <- cluster_results[["n_j"]]
+            w <- if (is_wishart) n_j - 1 else n_j
+            summ <- .srmr_rms_summary(srmr, w)
+            pooled$srmr.rms <- summ$value
+            # Stage C requires srmr.rms to report its own cohort size; the
+            # summed weight (the effective sample size of the summary) is
+            # reported too, since the srmr.rms cohort can differ from the
+            # omnibus pooling cohort.
+            w_total <- if (summ$n_used > 0L) {
+                sum(w[is.finite(srmr) & srmr >= 0 & is.finite(w) & w > 0])
+            } else {
+                NA_real_
+            }
+            methods[["srmr.rms"]] <- paste0(
+                "sample-size-weighted RMS of per-cluster srmr (w_j = ",
+                if (is_wishart) "n_j - 1" else "n_j",
+                ", ", summ$n_used, " of ", nrow(cluster_results),
+                " clusters used, total weight ",
+                format(w_total, digits = 6, scientific = FALSE), ")"
+            )
+            if (is.na(summ$value)) {
+                notes[["srmr.rms"]] <- paste(
+                    "srmr.rms is NA: no clusters have finite, nonnegative srmr",
+                    "values with positive finite weights."
+                )
+            } else if (summ$n_used < nrow(cluster_results)) {
+                notes[["srmr.rms"]] <- sprintf(
+                    "srmr.rms uses %d of %d clusters (excludes missing/nonfinite/invalid srmr or weights).",
+                    summ$n_used, nrow(cluster_results)
+                )
+            }
+        } else {
+            pooled$srmr.rms <- NA_real_
+            notes[["srmr.rms"]] <- paste(
+                "srmr.rms is NA: no per-cluster 'srmr' column is available. ",
+                "Re-run cluster_fit() with 'srmr' in fit_measures."
+            )
+        }
+    }
+
+    # --- robust pooled indices (Stage D) ---
+    robust_requested <- intersect(
+        requested, c("rmsea.robust", "cfi.robust", "tli.robust")
+    )
+    if (length(robust_requested)) {
+        pool_chisq <- cluster_results[[columns$chisq]]
+        pool_df <- cluster_results[[columns$df]]
+        robust_rows <- is.finite(pool_chisq) & pool_chisq >= 0 &
+            is.finite(pool_df) & pool_df >= 0
+        # Do not apply the scaled-omnibus scaling-factor filter here. A row
+        # with finite selected target statistic/df belongs to the robust
+        # cohort even when its robust factor is missing; the robust helper
+        # must report NA for invalid ingredients rather than silently shrinking
+        # J/N/D by dropping that cluster.
+        robust_result <- .compute_robust_indices(
+            cluster_results, which(robust_rows), robust_requested,
+            likelihood = attr(cluster_results, "likelihood"),
+            selected_chisq_col = columns$chisq
+        )
+        for (idx in robust_requested) {
+            pooled[[idx]] <- robust_result$values[[idx]] %||% NA_real_
+        }
+        methods <- c(methods, robust_result$methods)
+        notes <- c(notes, robust_result$notes)
+    }
+
+    if (length(methods) > 0L) {
+        attr(pooled, "fit_index_methods") <- methods
+    }
+    if (length(notes) > 0L) {
+        attr(pooled, "fit_index_notes") <- notes
+    }
+    pooled
+}
+
 
 
 #' @rdname pool_cluster_chisq
 #' @export
 pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
-                                           chisq_col = NULL, ...) {
+                                           chisq_col = NULL, fit_indices = NULL, ...) {
+    .validate_fit_indices(fit_indices, cluster_results)
     pooled <- pool_cluster_chisq.default(cluster_results, use_swain = use_swain,
-                                          chisq_col = chisq_col)
+                                         chisq_col = chisq_col, fit_indices = NULL)
 
     pooled_chisq_col <- .identify_chisq_col(pooled)
 
@@ -219,6 +1353,12 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
             if ("rmsea" %in% names(pooled)) {
                 pooled$rmsea <- NA_real_
             }
+            if ("cfi" %in% names(pooled)) {
+                pooled$cfi <- NA_real_
+            }
+            if ("tli" %in% names(pooled)) {
+                pooled$tli <- NA_real_
+            }
         } else {
             pooled$p.value <- pchisq(
                 pooled[[pooled_chisq_col]],
@@ -227,15 +1367,26 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
             )
 
             if ("rmsea" %in% names(pooled) && !is.na(pooled$rmsea)) {
+                # The default method already gated RMSEA on per-cluster
+                # n_j validity for the same pooling cohort (a non-NA rmsea
+                # here implies every retained n_j is finite and positive).
                 pooled$rmsea <- .pooled_rmsea(
                     chisq = pooled[[pooled_chisq_col]],
                     df = pooled$df,
                     n = .pool_effective_n(pooled$n_total, pooled$n_clusters,
-                                          attr(cluster_results, "likelihood"))
+                                          attr(cluster_results, "likelihood")),
+                    n_groups = pooled$n_clusters
                 )
             }
         }
     }
+
+    # Stage C indices use the FINAL adjusted df (D includes the
+    # n_constrained subtraction) and the full requested index set.
+    columns <- .pool_chisq_columns(cluster_results, use_swain, chisq_col)
+    pooled <- .apply_stage_c_indices(
+        cluster_results, pooled, fit_indices, columns, use_swain
+    )
 
     structure(
         pooled,
@@ -252,7 +1403,8 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
 #' @rdname pool_cluster_chisq
 #' @export
 pool_cluster_chisq.cluster_lrt <- function(cluster_results, use_swain = TRUE,
-                                           chisq_col = NULL, ...) {
+                                           chisq_col = NULL, fit_indices = NULL, ...) {
+    .validate_fit_indices(fit_indices, cluster_results, for_lrt = TRUE)
     if (!is.null(chisq_col)) {
         stop("`chisq_col` is not supported for cluster_lrt objects; use NULL.")
     }
@@ -344,6 +1496,24 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
         header_parts <- paste0(header_parts, ", RMSEA = ", format(x$rmsea, digits = digits, scientific = FALSE))
     }
 
+    # Identify optional fit indices present in the result (NA values shown
+    # as "unavailable" in the header; notes are printed after the table).
+    index_cols <- intersect(
+        c("cfi", "tli", "cfi.robust", "tli.robust", "rmsea.robust", "srmr.rms"),
+        names(x)
+    )
+    for (idx in index_cols) {
+        val <- x[[idx]]
+        if (length(val) == 1L && is.na(val)) {
+            header_parts <- paste0(header_parts, ", ", idx, " = NA")
+        } else {
+            header_parts <- paste0(
+                header_parts, ", ", idx, " = ",
+                format(val, digits = digits, scientific = FALSE)
+            )
+        }
+    }
+
     cat(header_parts, "\n", sep = "")
 
     formatted <- x
@@ -361,6 +1531,14 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
     }
 
     print.data.frame(formatted, row.names = FALSE, quote = FALSE)
+
+    notes <- attr(x, "fit_index_notes")
+    if (!is.null(notes) && length(notes) > 0L) {
+        cat("\nFit-index notes:\n")
+        for (i in seq_along(notes)) {
+            cat(sprintf("  - %s: %s\n", names(notes)[i], notes[i]))
+        }
+    }
 
     invisible(x)
 }

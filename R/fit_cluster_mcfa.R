@@ -69,6 +69,28 @@
 #' applies the requested constraint level, and then fits the local model to each
 #' cluster separately.
 #'
+#' When `fit_measures` includes baseline-relative indices (e.g., `cfi`, `tli`),
+#' the per-cluster target chi-square/df and baseline chi-square/df statistics
+#' are collected automatically from the same per-cluster fits (lavaan computes
+#' the baseline model in the same fit when needed); no additional model refits
+#' are triggered. For robust (scaled) estimators, the raw and scaled target
+#' statistics, their scaling factor, and the baseline scaled statistics and
+#' baseline scaling factor are collected as well. Requesting a baseline-relative
+#' measure while disabling baseline fitting via `baseline = FALSE` is rejected
+#' with an error, because lavaan would otherwise implicitly compute the
+#' independence model during fit-measure extraction. These baseline columns
+#' prepare pooled CFI/TLI computation in [pool_cluster_chisq()] (a later
+#' stage); calling `pool_cluster_chisq(..., fit_indices = c('cfi', ...))`
+#' without them currently errors with guidance on how to collect them.
+#'
+#' Per-cluster fitting provenance (the original estimator, robust test family,
+#' likelihood convention, missing-data mode, and categorical status, taken from
+#' the effective per-cluster fits including fallbacks) is stored as a
+#' `"provenance"` attribute on the result. It is retained regardless of
+#' `return_lavaan`, and a conservative eligibility guard
+#' (`.robust_provenance_guard()`) is available for later stages to verify that
+#' robust pooled indices combine statistics from compatible fits.
+#'
 #' * **Configural (`"none"`)**: Re-estimates the reference model structure,
 #'   retaining its identification constraints, fixed covariance parameters,
 #'   and labels. Observed intercepts are estimated locally.
@@ -196,6 +218,8 @@ cluster_fit.lavaan <- function(
     )
 
     result_rows <- vector("list", n_clusters)
+    cluster_provenance <- vector("list", n_clusters)
+    names(cluster_provenance) <- as.character(clusters)
 
     lavaan_objects <- vector("list", n_clusters)
     names(lavaan_objects) <- as.character(clusters)
@@ -215,7 +239,8 @@ cluster_fit.lavaan <- function(
             fit_measures = fit_measures,
             P = P,
             fit_function = lavaan::lavaan,
-            chisq_family = chisq_family
+            chisq_family = chisq_family,
+            is_wishart = is_wishart
         )
 
         row <- c(list(cluster = cl, n_j = cluster_result$n_j %||% n_j), as.list(cluster_result$fm))
@@ -223,6 +248,11 @@ cluster_fit.lavaan <- function(
         row$admissible <- cluster_result$admissible
         row$admissibility_note <- cluster_result$admissibility_note
         result_rows[[i]] <- row
+        cluster_provenance[[i]] <- cluster_result$provenance %||%
+            list(estimator = NA_character_, estimator.effective = NA_character_,
+                 test = NA_character_,
+                 likelihood = if (is_wishart) "wishart" else "normal",
+                 missing = NA_character_, categorical = NA_character_)
 
         if (return_lavaan) {
             lavaan_objects[i] <- list(cluster_result$fit)
@@ -250,7 +280,8 @@ cluster_fit.lavaan <- function(
         P = P,
         n_constrained = n_constrained,
         lavaan_fits = if (return_lavaan) lavaan_objects else NULL,
-        likelihood = lav_opts$likelihood
+        likelihood = lav_opts$likelihood,
+        provenance = cluster_provenance
     )
 }
 

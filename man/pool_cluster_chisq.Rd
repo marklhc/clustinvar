@@ -7,13 +7,37 @@
 \alias{pool_cluster_chisq.cluster_lrt}
 \title{Pool Cluster-Level Chi-Square Statistics into an Omnibus Test}
 \usage{
-pool_cluster_chisq(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
+pool_cluster_chisq(
+  cluster_results,
+  use_swain = TRUE,
+  chisq_col = NULL,
+  fit_indices = NULL,
+  ...
+)
 
-\method{pool_cluster_chisq}{default}(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
+\method{pool_cluster_chisq}{default}(
+  cluster_results,
+  use_swain = TRUE,
+  chisq_col = NULL,
+  fit_indices = NULL,
+  ...
+)
 
-\method{pool_cluster_chisq}{cluster_fit}(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
+\method{pool_cluster_chisq}{cluster_fit}(
+  cluster_results,
+  use_swain = TRUE,
+  chisq_col = NULL,
+  fit_indices = NULL,
+  ...
+)
 
-\method{pool_cluster_chisq}{cluster_lrt}(cluster_results, use_swain = TRUE, chisq_col = NULL, ...)
+\method{pool_cluster_chisq}{cluster_lrt}(
+  cluster_results,
+  use_swain = TRUE,
+  chisq_col = NULL,
+  fit_indices = NULL,
+  ...
+)
 }
 \arguments{
 \item{cluster_results}{A \code{cluster_fit} or \code{cluster_lrt} object, or a data frame
@@ -34,6 +58,16 @@ MLR). The corresponding Swain-corrected column (\code{"chisq.swain"} or
 (backward compatible). Use \code{"chisq"} to pool the unscaled (N-1) Wishart
 omnibus statistic.}
 
+\item{fit_indices}{Character or NULL. Optional pooled fit indices to compute.
+Supported names: \code{"cfi"} and \code{"tli"} (computed from pooled target and
+baseline totals, honoring the \code{use_swain} selection with a separate,
+model-specific baseline Swain factor), and \code{"srmr.rms"} (a sample-size-weighted
+RMS summary of per-cluster SRMR). \code{"rmsea.robust"}, \code{"cfi.robust"}, and
+\code{"tli.robust"} are available for the conservative supported provenance
+table; unsupported cases produce \code{NA} with a diagnostic.
+Robust-plus-Swain is unsupported. \code{cluster_lrt} objects reject
+\code{fit_indices} entirely.}
+
 \item{...}{Additional arguments (not used).}
 }
 \value{
@@ -46,12 +80,19 @@ for a \code{cluster_lrt} object.
 \item \code{scaling.factor}: df-weighted mean scaling factor if using a scaled
 estimator, otherwise \code{NA}
 \item \code{p.value}: Omnibus p-value from the pooled chi-square test
-\item \code{rmsea}: Pooled RMSEA (computed when \code{n_j} column is available), or \code{NA}
+\item \code{rmsea}: Pooled RMSEA, or \code{NA} when sample sizes or df are invalid
+(see Details)
 \item \code{n_total}: Total sample size across valid clusters (from summing \code{n_j})
+\item Optional columns requested via \code{fit_indices}: \code{cfi}, \code{tli}, \code{srmr.rms},
+and supported robust indices \code{rmsea.robust}, \code{cfi.robust}, \code{tli.robust}
+(unsupported robust cases are \code{NA} with diagnostics).
 }
 
 When called on a \code{cluster_fit} or \code{cluster_lrt} object, the result has class
-\code{"cluster_fit_pooled"} and metadata attributes.
+\code{"cluster_fit_pooled"} and metadata attributes. When \code{fit_indices} are
+requested, the result also carries \code{fit_index_methods} (how each index was
+computed) and \code{fit_index_notes} (why an unavailable index is \code{NA}) named
+attributes.
 }
 \description{
 Combines cluster-specific chi-square test statistics into a single omnibus
@@ -76,13 +117,64 @@ also requires finite, positive \code{chisq.scaling.factor} values, except for
 saturated clusters with zero chi-square and df. Admissibility diagnostics do
 not otherwise exclude clusters; use \code{\link[=filter_clusters]{filter_clusters()}} to apply that filter.
 
+Pooled CFI/TLI are computed from pooled target and baseline totals over the
+same included cluster IDs (not by averaging per-cluster CFI/TLI values):
+\code{CFI = 1 - max(T - D, 0) / max(T - D, T0 - D0, 0)} (CFI is 1 when the
+denominator is zero) and \code{TLI = 1 - ((T - D)/D) / ((T0 - D0)/D0)} (TLI is
+\code{NA} when a required df or the baseline ratio denominator is nonpositive or
+undefined, and is not truncated to the interval from 0 to 1). When \code{use_swain = TRUE} and the
+selected statistic is Swain-corrected, target and baseline Swain factors are
+computed separately (model-specific: they depend on each model's df, the
+cluster sample sizes, and P); the baseline target-model factor is never
+reused. \code{cfi} and \code{tli} require per-cluster \code{baseline.chisq} and
+\code{baseline.df} columns (collected by \code{\link[=cluster_fit]{cluster_fit()}} when baseline-relative
+measures were requested) and \code{n_j} sample sizes. Ordinary CFI/TLI require
+unique, known cluster IDs; when per-cluster provenance is available,
+likelihood and robust test family must be homogeneous across the matched
+cohort. Missing or incompatible provenance returns \code{NA} with a diagnostic.
+Scaled target statistics require the matching scaled baseline pair and are
+never combined with raw baseline statistics. \code{srmr.rms} is a
+sample-size-weighted residual summary, \code{sqrt(sum(w_j * srmr_j^2) / sum(w_j))} with \code{w_j = n_j - 1} under Wishart and \code{w_j = n_j} under normal
+likelihood; it is not automatically the conventional multilevel
+SRMR-within and is computed over its own cohort of clusters with finite,
+nonnegative SRMR values. Its method metadata reports the number of
+contributing clusters and their total weight.
+
+Robust pooled indices are approximate configural-only indices. For an
+included cohort, each raw target/baseline statistic is corrected by its own
+mean-bias term \code{c_j * df_j} (saturated zero-statistic/zero-df blocks
+contribute zero bias); robust RMSEA/CFI/TLI use these summed excesses and
+each model's own overall scaling factors. Supported provenance is effective
+ML with homogeneous original ML/MLM/MLR estimators, one homogeneous
+\code{satorra.bentler}, \code{yuan.bentler}, or \code{yuan.bentler.mplus} test, continuous
+complete/listwise data, known homogeneous likelihood, and known
+\code{n_constrained = 0}. Other robust paths, constrained fits, mismatched or
+unknown provenance, invalid scaling factors, and robust-plus-Swain selection
+return \code{NA} with diagnostics. These are descriptive approximations, not
+validated joint multigroup inference or exact finite-sample corrections.
+\code{rmsea.robust} does not need baseline statistics; robust CFI/TLI do, for the
+same complete matched cohort.
+
 For constrained \code{cluster_fit} objects, pooled df subtracts \code{n_constrained},
 the number of reference parameters reused across clusters. For \code{cluster_lrt}
 objects, the corresponding difference in parameter counts is subtracted.
-This is a plug-in df adjustment, not a joint multi-group likelihood fit.
+Results with reused reference estimates are approximate because the models
+are fitted separately rather than jointly across clusters.
 
-Pooled RMSEA uses the pooled statistic directly, including its scaling when
-a scaled column is selected. Its denominator uses \code{N - J} under Wishart and
-\code{N} under normal likelihood, where \code{J} is the number of pooled clusters.
-Plain data frames without likelihood metadata retain the \code{N - J} convention.
+Pooled RMSEA summarizes approximate model misfit across the included
+clusters. It uses the pooled chi-square and adjusted df, rather than an
+average of cluster RMSEA values, and accounts for the number of clusters
+following the multigroup RMSEA convention. For constrained fits, interpret
+it as a descriptive fit index based on estimates from the reference model.
+Selecting a scaled chi-square gives scaled RMSEA, which differs from
+lavaan's robust RMSEA.
+
+The effective sample size is \code{N - J} under Wishart and \code{N} under normal
+likelihood, where \code{N} is the total sample size and \code{J} the number of included
+clusters. Plain data frames without a \code{likelihood} attribute use \code{N - J}.
+RMSEA is \code{NA} if any included cluster's sample size is missing, nonfinite,
+or nonpositive, or if pooled df or effective sample size is nonpositive.
+The RMSEA calculation for \code{cluster_lrt} model comparisons is unchanged;
+it does not include the cluster-count multiplier. See the
+\code{vignette("cluster-fit-details", package = "clustinvar")} for formulas.
 }

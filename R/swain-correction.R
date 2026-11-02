@@ -48,18 +48,28 @@
 
 #' Compute standard RMSEA from chi-square, degrees of freedom, and sample size
 #'
-#' Applies the standard RMSEA formula. When `c_hat != 1`, the corrected
-#' chi-square is divided by `c_hat` first (e.g., for robust estimators).
+#' Computes `sqrt(n_groups * max(chisq / c_hat - df, 0) / (df * n))`.
+#' The group count follows the multigroup RMSEA convention. Using `c_hat`
+#' scales the chi-square; it does not compute robust RMSEA.
 #'
 #' @param chisq Numeric. Chi-square statistic (may be Swain-corrected or pooled).
 #' @param df Numeric. Degrees of freedom.
-#' @param n Numeric. Total sample size.
-#' @param c_hat Numeric. Scaling/correction factor. Default `1` gives standard
-#'   RMSEA; for robust estimators, use the scaling factor.
+#' @param n Numeric. Effective sample size: `N - J` under Wishart or `N` under
+#'   normal likelihood, for total sample size `N` and cluster count `J`.
+#' @param c_hat Numeric. Chi-square scaling factor. Default `1` leaves the
+#'   supplied statistic unchanged.
+#' @param n_groups Numeric. Number of independent groups whose statistics were
+#'   summed into `chisq`. Must be a single finite positive integer; the
+#'   default `1` reproduces the single-group formula. Invalid values raise an
+#'   error, even when the other inputs are invalid.
 #'
 #' @return Numeric RMSEA value (single value or NA if inputs are invalid).
 #' @keywords internal
-.pooled_rmsea <- function(chisq, df, n, c_hat = 1) {
+.pooled_rmsea <- function(chisq, df, n, c_hat = 1, n_groups = 1) {
+    if (!is.numeric(n_groups) || length(n_groups) != 1L ||
+        !is.finite(n_groups) || n_groups <= 0 || n_groups != floor(n_groups)) {
+        stop("n_groups must be a single finite positive integer.")
+    }
     if (!all(c(
         is.numeric(chisq),
         is.numeric(df),
@@ -73,7 +83,7 @@
         return(NA_real_)
     }
 
-    sqrt(pmax(0, (chisq / c_hat - df) / (df * n)))
+    sqrt(pmax(0, n_groups * (chisq / c_hat - df) / (df * n)))
 }
 
 #' Compute Swain-corrected RMSEA

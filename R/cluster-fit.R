@@ -178,6 +178,10 @@
 #'   `lavaan::efa`). Defaults to an empty list.
 #' @param chisq_family Named list with `chisq` and `df` element names, or `NULL`.
 #'   Used by the admissibility check to verify required pooling columns are present.
+#' @param lav_opts Resolved lavaan options, used as provenance fallback when
+#'   the fit object is unavailable (passed to `.fit_provenance()`).
+#' @param is_wishart Logical. `TRUE` if the fits use the Wishart likelihood
+#'   (passed to `.fit_provenance()`).
 #'
 #' @return A list with:
 #'   * `fm`: Named numeric vector of fit measures (or `NULL` if fitting failed).
@@ -187,6 +191,9 @@
 #'   * `admissible`: Logical. `TRUE` if the cluster fit is structurally valid.
 #'   * `admissibility_note`: Character string explaining why inadmissible, or
 #'     empty string if admissible.
+#'   * `provenance`: Named list of fitting provenance (estimator, robust test,
+#'     likelihood, missing mode, categorical status) from the effective fit, or
+#'     `NULL` on early-return failure paths.
 #' @keywords internal
 .fit_one_cluster <- function(
     data_j,
@@ -199,7 +206,8 @@
     P,
     fit_function = lavaan::lavaan,
     fit_function_args = list(),
-    chisq_family = NULL
+    chisq_family = NULL,
+    is_wishart = FALSE
 ) {
     n_j <- nrow(data_j)
 
@@ -311,12 +319,15 @@
         note <- "Fallback to expected information"
     }
 
+    provenance <- .fit_provenance(cluster_result, lav_opts, is_wishart = is_wishart)
+
     list(
         fm = fm,
         fit = cluster_result,
         n_j = lavaan::lavInspect(cluster_result, "nobs"),
         note = note,
         admissible = adm$admissible,
-        admissibility_note = adm$reason
+        admissibility_note = adm$reason,
+        provenance = provenance
     )
 }
