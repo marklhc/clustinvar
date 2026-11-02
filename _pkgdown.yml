@@ -16,6 +16,7 @@ articles:
 - title: Real-Data Examples
   contents:
   - example-esm
+  - cluster-modification-indices
 - title: Dimensionality Discovery
   contents:
   - dimensionality
