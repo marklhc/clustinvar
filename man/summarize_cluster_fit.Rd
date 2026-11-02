@@ -70,7 +70,11 @@ measures and are never substituted for one another.
 \examples{
 \dontrun{
 fit <- cfa(model, data = demo_subset, cluster = "cluster")
-res <- cluster_fit(fit, constraint = "none", warn = FALSE)
+res <- cluster_fit(
+  fit, constraint = "none",
+  fit_measures = c("chisq", "df", "pvalue", "rmsea", "srmr"),
+  warn = FALSE
+)
 summarize_cluster_fit(res)
 
 # Explicit measures with cutoffs
