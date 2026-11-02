@@ -37,7 +37,8 @@
 #'     }
 #'   * `Valid_Reps`: Proportion of replications that produced a valid pooled
 #'     test.
-#'   * `repetitions`, `seed`, `completed`: Monte Carlo provenance.
+#'   * `repetitions`, `seed`, `completed`: Number of simulation replications,
+#'     random seed, and completion date.
 #'
 #' The saved `Mean_RMSEA*` columns were computed with the historical pooled
 #' RMSEA convention in effect when the data were generated (single-group

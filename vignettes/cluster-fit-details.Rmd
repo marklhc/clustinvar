@@ -178,7 +178,7 @@ where `q` depends on the constraint level:
 | `"residuals"` | Loadings + residual variances | 7 |
 | `"all"` | All within-level parameters | 8 |
 
-The package recomputes `p.value` and RMSEA using adjusted df for both scaled and unscaled statistics. This plug-in adjustment accounts for reused parameter estimates but does not establish equivalence to a joint multigroup likelihood test. Inference is approximate when the reference was estimated from different observations or clusters were selected using fit thresholds.
+The package recomputes `p.value` and RMSEA using the adjusted degrees of freedom. This accounts for parameters estimated in the reference model, but fitting clusters separately need not give the same results as a joint multigroup model. For constrained fits, treat pooled RMSEA as a descriptive fit index based on the reference estimates. Inference is approximate when the reference was estimated from different observations or clusters were selected using fit thresholds.
 
 The `n_constrained` attribute on `cluster_fit` objects stores the value of `q` for transparency, and `pool_cluster_chisq()` forwards this attribute to its pooled result so you can inspect the adjustment post hoc via `attr(pooled_result, "n_constrained")`.
 
@@ -215,17 +215,21 @@ When scaling factors are identical across clusters (a common case), this reduces
 
 ### Pooled RMSEA
 
-The pooled RMSEA applies a multigroup-style normalization to the pooled statistic:
+Pooled RMSEA summarizes approximate model misfit across the included clusters. It is calculated from the pooled chi-square and degrees of freedom, rather than by averaging cluster-specific RMSEA values. The calculation accounts for the number of clusters, following the multigroup RMSEA convention:
 
 $$\text{RMSEA}_{\text{pooled}} = \sqrt{\max\left(0, \frac{J \cdot (\chi^2_{\text{pooled}} - df_{\text{pooled}})}{df_{\text{pooled}} \cdot N_{\text{eff}}}\right)}$$
 
-The excess discrepancy $\chi^2_{\text{pooled}} - df_{\text{pooled}}$ is multiplied by the number of pooled clusters $J$ (equivalently, the denominator uses the average group df $df_{\text{pooled}} / J$), matching lavaan's multigroup RMSEA convention for a sum of $J$ independent groups. The truncation at zero is applied once, after summation, so individual cluster excesses need not be nonnegative. Duplicating all pooled clusters leaves the absolute pooled RMSEA unchanged when the pooled df scales proportionally with the replication (configural fits with $n_{\text{constrained}} = 0$); with a fixed shared $n_{\text{constrained}}$, exact invariance no longer holds.
+Here:
 
-Here $N_{\text{eff}} = N - J$ for Wishart fits and $N_{\text{eff}} = N$ for normal-likelihood fits, where $N$ and $J$ include only pooled clusters. Plain data frames without likelihood metadata use $N - J$ for compatibility. For scaled pooling, $\chi^2_{\text{pooled}}$ is already scaled and is not divided by the scaling factor again. This reports scaled RMSEA, rather than lavaan's separate robust RMSEA index. For constrained fits ($n_{\text{constrained}} > 0$), the pooled RMSEA is a descriptive plug-in index computed with the adjusted df, not a joint-multigroup RMSEA. The RMSEA reported for `cluster_lrt` objects is based on the difference statistic and retains the single-group normalization.
+- $J$ is the number of included clusters and $N$ their total sample size.
+- $N_{\text{eff}} = N - J$ under the default Wishart likelihood, or $N$ under normal likelihood. Plain data frames without a `likelihood` attribute use $N - J$.
+- $df_{\text{pooled}}$ includes the adjustment for reference parameters described above.
 
-Pooling errors when no usable clusters remain. RMSEA returns `NA` when pooled $df \leq 0$, effective sample size is nonpositive, or sample size is unavailable.
+The chi-square and degrees of freedom are combined before applying the lower bound of zero. The factor $J$ prevents RMSEA from becoming smaller merely because more clusters with the same fit are included, when each cluster is fitted independently (`constraint = "none"`).
 
-These pooling formulas reflect the package's current implementation choices and may differ from approaches used in other software for multilevel SEM.
+For scaled pooling, the formula uses the pooled scaled chi-square directly. This gives **scaled RMSEA**, which differs from lavaan's robust RMSEA. If Swain-corrected chi-squares are selected, RMSEA uses those corrected values.
+
+RMSEA is `NA` if any included cluster has a missing, nonfinite, or nonpositive sample size, or if pooled degrees of freedom or effective sample size is nonpositive. Pooling stops with an error when no usable clusters remain.
 
 ### Optional pooled CFI/TLI and SRMR summary
 
@@ -471,7 +475,7 @@ The `cluster_lrt()` function extends the same per-cluster logic to likelihood ra
 
 `cluster_lrt()` orders models using median degrees of freedom and calls `lavaan::lavTestLRT()` per cluster. Ordering does not establish nesting: the caller must supply nested models fitted to the same observations and observed variables with compatible likelihoods and estimators.
 
-The optional difference-df Swain correction is a heuristic extension of the covariance-model correction. It applies when `df.diff > 0`, including when the larger model is saturated. Pooled LRTs sum the difference statistics and subtract the difference in reused reference-parameter counts from pooled df. RMSEA uses the same likelihood-dependent sample-size convention as other pooled results.
+The optional Swain correction uses the difference in degrees of freedom. This is an approximate extension of the covariance-model correction and applies when `df.diff > 0`, including when the larger model is saturated. Pooled LRTs sum the difference statistics and adjust pooled df for the difference in reused reference-parameter counts. Their RMSEA describes the model comparison, rather than overall model fit: it uses the same effective sample size as above but omits the cluster-count multiplier $J$.
 
 ## Cluster Admissibility and Filtering
 

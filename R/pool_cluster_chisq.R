@@ -90,25 +90,25 @@
 #' For constrained `cluster_fit` objects, pooled df subtracts `n_constrained`,
 #' the number of reference parameters reused across clusters. For `cluster_lrt`
 #' objects, the corresponding difference in parameter counts is subtracted.
-#' This is a plug-in df adjustment, not a joint multi-group likelihood fit.
+#' Results with reused reference estimates are approximate because the models
+#' are fitted separately rather than jointly across clusters.
 #'
-#' Pooled RMSEA uses the pooled statistic directly, including its scaling when
-#' a scaled column is selected. Following the multigroup RMSEA convention, the
-#' excess discrepancy `chisq - df` is multiplied by the number of pooled
-#' clusters `J` (equivalently, the denominator uses the average group df
-#' `df / J`); the truncation at zero is applied once, after summation, so
-#' individual cluster excesses need not be nonnegative. Duplicating all pooled
-#' clusters leaves the absolute pooled RMSEA unchanged when the pooled df
-#' scales proportionally with the replication (configural fits with
-#' `n_constrained = 0`); with a fixed shared `n_constrained`, exact invariance
-#' no longer holds. For constrained
-#' `cluster_fit` objects (`n_constrained > 0`), the pooled RMSEA is a
-#' descriptive plug-in index computed with the adjusted df, not a
-#' joint-multigroup RMSEA. Its denominator uses `N - J` under Wishart and
-#' `N` under normal likelihood, where `J` is the number of pooled clusters.
-#' Plain data frames without likelihood metadata retain the `N - J` convention.
-#' The RMSEA reported for `cluster_lrt` objects is based on the difference
-#' statistic and deliberately retains the single-group normalization.
+#' Pooled RMSEA summarizes approximate model misfit across the included
+#' clusters. It uses the pooled chi-square and adjusted df, rather than an
+#' average of cluster RMSEA values, and accounts for the number of clusters
+#' following the multigroup RMSEA convention. For constrained fits, interpret
+#' it as a descriptive fit index based on estimates from the reference model.
+#' Selecting a scaled chi-square gives scaled RMSEA, which differs from
+#' lavaan's robust RMSEA.
+#'
+#' The effective sample size is `N - J` under Wishart and `N` under normal
+#' likelihood, where `N` is the total sample size and `J` the number of included
+#' clusters. Plain data frames without a `likelihood` attribute use `N - J`.
+#' RMSEA is `NA` if any included cluster's sample size is missing, nonfinite,
+#' or nonpositive, or if pooled df or effective sample size is nonpositive.
+#' The RMSEA calculation for `cluster_lrt` model comparisons is unchanged;
+#' it does not include the cluster-count multiplier. See the
+#' `vignette("cluster-fit-details", package = "clustinvar")` for formulas.
 #'
 #' @return A one-row data frame containing:
 #'   * `n_clusters`: Number of valid clusters used in pooling
@@ -118,7 +118,8 @@
 #'   * `scaling.factor`: df-weighted mean scaling factor if using a scaled
 #'     estimator, otherwise `NA`
 #'   * `p.value`: Omnibus p-value from the pooled chi-square test
-#'   * `rmsea`: Pooled RMSEA (computed when `n_j` column is available), or `NA`
+#'   * `rmsea`: Pooled RMSEA, or `NA` when sample sizes or df are invalid
+#'     (see Details)
 #'   * `n_total`: Total sample size across valid clusters (from summing `n_j`)
 #'   * Optional columns requested via `fit_indices`: `cfi`, `tli`, `srmr.rms`,
 #'     and supported robust indices `rmsea.robust`, `cfi.robust`, `tli.robust`

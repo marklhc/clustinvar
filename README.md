@@ -98,20 +98,27 @@ config_fit <- cluster_fit(
 
 head(config_fit)
 #> <cluster_fit> 6 clusters, constraint = 'none', likelihood = wishart (N-1)
-#>  cluster n_j  chisq df rmsea   cfi   srmr chisq.swain c.swain rmsea.swain
-#>        1   5  0.253  2 0.000 1.000 0.0708       0.121   0.478      0.0000
-#>        2  10  2.744  2 0.203 0.932 0.1122       2.108   0.768      0.0775
-#>        3  15  0.281  2 0.000 1.000 0.0142       0.239   0.851      0.0000
-#>        4  20     NA NA    NA    NA     NA          NA      NA          NA
-#>        5   5 10.564  2 1.035 0.000 0.2180       5.055   0.478      0.6179
-#>        6  10  0.448  2 0.000 1.000 0.0621       0.344   0.768      0.0000
-#>   pvalue pvalue.adj pvalue.swain pvalue.swain.adj admissible
-#>  0.88120     0.8812       0.9413            0.941      FALSE
-#>  0.25359     0.4541       0.3485            0.599      FALSE
-#>  0.86885     0.8812       0.8872            0.941       TRUE
-#>       NA         NA           NA               NA      FALSE
-#>  0.00508     0.0229       0.0799            0.181      FALSE
-#>  0.79936     0.8812       0.8419            0.941      FALSE
+#>  cluster n_j  chisq df rmsea   cfi   srmr baseline.chisq baseline.df
+#>        1   5  0.253  2 0.000 1.000 0.0708           4.94           6
+#>        2  10  2.744  2 0.203 0.932 0.1122          16.98           6
+#>        3  15  0.281  2 0.000 1.000 0.0142          31.33           6
+#>        4  20     NA NA    NA    NA     NA             NA          NA
+#>        5   5 10.564  2 1.035 0.000 0.2180          13.67           6
+#>        6  10  0.448  2 0.000 1.000 0.0621          13.62           6
+#>  chisq.swain c.swain rmsea.swain  pvalue pvalue.adj pvalue.swain
+#>        0.121   0.478      0.0000 0.88120     0.8812       0.9413
+#>        2.108   0.768      0.0775 0.25359     0.4541       0.3485
+#>        0.239   0.851      0.0000 0.86885     0.8812       0.8872
+#>           NA      NA          NA      NA         NA           NA
+#>        5.055   0.478      0.6179 0.00508     0.0229       0.0799
+#>        0.344   0.768      0.0000 0.79936     0.8812       0.8419
+#>  pvalue.swain.adj admissible
+#>             0.941      FALSE
+#>             0.599      FALSE
+#>             0.941       TRUE
+#>                NA      FALSE
+#>             0.181      FALSE
+#>             0.941      FALSE
 #>                                     admissibility_note
 #>  Post-check failed (negative variance or Heywood case)
 #>  Post-check failed (negative variance or Heywood case)
@@ -144,20 +151,20 @@ metric_fit <- cluster_fit(
 
 head(metric_fit)
 #> <cluster_fit> 6 clusters, constraint = 'loadings', likelihood = wishart (N-1)
-#>  cluster n_j chisq df rmsea   cfi   srmr chisq.swain c.swain rmsea.swain pvalue
-#>        1   5  4.00  5 0.000 1.000 0.2425       2.112   0.528       0.000 0.5489
-#>        2  10  7.92  5 0.255 0.734 0.3962       6.258   0.790       0.167 0.1607
-#>        3  15  0.94  5 0.000 1.000 0.0823       0.813   0.865       0.000 0.9673
-#>        4  20  4.95  5 0.000 1.000 0.1228       4.455   0.901       0.000 0.4224
-#>        5   5 13.66  5 0.658 0.000 0.3181       7.209   0.528       0.332 0.0179
-#>        6  10  2.49  5 0.000 1.000 0.1942       1.964   0.790       0.000 0.7787
-#>  pvalue.adj pvalue.swain pvalue.swain.adj admissible
-#>      0.7302        0.833            0.949      FALSE
-#>      0.4016        0.282            0.571      FALSE
-#>      0.9673        0.976            0.976       TRUE
-#>      0.7039        0.486            0.810       TRUE
-#>      0.0895        0.206            0.571       TRUE
-#>      0.8652        0.854            0.949      FALSE
+#>  cluster n_j chisq df rmsea   cfi   srmr baseline.chisq baseline.df chisq.swain
+#>        1   5  4.00  5 0.000 1.000 0.2425           4.94           6       2.112
+#>        2  10  7.92  5 0.255 0.734 0.3962          16.98           6       6.258
+#>        3  15  0.94  5 0.000 1.000 0.0823          31.33           6       0.813
+#>        4  20  4.95  5 0.000 1.000 0.1228           6.98           6       4.455
+#>        5   5 13.66  5 0.658 0.000 0.3181          13.67           6       7.209
+#>        6  10  2.49  5 0.000 1.000 0.1942          13.62           6       1.964
+#>  c.swain rmsea.swain pvalue pvalue.adj pvalue.swain pvalue.swain.adj admissible
+#>    0.528       0.000 0.5489     0.7302        0.833            0.949      FALSE
+#>    0.790       0.167 0.1607     0.4016        0.282            0.571      FALSE
+#>    0.865       0.000 0.9673     0.9673        0.976            0.976       TRUE
+#>    0.901       0.000 0.4224     0.7039        0.486            0.810       TRUE
+#>    0.528       0.332 0.0179     0.0895        0.206            0.571       TRUE
+#>    0.790       0.000 0.7787     0.8652        0.854            0.949      FALSE
 #>                                     admissibility_note note
 #>  Post-check failed (negative variance or Heywood case)
 #>  Post-check failed (negative variance or Heywood case)
@@ -169,14 +176,17 @@ head(metric_fit)
 
 ### Pool Chi-Square Statistics
 
-Combine per-cluster chi-squares into an omnibus test. The pooled result
-also reports a pooled RMSEA.
+Combine per-cluster chi-squares into an omnibus test. The result also
+reports pooled RMSEA, which summarizes approximate misfit using the
+pooled chi-square, degrees of freedom, and number of clusters. Lower
+values indicate closer fit; inspect cluster-specific results to see
+where misfit occurs.
 
 ``` r
 pool_cluster_chisq(config_fit)
-#> Pooled chi-square(18) = 27.9, p = 0.0641, RMSEA = 0.0798
-#>  n_clusters chisq.swain df scaling.factor p.value  rmsea n_total
-#>           9        27.9 18             NA  0.0641 0.0798      95
+#> Pooled chi-square(18) = 27.9, p = 0.0641, RMSEA = 0.24
+#>  n_clusters chisq.swain df scaling.factor p.value rmsea n_total
+#>           9        27.9 18             NA  0.0641  0.24      95
 ```
 
 ## Constraint Levels

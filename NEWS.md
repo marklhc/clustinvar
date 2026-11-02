@@ -83,19 +83,13 @@
 
 ## Behavior change: pooled RMSEA
 
-* Pooled RMSEA now applies the multigroup-style normalization: the excess
-  discrepancy `chisq - df` is multiplied by the number of pooled clusters `J`
-  (equivalently, the denominator uses the average group df `df / J`), with the
-  truncation at zero applied once after summation. One-cluster pooling is
-  unchanged. Duplicating all pooled clusters leaves the absolute pooled RMSEA
-  unchanged when the pooled df scales proportionally with the replication
-  (configural fits with `n_constrained = 0`); with a fixed shared
-  `n_constrained`, exact invariance no longer holds. For constrained fits
-  (`n_constrained > 0`), pooled RMSEA is a descriptive plug-in index computed
-  with the adjusted df. Pooled RMSEA is also `NA` unless every retained
-  cluster sample size is finite and positive. The pooled RMSEA reported for
-  `cluster_lrt` objects is unchanged (single-group normalization of the
-  difference statistic).
+* Pooled RMSEA now accounts for the number of clusters, following the
+  multigroup RMSEA convention. Earlier versions underestimated pooled RMSEA
+  when combining multiple clusters. Results for a single cluster and RMSEA
+  from `cluster_lrt()` are unchanged.
+* Pooled RMSEA is `NA` if any included cluster has a missing, nonfinite, or
+  nonpositive sample size. The bundled `sim_res` data retain RMSEA values
+  from the earlier calculation; this is noted in the dataset help.
 
 ## Correctness and maintenance
 

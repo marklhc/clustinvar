@@ -112,7 +112,10 @@ head(metric_fit)
 
 ### Pool Chi-Square Statistics
 
-Combine per-cluster chi-squares into an omnibus test. The pooled result also reports a pooled RMSEA.
+Combine per-cluster chi-squares into an omnibus test. The result also reports
+pooled RMSEA, which summarizes approximate misfit using the pooled chi-square,
+degrees of freedom, and number of clusters. Lower values indicate closer fit;
+inspect cluster-specific results to see where misfit occurs.
 
 ```{r pool, message = FALSE}
 pool_cluster_chisq(config_fit)

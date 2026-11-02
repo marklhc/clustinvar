@@ -48,19 +48,16 @@
 
 #' Compute standard RMSEA from chi-square, degrees of freedom, and sample size
 #'
-#' Applies the standard RMSEA formula. When `c_hat != 1`, the corrected
-#' chi-square is divided by `c_hat` first (e.g., for robust estimators).
-#' When `n_groups > 1`, a multigroup-style normalization is applied: the
-#' excess discrepancy `chisq/c_hat - df` is multiplied by `n_groups`
-#' (equivalently, the denominator uses the average group df `df / n_groups`).
-#' This matches lavaan's multigroup RMSEA convention when the pooled
-#' statistic is a sum across `n_groups` independent groups.
+#' Computes `sqrt(n_groups * max(chisq / c_hat - df, 0) / (df * n))`.
+#' The group count follows the multigroup RMSEA convention. Using `c_hat`
+#' scales the chi-square; it does not compute robust RMSEA.
 #'
 #' @param chisq Numeric. Chi-square statistic (may be Swain-corrected or pooled).
 #' @param df Numeric. Degrees of freedom.
-#' @param n Numeric. Total sample size.
-#' @param c_hat Numeric. Scaling/correction factor. Default `1` gives standard
-#'   RMSEA; for robust estimators, use the scaling factor.
+#' @param n Numeric. Effective sample size: `N - J` under Wishart or `N` under
+#'   normal likelihood, for total sample size `N` and cluster count `J`.
+#' @param c_hat Numeric. Chi-square scaling factor. Default `1` leaves the
+#'   supplied statistic unchanged.
 #' @param n_groups Numeric. Number of independent groups whose statistics were
 #'   summed into `chisq`. Must be a single finite positive integer; the
 #'   default `1` reproduces the single-group formula. Invalid values raise an

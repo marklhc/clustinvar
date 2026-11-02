@@ -11,10 +11,11 @@
 
 \item{df}{Numeric. Degrees of freedom.}
 
-\item{n}{Numeric. Total sample size.}
+\item{n}{Numeric. Effective sample size: \code{N - J} under Wishart or \code{N} under
+normal likelihood, for total sample size \code{N} and cluster count \code{J}.}
 
-\item{c_hat}{Numeric. Scaling/correction factor. Default \code{1} gives standard
-RMSEA; for robust estimators, use the scaling factor.}
+\item{c_hat}{Numeric. Chi-square scaling factor. Default \code{1} leaves the
+supplied statistic unchanged.}
 
 \item{n_groups}{Numeric. Number of independent groups whose statistics were
 summed into \code{chisq}. Must be a single finite positive integer; the
@@ -25,12 +26,8 @@ error, even when the other inputs are invalid.}
 Numeric RMSEA value (single value or NA if inputs are invalid).
 }
 \description{
-Applies the standard RMSEA formula. When \code{c_hat != 1}, the corrected
-chi-square is divided by \code{c_hat} first (e.g., for robust estimators).
-When \code{n_groups > 1}, a multigroup-style normalization is applied: the
-excess discrepancy \code{chisq/c_hat - df} is multiplied by \code{n_groups}
-(equivalently, the denominator uses the average group df \code{df / n_groups}).
-This matches lavaan's multigroup RMSEA convention when the pooled
-statistic is a sum across \code{n_groups} independent groups.
+Computes \code{sqrt(n_groups * max(chisq / c_hat - df, 0) / (df * n))}.
+The group count follows the multigroup RMSEA convention. Using \code{c_hat}
+scales the chi-square; it does not compute robust RMSEA.
 }
 \keyword{internal}

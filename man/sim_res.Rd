@@ -23,7 +23,8 @@ level (\code{config}, \code{metric}), nine columns:
 }
 \item \code{Valid_Reps}: Proportion of replications that produced a valid pooled
 test.
-\item \code{repetitions}, \code{seed}, \code{completed}: Monte Carlo provenance.
+\item \code{repetitions}, \code{seed}, \code{completed}: Number of simulation replications,
+random seed, and completion date.
 }
 
 The saved \verb{Mean_RMSEA*} columns were computed with the historical pooled
