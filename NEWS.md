@@ -1,5 +1,17 @@
 # clustinvar 0.0.0.9000 (development version)
 
+## New features (pooled RMSEA intervals)
+
+* `pool_cluster_chisq()` gains opt-in `rmsea_ci = TRUE` and `conf_level` for
+  approximate noncentral-chi-square confidence limits (`rmsea.ci.lower` and
+  `rmsea.ci.upper`). Supported only for configural, unscaled, uncorrected,
+  standard ML fits with complete continuous data and homogeneous fitting
+  provenance. Scaled, Swain-corrected, constrained, and provenance-free cases
+  return unavailable limits with a diagnostic; `cluster_lrt` requests error
+  because its RMSEA has a different normalization. The
+  method is approximate and its limited calibration does not establish general
+  finite-sample coverage.
+
 ## New features (pooled fit indices, stage D)
 
 * `pool_cluster_chisq()` now computes optional `rmsea.robust`, `cfi.robust`,

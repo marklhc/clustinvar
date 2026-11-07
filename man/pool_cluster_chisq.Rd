@@ -12,6 +12,8 @@ pool_cluster_chisq(
   use_swain = TRUE,
   chisq_col = NULL,
   fit_indices = NULL,
+  rmsea_ci = FALSE,
+  conf_level = 0.9,
   ...
 )
 
@@ -20,6 +22,8 @@ pool_cluster_chisq(
   use_swain = TRUE,
   chisq_col = NULL,
   fit_indices = NULL,
+  rmsea_ci = FALSE,
+  conf_level = 0.9,
   ...
 )
 
@@ -28,6 +32,8 @@ pool_cluster_chisq(
   use_swain = TRUE,
   chisq_col = NULL,
   fit_indices = NULL,
+  rmsea_ci = FALSE,
+  conf_level = 0.9,
   ...
 )
 
@@ -36,6 +42,8 @@ pool_cluster_chisq(
   use_swain = TRUE,
   chisq_col = NULL,
   fit_indices = NULL,
+  rmsea_ci = FALSE,
+  conf_level = 0.9,
   ...
 )
 }
@@ -68,6 +76,14 @@ table; unsupported cases produce \code{NA} with a diagnostic.
 Robust-plus-Swain is unsupported. \code{cluster_lrt} objects reject
 \code{fit_indices} entirely.}
 
+\item{rmsea_ci}{Logical. If \code{TRUE}, request approximate noncentral-
+chi-square confidence limits for pooled RMSEA. Supported only for
+configural, unscaled, uncorrected standard ML fits with complete
+continuous data and fitting provenance. Defaults to \code{FALSE}.}
+
+\item{conf_level}{Confidence level for the optional pooled RMSEA interval.
+Defaults to \code{0.90}.}
+
 \item{...}{Additional arguments (not used).}
 }
 \value{
@@ -82,6 +98,8 @@ estimator, otherwise \code{NA}
 \item \code{p.value}: Omnibus p-value from the pooled chi-square test
 \item \code{rmsea}: Pooled RMSEA, or \code{NA} when sample sizes or df are invalid
 (see Details)
+\item When \code{rmsea_ci = TRUE}, \code{rmsea.ci.lower} and \code{rmsea.ci.upper}; see
+\code{rmsea_ci_note} for why limits are unavailable.
 \item \code{n_total}: Total sample size across valid clusters (from summing \code{n_j})
 \item Optional columns requested via \code{fit_indices}: \code{cfi}, \code{tli}, \code{srmr.rms},
 and supported robust indices \code{rmsea.robust}, \code{cfi.robust}, \code{tli.robust}
@@ -177,4 +195,14 @@ or nonpositive, or if pooled df or effective sample size is nonpositive.
 The RMSEA calculation for \code{cluster_lrt} model comparisons is unchanged;
 it does not include the cluster-count multiplier. See the
 \code{vignette("cluster-fit-details", package = "clustinvar")} for formulas.
+
+Requesting \code{rmsea_ci = TRUE} adds \code{rmsea.ci.lower} and \code{rmsea.ci.upper}.
+They are obtained by inverting the noncentral chi-square distribution and
+transforming the noncentrality limits using the pooled RMSEA normalization.
+These are approximate limits, not validated for all designs or finite-sample
+settings. They are unavailable for scaled, Swain-corrected, constrained, or
+provenance-free results. Requesting an interval for a \code{cluster_lrt} object
+errors because its RMSEA uses a different normalization. At the zero
+boundary, the lower limit is clipped to zero; exact-fit coverage may
+therefore exceed the nominal level.
 }
