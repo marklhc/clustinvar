@@ -202,7 +202,8 @@ transforming the noncentrality limits using the pooled RMSEA normalization.
 These are approximate limits, not validated for all designs or finite-sample
 settings. They are unavailable for scaled, Swain-corrected, constrained, or
 provenance-free results. Requesting an interval for a \code{cluster_lrt} object
-errors because its RMSEA uses a different normalization. At the zero
-boundary, the lower limit is clipped to zero; exact-fit coverage may
-therefore exceed the nominal level.
+errors because its RMSEA uses a different normalization. If the lower limit
+reaches the zero boundary, it is clipped to zero, so exact-fit coverage may
+exceed the nominal level. An exactly zero pooled chi-square returns \code{NA} for
+both limits with a diagnostic because noncentrality inversion is undefined.
 }

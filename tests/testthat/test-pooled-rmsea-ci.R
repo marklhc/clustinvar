@@ -43,6 +43,7 @@ test_that("pooled RMSEA interval honors likelihood-specific effective N", {
 })
 
 test_that("default lavaan ML fits and Browne metadata remain eligible", {
+    skip_if_not_installed("lavaan")
     dat <- lavaan::Demo.twolevel
     dat <- dat[dat$cluster <= 3, , drop = FALSE]
     fit <- cluster_fit(
