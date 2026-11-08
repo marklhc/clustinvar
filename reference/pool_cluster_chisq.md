@@ -11,6 +11,8 @@ pool_cluster_chisq(
   use_swain = TRUE,
   chisq_col = NULL,
   fit_indices = NULL,
+  rmsea_ci = FALSE,
+  conf_level = 0.9,
   ...
 )
 
@@ -20,6 +22,8 @@ pool_cluster_chisq(
   use_swain = TRUE,
   chisq_col = NULL,
   fit_indices = NULL,
+  rmsea_ci = FALSE,
+  conf_level = 0.9,
   ...
 )
 
@@ -29,6 +33,8 @@ pool_cluster_chisq(
   use_swain = TRUE,
   chisq_col = NULL,
   fit_indices = NULL,
+  rmsea_ci = FALSE,
+  conf_level = 0.9,
   ...
 )
 
@@ -38,6 +44,8 @@ pool_cluster_chisq(
   use_swain = TRUE,
   chisq_col = NULL,
   fit_indices = NULL,
+  rmsea_ci = FALSE,
+  conf_level = 0.9,
   ...
 )
 ```
@@ -80,6 +88,18 @@ pool_cluster_chisq(
   `NA` with a diagnostic. Robust-plus-Swain is unsupported.
   `cluster_lrt` objects reject `fit_indices` entirely.
 
+- rmsea_ci:
+
+  Logical. If `TRUE`, request approximate noncentral- chi-square
+  confidence limits for pooled RMSEA. Supported only for configural,
+  unscaled, uncorrected standard ML fits with complete continuous data
+  and fitting provenance. Defaults to `FALSE`.
+
+- conf_level:
+
+  Confidence level for the optional pooled RMSEA interval. Defaults to
+  `0.90`.
+
 - ...:
 
   Additional arguments (not used).
@@ -102,6 +122,9 @@ A one-row data frame containing:
 
 - `rmsea`: Pooled RMSEA, or `NA` when sample sizes or df are invalid
   (see Details)
+
+- When `rmsea_ci = TRUE`, `rmsea.ci.lower` and `rmsea.ci.upper`; see
+  `rmsea_ci_note` for why limits are unavailable.
 
 - `n_total`: Total sample size across valid clusters (from summing
   `n_j`)
@@ -207,3 +230,15 @@ comparisons is unchanged; it does not include the cluster-count
 multiplier. See the
 [`vignette("cluster-fit-details", package = "clustinvar")`](https://marklhc.github.io/clustinvar/articles/cluster-fit-details.md)
 for formulas.
+
+Requesting `rmsea_ci = TRUE` adds `rmsea.ci.lower` and `rmsea.ci.upper`.
+They are obtained by inverting the noncentral chi-square distribution
+and transforming the noncentrality limits using the pooled RMSEA
+normalization. These are approximate limits, not validated for all
+designs or finite-sample settings. They are unavailable for scaled,
+Swain-corrected, constrained, or provenance-free results. Requesting an
+interval for a `cluster_lrt` object errors because its RMSEA uses a
+different normalization. If the lower limit reaches the zero boundary,
+it is clipped to zero, so exact-fit coverage may exceed the nominal
+level. An exactly zero pooled chi-square returns `NA` for both limits
+with a diagnostic because noncentrality inversion is undefined.

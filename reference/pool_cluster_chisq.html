@@ -49,6 +49,8 @@ test, handling both scaled (robust) and unscaled estimators.</p>
 <span>  use_swain <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  chisq_col <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  fit_indices <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  rmsea_ci <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  conf_level <span class="op">=</span> <span class="fl">0.9</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -58,6 +60,8 @@ test, handling both scaled (robust) and unscaled estimators.</p>
 <span>  use_swain <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  chisq_col <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  fit_indices <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  rmsea_ci <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  conf_level <span class="op">=</span> <span class="fl">0.9</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -67,6 +71,8 @@ test, handling both scaled (robust) and unscaled estimators.</p>
 <span>  use_swain <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  chisq_col <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  fit_indices <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  rmsea_ci <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  conf_level <span class="op">=</span> <span class="fl">0.9</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -76,6 +82,8 @@ test, handling both scaled (robust) and unscaled estimators.</p>
 <span>  use_swain <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  chisq_col <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  fit_indices <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  rmsea_ci <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  conf_level <span class="op">=</span> <span class="fl">0.9</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -120,6 +128,18 @@ Robust-plus-Swain is unsupported. <code>cluster_lrt</code> objects reject
 <code>fit_indices</code> entirely.</p></dd>
 
 
+<dt id="arg-rmsea-ci">rmsea_ci<a class="anchor" aria-label="anchor" href="#arg-rmsea-ci"></a></dt>
+<dd><p>Logical. If <code>TRUE</code>, request approximate noncentral-
+chi-square confidence limits for pooled RMSEA. Supported only for
+configural, unscaled, uncorrected standard ML fits with complete
+continuous data and fitting provenance. Defaults to <code>FALSE</code>.</p></dd>
+
+
+<dt id="arg-conf-level">conf_level<a class="anchor" aria-label="anchor" href="#arg-conf-level"></a></dt>
+<dd><p>Confidence level for the optional pooled RMSEA interval.
+Defaults to <code>0.90</code>.</p></dd>
+
+
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Additional arguments (not used).</p></dd>
 
@@ -135,6 +155,8 @@ estimator, otherwise <code>NA</code></p></li>
 <li><p><code>p.value</code>: Omnibus p-value from the pooled chi-square test</p></li>
 <li><p><code>rmsea</code>: Pooled RMSEA, or <code>NA</code> when sample sizes or df are invalid
 (see Details)</p></li>
+<li><p>When <code>rmsea_ci = TRUE</code>, <code>rmsea.ci.lower</code> and <code>rmsea.ci.upper</code>; see
+<code>rmsea_ci_note</code> for why limits are unavailable.</p></li>
 <li><p><code>n_total</code>: Total sample size across valid clusters (from summing <code>n_j</code>)</p></li>
 <li><p>Optional columns requested via <code>fit_indices</code>: <code>cfi</code>, <code>tli</code>, <code>srmr.rms</code>,
 and supported robust indices <code>rmsea.robust</code>, <code>cfi.robust</code>, <code>tli.robust</code>
@@ -218,6 +240,16 @@ or nonpositive, or if pooled df or effective sample size is nonpositive.
 The RMSEA calculation for <code>cluster_lrt</code> model comparisons is unchanged;
 it does not include the cluster-count multiplier. See the
 <code><a href="../articles/cluster-fit-details.html">vignette("cluster-fit-details", package = "clustinvar")</a></code> for formulas.</p>
+<p>Requesting <code>rmsea_ci = TRUE</code> adds <code>rmsea.ci.lower</code> and <code>rmsea.ci.upper</code>.
+They are obtained by inverting the noncentral chi-square distribution and
+transforming the noncentrality limits using the pooled RMSEA normalization.
+These are approximate limits, not validated for all designs or finite-sample
+settings. They are unavailable for scaled, Swain-corrected, constrained, or
+provenance-free results. Requesting an interval for a <code>cluster_lrt</code> object
+errors because its RMSEA uses a different normalization. If the lower limit
+reaches the zero boundary, it is clipped to zero, so exact-fit coverage may
+exceed the nominal level. An exactly zero pooled chi-square returns <code>NA</code> for
+both limits with a diagnostic because noncentrality inversion is undefined.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

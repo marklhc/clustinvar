@@ -413,6 +413,46 @@ nonpositive sample size, or if pooled degrees of freedom or effective
 sample size is nonpositive. Pooling stops with an error when no usable
 clusters remain.
 
+### Approximate pooled RMSEA confidence interval
+
+For eligible configural fits,
+[`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+can optionally return an approximate confidence interval by inverting
+the noncentral chi-square distribution:
+
+``` r
+
+pool_cluster_chisq(
+  config_results,
+  chisq_col = "chisq",
+  use_swain = FALSE,
+  rmsea_ci = TRUE,
+  conf_level = 0.90
+)
+```
+
+This adds `rmsea.ci.lower` and `rmsea.ci.upper`. If `T` is the pooled
+chi-square, `D` the pooled degrees of freedom, `J` the number of
+included clusters, and `E` the effective sample size (`N - J` under
+Wishart or `N` under normal likelihood), the method inverts
+`T ~ chi-square(D, lambda)` and transforms the noncentrality limits as
+`sqrt(J * lambda / (D * E))`. The lower endpoint is clipped to zero when
+the inversion reaches the parameter boundary. If `T` is exactly zero,
+both limits are `NA` with a diagnostic because noncentrality inversion
+is undefined at that value.
+
+The interval is opt-in and approximate. It is currently restricted to
+configural, unscaled, uncorrected, standard ML fits with complete
+continuous data and known homogeneous fitting provenance. It is
+unavailable for Swain-corrected or scaled statistics, constrained fits,
+and inputs without fitting provenance; unavailable limits are `NA` with
+an `rmsea_ci_note` attribute. Requests on likelihood-ratio objects error
+because their RMSEA uses a different normalization. Existing calibration
+covers a limited design and does not establish general finite-sample
+coverage. In particular, zero-boundary clipping can yield coverage above
+the nominal level under exact fit. Interpret these limits as an
+inferential approximation, not a universally calibrated interval.
+
 ### Optional pooled CFI/TLI and SRMR summary
 
 When the per-cluster fits collected baseline statistics (request a
@@ -723,7 +763,7 @@ ref_fit_r <- cfa(
 )
 #> Warning: lavaan->lav_model_vcov():  
 #>    The variance-covariance matrix of the estimated parameters (vcov) does not 
-#>    appear to be positive definite! The smallest eigenvalue (= -4.563242e-15) 
+#>    appear to be positive definite! The smallest eigenvalue (= -3.857998e-15) 
 #>    is smaller than zero. This may be a symptom that the model is not 
 #>    identified.
 
@@ -748,9 +788,9 @@ robust_res
 #>                  NA      NA                 NA            NA                NA
 #>              16.248   0.478              1.335        <0.001            <0.001
 #>  pvalue.scaled.swain pvalue.scaled.swain.adj admissible
-#>                0.790                 0.79009      FALSE
+#>                0.790                 0.79006      FALSE
 #>                0.210                 0.42071      FALSE
-#>                0.737                 0.79009       TRUE
+#>                0.737                 0.79006       TRUE
 #>                   NA                      NA      FALSE
 #>               <0.001                 0.00119      FALSE
 #>                                     admissibility_note

@@ -55,7 +55,7 @@
       <h1>How clustinvar Computes Cluster-Specific Fit</h1>
                         <h4 data-toc-skip class="author">Mark Lai</h4>
             
-            <h4 data-toc-skip class="date">2026-11-02</h4>
+            <h4 data-toc-skip class="date">2026-11-08</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/vignettes/cluster-fit-details.Rmd" class="external-link"><code>vignettes/cluster-fit-details.Rmd</code></a></small>
       <div class="d-none name"><code>cluster-fit-details.Rmd</code></div>
@@ -564,6 +564,45 @@ or effective sample size is nonpositive. Pooling stops with an error
 when no usable clusters remain.</p>
 </div>
 <div class="section level3">
+<h3 id="approximate-pooled-rmsea-confidence-interval">Approximate pooled RMSEA confidence interval<a class="anchor" aria-label="anchor" href="#approximate-pooled-rmsea-confidence-interval"></a>
+</h3>
+<p>For eligible configural fits, <code><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> can
+optionally return an approximate confidence interval by inverting the
+noncentral chi-square distribution:</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span></span>
+<span>  <span class="va">config_results</span>,</span>
+<span>  chisq_col <span class="op">=</span> <span class="st">"chisq"</span>,</span>
+<span>  use_swain <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  rmsea_ci <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  conf_level <span class="op">=</span> <span class="fl">0.90</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p>This adds <code>rmsea.ci.lower</code> and
+<code>rmsea.ci.upper</code>. If <code>T</code> is the pooled chi-square,
+<code>D</code> the pooled degrees of freedom, <code>J</code> the number
+of included clusters, and <code>E</code> the effective sample size
+(<code>N - J</code> under Wishart or <code>N</code> under normal
+likelihood), the method inverts <code>T ~ chi-square(D, lambda)</code>
+and transforms the noncentrality limits as
+<code>sqrt(J * lambda / (D * E))</code>. The lower endpoint is clipped
+to zero when the inversion reaches the parameter boundary. If
+<code>T</code> is exactly zero, both limits are <code>NA</code> with a
+diagnostic because noncentrality inversion is undefined at that
+value.</p>
+<p>The interval is opt-in and approximate. It is currently restricted to
+configural, unscaled, uncorrected, standard ML fits with complete
+continuous data and known homogeneous fitting provenance. It is
+unavailable for Swain-corrected or scaled statistics, constrained fits,
+and inputs without fitting provenance; unavailable limits are
+<code>NA</code> with an <code>rmsea_ci_note</code> attribute. Requests
+on likelihood-ratio objects error because their RMSEA uses a different
+normalization. Existing calibration covers a limited design and does not
+establish general finite-sample coverage. In particular, zero-boundary
+clipping can yield coverage above the nominal level under exact fit.
+Interpret these limits as an inferential approximation, not a
+universally calibrated interval.</p>
+</div>
+<div class="section level3">
 <h3 id="optional-pooled-cfitli-and-srmr-summary">Optional pooled CFI/TLI and SRMR summary<a class="anchor" aria-label="anchor" href="#optional-pooled-cfitli-and-srmr-summary"></a>
 </h3>
 <p>When the per-cluster fits collected baseline statistics (request a
@@ -660,7 +699,7 @@ estimated multigroup model.</p>
 <p>For robust pooling, request raw target ingredients and (for robust
 CFI/TLI) baseline ingredients in <code>fit_measures</code>; for
 example:</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">robust_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span>
 <span>  <span class="va">ref_fit</span>,</span>
 <span>  constraint <span class="op">=</span> <span class="st">"none"</span>,</span>
@@ -682,12 +721,12 @@ optional indices and any notes:</p>
 <div class="section level3">
 <h3 id="examples">Examples<a class="anchor" aria-label="anchor" href="#examples"></a>
 </h3>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://lavaan.ugent.be" class="external-link">lavaan</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/marklhc/clustinvar" class="external-link">clustinvar</a></span><span class="op">)</span></span></code></pre></div>
 <p>The pooled CFI/TLI/SRMR example below reuses the <code>ref_fit</code>
 object defined in the setup chunk.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">config_res_cfi</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span>
 <span>  <span class="va">ref_fit</span>,</span>
 <span>  constraint <span class="op">=</span> <span class="st">"none"</span>,</span>
@@ -708,7 +747,7 @@ object defined in the setup chunk.</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Fit-index notes:</span></span>
 <span><span class="co">#&gt;   - srmr.rms: srmr.rms uses 4 of 5 clusters (excludes missing/nonfinite/invalid srmr or weights).</span></span></code></pre></div>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># (Re-established here so later examples are self-contained.)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">Demo.twolevel</span><span class="op">)</span></span>
 <span></span>
@@ -730,7 +769,7 @@ object defined in the setup chunk.</p>
 <span><span class="co">#&gt;    is smaller than zero. This may be a symptom that the model is not </span></span>
 <span><span class="co">#&gt;    identified.</span></span></code></pre></div>
 <p><strong>Configural invariance (no constraints):</strong></p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">config_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span>
 <span>  <span class="va">ref_fit</span>,</span>
 <span>  constraint <span class="op">=</span> <span class="st">"none"</span>,</span>
@@ -767,7 +806,7 @@ object defined in the setup chunk.</p>
 Swain-corrected counterparts. The <code>c.swain</code> column shows the
 correction factor applied per cluster.</p>
 <p><strong>Metric invariance (loadings fixed):</strong></p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">metric_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span>
 <span>  <span class="va">ref_fit</span>,</span>
 <span>  constraint <span class="op">=</span> <span class="st">"loadings"</span>,</span>
@@ -798,7 +837,7 @@ correction factor applied per cluster.</p>
 values generally rise compared to the configural case, reflecting the
 added restriction.</p>
 <p><strong>Pooled chi-square:</strong></p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">config_res</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Pooled chi-square(8) = 7.52, p = 0.481, RMSEA = 0</span></span>
 <span><span class="co">#&gt;  n_clusters chisq.swain df scaling.factor p.value rmsea n_total</span></span>
@@ -808,7 +847,7 @@ omnibus test. With Swain correction enabled, it pools the corrected
 chi-squares.</p>
 <p><strong>Pooled chi-square with constrained model (df
 adjustment):</strong></p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pooled_config</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">config_res</span><span class="op">)</span></span>
 <span><span class="va">pooled_metric</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">metric_res</span><span class="op">)</span></span>
 <span></span>
@@ -831,7 +870,7 @@ difference between <code>sum_of_cluster_df</code> and
 <div class="section level3">
 <h3 id="robust-estimator-example">Robust estimator example<a class="anchor" aria-label="anchor" href="#robust-estimator-example"></a>
 </h3>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ref_fit_r</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/lavaan/man/cfa.html" class="external-link">cfa</a></span><span class="op">(</span></span>
 <span>  <span class="va">model</span>,</span>
 <span>  data <span class="op">=</span> <span class="va">demo_subset</span>,</span>
@@ -840,7 +879,7 @@ difference between <code>sum_of_cluster_df</code> and
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; Warning: lavaan-&gt;lav_model_vcov():  </span></span>
 <span><span class="co">#&gt;    The variance-covariance matrix of the estimated parameters (vcov) does not </span></span>
-<span><span class="co">#&gt;    appear to be positive definite! The smallest eigenvalue (= -4.563242e-15) </span></span>
+<span><span class="co">#&gt;    appear to be positive definite! The smallest eigenvalue (= -3.857998e-15) </span></span>
 <span><span class="co">#&gt;    is smaller than zero. This may be a symptom that the model is not </span></span>
 <span><span class="co">#&gt;    identified.</span></span>
 <span></span>
@@ -865,9 +904,9 @@ difference between <code>sum_of_cluster_df</code> and
 <span><span class="co">#&gt;                  NA      NA                 NA            NA                NA</span></span>
 <span><span class="co">#&gt;              16.248   0.478              1.335        &lt;0.001            &lt;0.001</span></span>
 <span><span class="co">#&gt;  pvalue.scaled.swain pvalue.scaled.swain.adj admissible</span></span>
-<span><span class="co">#&gt;                0.790                 0.79009      FALSE</span></span>
+<span><span class="co">#&gt;                0.790                 0.79006      FALSE</span></span>
 <span><span class="co">#&gt;                0.210                 0.42071      FALSE</span></span>
-<span><span class="co">#&gt;                0.737                 0.79009       TRUE</span></span>
+<span><span class="co">#&gt;                0.737                 0.79006       TRUE</span></span>
 <span><span class="co">#&gt;                   NA                      NA      FALSE</span></span>
 <span><span class="co">#&gt;               &lt;0.001                 0.00119      FALSE</span></span>
 <span><span class="co">#&gt;                                     admissibility_note</span></span>
@@ -1011,14 +1050,14 @@ exclude post-check failures explicitly.</p>
 </h3>
 <p>The <code><a href="../reference/filter_clusters.html">filter_clusters()</a></code> helper provides a convenient way
 to keep only usable clusters before downstream analysis:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Keep only admissible clusters</span></span>
 <span><span class="va">valid_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/filter_clusters.html">filter_clusters</a></span><span class="op">(</span><span class="va">config_res</span><span class="op">)</span></span>
 <span><span class="co">#&gt; filter_clusters: 1 of 5 clusters retained</span></span>
 <span><span class="co">#&gt;   - 4 dropped for inadmissibility</span></span></code></pre></div>
 <p>You can also apply fit-quality thresholds on top of the admissibility
 filter:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Also drop clusters with RMSEA &gt; 0.15 or p &lt; 0.001</span></span>
 <span><span class="va">strict_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/filter_clusters.html">filter_clusters</a></span><span class="op">(</span></span>
 <span>  <span class="va">config_res</span>,</span>
@@ -1030,7 +1069,7 @@ clusters (those that failed to converge, had Heywood cases, or produced
 missing fit statistics). If you want to keep structurally invalid
 clusters and only apply fit-quality thresholds, set
 <code>admissible = FALSE</code>:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Skip admissibility filter, only check RMSEA threshold</span></span>
 <span><span class="va">loose_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/filter_clusters.html">filter_clusters</a></span><span class="op">(</span></span>
 <span>  <span class="va">config_res</span>,</span>
@@ -1056,7 +1095,7 @@ status.</p>
 <p>Beyond the pooled omnibus result, it is often useful to describe how
 a fit measure is distributed <em>across</em> clusters.
 <code><a href="../reference/summarize_cluster_fit.html">summarize_cluster_fit()</a></code> provides that summary:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Default: every RMSEA variant column present (plus srmr when collected)</span></span>
 <span><span class="va">dist</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/summarize_cluster_fit.html">summarize_cluster_fit</a></span><span class="op">(</span><span class="va">config_res</span><span class="op">)</span></span>
 <span></span>

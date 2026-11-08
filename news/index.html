@@ -37,6 +37,11 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.0.0.9000" id="clustinvar-0009000-development-version">clustinvar 0.0.0.9000 (development version)<a class="anchor" aria-label="anchor" href="#clustinvar-0009000-development-version"></a></h2>
 <div class="section level3">
+<h3 id="new-features-pooled-rmsea-intervals-0-0-0-9000">New features (pooled RMSEA intervals)<a class="anchor" aria-label="anchor" href="#new-features-pooled-rmsea-intervals-0-0-0-9000"></a></h3>
+<ul><li>
+<code><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> gains opt-in <code>rmsea_ci = TRUE</code> and <code>conf_level</code> for approximate noncentral-chi-square confidence limits (<code>rmsea.ci.lower</code> and <code>rmsea.ci.upper</code>). Supported only for configural, unscaled, uncorrected, standard ML fits with complete continuous data and homogeneous fitting provenance. Scaled, Swain-corrected, constrained, and provenance-free cases return unavailable limits with a diagnostic; <code>cluster_lrt</code> requests error because its RMSEA has a different normalization. The method is approximate and its limited calibration does not establish general finite-sample coverage.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="new-features-pooled-fit-indices-stage-d-0-0-0-9000">New features (pooled fit indices, stage D)<a class="anchor" aria-label="anchor" href="#new-features-pooled-fit-indices-stage-d-0-0-0-9000"></a></h3>
 <ul><li>
 <code><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> now computes optional <code>rmsea.robust</code>, <code>cfi.robust</code>, and <code>tli.robust</code> indices for the conservative, methodologist-approved configural support table. They use raw target and baseline statistics with each model’s own overall scaling factors and additive mean-bias terms (<code>c_j * df_j</code>); robust RMSEA uses the Stage A multigroup normalization and Wishart <code>E = N - J</code> / normal <code>E = N</code>. <code>rmsea</code> remains the selected-statistic scaled/unscaled index. A truly saturated zero-statistic/zero-df block contributes zero bias without an estimable factor and remains in the cohort.</li>
