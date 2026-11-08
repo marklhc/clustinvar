@@ -27,6 +27,12 @@
 #'   table; unsupported cases produce `NA` with a diagnostic.
 #'   Robust-plus-Swain is unsupported. `cluster_lrt` objects reject
 #'   `fit_indices` entirely.
+#' @param rmsea_ci Logical. If `TRUE`, request approximate noncentral-
+#'   chi-square confidence limits for pooled RMSEA. Supported only for
+#'   configural, unscaled, uncorrected standard ML fits with complete
+#'   continuous data and fitting provenance. Defaults to `FALSE`.
+#' @param conf_level Confidence level for the optional pooled RMSEA interval.
+#'   Defaults to `0.90`.
 #' @param ... Additional arguments (not used).
 #'
 #' @details
@@ -110,6 +116,17 @@
 #' it does not include the cluster-count multiplier. See the
 #' `vignette("cluster-fit-details", package = "clustinvar")` for formulas.
 #'
+#' Requesting `rmsea_ci = TRUE` adds `rmsea.ci.lower` and `rmsea.ci.upper`.
+#' They are obtained by inverting the noncentral chi-square distribution and
+#' transforming the noncentrality limits using the pooled RMSEA normalization.
+#' These are approximate limits, not validated for all designs or finite-sample
+#' settings. They are unavailable for scaled, Swain-corrected, constrained, or
+#' provenance-free results. Requesting an interval for a `cluster_lrt` object
+#' errors because its RMSEA uses a different normalization. If the lower limit
+#' reaches the zero boundary, it is clipped to zero, so exact-fit coverage may
+#' exceed the nominal level. An exactly zero pooled chi-square returns `NA` for
+#' both limits with a diagnostic because noncentrality inversion is undefined.
+#'
 #' @return A one-row data frame containing:
 #'   * `n_clusters`: Number of valid clusters used in pooling
 #'   * Chi-square column matching the selected input, or `chisq.diff.pooled`
@@ -120,6 +137,8 @@
 #'   * `p.value`: Omnibus p-value from the pooled chi-square test
 #'   * `rmsea`: Pooled RMSEA, or `NA` when sample sizes or df are invalid
 #'     (see Details)
+#'   * When `rmsea_ci = TRUE`, `rmsea.ci.lower` and `rmsea.ci.upper`; see
+#'     `rmsea_ci_note` for why limits are unavailable.
 #'   * `n_total`: Total sample size across valid clusters (from summing `n_j`)
 #'   * Optional columns requested via `fit_indices`: `cfi`, `tli`, `srmr.rms`,
 #'     and supported robust indices `rmsea.robust`, `cfi.robust`, `tli.robust`
@@ -133,18 +152,29 @@
 #'
 #' @export
 pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, chisq_col = NULL,
-                               fit_indices = NULL, ...) {
+                               fit_indices = NULL, rmsea_ci = FALSE,
+                               conf_level = 0.90, ...) {
     UseMethod("pool_cluster_chisq")
 }
 
 #' @rdname pool_cluster_chisq
 #' @export
 pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
-                                       chisq_col = NULL, fit_indices = NULL, ...) {
+                                       chisq_col = NULL, fit_indices = NULL,
+                                       rmsea_ci = FALSE, conf_level = 0.90, ...) {
     if (!is.data.frame(cluster_results)) {
         stop("cluster_results must be a data frame.")
     }
     .validate_fit_indices(fit_indices, cluster_results)
+    if (!is.logical(rmsea_ci) || length(rmsea_ci) != 1L || is.na(rmsea_ci)) {
+        stop("`rmsea_ci` must be TRUE or FALSE.", call. = FALSE)
+    }
+    if (rmsea_ci && (!is.numeric(conf_level) || length(conf_level) != 1L ||
+                     is.complex(conf_level) || !is.finite(conf_level) ||
+                     conf_level <= 0 || conf_level >= 1)) {
+        stop("`conf_level` must be a finite number strictly between 0 and 1.",
+             call. = FALSE)
+    }
     columns <- .pool_chisq_columns(cluster_results, use_swain, chisq_col)
     pool_col <- columns$chisq
     df_col <- columns$df
@@ -226,6 +256,24 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         NA_real_
     }
     result_df$n_total <- total_n
+
+    if (rmsea_ci) {
+        eligibility <- .pooled_rmsea_ci_eligibility(
+            cluster_results, which(valid_idx), pool_col, use_swain
+        )
+        ci <- if (eligibility$eligible && .pool_n_valid(n_j_vec)) {
+            .pooled_rmsea_ci(global_chisq, global_df, rmsea_n, J, conf_level)
+        } else if (!eligibility$eligible) {
+            list(lower = NA_real_, upper = NA_real_, reason = eligibility$reason)
+        } else {
+            list(lower = NA_real_, upper = NA_real_,
+                 reason = "RMSEA CI requires finite positive sample sizes for every included cluster.")
+        }
+        result_df$rmsea.ci.lower <- ci$lower
+        result_df$rmsea.ci.upper <- ci$upper
+        attr(result_df, "rmsea_ci_conf_level") <- conf_level
+        if (nzchar(ci$reason)) attr(result_df, "rmsea_ci_note") <- ci$reason
+    }
 
     result_df <- .apply_stage_c_indices(
         cluster_results, result_df, fit_indices, columns, use_swain
@@ -1336,10 +1384,12 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 #' @rdname pool_cluster_chisq
 #' @export
 pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
-                                           chisq_col = NULL, fit_indices = NULL, ...) {
+                                           chisq_col = NULL, fit_indices = NULL,
+                                           rmsea_ci = FALSE, conf_level = 0.90, ...) {
     .validate_fit_indices(fit_indices, cluster_results)
     pooled <- pool_cluster_chisq.default(cluster_results, use_swain = use_swain,
-                                         chisq_col = chisq_col, fit_indices = NULL)
+                                         chisq_col = chisq_col, fit_indices = NULL,
+                                         rmsea_ci = rmsea_ci, conf_level = conf_level)
 
     pooled_chisq_col <- .identify_chisq_col(pooled)
 
@@ -1388,7 +1438,7 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
         cluster_results, pooled, fit_indices, columns, use_swain
     )
 
-    structure(
+    pooled <- structure(
         pooled,
         class = c("cluster_fit_pooled", "data.frame"),
         n_clusters = pooled$n_clusters,
@@ -1398,12 +1448,20 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
         adjust = attr(cluster_results, "adjust"),
         n_constrained = n_constrained
     )
+    pooled
 }
 
 #' @rdname pool_cluster_chisq
 #' @export
 pool_cluster_chisq.cluster_lrt <- function(cluster_results, use_swain = TRUE,
-                                           chisq_col = NULL, fit_indices = NULL, ...) {
+                                           chisq_col = NULL, fit_indices = NULL,
+                                           rmsea_ci = FALSE, conf_level = 0.90, ...) {
+    if (isTRUE(rmsea_ci)) {
+        stop("Pooled RMSEA confidence intervals are not supported for cluster_lrt objects.", call. = FALSE)
+    }
+    if (!is.logical(rmsea_ci) || length(rmsea_ci) != 1L || is.na(rmsea_ci)) {
+        stop("`rmsea_ci` must be TRUE or FALSE.", call. = FALSE)
+    }
     .validate_fit_indices(fit_indices, cluster_results, for_lrt = TRUE)
     if (!is.null(chisq_col)) {
         stop("`chisq_col` is not supported for cluster_lrt objects; use NULL.")
@@ -1495,6 +1553,18 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
     if (!is.na(x$rmsea)) {
         header_parts <- paste0(header_parts, ", RMSEA = ", format(x$rmsea, digits = digits, scientific = FALSE))
     }
+    if ("rmsea.ci.lower" %in% names(x) && "rmsea.ci.upper" %in% names(x)) {
+        level <- attr(x, "rmsea_ci_conf_level") %||% NA_real_
+        if (is.finite(level) && is.finite(x$rmsea.ci.lower) &&
+            is.finite(x$rmsea.ci.upper)) {
+            header_parts <- paste0(
+                header_parts, ", ", format(100 * level), "% RMSEA CI = [",
+                format(x$rmsea.ci.lower, digits = digits, scientific = FALSE),
+                ", ",
+                format(x$rmsea.ci.upper, digits = digits, scientific = FALSE), "]"
+            )
+        }
+    }
 
     # Identify optional fit indices present in the result (NA values shown
     # as "unavailable" in the header; notes are printed after the table).
@@ -1539,6 +1609,8 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
             cat(sprintf("  - %s: %s\n", names(notes)[i], notes[i]))
         }
     }
+    ci_note <- attr(x, "rmsea_ci_note")
+    if (!is.null(ci_note)) cat("\nRMSEA CI unavailable: ", ci_note, "\n", sep = "")
 
     invisible(x)
 }
