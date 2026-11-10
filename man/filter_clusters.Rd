@@ -10,7 +10,8 @@ filter_clusters(
   rmsea_cutoff = NULL,
   p_cutoff = NULL,
   verbose = TRUE,
-  ...
+  ...,
+  clusters = NULL
 )
 }
 \arguments{
@@ -34,6 +35,10 @@ threshold. Column priority: \code{pvalue.scaled.swain} > \code{pvalue.swain} >
 many clusters were retained and dropped, broken down by reason.}
 
 \item{...}{Unused.}
+
+\item{clusters}{Optional character or numeric vector of cluster IDs to retain
+before applying admissibility or fit thresholds. IDs are matched exactly
+after character conversion; duplicates are ignored, and unknown IDs error.}
 }
 \value{
 A subsetted \code{cluster_fit} object preserving class and attributes. The
@@ -41,9 +46,10 @@ number of rows will be reduced to only the retained clusters.
 }
 \description{
 Keeps clusters from a \code{\link[=cluster_fit]{cluster_fit()}} result that meet user-specified criteria,
-including structural admissibility and optional fit-quality thresholds (RMSEA
-or p-value). This is the recommended way to remove failed fits before downstream
-analysis like pooling or likelihood ratio testing.
+including structural admissibility and optional fit-quality thresholds
+(RMSEA or p-value), with optional selection by cluster ID. This is the
+recommended way to remove failed fits before downstream analysis like
+pooling or likelihood ratio testing.
 }
 \details{
 Admissibility reflects structural validity — whether the cluster's model
@@ -70,6 +76,8 @@ config_res <- cluster_fit(fit, constraint = "none", warn = FALSE)
 
 # Keep only admissible clusters
 valid_res <- filter_clusters(config_res)
+# Select clusters 1, 3, and 5, then retain admissible ones
+selected_res <- filter_clusters(config_res, clusters = c(1, 3, 5))
 
 # Skip admissibility filter, only apply fit thresholds
 loose_res <- filter_clusters(

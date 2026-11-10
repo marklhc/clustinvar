@@ -16,8 +16,8 @@ export(cluster_lavaan_fits)
 export(cluster_lrt)
 export(filter_clusters)
 export(pool_cluster_chisq)
-export(summarize_cluster_fit)
 export(pool_cluster_mi)
+export(summarize_cluster_fit)
 importFrom(stats,
   median,
   pchisq

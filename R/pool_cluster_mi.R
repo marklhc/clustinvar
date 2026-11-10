@@ -4,6 +4,7 @@
 #' [cluster_fit()] and sums indices for each candidate parameter across
 #' clusters. Also reports parameter-change summaries that help identify
 #' modifications recurring in a consistent direction.
+#' Set `clusters` to pool only a selected subset of cluster IDs.
 #'
 #' @param x A `cluster_fit` object created with `return_lavaan = TRUE`.
 #' @param op Optional character vector of lavaan operators to retain, such as
@@ -16,6 +17,9 @@
 #'   Defaults to `"BH"`; set to `NULL` or `"none"` to skip adjustment.
 #' @param information Information matrix used by [lavaan::modindices()]:
 #'   `"expected"` (default) or `"observed"`.
+#' @param clusters Optional character or numeric vector of cluster IDs to
+#'   consider. IDs are matched exactly after character conversion; duplicates
+#'   are ignored and input row order is retained. Unknown IDs are an error.
 #' @param ... Additional arguments passed to [lavaan::modindices()]. Arguments
 #'   are matched to lavaan's formal argument names. Arguments that select or
 #'   truncate rows (`minimum_value`, `maximum_number`) and `free_remove` values
@@ -58,17 +62,19 @@
 #' \dontrun{
 #' config <- cluster_fit(fit, constraint = "none", return_lavaan = TRUE)
 #' pooled_mi <- pool_cluster_mi(config, op = "~~")
+#' selected_mi <- pool_cluster_mi(config, op = "~~", clusters = c(1, 3, 5))
 #' }
 #'
 #' @export
 pool_cluster_mi <- function(x, op = NULL, admissible = TRUE, adjust = "BH",
-                            information = "expected", ...) {
+                            information = "expected", ..., clusters = NULL) {
     if (!inherits(x, "cluster_fit")) {
         stop("'x' must be a 'cluster_fit' object produced by cluster_fit().")
     }
     if (!is.logical(admissible) || length(admissible) != 1L || is.na(admissible)) {
         stop("'admissible' must be one non-missing logical value.")
     }
+    x <- .select_cluster_rows(x, clusters)
     fits <- cluster_lavaan_fits(x)
     if (!is.null(op) && (!is.character(op) || anyNA(op))) {
         stop("'op' must be NULL or a character vector without missing values.")

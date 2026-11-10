@@ -1,5 +1,14 @@
 # clustinvar 0.0.0.9000 (development version)
 
+## New features (cluster selection)
+
+* `pool_cluster_mi()`, `pool_cluster_chisq()`, and `filter_clusters()` accept
+  `clusters` to select exact cluster IDs before their existing admissibility,
+  fit-statistic, or MI-availability filters. Numeric and character IDs match
+  after character conversion; repeated requests are ignored, unknown IDs error,
+  and result row order is preserved. Selecting a subset of constrained pooled
+  fits warns that the original reference estimates and df adjustment are kept.
+
 ## New features (pooled RMSEA intervals)
 
 * `pool_cluster_chisq()` gains opt-in `rmsea_ci = TRUE` and `conf_level` for

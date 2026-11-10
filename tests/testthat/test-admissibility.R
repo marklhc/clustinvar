@@ -360,6 +360,30 @@ test_that("filter_clusters admissible = FALSE skips admissibility filter", {
     expect_true(nrow(filtered_loose) >= nrow(filtered_strict))
 })
 
+test_that("filter_clusters selects requested IDs before admissibility filtering", {
+    x <- structure(
+        data.frame(cluster = c(1L, 2L, 3L), admissible = c(TRUE, FALSE, TRUE),
+                   rmsea = c(.04, .05, .06)),
+        class = c("cluster_fit", "data.frame")
+    )
+    attr(x, "lavaan_fits") <- stats::setNames(list(NULL, NULL, NULL), c("1", "2", "3"))
+    attr(x, "provenance") <- stats::setNames(list(list(id = 1), list(id = 2), list(id = 3)),
+                                             c("1", "2", "3"))
+    selected <- filter_clusters(x, clusters = c("3", 2), admissible = FALSE,
+                                verbose = FALSE)
+    expect_equal(selected$cluster, c(2L, 3L))
+    expect_equal(names(attr(selected, "lavaan_fits")), c("2", "3"))
+    expect_equal(names(attr(selected, "provenance")), c("2", "3"))
+    selected_admissible <- filter_clusters(x, clusters = c("3", 2),
+                                           admissible = TRUE, verbose = FALSE)
+    expect_equal(selected_admissible$cluster, 3L)
+    expect_true(all(selected_admissible$admissible))
+    expect_error(filter_clusters(x, clusters = "02", verbose = FALSE),
+                 "Unknown cluster ID")
+    expect_error(filter_clusters(x, clusters = c(1, NA), verbose = FALSE),
+                 "clusters.*character/numeric")
+})
+
 test_that("post-check marks clusters with Heywood cases as inadmissible", {
     skip_if_not_installed("lavaan")
     library(lavaan)

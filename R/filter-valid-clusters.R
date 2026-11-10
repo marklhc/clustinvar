@@ -1,9 +1,10 @@
 #' Filter Clusters by Admissibility and Fit Thresholds
 #'
 #' Keeps clusters from a [cluster_fit()] result that meet user-specified criteria,
-#' including structural admissibility and optional fit-quality thresholds (RMSEA
-#' or p-value). This is the recommended way to remove failed fits before downstream
-#' analysis like pooling or likelihood ratio testing.
+#' including structural admissibility and optional fit-quality thresholds
+#' (RMSEA or p-value), with optional selection by cluster ID. This is the
+#' recommended way to remove failed fits before downstream analysis like
+#' pooling or likelihood ratio testing.
 #'
 #' Admissibility reflects structural validity — whether the cluster's model
 #' converged, passed lavaan's post-fit checks (no Heywood cases or negative
@@ -26,6 +27,9 @@
 #'   `pvalue.scaled` > `pvalue` (first found is used). Defaults to `NULL` (no filter).
 #' @param verbose Logical. If `TRUE` (default), prints a brief summary of how
 #'   many clusters were retained and dropped, broken down by reason.
+#' @param clusters Optional character or numeric vector of cluster IDs to retain
+#'   before applying admissibility or fit thresholds. IDs are matched exactly
+#'   after character conversion; duplicates are ignored, and unknown IDs error.
 #' @param ... Unused.
 #'
 #' @return A subsetted `cluster_fit` object preserving class and attributes. The
@@ -48,6 +52,8 @@
 #'
 #' # Keep only admissible clusters
 #' valid_res <- filter_clusters(config_res)
+#' # Select clusters 1, 3, and 5, then retain admissible ones
+#' selected_res <- filter_clusters(config_res, clusters = c(1, 3, 5))
 #'
 #' # Skip admissibility filter, only apply fit thresholds
 #' loose_res <- filter_clusters(
@@ -65,11 +71,12 @@
 #' }
 #'
 #' @export
-filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff = NULL, verbose = TRUE, ...) {
+filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff = NULL, verbose = TRUE, ..., clusters = NULL) {
     if (!inherits(x, "cluster_fit")) {
         stop("'x' must be a 'cluster_fit' object produced by cluster_fit().")
     }
 
+    x <- .select_cluster_rows(x, clusters)
     n_original <- nrow(x)
 
     # Older objects may not contain admissibility diagnostics.
@@ -154,8 +161,18 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
     lavaan_fits <- attr(result, "lavaan_fits")
     if (!is.null(lavaan_fits)) {
         retained_ids <- as.character(result$cluster)
-        lavaan_fits <- lavaan_fits[intersect(names(lavaan_fits), retained_ids)]
+        lavaan_fits <- lavaan_fits[retained_ids[retained_ids %in% names(lavaan_fits)]]
         attr(result, "lavaan_fits") <- lavaan_fits
+    }
+    provenance <- attr(result, "provenance")
+    if (is.list(provenance)) {
+        retained_ids <- as.character(result$cluster)
+        if (!is.null(names(provenance))) {
+            provenance <- provenance[retained_ids[retained_ids %in% names(provenance)]]
+        } else if (length(provenance) == n_original) {
+            provenance <- provenance[keep]
+        }
+        attr(result, "provenance") <- provenance
     }
 
     result

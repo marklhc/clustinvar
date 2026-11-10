@@ -33,6 +33,9 @@
 #'   continuous data and fitting provenance. Defaults to `FALSE`.
 #' @param conf_level Confidence level for the optional pooled RMSEA interval.
 #'   Defaults to `0.90`.
+#' @param clusters Optional character or numeric vector of cluster IDs to
+#'   consider. IDs are matched exactly after character conversion; duplicates
+#'   are ignored and input row order is retained. Unknown IDs are an error.
 #' @param ... Additional arguments (not used).
 #'
 #' @details
@@ -53,6 +56,9 @@
 #' also requires finite, positive `chisq.scaling.factor` values, except for
 #' saturated clusters with zero chi-square and df. Admissibility diagnostics do
 #' not otherwise exclude clusters; use [filter_clusters()] to apply that filter.
+#' `clusters` optionally restricts which input cluster IDs are considered before
+#' these statistic-validity checks, so the final contributing cohort may be
+#' smaller than the requested set.
 #'
 #' Pooled CFI/TLI are computed from pooled target and baseline totals over the
 #' same included cluster IDs (not by averaging per-cluster CFI/TLI values):
@@ -97,7 +103,9 @@
 #' the number of reference parameters reused across clusters. For `cluster_lrt`
 #' objects, the corresponding difference in parameter counts is subtracted.
 #' Results with reused reference estimates are approximate because the models
-#' are fitted separately rather than jointly across clusters.
+#' are fitted separately rather than jointly across clusters. Selecting a
+#' proper subset retains the original adjustment and warns because reference
+#' estimates are not refitted to the selected clusters.
 #'
 #' Pooled RMSEA summarizes approximate model misfit across the included
 #' clusters. It uses the pooled chi-square and adjusted df, rather than an
@@ -153,7 +161,7 @@
 #' @export
 pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, chisq_col = NULL,
                                fit_indices = NULL, rmsea_ci = FALSE,
-                               conf_level = 0.90, ...) {
+                               conf_level = 0.90, ..., clusters = NULL) {
     UseMethod("pool_cluster_chisq")
 }
 
@@ -161,10 +169,12 @@ pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, chisq_col = NU
 #' @export
 pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
                                        chisq_col = NULL, fit_indices = NULL,
-                                       rmsea_ci = FALSE, conf_level = 0.90, ...) {
+                                       rmsea_ci = FALSE, conf_level = 0.90, ...,
+                                       clusters = NULL) {
     if (!is.data.frame(cluster_results)) {
         stop("cluster_results must be a data frame.")
     }
+    cluster_results <- .select_cluster_rows(cluster_results, clusters)
     .validate_fit_indices(fit_indices, cluster_results)
     if (!is.logical(rmsea_ci) || length(rmsea_ci) != 1L || is.na(rmsea_ci)) {
         stop("`rmsea_ci` must be TRUE or FALSE.", call. = FALSE)
@@ -1385,7 +1395,13 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 #' @export
 pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
                                            chisq_col = NULL, fit_indices = NULL,
-                                           rmsea_ci = FALSE, conf_level = 0.90, ...) {
+                                           rmsea_ci = FALSE, conf_level = 0.90, ...,
+                                           clusters = NULL) {
+    original_ids <- if ("cluster" %in% names(cluster_results)) {
+        as.character(cluster_results$cluster)
+    } else character()
+    cluster_results <- .select_cluster_rows(cluster_results, clusters)
+    .warn_subset_constrained(original_ids, cluster_results, clusters)
     .validate_fit_indices(fit_indices, cluster_results)
     pooled <- pool_cluster_chisq.default(cluster_results, use_swain = use_swain,
                                          chisq_col = chisq_col, fit_indices = NULL,
@@ -1455,7 +1471,13 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
 #' @export
 pool_cluster_chisq.cluster_lrt <- function(cluster_results, use_swain = TRUE,
                                            chisq_col = NULL, fit_indices = NULL,
-                                           rmsea_ci = FALSE, conf_level = 0.90, ...) {
+                                           rmsea_ci = FALSE, conf_level = 0.90, ...,
+                                           clusters = NULL) {
+    original_ids <- if ("cluster" %in% names(cluster_results)) {
+        as.character(cluster_results$cluster)
+    } else character()
+    cluster_results <- .select_cluster_rows(cluster_results, clusters)
+    .warn_subset_constrained(original_ids, cluster_results, clusters)
     if (isTRUE(rmsea_ci)) {
         stop("Pooled RMSEA confidence intervals are not supported for cluster_lrt objects.", call. = FALSE)
     }
