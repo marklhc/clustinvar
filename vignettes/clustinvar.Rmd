@@ -22,18 +22,25 @@ knitr::opts_chunk$set(
 
 ## Introduction
 
-Multilevel confirmatory factor analysis (MCFA) is a common approach for evaluating measurement invariance across clusters (e.g., schools, clinics, time points). While MCFA provides an overall test of fit, and lavaan has provided level-specific fit as discussed in Ryu & West (2009) since version 0.7-2, it does not test whether the chosen model fits well across all clusters. Indeed, the within-level fit only evaluates the model fit after pooling across clusters, which may mask poor fit in some clusters (or all clusters when the misfit in some clusters is offset by misfit in others in a different direction).
+Multilevel confirmatory factor analysis (MCFA) is a common approach for evaluating measurement invariance across clusters (e.g., schools, clinics, time points). MCFA provides an overall test of fit, but that test does not show whether the model fits each cluster well. Pooled covariance information can obscure cluster differences, so examining cluster-specific results can be useful.
 
 The **clustinvar** package provides two main functions:
 
 - `cluster_fit()`: Fits the same MCFA model separately within each cluster, supporting five constraint levels: configural (`"none"`), metric (`"loadings"`), equal latent variances + loadings (`"lv.variances"`), equal residual/unique variances + loadings (`"residuals"`), and homogeneity of implied covariance (`"all"`).
-- `pool_cluster_chisq()`: Combines per-cluster chi-square statistics into a single omnibus test, handling both standard and robust (e.g., MLR/Yuan-Bentler) estimators.
+- `pool_cluster_chisq()`: Combines usable per-cluster chi-square statistics into an omnibus summary for standard and robust (e.g., MLR/Yuan-Bentler) estimators.
 
-Because the cluster size can be small, the package, by default, also uses a Swain correction for small sample sizes to adjust the chi-square statistic, as well as the RMSEA fit index. Currently, the correction does not apply to other fit indices.
+Because cluster sizes can be small, `cluster_fit()` adds Swain-corrected chi-square, p-value, and RMSEA columns by default. Optional pooled CFI/TLI can also use separately corrected target and baseline statistics. Swain correction is an approximation, including for robust tests.
 
 For continuous ML models, the default Wishart convention uses unbiased sample covariances and an N−1 chi-square multiplier. Use `likelihood = "normal"` to switch to the N-based convention. The chi-square reference distribution remains approximate in finite samples.
 
 Robust fits inherit estimator, test, and information settings from the reference model. Their results may differ from a fresh lavaan call using different information defaults. Swain correction is a small-sample approximation, including for unscaled tests.
+
+Use `clusters` in `pool_cluster_chisq()`, `pool_cluster_mi()`, or
+`filter_clusters()` to select cluster IDs from an existing result. IDs are
+matched exactly, not treated as row numbers. Pooling may use fewer clusters than
+requested when statistics or modification indices are unavailable. Selection
+does not refit the reference model; constrained subset pooling retains the
+original reference estimates and df adjustment.
 
 For details on the reasoning behind `clustinvar`'s algorithmic choices and the statistical formulas used (Swain correction, pooled chi-square reconstruction, pooled RMSEA), see the [How clustinvar Computes Cluster-Specific Fit](cluster-fit-details.html) vignette.
 
@@ -179,7 +186,19 @@ pool_cluster_chisq(config_results)
 
 The result includes pooled RMSEA, a summary of approximate misfit across clusters. Lower values indicate closer fit. It is calculated from the pooled chi-square and degrees of freedom, accounting for the number of clusters, rather than by averaging cluster-specific RMSEA values. Inspect individual clusters too, because a single summary cannot show where misfit occurs.
 
-For constrained fits (`constraint != "none"`), pooled degrees of freedom are reduced to account for parameters estimated in the reference model and reused across clusters. The p-value and RMSEA use these adjusted degrees of freedom. Treat constrained pooled RMSEA as descriptive, since the reference estimates are held fixed in the cluster fits. See the [technical vignette](cluster-fit-details.html) for formulas.
+The pooled chi-square is a sum of cluster discrepancies, not a test that a
+model fits every cluster or a measure of average fit. Only clusters with usable
+statistics contribute; admissibility alone does not determine inclusion.
+
+To select cluster IDs, pass `clusters` directly. The request is applied before
+statistic-validity checks, so the actual contributing set may be smaller:
+
+```{r select-clusters, eval = FALSE}
+pool_cluster_chisq(config_results, clusters = c(1, 3, 5))
+filter_clusters(config_results, clusters = c(1, 3, 5), admissible = FALSE)
+```
+
+For constrained fits (`constraint != "none"`), pooled degrees of freedom subtract the number of reused reference parameters. This is the package's df adjustment, not a guarantee that the pooled p-value is calibrated. Treat constrained pooled RMSEA as descriptive, since the reference estimates are held fixed in the cluster fits. See the [technical vignette](cluster-fit-details.html) for details.
 
 ### Scaled Estimator Example
 
@@ -217,6 +236,12 @@ The output includes:
 - `scaling.factor`: Degrees-of-freedom-weighted mean scaling factor
 - `p.value`: Omnibus p-value
 - `n_constrained`: Number of pooled parameters subtracted from df (stored as attribute; 0 for `"none"`)
+
+The adjusted p-value is approximate. With robust estimators, ordinary cluster
+tests and Swain-corrected statistics do not by themselves provide general
+calibration. The optional pooled `rmsea.robust`, `cfi.robust`, and `tli.robust`
+indices have narrower support; in particular, they are unavailable for FIML
+and robust-plus-Swain pooling. See the technical vignette for eligibility.
 
 ## Notes on Constraint Levels
 

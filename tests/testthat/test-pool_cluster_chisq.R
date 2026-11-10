@@ -22,6 +22,89 @@ test_that("pool_cluster_chisq handles unscaled chi-square correctly", {
     expect_equal(result$p.value, expected_p, tolerance = 1e-10)
 })
 
+test_that("pool_cluster_chisq selects cluster IDs exactly and once", {
+    dat <- data.frame(cluster = c(2, 1, 3), n_j = c(20, 10, 30),
+                      chisq = c(2, 1, 3), df = c(1, 1, 1))
+    result <- pool_cluster_chisq(dat, clusters = c("3", 2, 3))
+    expect_equal(result$n_clusters, 2L)
+    expect_equal(result$chisq, 5)
+    expect_equal(result$n_total, 50)
+    expect_error(pool_cluster_chisq(dat, clusters = "02"), "Unknown cluster ID")
+    expect_error(pool_cluster_chisq(dat, clusters = NA), "clusters.*character/numeric")
+    expect_error(pool_cluster_chisq(dat, clusters = TRUE), "clusters.*character/numeric")
+    expect_error(pool_cluster_chisq(dat, clusters = character()), "No valid clusters")
+})
+
+test_that("cluster_fit pooling aligns selected metadata and warns for constraints", {
+    x <- structure(
+        data.frame(cluster = c(1L, 2L, 3L), n_j = c(20, 20, 20),
+                   chisq = c(4, 5, 6), df = c(3, 3, 3)),
+        class = c("cluster_fit", "data.frame"), n_constrained = 1L,
+        constraint = "loadings"
+    )
+    attr(x, "lavaan_fits") <- stats::setNames(list(NULL, NULL, NULL), c("1", "2", "3"))
+    attr(x, "provenance") <- stats::setNames(list(list(a = 1), list(a = 2), list(a = 3)),
+                                             c("1", "2", "3"))
+    expect_warning(out <- pool_cluster_chisq(x, clusters = c("3", "1"), use_swain = FALSE),
+                   "reference was not refitted")
+    expect_equal(out$n_clusters, 2L)
+    expect_equal(out$df, 5)
+    expect_equal(attr(out, "n_constrained"), 1L)
+    expect_equal(names(attr(.select_cluster_rows(x, c("3", "1")), "lavaan_fits")),
+                 c("1", "3"))
+    expect_equal(names(attr(.select_cluster_rows(x, c("3", "1")), "provenance")),
+                 c("1", "3"))
+})
+
+test_that("cluster_lrt pooling accepts explicit cluster IDs", {
+    x <- structure(
+        data.frame(cluster = c("a", "b", "c"), n_j = c(10, 20, 30),
+                   chisq.diff = c(1, 2, 3), df.diff = c(1, 1, 1)),
+        class = c("cluster_lrt", "data.frame")
+    )
+    out <- pool_cluster_chisq(x, clusters = c("c", "a"))
+    expect_equal(out$n_clusters, 2L)
+    expect_equal(out$chisq.diff.pooled, 4)
+    expect_equal(out$df, 2)
+})
+
+test_that("constrained cluster_lrt pooling warns and adjusts selected df", {
+    x <- structure(
+        data.frame(cluster = c("a", "b", "c"), n_j = c(10, 20, 30),
+                   chisq.diff = c(1, 2, 3), df.diff = c(2, 2, 2)),
+        class = c("cluster_lrt", "data.frame"), n_constrained = 2L
+    )
+    expect_warning(out <- pool_cluster_chisq(x, clusters = c("a", "c")),
+                   "reference was not refitted")
+    expect_equal(out$n_clusters, 2L)
+    expect_equal(out$chisq.diff.pooled, 4)
+    expect_equal(out$df, 2)
+    expect_equal(attr(out, "n_constrained"), 2L)
+})
+
+test_that("selection aligns unnamed provenance and then drops invalid statistics", {
+    x <- structure(
+        data.frame(cluster = c(3L, 1L, 2L), n_j = c(30, 10, 20),
+                   chisq = c(3, 1, NA_real_), df = c(2, 2, 2)),
+        class = c("cluster_fit", "data.frame"), n_constrained = 0L,
+        constraint = "none"
+    )
+    attr(x, "provenance") <- list(list(id = "three"), list(id = "one"),
+                                   list(id = "two"))
+    attr(x, "likelihood") <- "normal"
+    selected <- .select_cluster_rows(x, c(2, 3))
+    expect_equal(selected$cluster, c(3L, 2L))
+    expect_equal(attr(selected, "constraint"), "none")
+    expect_equal(attr(selected, "likelihood"), "normal")
+    expect_equal(vapply(attr(selected, "provenance"), `[[`, character(1), "id"),
+                 c("three", "two"))
+
+    pooled <- pool_cluster_chisq(x, clusters = c(2, 3), use_swain = FALSE)
+    expect_equal(pooled$n_clusters, 1L)
+    expect_equal(pooled$chisq, 3)
+    expect_equal(pooled$n_total, 30)
+})
+
 test_that("pool_cluster_chisq handles scaled chi-square correctly", {
     # Create synthetic data with scaling factors
     cluster_results <- data.frame(

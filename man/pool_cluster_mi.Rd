@@ -10,7 +10,8 @@ pool_cluster_mi(
   admissible = TRUE,
   adjust = "BH",
   information = "expected",
-  ...
+  ...,
+  clusters = NULL
 )
 }
 \arguments{
@@ -35,6 +36,10 @@ are matched to lavaan's formal argument names. Arguments that select or
 truncate rows (\code{minimum_value}, \code{maximum_number}) and \code{free_remove} values
 other than \code{TRUE} are rejected. MI rows are retained internally, including
 unavailable (\code{NA}) indices, so they can be diagnosed before pooling.}
+
+\item{clusters}{Optional character or numeric vector of cluster IDs to
+consider. IDs are matched exactly after character conversion; duplicates
+are ignored and input row order is retained. Unknown IDs are an error.}
 }
 \value{
 A data frame with parameter identity, number of contributing
@@ -51,6 +56,7 @@ Computes lavaan modification indices for the per-cluster fits retained by
 \code{\link[=cluster_fit]{cluster_fit()}} and sums indices for each candidate parameter across
 clusters. Also reports parameter-change summaries that help identify
 modifications recurring in a consistent direction.
+Set \code{clusters} to pool only a selected subset of cluster IDs.
 }
 \details{
 For each candidate parameter, \code{mi.pooled} is the sum of its cluster-specific
@@ -79,6 +85,7 @@ testing adjustment is applied across returned candidate parameters.
 \dontrun{
 config <- cluster_fit(fit, constraint = "none", return_lavaan = TRUE)
 pooled_mi <- pool_cluster_mi(config, op = "~~")
+selected_mi <- pool_cluster_mi(config, op = "~~", clusters = c(1, 3, 5))
 }
 
 }

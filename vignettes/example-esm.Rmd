@@ -59,7 +59,8 @@ readRDS("westhoff_fit_summary.rds")
 
 ### Configural Invariance (No Constraints)
 
-By default, the Swain correction for small sample is applied to the chi-square statistic.
+The Swain correction is applied to chi-square and RMSEA columns by default.
+For robust fits it is a heuristic extension, not a general calibration.
 
 ```{r config_fit, message = FALSE, eval = FALSE}
 config_results <- cluster_fit(
@@ -67,7 +68,8 @@ config_results <- cluster_fit(
   fit_measures = c("chisq.scaled", "rmsea.robust", "cfi.robust", "srmr"),
   constraint = "none",
   check.gradient = FALSE,
-  warn = FALSE
+  warn = FALSE,
+  likelihood = "normal"
 )
 
 head(config_results)
@@ -107,13 +109,19 @@ config_fit_6 <- cfa(
 config_fit_6
 ```
 
-Before looking into specific clusters, we can test whether the pooled chi-square statistic is significant, which indicates that the one-factor model does not have exact fit for at least one cluster (i.e., configural invariance is violated).
+Before inspecting individual clusters, we can summarize their usable statistics
+with a pooled chi-square. A small p-value is evidence against the joint fit
+null for the contributing clusters under an approximate reference
+distribution; it does not identify which clusters misfit or prove that the
+model fits any particular cluster.
 
 ```{r pool_unscaled_example}
 pool_cluster_chisq(config_results)
 ```
 
-Here are the clusters with the largest chi-square statistics (significant after BH correction):
+Here are clusters with the largest corrected chi-square statistics and small
+BH-adjusted per-cluster p-values. Adjustment assumes valid input p-values and
+does not make approximate tests exact:
 
 ```{r}
 subset(
@@ -132,7 +140,8 @@ within_cluster_fit <- cluster_fit(
   fit_measures = c("chisq.scaled", "rmsea.robust", "cfi.robust", "srmr"),
   constraint = "all",
   check.gradient = FALSE,
-  warn = FALSE
+  warn = FALSE,
+  likelihood = "normal"
 )
 
 head(within_cluster_fit)
@@ -146,6 +155,19 @@ saveRDS(within_cluster_fit, "westhoff_within_cluster_fit.rds")
 ```{r echo = FALSE}
 within_cluster_fit <- readRDS("westhoff_within_cluster_fit.rds")
 head(within_cluster_fit)
+```
+
+The plotted `rmsea.robust.swain` values are per-cluster robust Swain
+approximations. The default pooled `rmsea` from scaled statistics is scaled
+RMSEA, not pooled `rmsea.robust`; optional pooled robust indices have narrower
+support and are unavailable for FIML or robust-plus-Swain selection.
+
+```{r eval = FALSE}
+pool_cluster_chisq(
+  config_results,
+  fit_indices = "rmsea.robust",
+  use_swain = FALSE
+)
 ```
 
 ```{r pool_full_within}
@@ -175,6 +197,7 @@ config_results2 <- cluster_fit(
   constraint = "none",
   check.gradient = FALSE,
   warn = FALSE,
+  likelihood = "normal",
   return_lavaan = TRUE
 )
 ```
@@ -249,4 +272,12 @@ The alignment output provides:
 - **`alpha0`** — estimated group-specific factor means (location parameters).
 - **Aligned loadings and intercepts** — available as `alignment$lambda.aligned` and `alignment$nu.aligned`, representing the best-compromise parameter values across groups under approximate invariance.
 
-Clusters excluded by admissibility or the RMSEA threshold warrant individual inspection.
+Clusters excluded by admissibility or the RMSEA threshold warrant individual
+inspection. Because this filter uses observed fit, the alignment describes the
+selected subset and should not be generalized automatically to all
+participants. It also does not recompute the adjusted p-values already stored
+in `config_results2`.
+
+The person-level likelihood treats observations within a person according to
+the fitted model's dependence assumptions. MLR handles certain distributional
+departures; it is not a general correction for serial dependence.

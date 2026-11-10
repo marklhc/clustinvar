@@ -101,6 +101,61 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
     df
 }
 
+# Select cluster rows while keeping cluster-keyed metadata aligned.
+.select_cluster_rows <- function(x, clusters = NULL) {
+    if (is.null(clusters)) return(x)
+    if (!(is.character(clusters) || is.numeric(clusters)) ||
+        anyNA(clusters) || (is.numeric(clusters) && any(!is.finite(clusters))) ||
+        (is.character(clusters) && any(!nzchar(trimws(clusters))))) {
+        stop("`clusters` must be NULL or a character/numeric vector of cluster IDs.",
+             call. = FALSE)
+    }
+    if (!"cluster" %in% names(x)) {
+        stop("Cannot select clusters: input has no 'cluster' column.", call. = FALSE)
+    }
+    ids <- as.character(x$cluster)
+    if (anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids)) {
+        stop("Cluster selection requires unique, non-missing cluster IDs in the input.",
+             call. = FALSE)
+    }
+    requested <- unique(as.character(clusters))
+    unknown <- setdiff(requested, ids)
+    if (length(unknown)) {
+        stop("Unknown cluster ID(s): ", paste(unknown, collapse = ", "), call. = FALSE)
+    }
+    keep <- ids %in% requested
+    out <- x[keep, , drop = FALSE]
+    rownames(out) <- NULL
+
+    for (attribute in c("lavaan_fits", "provenance")) {
+        value <- attr(out, attribute)
+        if (is.list(value) && !is.null(names(value))) {
+            retained <- ids[keep]
+            attr(out, attribute) <- value[retained[retained %in% names(value)]]
+        } else if (attribute == "provenance" && is.list(value) &&
+                   length(value) == length(ids)) {
+            attr(out, attribute) <- value[keep]
+        }
+    }
+    out
+}
+
+.warn_subset_constrained <- function(original_ids, selected, clusters) {
+    if (is.null(clusters) || !length(clusters) ||
+        (attr(selected, "n_constrained") %||% 0L) <= 0L) {
+        return(invisible(NULL))
+    }
+    if (nrow(selected) < length(original_ids)) {
+        warning(
+            "Pooling a selected subset with reused reference estimates retains the ",
+            "original n_constrained adjustment; inference is approximate because ",
+            "the reference was not refitted to the selected clusters.",
+            call. = FALSE
+        )
+    }
+    invisible(NULL)
+}
+
 #' Print a cluster_fit object
 #'
 #' @param x A `cluster_fit` object.
