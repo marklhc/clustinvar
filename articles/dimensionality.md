@@ -243,27 +243,39 @@ summary(efa_2)
 #>         150         531 600             NA   0.979     0    2250
 ```
 
-We can compare the two solutions by looking at the median RMSEA across
-clusters:
+We can compare the descriptive median RMSEA across clusters. The number
+of clusters with an available RMSEA can differ between models, so report
+it with the medians:
 
 ``` r
 
-c(
-  "1-factor (median RMSEA)"   = median(efa_1$rmsea.swain, na.rm = TRUE),
-  "2-factor (median RMSEA)"   = median(efa_2$rmsea.swain, na.rm = TRUE)
+data.frame(
+  model = c("1-factor", "2-factor"),
+  n_clusters = c(sum(is.finite(efa_1$rmsea.swain)),
+                 sum(is.finite(efa_2$rmsea.swain))),
+  median_rmsea = c(median(efa_1$rmsea.swain, na.rm = TRUE),
+                   median(efa_2$rmsea.swain, na.rm = TRUE))
 )
-#> 1-factor (median RMSEA) 2-factor (median RMSEA) 
-#>                       0                       0
+#>      model n_clusters median_rmsea
+#> 1 1-factor        150            0
+#> 2 2-factor        150            0
 ```
 
-## Comparing the 1-Factor and 2-Factor Models using Likelihood Ratio Test
+These summaries are descriptive. They need not use the same clusters,
+and a smaller median does not by itself establish that one model is
+preferable.
+
+## Exploratory 1-Factor and 2-Factor Comparison
+
+An ordinary likelihood-ratio chi-square test is not generally calibrated
+for choosing the number of factors: under the lower-dimensional null,
+the added factor is not identified. The code below shows how the package
+constructs cluster-level comparisons, but its p-values should not be
+treated as a formal factor-number test. BH adjustment and Swain
+correction do not resolve this nonregularity. Use a separately justified
+factor-retention method for inferential conclusions.
 
 ``` r
 
 subset(cluster_lrt(efa_1, efa_2), pvalue.adj < 0.05)
-#> <cluster_lrt>  0  clusters
-#>  [1] cluster          n_j              chisq.diff       df.diff         
-#>  [5] chisq.diff.swain pvalue           pvalue.adj       pvalue.swain    
-#>  [9] pvalue.swain.adj note            
-#> <0 rows> (or 0-length row.names)
 ```

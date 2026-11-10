@@ -13,7 +13,8 @@ pool_cluster_chisq(
   fit_indices = NULL,
   rmsea_ci = FALSE,
   conf_level = 0.9,
-  ...
+  ...,
+  clusters = NULL
 )
 
 # Default S3 method
@@ -24,7 +25,8 @@ pool_cluster_chisq(
   fit_indices = NULL,
   rmsea_ci = FALSE,
   conf_level = 0.9,
-  ...
+  ...,
+  clusters = NULL
 )
 
 # S3 method for class 'cluster_fit'
@@ -35,7 +37,8 @@ pool_cluster_chisq(
   fit_indices = NULL,
   rmsea_ci = FALSE,
   conf_level = 0.9,
-  ...
+  ...,
+  clusters = NULL
 )
 
 # S3 method for class 'cluster_lrt'
@@ -46,7 +49,8 @@ pool_cluster_chisq(
   fit_indices = NULL,
   rmsea_ci = FALSE,
   conf_level = 0.9,
-  ...
+  ...,
+  clusters = NULL
 )
 ```
 
@@ -103,6 +107,12 @@ pool_cluster_chisq(
 - ...:
 
   Additional arguments (not used).
+
+- clusters:
+
+  Optional character or numeric vector of cluster IDs to consider. IDs
+  are matched exactly after character conversion; duplicates are ignored
+  and input row order is retained. Unknown IDs are an error.
 
 ## Value
 
@@ -161,7 +171,9 @@ pooling also requires finite, positive `chisq.scaling.factor` values,
 except for saturated clusters with zero chi-square and df. Admissibility
 diagnostics do not otherwise exclude clusters; use
 [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
-to apply that filter.
+to apply that filter. `clusters` optionally restricts which input
+cluster IDs are considered before these statistic-validity checks, so
+the final contributing cohort may be smaller than the requested set.
 
 Pooled CFI/TLI are computed from pooled target and baseline totals over
 the same included cluster IDs (not by averaging per-cluster CFI/TLI
@@ -210,7 +222,9 @@ For constrained `cluster_fit` objects, pooled df subtracts
 clusters. For `cluster_lrt` objects, the corresponding difference in
 parameter counts is subtracted. Results with reused reference estimates
 are approximate because the models are fitted separately rather than
-jointly across clusters.
+jointly across clusters. Selecting a proper subset retains the original
+adjustment and warns because reference estimates are not refitted to the
+selected clusters.
 
 Pooled RMSEA summarizes approximate model misfit across the included
 clusters. It uses the pooled chi-square and adjusted df, rather than an

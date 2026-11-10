@@ -5,7 +5,8 @@ by
 [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
 and sums indices for each candidate parameter across clusters. Also
 reports parameter-change summaries that help identify modifications
-recurring in a consistent direction.
+recurring in a consistent direction. Set `clusters` to pool only a
+selected subset of cluster IDs.
 
 ## Usage
 
@@ -16,7 +17,8 @@ pool_cluster_mi(
   admissible = TRUE,
   adjust = "BH",
   information = "expected",
-  ...
+  ...,
+  clusters = NULL
 )
 ```
 
@@ -59,6 +61,12 @@ pool_cluster_mi(
   `free_remove` values other than `TRUE` are rejected. MI rows are
   retained internally, including unavailable (`NA`) indices, so they can
   be diagnosed before pooling.
+
+- clusters:
+
+  Optional character or numeric vector of cluster IDs to consider. IDs
+  are matched exactly after character conversion; duplicates are ignored
+  and input row order is retained. Unknown IDs are an error.
 
 ## Value
 
@@ -104,5 +112,6 @@ parameters.
 if (FALSE) { # \dontrun{
 config <- cluster_fit(fit, constraint = "none", return_lavaan = TRUE)
 pooled_mi <- pool_cluster_mi(config, op = "~~")
+selected_mi <- pool_cluster_mi(config, op = "~~", clusters = c(1, 3, 5))
 } # }
 ```

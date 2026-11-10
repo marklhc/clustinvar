@@ -3,35 +3,32 @@
 ## Why cluster-specific fit is needed
 
 Multilevel confirmatory factor analysis (MCFA) provides an overall test
-of model fit by pooling information across clusters. When the pooled
-within-level chi-square test is non-significant, the model appears
-adequate *on average*. But that conclusion can be misleading for three
-related reasons:
+of model fit by pooling information across clusters. A non-significant
+pooled within-level test does not establish that the model fits every
+cluster. Cluster-specific checks are useful for several reasons:
 
 1.  **Misfit can be localized.** A model may fit well in most clusters
     but poorly in one or a few others. The pooled statistic averages
     over this heterogeneity, potentially masking meaningful local
     misfit.
 
-2.  **Misfit can cancel out.** If some clusters show positive residual
-    patterns and others show negative ones (e.g., loadings are too high
-    in half the clusters and too low in the other half), the pooled fit
-    index may appear acceptable even though no cluster fits well
-    individually.
+2.  **Pooled covariance fit can hide heterogeneity.** Opposing patterns
+    in cluster-specific covariances or loadings can be obscured when
+    covariance information is pooled before fitting. By contrast,
+    [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+    sums nonnegative cluster discrepancy statistics; those statistics do
+    not cancel algebraically.
 
 3.  **Substantively heterogeneous clusters demand separate scrutiny.**
     When clusters represent distinct groups (schools, clinics, time
     points), researchers often care about whether the measurement model
     holds in each group, not just in aggregate.
 
-The `clustinvar` package addresses this gap by re-evaluating the MCFA
-model separately within each cluster. Essentially, it refits the MCFA
-model as a multiple-group model, but does not directly use the
-multiple-group SEM representation as the latter tends to run into
-convergence issues due to the need to handle large matrices. Rather than
-replacing the overall fit test, it complements it: pooled fit answers
-*“Does the model work on average?”*, while cluster-specific fit answers
-*“Where does it hold (or break)?”*.
+The `clustinvar` package addresses this gap by evaluating the MCFA model
+separately within each cluster. It complements the overall test: pooled
+fit summarizes discrepancy across clusters, while cluster-specific
+results help locate it. Neither a non-significant pooled test nor an
+acceptable pooled fit index proves adequate fit in every cluster.
 
 If you are new to `clustinvar`, the [main usage
 vignette](https://marklhc.github.io/clustinvar/articles/clustinvar.md)
@@ -171,13 +168,12 @@ equivalent.
 
 ### Why p-values are adjusted across clusters by default
 
-Each cluster-level test is a separate hypothesis test. Testing $`J`$
-clusters without correction inflates the family-wise error rate and the
-false discovery rate. By default,
+Each cluster-level test is a separate hypothesis test. By default,
 [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
-applies Benjamini-Hochberg adjustment to control the FDR. Adjusted
-p-values appear alongside original p-values with an `.adj` suffix. Set
-`adjust = NULL` to skip adjustment if you prefer unadjusted values.
+applies Benjamini-Hochberg (BH) adjustment and adds adjusted p-values
+with an `.adj` suffix. Formal FDR control requires valid p-values and
+suitable dependence conditions; adjustment does not correct invalid or
+approximate tests. Set `adjust = NULL` to skip adjustment.
 
 ## Swain correction in clustinvar
 
@@ -272,10 +268,10 @@ Here $`\chi^2_{\text{raw, swain}}`$ is the **unscaled** corrected
 statistic. `rmsea.scaled.swain` instead uses the corrected scaled
 statistic in the standard RMSEA formula.
 
-This approximation works well for `satorra.bentler` and
-`yuan.bentler.mplus`-type robust tests. It does **not** exactly
-reproduce lavaan’s `rmsea.robust` under `scaled.shifted` tests, which
-apply an additional shift-parameter correction to $`c_{\text{hat}}`$.
+This is a heuristic extension of the Swain correction for robust tests,
+not a generally calibrated procedure. It does **not** exactly reproduce
+lavaan’s `rmsea.robust` under `scaled.shifted` tests, which apply an
+additional shift-parameter correction to $`c_{\text{hat}}`$.
 
 ## Pooled chi-square and pooled RMSEA
 
@@ -290,16 +286,15 @@ df_{\text{pooled}} = \sum_{j=1}^{J} df_j
 ```
 
 For constrained models (`"loadings"`, `"lv.variances"`, `"residuals"`,
-or `"all"`), this formula overstates the true degrees of freedom. The
-reason is that the cluster-specific chi-square values are conditional on
-parameter estimates taken from the pooled MCFA reference fit —
-parameters that were estimated once and then reused across all clusters.
-When you sum these chi-squares, the omnibus test should account for the
-fact that some degrees of freedom were effectively “spent” estimating
-those shared constrained values.
+or `"all"`), the package applies a reference-parameter
+degrees-of-freedom adjustment. Cluster-specific chi-square values
+condition on parameter estimates from the MCFA reference fit, which are
+reused across clusters. Counting these parameters does not by itself
+establish that the resulting pooled statistic has a calibrated
+chi-square reference distribution.
 
-The package corrects for this by subtracting `q`, the number of distinct
-pooled within-level free parameters fixed to reference estimates:
+The package subtracts `q`, the number of distinct pooled within-level
+free parameters fixed to reference estimates:
 
 ``` math
 df_{\text{pooled}} = \sum_{j=1}^{J} df_j - q
@@ -316,12 +311,12 @@ where `q` depends on the constraint level:
 | `"all"` | All within-level parameters | 8 |
 
 The package recomputes `p.value` and RMSEA using the adjusted degrees of
-freedom. This accounts for parameters estimated in the reference model,
-but fitting clusters separately need not give the same results as a
-joint multigroup model. For constrained fits, treat pooled RMSEA as a
-descriptive fit index based on the reference estimates. Inference is
-approximate when the reference was estimated from different observations
-or clusters were selected using fit thresholds.
+freedom. This is the package’s reference-parameter df adjustment, not a
+guarantee of calibrated inference: separate cluster fits need not equal
+a jointly estimated multigroup model. Treat constrained pooled RMSEA as
+descriptive. When you select clusters, the reference estimates and the
+full `q` adjustment are retained; the reference is not refitted for that
+subset.
 
 The `n_constrained` attribute on `cluster_fit` objects stores the value
 of `q` for transparency, and
@@ -378,11 +373,11 @@ factor.
 
 ### Pooled RMSEA
 
-Pooled RMSEA summarizes approximate model misfit across the included
-clusters. It is calculated from the pooled chi-square and degrees of
-freedom, rather than by averaging cluster-specific RMSEA values. The
-calculation accounts for the number of clusters, following the
-multigroup RMSEA convention:
+Pooled RMSEA is a summary of approximate misfit across the clusters
+contributing valid statistics. It is calculated from pooled chi-square
+and degrees of freedom, rather than by averaging cluster-specific RMSEA
+values. The calculation accounts for the number of contributing
+clusters, following the multigroup RMSEA convention:
 
 ``` math
 \text{RMSEA}_{\text{pooled}} = \sqrt{\max\left(0, \frac{J \cdot (\chi^2_{\text{pooled}} - df_{\text{pooled}})}{df_{\text{pooled}} \cdot N_{\text{eff}}}\right)}
@@ -390,8 +385,8 @@ multigroup RMSEA convention:
 
 Here:
 
-- $`J`$ is the number of included clusters and $`N`$ their total sample
-  size.
+- $`J`$ is the number of contributing clusters and $`N`$ their total
+  sample size.
 - $`N_{\text{eff}} = N - J`$ under the default Wishart likelihood, or
   $`N`$ under normal likelihood. Plain data frames without a
   `likelihood` attribute use $`N - J`$.
@@ -763,7 +758,7 @@ ref_fit_r <- cfa(
 )
 #> Warning: lavaan->lav_model_vcov():  
 #>    The variance-covariance matrix of the estimated parameters (vcov) does not 
-#>    appear to be positive definite! The smallest eigenvalue (= -3.857998e-15) 
+#>    appear to be positive definite! The smallest eigenvalue (= -1.467478e-15) 
 #>    is smaller than zero. This may be a symptom that the model is not 
 #>    identified.
 
@@ -788,9 +783,9 @@ robust_res
 #>                  NA      NA                 NA            NA                NA
 #>              16.248   0.478              1.335        <0.001            <0.001
 #>  pvalue.scaled.swain pvalue.scaled.swain.adj admissible
-#>                0.790                 0.79006      FALSE
+#>                0.790                 0.79007      FALSE
 #>                0.210                 0.42071      FALSE
-#>                0.737                 0.79006       TRUE
+#>                0.737                 0.79007       TRUE
 #>                   NA                      NA      FALSE
 #>               <0.001                 0.00119      FALSE
 #>                                     admissibility_note
@@ -900,6 +895,26 @@ filter by `admissible`. Use
 [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
 to exclude post-check failures explicitly.
 
+Use `clusters` to choose cluster IDs before those checks. IDs are
+matched exactly after conversion to character; they are not row
+positions. Repeated IDs are ignored, input row order is retained, and
+unknown IDs cause an error. The requested set can be larger than the
+contributing set because clusters with unusable statistics are excluded.
+For example:
+
+``` r
+
+pool_cluster_chisq(config_res, clusters = c(1, 3, 5))
+filter_clusters(config_res, clusters = c(1, 3, 5), admissible = FALSE)
+```
+
+[`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
+applies its admissibility and fit-quality filters after ID selection.
+[`pool_cluster_mi()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_mi.md)
+also supports `clusters`; by default it then keeps only admissible
+clusters and pools each candidate over the clusters with finite
+modification indices.
+
 ### Using `filter_clusters()`
 
 The
@@ -948,19 +963,21 @@ loose_res <- filter_clusters(
 When Swain correction is enabled, the function prefers corrected columns
 (`rmsea.swain`, `pvalue.swain`) for threshold comparisons. Setting
 `verbose = TRUE` (the default) prints a summary of how many clusters
-were dropped and why.
+were dropped and why. Filtering a result does not recompute any existing
+adjusted p-values; the adjustment still refers to the original family of
+tests.
 
-**Recommended practice:** Apply
+**Recommended practice:** Use
 [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
-before running
+before pooling when you intend to exclude clusters for structural or
+fit-quality reasons. Otherwise,
 [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
-or
-[`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md)
-if you want to exclude clusters with structural validity concerns from
-the omnibus test. Without explicit filtering,
-[`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
-includes all clusters that have non-missing chi-square and df values,
-regardless of admissibility status.
+uses clusters with usable statistics regardless of their `admissible`
+status. For
+[`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md),
+filter both input results to the intended comparison set before running
+the test; its multiplicity adjustment is then calculated over those
+comparisons.
 
 ### Summarizing the distribution of per-cluster fit measures
 
@@ -1014,11 +1031,10 @@ verdicts. A few principles:
   Conversely, non-significant pooled fit does not guarantee all clusters
   fit well individually.
 
-- **Adjusted p-values reflect multiplicity.** The Benjamini-Hochberg
-  procedure controls the false discovery rate across clusters. If you
-  reject a constraint at the adjusted level in most clusters, the
-  evidence against that constraint is stronger than if rejections
-  cluster in one or two groups.
+- **Adjusted p-values address multiplicity, subject to their
+  assumptions.** BH adjustment does not make invalid or approximate
+  p-values valid. If clusters were selected using observed fit, the
+  results describe that selected set and selection may affect inference.
 
 - **RMSEA thresholds should be applied cautiously at small $`n_j`$.**
   Even with Swain correction, RMSEA estimates from very small clusters

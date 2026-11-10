@@ -65,55 +65,72 @@ these paths:
 
 ``` r
 
-pooled_mi <- pool_cluster_mi(config_results, op = "~~")
+pooled_mi <- pool_cluster_mi(config_results, op = "~~", admissible = FALSE)
+#> Warning: 11 of 113 selected cluster(s) had failed or unavailable candidate
+#> modification indices; see the 'mi_failures' attribute.
 pooled_mi[, c(
   "lhs", "op", "rhs", "n_clusters", "mi.pooled", "df.pooled",
   "p.value", "p.value.adj", "median_sepc.all",
   "n_sepc", "proportion_epc_positive"
 )]
 #>         lhs op      rhs n_clusters mi.pooled df.pooled      p.value
-#> 1   anxious ~~ stressed         88  469.2543        88 2.163986e-53
-#> 2 depressed ~~    angry         88  469.2543        88 2.164016e-53
-#> 3   anxious ~~    angry         88  217.9503        88 5.134544e-13
-#> 4 depressed ~~ stressed         88  217.9501        88 5.134896e-13
-#> 5  stressed ~~    angry         88  183.5729        88 1.054901e-08
-#> 6 depressed ~~  anxious         88  183.5726        88 1.054980e-08
+#> 1 depressed ~~    angry        104  483.4818       104 2.990684e-50
+#> 2   anxious ~~ stressed        103  483.3495       103 1.447390e-50
+#> 3   anxious ~~    angry        104  238.9158       104 1.272659e-12
+#> 4 depressed ~~ stressed        104  238.9148       104 1.273041e-12
+#> 5  stressed ~~    angry        104  209.7376       104 3.986494e-09
+#> 6 depressed ~~  anxious        102  206.1606       102 4.893222e-09
 #>    p.value.adj median_sepc.all n_sepc proportion_epc_positive
-#> 1 6.492049e-53      0.25293773     88               0.7727273
-#> 2 6.492049e-53      0.16101627     88               0.7500000
-#> 3 7.702344e-13     -0.16073821     88               0.3068182
-#> 4 7.702344e-13     -0.16591727     88               0.3295455
-#> 5 1.054980e-08     -0.05281995     88               0.4204545
-#> 6 1.054980e-08     -0.09588658     88               0.4431818
+#> 1 8.972053e-50      0.12326053    104               0.7115385
+#> 2 8.684342e-50      0.23536467    103               0.7378641
+#> 3 1.909562e-12     -0.15819429    104               0.2980769
+#> 4 1.909562e-12     -0.15891445    104               0.3461538
+#> 5 4.783793e-09     -0.02450067    104               0.4615385
+#> 6 4.893222e-09     -0.06799393    102               0.4607843
 ```
 
 `mi.pooled` sums the finite cluster MIs; `df.pooled` counts the
-contributing clusters. Under the joint null that the candidate
-covariance is zero in every contributing cluster, valid independent
-one-df score tests give an approximate chi-square reference with
-`df.pooled` degrees of freedom. BH adjustment is computed across the
-returned candidates.
+contributing clusters for that candidate. The default
+`admissible = TRUE` keeps only admissible clusters; here `FALSE` asks
+the function to try every stored fit. Clusters without finite MIs still
+do not contribute. Under the joint null that the candidate covariance is
+zero in each contributing cluster, independent, valid one-df score tests
+have an approximate chi-square reference with `df.pooled` degrees of
+freedom. BH adjustment is computed across the returned candidates, but
+it does not validate the reference distribution or undo selection of a
+candidate based on these same data.
 
 `median_sepc.all` is the median finite fully standardized EPC; `n_sepc`
 counts those values. `proportion_epc_positive` is the proportion of
 finite unstandardized EPCs above zero. These denominators may differ
 from `n_clusters`.
 
-Select the highest-ranked candidate and summarize its participant-level
-contributions:
+Use `clusters` to request specific IDs; values are cluster IDs, not row
+positions. Numeric and character forms match exactly after conversion to
+character, repeated IDs are ignored, and unknown IDs error. The
+requested set is filtered by admissibility (unless `admissible = FALSE`)
+and then by MI availability, so each candidate can have its own
+contributing clusters.
+
+For this archived example, inspect the candidate `anxious ~~ stressed`
+and summarize its participant-level contributions. The candidate is
+fixed here for reproducibility; it is not selected dynamically from the
+current ranking.
 
 ``` r
 
-top_candidate <- pooled_mi[1, c("lhs", "op", "rhs")]
-top_candidate
-#>       lhs op      rhs
-#> 1 anxious ~~ stressed
+candidate_index <- which(
+  pooled_mi$lhs == "anxious" & pooled_mi$op == "~~" &
+    pooled_mi$rhs == "stressed"
+)
+stopifnot(length(candidate_index) == 1L)
+top_candidate <- pooled_mi[candidate_index, c("lhs", "op", "rhs")]
 ```
 
 ``` r
 
 fits <- cluster_lavaan_fits(config_results)
-contributing_clusters <- pooled_mi$clusters[[1]]
+contributing_clusters <- pooled_mi$clusters[[candidate_index]]
 
 participant_mi <- do.call(rbind, lapply(contributing_clusters, function(id) {
   fit <- fits[[id]]
@@ -133,10 +150,10 @@ participant_mi <- participant_mi[is.finite(participant_mi$mi), ]
 summary(participant_mi[, c("mi", "sepc.all")])
 #>        mi               sepc.all         
 #>  Min.   : 0.000001   Min.   :-11.003645  
-#>  1st Qu.: 0.196506   1st Qu.:  0.007489  
-#>  Median : 1.550791   Median :  0.252938  
-#>  Mean   : 5.332436   Mean   :  1.040306  
-#>  3rd Qu.: 6.766426   3rd Qu.:  0.773725  
+#>  1st Qu.: 0.183197   1st Qu.: -0.006659  
+#>  Median : 1.245589   Median :  0.235365  
+#>  Mean   : 4.692713   Mean   :  0.790790  
+#>  3rd Qu.: 5.881388   3rd Qu.:  0.753496  
 #>  Max.   :50.651335   Max.   : 15.745952
 ```
 
@@ -171,10 +188,12 @@ size and information, and does not test effect heterogeneity.
 
 ## Refit after freeing a suggested path
 
-Refit only the model with the selected covariance, then pool both models
-over clusters admissible in both. The cached refit frees
-`anxious ~~ stressed`. Swain correction applies to fit statistics, not
-MIs; its use with MLR/FIML here is heuristic.
+Refit the model with the candidate covariance free, then pool each model
+over all clusters with usable fit statistics. The cached refit frees
+`anxious ~~ stressed`; each model can have a different contributing
+cohort. Swain correction applies to fit statistics, not MIs; its use
+with MLR/FIML here is heuristic and does not establish calibrated
+inference.
 
 ``` r
 
@@ -217,17 +236,12 @@ stopifnot(identical(
   "anxious ~~ stressed"
 ))
 
-common_ids <- intersect(
-  as.character(config_results$cluster[config_results$admissible]),
-  as.character(westhoff_freed$cluster[westhoff_freed$admissible])
-)
-
 base_pooled <- pool_cluster_chisq(
-  config_results[as.character(config_results$cluster) %in% common_ids, , drop = FALSE],
+  config_results,
   chisq_col = "chisq.scaled", use_swain = TRUE
 )
 freed_pooled <- pool_cluster_chisq(
-  westhoff_freed[as.character(westhoff_freed$cluster) %in% common_ids, , drop = FALSE],
+  westhoff_freed,
   chisq_col = "chisq.scaled", use_swain = TRUE
 )
 
@@ -236,18 +250,20 @@ rbind(
   data.frame(model = "freed path", freed_pooled)
 )
 #>        model n_clusters chisq.scaled.swain  df scaling.factor      p.value
-#> 1   original         64          376.25087 128      1.1686400 2.927626e-26
-#> 2 freed path         64           99.72575  64      0.9657899 2.840024e-03
-#>        rmsea n_total
-#> 1 0.13657033    6719
-#> 2 0.07618007    6156
+#> 1   original        104           704.3966 208      1.0623315 3.274020e-55
+#> 2 freed path         97           238.0301  97      0.9235478 7.391281e-14
+#>       rmsea n_total
+#> 1 0.1514908   10919
+#> 2 0.1227424    9361
 ```
 
-This compares pooled absolute fit over the same participants; it is not
-a likelihood-ratio test. The selected path and refit are exploratory.
-The archived baseline counts input rows rather than retained
-observations in `n_j`, which also affects the sample-size-based Swain
-correction and RMSEA.
+This is a side-by-side comparison of pooled absolute fit, not a
+likelihood-ratio test. Because each model uses all clusters with usable
+statistics, their contributing cohorts can differ; changes cannot be
+attributed to freeing the path alone. The path and refit are
+exploratory. The archived baseline counts input rows rather than
+retained observations in `n_j`, which also affects the sample-size-based
+Swain correction and RMSEA.
 
 ## Inspect unavailable indices
 
@@ -257,13 +273,25 @@ Unavailable candidate MIs are omitted from pooling and recorded in
 ``` r
 
 attr(pooled_mi, "mi_failures")
-#> [1] cluster lhs     op      rhs     reason 
-#> <0 rows> (or 0-length row.names)
+#>    cluster       lhs   op      rhs                                      reason
+#> 1       27      <NA> <NA>     <NA>   No stored lavaan fit for selected cluster
+#> 2       36      <NA> <NA>     <NA>   No stored lavaan fit for selected cluster
+#> 3       52      <NA> <NA>     <NA>   No stored lavaan fit for selected cluster
+#> 4       63      <NA> <NA>     <NA>   No stored lavaan fit for selected cluster
+#> 5       72      <NA> <NA>     <NA>   No stored lavaan fit for selected cluster
+#> 6       73      <NA> <NA>     <NA>   No stored lavaan fit for selected cluster
+#> 7       81      <NA> <NA>     <NA>   No stored lavaan fit for selected cluster
+#> 8      102      <NA> <NA>     <NA>   No stored lavaan fit for selected cluster
+#> 9      106      <NA> <NA>     <NA>   No stored lavaan fit for selected cluster
+#> 10      43 depressed   ~~  anxious Modification index unavailable (non-finite)
+#> 11      85 depressed   ~~  anxious Modification index unavailable (non-finite)
+#> 12      85   anxious   ~~ stressed Modification index unavailable (non-finite)
 ```
 
 MIs are one-at-a-time diagnostics, not joint tests of adding several
-paths. Unmodeled serial dependence can invalidate both the
-participant-level MI and pooled-fit reference distributions. MLR does
-not robustly scale ordinary MIs, and neither BH adjustment nor
-admissibility checks fix invalid tests. Treat the output as exploratory
-and interpret it for the contributing subset only.
+paths. They do not test whether effects differ across participants.
+Unmodeled serial dependence can invalidate participant-level score
+tests; MLR does not robustly scale ordinary MIs. BH adjustment and
+admissibility checks do not fix invalid tests. Treat these results as
+exploratory and interpret each candidate for its own contributing subset
+only.

@@ -3,9 +3,10 @@
 Keeps clusters from a
 [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
 result that meet user-specified criteria, including structural
-admissibility and optional fit-quality thresholds (RMSEA or p-value).
-This is the recommended way to remove failed fits before downstream
-analysis like pooling or likelihood ratio testing.
+admissibility and optional fit-quality thresholds (RMSEA or p-value),
+with optional selection by cluster ID. This is the recommended way to
+remove failed fits before downstream analysis like pooling or likelihood
+ratio testing.
 
 ## Usage
 
@@ -16,7 +17,8 @@ filter_clusters(
   rmsea_cutoff = NULL,
   p_cutoff = NULL,
   verbose = TRUE,
-  ...
+  ...,
+  clusters = NULL
 )
 ```
 
@@ -57,6 +59,13 @@ filter_clusters(
 
   Unused.
 
+- clusters:
+
+  Optional character or numeric vector of cluster IDs to retain before
+  applying admissibility or fit thresholds. IDs are matched exactly
+  after character conversion; duplicates are ignored, and unknown IDs
+  error.
+
 ## Value
 
 A subsetted `cluster_fit` object preserving class and attributes. The
@@ -90,6 +99,8 @@ config_res <- cluster_fit(fit, constraint = "none", warn = FALSE)
 
 # Keep only admissible clusters
 valid_res <- filter_clusters(config_res)
+# Select clusters 1, 3, and 5, then retain admissible ones
+selected_res <- filter_clusters(config_res, clusters = c(1, 3, 5))
 
 # Skip admissibility filter, only apply fit thresholds
 loose_res <- filter_clusters(
