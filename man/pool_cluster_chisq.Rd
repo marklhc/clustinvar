@@ -14,7 +14,8 @@ pool_cluster_chisq(
   fit_indices = NULL,
   rmsea_ci = FALSE,
   conf_level = 0.9,
-  ...
+  ...,
+  clusters = NULL
 )
 
 \method{pool_cluster_chisq}{default}(
@@ -24,7 +25,8 @@ pool_cluster_chisq(
   fit_indices = NULL,
   rmsea_ci = FALSE,
   conf_level = 0.9,
-  ...
+  ...,
+  clusters = NULL
 )
 
 \method{pool_cluster_chisq}{cluster_fit}(
@@ -34,7 +36,8 @@ pool_cluster_chisq(
   fit_indices = NULL,
   rmsea_ci = FALSE,
   conf_level = 0.9,
-  ...
+  ...,
+  clusters = NULL
 )
 
 \method{pool_cluster_chisq}{cluster_lrt}(
@@ -44,7 +47,8 @@ pool_cluster_chisq(
   fit_indices = NULL,
   rmsea_ci = FALSE,
   conf_level = 0.9,
-  ...
+  ...,
+  clusters = NULL
 )
 }
 \arguments{
@@ -85,6 +89,10 @@ continuous data and fitting provenance. Defaults to \code{FALSE}.}
 Defaults to \code{0.90}.}
 
 \item{...}{Additional arguments (not used).}
+
+\item{clusters}{Optional character or numeric vector of cluster IDs to
+consider. IDs are matched exactly after character conversion; duplicates
+are ignored and input row order is retained. Unknown IDs are an error.}
 }
 \value{
 A one-row data frame containing:
@@ -134,6 +142,9 @@ Pooling requires finite, nonnegative chi-square and df values. Scaled pooling
 also requires finite, positive \code{chisq.scaling.factor} values, except for
 saturated clusters with zero chi-square and df. Admissibility diagnostics do
 not otherwise exclude clusters; use \code{\link[=filter_clusters]{filter_clusters()}} to apply that filter.
+\code{clusters} optionally restricts which input cluster IDs are considered before
+these statistic-validity checks, so the final contributing cohort may be
+smaller than the requested set.
 
 Pooled CFI/TLI are computed from pooled target and baseline totals over the
 same included cluster IDs (not by averaging per-cluster CFI/TLI values):
@@ -177,7 +188,9 @@ For constrained \code{cluster_fit} objects, pooled df subtracts \code{n_constrai
 the number of reference parameters reused across clusters. For \code{cluster_lrt}
 objects, the corresponding difference in parameter counts is subtracted.
 Results with reused reference estimates are approximate because the models
-are fitted separately rather than jointly across clusters.
+are fitted separately rather than jointly across clusters. Selecting a
+proper subset retains the original adjustment and warns because reference
+estimates are not refitted to the selected clusters.
 
 Pooled RMSEA summarizes approximate model misfit across the included
 clusters. It uses the pooled chi-square and adjusted df, rather than an

@@ -16,7 +16,14 @@
   lowers but does not eliminate the largest inflation (corrected rate 0.8172).
   The bundled run's source-tree identity and cause of its one incomplete task
   were not captured; see the dataset help.
+## New features (cluster selection)
 
+* `pool_cluster_mi()`, `pool_cluster_chisq()`, and `filter_clusters()` accept
+  `clusters` to select exact cluster IDs before their existing admissibility,
+  fit-statistic, or MI-availability filters. Numeric and character IDs match
+  after character conversion; repeated requests are ignored, unknown IDs error,
+  and result row order is preserved. Selecting a subset of constrained pooled
+  fits warns that the original reference estimates and df adjustment are kept.
 ## New features (pooled RMSEA intervals)
 
 * `pool_cluster_chisq()` gains opt-in `rmsea_ci = TRUE` and `conf_level` for

@@ -64,6 +64,16 @@ test_that("pool_cluster_mi aggregates candidate MIs and adjusts p-values", {
   raw <- pool_cluster_mi(cf, op = "~~", adjust = NULL, admissible = FALSE)
   expect_false("p.value.adj" %in% names(raw))
   expect_true(all(raw$n_clusters >= got$n_clusters))
+
+  chosen <- names(fits)[c(1L, 3L)]
+  selected <- pool_cluster_mi(cf, op = "~~", clusters = chosen,
+                              admissible = FALSE, adjust = NULL)
+  expect_true(all(vapply(selected$clusters, function(ids) {
+    setequal(ids, chosen)
+  }, logical(1))))
+  expect_error(pool_cluster_mi(cf, clusters = "not-a-cluster"),
+               "Unknown cluster ID")
+  expect_error(pool_cluster_mi(cf, clusters = NA), "clusters.*character/numeric")
 })
 
 test_that("pool_cluster_mi validates the input and requires stored fits", {
