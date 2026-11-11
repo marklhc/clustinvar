@@ -1,5 +1,22 @@
 # clustinvar 0.0.0.9000 (development version)
 
+## New features (scaled MLR omnibus simulation)
+
+* Added `sim_res_mlr`, a Monte Carlo evaluation of the scaled (MLR /
+  Yuan-Bentler Mplus variant) omnibus measurement-invariance procedure — the
+  robust analogue of the unscaled `sim_res` archive. The ML simulation was not
+  rerun for this study; its eight RMSEA columns were separately migrated to the
+  current normalization as documented below.
+  It crosses normal/Wishart likelihoods, configural/metric constraints, and
+  uncorrected/Swain-corrected statistics, pooled on `chisq.scaled`, and also
+  reports configural robust-RMSEA means. Rejection rates decrease with larger
+  cluster sizes, but many cells retain inflation relative to 0.05: the four
+  base-500 conditions range from 0.0536 to 0.1092, and the largest observed
+  rate is 0.9888 (Wishart metric, `J = 50`, unbalanced base-50). Swain correction
+  lowers but does not eliminate the largest inflation (corrected rate 0.8172).
+  The bundled run's source-tree identity and cause of its one incomplete task
+  were not captured; see the dataset help.
+
 ## New features (pooled RMSEA intervals)
 
 * `pool_cluster_chisq()` gains opt-in `rmsea_ci = TRUE` and `conf_level` for
@@ -100,8 +117,15 @@
   when combining multiple clusters. Results for a single cluster and RMSEA
   from `cluster_lrt()` are unchanged.
 * Pooled RMSEA is `NA` if any included cluster has a missing, nonfinite, or
-  nonpositive sample size. The bundled `sim_res` data retain RMSEA values
-  from the earlier calculation; this is noted in the dataset help.
+  nonpositive sample size.
+* The eight bundled `sim_res` mean RMSEA columns now use the current pooled
+  normalization. They were updated without rerunning the ML simulation by exact
+  condition-wise rescaling: `sqrt(J*)` under Wishart and
+  `sqrt(J* * (N* - J*) / N*)` under normal likelihood, accounting for the
+  historical use of `N* - J*` in both arms. The retained cohort is constant
+  within each condition; unbalanced base-20 conditions retain only the size-36
+  half. Test statistics, rejection rates, df, and original completion metadata
+  are unchanged. The update script and a dataset attribute record provenance.
 
 ## Correctness and maintenance
 
