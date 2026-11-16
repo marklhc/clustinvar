@@ -210,6 +210,26 @@ approximate in finite samples. Use `filter_clusters()` to exclude
 inadmissible fits explicitly; pooling otherwise uses all clusters with
 usable test statistics.
 
+## Loading-ratio minimum distance
+
+`cluster_metric()` adds a distinct minimum-distance (MD) analysis for
+common single-factor loading ratios. Start from independent configural
+fits with `se = "standard"`, `information = "expected"`,
+`store.vcov = TRUE`, and `return_lavaan = TRUE`; the fast defaults omit
+the covariance information MD requires. For example,
+`cluster_metric(config_fit, marker = "item1", method = "md")` pools
+complete delta-method covariance matrices and reports the asymptotic
+equality statistic with `(P - 1) * (J - 1)` degrees of freedom. This
+quadratic MD statistic is distinct from a likelihood-ratio test and from
+`cluster_fit(..., constraint = "loadings")`, which fixes loadings to
+estimates from a reference multilevel fit. `method = "profile"` starts
+from the MD ratios, independently profiles cluster nuisance parameters,
+and applies damped expected-information scoring. A finite-step profile
+discrepancy is an optimization approximation; the conventional
+metric-versus-configural LR test is reported only after score
+convergence. Interpret metric results conditionally when configural fit
+is poor.
+
 ## Data
 
 The package includes one bundled dataset:

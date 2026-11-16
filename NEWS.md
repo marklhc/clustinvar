@@ -216,3 +216,12 @@ in finite samples under either likelihood.
 * Added `summary.cluster_fit()` as a thin wrapper around `pool_cluster_chisq()`, enabling the idiomatic `summary(cluster_fit_result)` workflow.
 
 * Added `print.cluster_fit_pooled()` for one-line display of pooled chi-square results.
+## Development version
+
+* Add `cluster_metric()` with an initial minimum-distance estimator for common
+  single-factor loading ratios from independent configural fits. It propagates
+  the full loading covariance through the ratio Jacobian and reports the
+  asymptotic equality-test statistic separately from existing pooled LRTs.
+  The profile method independently refits conditional cluster models and uses
+  damped expected-information scoring; LR inference is reported only after
+  score convergence.
