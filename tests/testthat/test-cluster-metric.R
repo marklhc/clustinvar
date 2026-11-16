@@ -212,6 +212,38 @@ test_that("profile scoring respects marker coordinates and validates model space
     args$model <- "f =~ a*y1+b*y2+c*y3+d*y4"
     labelled <- do.call(cluster_fit, args)
     expect_s3_class(cluster_metric(labelled, "y2", method = "md"), "cluster_metric")
+
+    args$meanstructure <- TRUE
+    args$model <- "f =~ y1+y2+y3+y4\ny1 ~ a*1\ny2 ~ b*1"
+    unique_intercept_labels <- do.call(cluster_fit, args)
+    expect_s3_class(cluster_metric(unique_intercept_labels, "y1", method = "md"), "cluster_metric")
+    args$model <- "f =~ y1+y2+y3+y4\ny1 ~ a*1\ny2 ~ a*1"
+    for (simple in c(FALSE, TRUE)) {
+        args$ceq.simple <- simple
+        repeated_intercept_labels <- do.call(cluster_fit, args)
+        for (method in c("md", "profile")) {
+            expect_error(cluster_metric(repeated_intercept_labels, "y1", method = method),
+                         "constraints")
+        }
+    }
+    args$ceq.simple <- TRUE
+    args$fit_function <- function(model, data, ...) {
+        pt <- lavaan::lavaanify(model, meanstructure = TRUE, auto = TRUE,
+                                model.type = "cfa", ceq.simple = TRUE)
+        pt$label <- ""
+        do.call(lavaan::cfa, c(list(model = pt, data = data), list(...)))
+    }
+    unlabelled_shared_free <- do.call(cluster_fit, args)
+    encoded_pt <- lavaan::parTable(cluster_lavaan_fits(unlabelled_shared_free)[[1]])
+    expect_false(any(encoded_pt$op == "=="))
+    expect_false(any(nzchar(encoded_pt$label)))
+    intercept_free <- encoded_pt$free[encoded_pt$op == "~1" & encoded_pt$lhs %in% c("y1", "y2")]
+    expect_equal(intercept_free[1], intercept_free[2])
+    expect_error(cluster_metric(unlabelled_shared_free, "y1", method = "md"), "constraints")
+    expect_error(cluster_metric(unlabelled_shared_free, "y1", method = "profile"), "constraints")
+    args$fit_function <- NULL
+    args$ceq.simple <- NULL
+    args$meanstructure <- NULL
     args$model <- "f =~ a*y1+a*y2+y3+y4"
     constrained <- do.call(cluster_fit, args)
     expect_error(cluster_metric(constrained, "y1", method = "md"), "constraints")

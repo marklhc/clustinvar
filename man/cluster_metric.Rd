@@ -45,7 +45,7 @@ Profile statuses include \code{finite_step}, \code{score_converged}, \code{maxim
 
 Underlying uncorrected ML fits are used even when \code{x} contains Swain
 columns. Poor configural fit makes the metric comparison a conditional
-diagnostic. Country contributions are not independent local tests.
+diagnostic. Cluster contributions are not independent local tests.
 }
 \description{
 Estimates a common single-factor loading pattern from independent configural

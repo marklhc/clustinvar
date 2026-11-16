@@ -59,7 +59,7 @@
 #'
 #'   Underlying uncorrected ML fits are used even when `x` contains Swain
 #'   columns. Poor configural fit makes the metric comparison a conditional
-#'   diagnostic. Country contributions are not independent local tests.
+#'   diagnostic. Cluster contributions are not independent local tests.
 #' @export
 cluster_metric <- function(x, marker, method = c("profile", "md"),
                            clusters = NULL, max_steps = 10L, control = list(),
@@ -122,9 +122,19 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
         }
         unsupported_ops <- setdiff(unique(pt$op), c("=~", "~~", "~1", "~", "==", "<", ">"))
         if (length(unsupported_ops)) stop("Unsupported model operator(s) in cluster '", id, "': ", paste(unsupported_ops, collapse = ", "), ".", call. = FALSE)
-        relevant_constraints <- pt$label[c(load_rows, which(pt$op == "~~" & pt$lhs %in% c(vars, factor) & pt$rhs %in% c(vars, factor)))]
+        relevant_rows <- c(
+            load_rows,
+            which(pt$op == "~~" & pt$lhs %in% c(vars, factor) & pt$rhs %in% c(vars, factor)),
+            which(pt$op == "~1" & pt$lhs %in% c(vars, factor))
+        )
+        relevant_constraints <- pt$label[relevant_rows]
         relevant_constraints <- relevant_constraints[!is.na(relevant_constraints) & nzchar(relevant_constraints)]
-        if (anyDuplicated(relevant_constraints) || any(pt$op %in% c("==", "<", ">"))) stop("Additional parameter equality or inequality constraints are unsupported.", call. = FALSE)
+        relevant_free <- pt$free[relevant_rows]
+        relevant_free <- relevant_free[relevant_free > 0L]
+        if (anyDuplicated(relevant_constraints) || anyDuplicated(relevant_free) ||
+            any(pt$op %in% c("==", "<", ">"))) {
+            stop("Additional parameter equality or inequality constraints are unsupported.", call. = FALSE)
+        }
         if (is.null(indicator_order)) indicator_order <<- vars
         canonical_vars <- indicator_order
         rows <- load_rows[match(canonical_vars, pt$rhs[load_rows])]
