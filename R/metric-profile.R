@@ -5,6 +5,11 @@
 
 .metric_score_components <- function(ratios, fit, moments, factor, indicators,
                                      residual_pairs) {
+    # With a mean structure, each conditional fit freely estimates every
+    # observed intercept and fixes factor means to zero. At its optimum the
+    # implied means equal the sample means, so the mean discrepancy is zero;
+    # expected covariance/mean information is orthogonal, leaving these
+    # covariance-only profile scores and information unchanged.
     marker <- setdiff(indicators, names(ratios))
     a <- c(stats::setNames(1, marker), ratios)[indicators]
     p <- length(a)

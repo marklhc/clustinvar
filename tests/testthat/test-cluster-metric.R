@@ -82,9 +82,41 @@ test_that("cluster_metric computes full-covariance loading-ratio MD", {
         constraint = "none", warn = FALSE, estimator = "ML", likelihood = "wishart",
         meanstructure = TRUE, se = "standard", information = "expected",
         store.vcov = TRUE, return_lavaan = TRUE, swain_correction = FALSE, adjust = NULL)
-    mean_profile <- cluster_metric(cfg_mean, marker = "y1", method = "profile", max_steps = 0)
-    expect_true(is.finite(mean_profile$profile$initial_chisq))
-    expect_identical(mean_profile$profile$status, "finite_step")
+    mean_profile <- cluster_metric(cfg_mean, marker = "y1", method = "profile",
+                                   max_steps = 10, return_lavaan = TRUE)
+    expect_identical(mean_profile$profile$status, "score_converged")
+    expect_true(all(mean_profile$diagnostics$cluster_profile$discrepancy_error < 1e-5))
+    mean_summaries <- mean_profile$diagnostics$loading_summaries
+    for (id in names(mean_profile$lavaan_fits)) {
+        fit <- mean_profile$lavaan_fits[[id]]
+        implied_mean <- lavaan::lavInspect(fit, "implied")$mean[mean_summaries[[id]]$indicators]
+        expect_equal(unname(implied_mean),
+                     unname(mean_summaries[[id]]$moments$mean), tolerance = 1e-7)
+    }
+    mean_ratios <- mean_profile$common$final
+    mean_test_ratios <- mean_ratios
+    mean_test_ratios[1] <- mean_test_ratios[1] + .05
+    mean_state <- clustinvar:::.metric_profile_once(
+        mean_test_ratios, mean_summaries, mean_profile$lavaan_fits)
+    expect_true(mean_state$ok)
+    numeric_mean_score <- vapply(seq_along(mean_test_ratios), function(k) {
+        step <- 1e-4
+        plus <- minus <- mean_test_ratios
+        plus[k] <- plus[k] + step
+        minus[k] <- minus[k] - step
+        plus_state <- clustinvar:::.metric_profile_once(plus, mean_summaries,
+                                                         mean_profile$lavaan_fits)
+        minus_state <- clustinvar:::.metric_profile_once(minus, mean_summaries,
+                                                          mean_profile$lavaan_fits)
+        expect_true(plus_state$ok && minus_state$ok)
+        -(plus_state$chisq - minus_state$chisq) / (4 * step)
+    }, numeric(1))
+    expect_equal(unname(numeric_mean_score), unname(mean_state$score), tolerance = 1e-2)
+    joint_metric_mean <- lavaan::cfa(model, data = d, group = "cluster",
+        group.equal = "loadings", meanstructure = TRUE, estimator = "ML",
+        likelihood = "wishart")
+    expect_equal(mean_profile$profile$final_chisq,
+        unname(lavaan::fitMeasures(joint_metric_mean, "chisq")), tolerance = 1e-3)
     md_only <- cluster_metric(cfg, marker = "y1", method = "profile", max_steps = 0,
                               return_lavaan = TRUE)
     expect_identical(md_only$profile$status, "finite_step")
