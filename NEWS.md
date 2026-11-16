@@ -1,5 +1,17 @@
 # clustinvar 0.0.0.9000 (development version)
 
+## New features (distributed scalar invariance)
+
+* New `cluster_scalar()` estimates common loading ratios and marker-identified
+  intercept contrasts across independent configural fits. Its MD method pools
+  their complete joint covariance; its profile method independently refits
+  clusters and uses damped expected-information scoring. Cluster-specific
+  factor means and variances remain free. A configural-versus-scalar LR test is
+  reported only after score convergence. Supports continuous, complete-data,
+  single-factor ordinary ML Wishart fits with a mean structure and stored
+  expected-information covariance matrices; this is an asymptotic model-based
+  procedure and does not establish finite-sample calibration.
+
 ## New features (cluster selection)
 
 * `pool_cluster_mi()`, `pool_cluster_chisq()`, and `filter_clusters()` accept

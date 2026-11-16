@@ -54,6 +54,28 @@ The `"all"` constraint fixes covariance parameters at the reference estimates an
 
 ## Core algorithm
 
+### Distributed metric and scalar invariance
+
+`cluster_metric()` and `cluster_scalar()` estimate common measurement
+parameters from independent configural fits, without using a joint multigroup
+fit in their estimation. Both offer a minimum-distance (MD) estimate and an
+optional profile method that independently refits each cluster while updating
+the shared parameters by damped expected-information scoring. The MD quadratic
+statistic is an asymptotic equality test; a profile likelihood-ratio test is
+reported only after score convergence.
+
+For scalar invariance, `cluster_scalar()` jointly estimates loading ratios
+`lambda_i/lambda_marker` and intercept contrasts
+`nu_i - (lambda_i/lambda_marker) * nu_marker`. It uses marker-loading-one,
+marker-intercept-zero identification and leaves each cluster's factor mean and
+variance free. The MD covariance includes the cross-covariance between loading
+ratios and intercept contrasts. Inputs need continuous complete-data ordinary
+ML Wishart configural fits with a mean structure, free observed intercepts,
+expected-information standard errors, and stored covariance matrices. Robust
+estimators, bounds, and unsupported model structures are rejected. As with the
+metric method, numerical agreement with a joint fit is a computational check,
+not evidence of finite-sample calibration.
+
 The per-cluster fitting pipeline follows these steps:
 
 1. **Extract the within-level structure.** The function reads the within-level (Level 1) parameter table from the MCFA fit and identifies the observed variables involved. For single-level fits, the full parameter table is used directly.
