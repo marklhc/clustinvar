@@ -24,7 +24,9 @@
 ## SIM_CELLS (comma-separated immutable cell IDs; default all), SIM_OUTPUT,
 ## SIM_CONTROLS (true), SIM_CONTINUOUS (false; paired latent-response bridge).
 ## Restart with the same configuration/output directory to reuse checkpoints.
-## Production writes data/sim_res_ordinal.rda only after the entire grid finishes.
+## Production requires 2500 replications, seed 12345, controls enabled, and
+## ordinal-only responses; it writes data/sim_res_ordinal.rda only after the
+## entire grid finishes. Use non-production mode for other configurations.
 ## Raw replication/cluster diagnostics stay in gitignored data-local/ by default.
 
 if (!file.exists("DESCRIPTION") || !dir.exists("R")) {
@@ -687,6 +689,10 @@ run_ordinal_simulation <- function() {
   reps <- ordinal_integer("SIM_REPS", if (production) 2500L else 25L)
   if (production && reps != 2500L) stop("Bundled production results require SIM_REPS=2500.")
   seed <- ordinal_integer("SIM_SEED", 12345L, lower = 0L)
+  if (production && (!controls || continuous || seed != 12345L)) {
+    stop("Bundled production results require SIM_CONTROLS=true, ",
+         "SIM_CONTINUOUS=false, and SIM_SEED=12345.")
+  }
   batch <- ordinal_integer("SIM_BATCH", 25L)
   available <- parallel::detectCores()
   if (!is.finite(available)) available <- 1L

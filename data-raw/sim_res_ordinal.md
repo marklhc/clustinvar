@@ -181,3 +181,7 @@ and preserves generation provenance rather than claiming a rerun with new code.
 Only a complete production grid writes the separate bundled object
 `data/sim_res_ordinal.rda`. The continuous generators and bundled `sim_res` and
 `sim_res_mlr` objects are unchanged by this archive tooling.
+Production mode requires 2,500 replications, seed 12345, controls enabled,
+and ordinal-only responses. For other settings use non-production mode with
+a separate output directory; its summaries are saved there without writing
+the bundled dataset.

@@ -143,4 +143,23 @@ test_that("runner validates checkpoints before reuse and preserves serial RNG st
   expect_error(run_ordinal_simulation(), "response-method")
 })
 
+test_that("production rejects noncanonical settings before creating output", {
+  output <- tempfile("ordinal-noncanonical-")
+  withr::local_envvar(c(
+    SIM_DEFINE_ONLY = "true", SIM_PRODUCTION = "true", SIM_REPS = "2500",
+    SIM_SEED = "12345", SIM_CONTROLS = "true", SIM_CONTINUOUS = "false",
+    SIM_OUTPUT = output
+  ))
+  original <- unname(tools::md5sum("data/sim_res_ordinal.rda"))
+  for (setting in c("SIM_CONTROLS", "SIM_CONTINUOUS", "SIM_SEED")) {
+    value <- switch(setting, SIM_CONTROLS = "false", SIM_CONTINUOUS = "true", SIM_SEED = "7")
+    do.call(Sys.setenv, stats::setNames(list(value), setting))
+    expect_error(run_ordinal_simulation(), "SIM_CONTROLS=true.*SIM_CONTINUOUS=false.*SIM_SEED=12345")
+    expect_false(dir.exists(output))
+    do.call(Sys.setenv, stats::setNames(list(switch(setting, SIM_CONTROLS = "true",
+      SIM_CONTINUOUS = "false", SIM_SEED = "12345")), setting))
+  }
+  expect_identical(unname(tools::md5sum("data/sim_res_ordinal.rda")), original)
+})
+
 message("Ordinal archive and contrast regression checks passed.")
