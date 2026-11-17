@@ -23,6 +23,10 @@ test_that("cluster_scalar profiles common loadings and intercept contrasts", {
     expect_equal(length(md$common$md), 6)
     expect_true(all(is.finite(md$common$md)))
     expect_equal(sum(md$md$contributions), md$md$Q)
+    selected_md <- cluster_scalar(cfg, marker = "y1", method = "md",
+                                  clusters = c(1, 3))
+    expect_identical(names(selected_md$provenance), selected_md$cluster)
+    expect_length(selected_md$provenance, length(selected_md$cluster))
 
     profiled <- cluster_scalar(cfg, marker = "y1", method = "profile",
                                max_steps = 10, return_lavaan = TRUE)
