@@ -4,8 +4,31 @@
 #' different constraint levels to evaluate measurement invariance across clusters.
 #'
 #' @param x A fitted `lavaan` object (typically from [lavaan::cfa()] with a
-#'   `cluster` argument for multilevel CFA), or a `data.frame` when using the
-#'   [cluster_fit.data.frame] method.
+#'   `cluster` argument for multilevel CFA), a `data.frame`, or `NULL` when
+#'   supplying covariance-moment arguments.
+#' @param model For data-frame input, a model syntax string, pre-fitted
+#'   `lavaan` reference, or `NULL` when the fitting function infers the model.
+#'   For covariance-moment input, a lavaan model syntax string.
+#' @param sample.cov A named covariance matrix for one cluster, or a named list
+#'   of covariance matrices for multiple clusters. Matrices should use the
+#'   unbiased `(n - 1)` denominator. With multiple matrices, their names become
+#'   the cluster IDs; unnamed lists receive IDs `"1"`, `"2"`, and so on.
+#' @param sample.mean Optional named mean vector for one cluster, or a named
+#'   list of mean vectors for multiple clusters. Supply means for every cluster
+#'   or none.
+#' @param sample.nobs Sample size for one cluster, or a vector of sample sizes
+#'   corresponding to the covariance matrices. Names may be used to align
+#'   multiple clusters.
+#' @param sample.cov.rescale Logical passed with lavaan's sample moments.
+#'   Defaults to `FALSE`, appropriate for unbiased sample covariances and the
+#'   package's default Wishart likelihood. When `TRUE`, lavaan rescales each
+#'   covariance as documented for `lavaan::cfa()`.
+#'   Covariance input fits are configural only (`constraint = "none"`).
+#' @param constraint Covariance input currently supports only `"none"`.
+#' @param return_lavaan For covariance input, store the fitted per-cluster
+#'   lavaan objects. Defaults to `FALSE`, matching the other `cluster_fit()`
+#'   methods. Set `TRUE` to use the result with [cluster_metric()] or
+#'   [cluster_scalar()].
 #' @param fit_measures Character vector of fit measures to extract. If `NULL`,
 #'   defaults to unscaled measures (`chisq`, `df`, `pvalue`, `rmsea`) for standard
 #'   estimators, or scaled measures (`chisq.scaled`, `df.scaled`, `pvalue.scaled`,
@@ -33,13 +56,13 @@
 #' @param return_lavaan Logical. If `TRUE`, stores the per-cluster fitted lavaan
 #'   objects as a `"lavaan_fits"` attribute on the result. Access via
 #'   [cluster_lavaan_fits()] or `attr(x, "lavaan_fits")`. Default is `FALSE`.
-#' @param ... Additional arguments passed to [lavaan::lavaan()], e.g.
-#'   `check.gradient = FALSE`, `warn = FALSE` for speed. The `likelihood`
-#'   option defaults to `"wishart"`, which uses the unbiased sample covariance
-#'   and an `n_j - 1` chi-square multiplier for continuous ML models. Pass
-#'   `likelihood = "normal"` to use the N-based convention. With Wishart,
-#'   the Swain correction is applied coherently, using `n_j - 1` as the
-#'   effective sample size.
+#' @param ... Additional arguments passed to lavaan for data-frame or fitted-
+#'   lavaan inputs, e.g. `check.gradient = FALSE` or `warn = FALSE`. The
+#'   `likelihood = "normal"` override applies to those methods; Wishart is fixed
+#'   for covariance input. Covariance input also fixes the estimator, test,
+#'   standard errors, and information settings required by the invariance
+#'   estimators. `return_lavaan = TRUE` is needed to retain fits for subsequent
+#'   calls to [cluster_metric()] or [cluster_scalar()].
 #'
 #' @return A data frame with class `"cluster_fit"` (inherits `"data.frame"`)
 #'   with one row per cluster containing:
@@ -162,7 +185,7 @@
 #' )
 #'
 #' @export
-cluster_fit <- function(x, ...) UseMethod("cluster_fit")
+cluster_fit <- function(x = NULL, ...) UseMethod("cluster_fit")
 
 #' @rdname cluster_fit
 #' @export
@@ -285,13 +308,99 @@ cluster_fit.lavaan <- function(
     )
 }
 
+#' @rdname cluster_fit
 #' @export
-cluster_fit.default <- function(x, ...) {
-    stop(
-        "No 'cluster_fit' method for input of class '",
-        paste(class(x), collapse = ", "),
-        "'. Supported inputs: a fitted lavaan object (two-level MCFA fit), ",
-        "or a data.frame (with 'cluster', 'model', and optionally ",
-        "'fit_function' arguments)."
-    )
+cluster_fit.default <- function(x = NULL, model = NULL, sample.cov = NULL,
+                                sample.mean = NULL, sample.nobs = NULL,
+                                sample.cov.rescale = FALSE,
+                                constraint = "none", fit_measures = NULL,
+                                swain_correction = TRUE, adjust = "BH",
+                                return_lavaan = FALSE, ...) {
+    if (!is.null(x)) {
+        stop("Unsupported `x` input. Use a fitted lavaan object, a data.frame, or the lavaan-style `sample.cov` arguments.", call. = FALSE)
+    }
+    if (is.null(sample.cov)) {
+        stop("Supply a fitted lavaan object, a data.frame, or `sample.cov`, `sample.nobs`, and `model`.", call. = FALSE)
+    }
+    if (!identical(constraint, "none")) {
+        stop("Covariance-moment input currently supports only `constraint = \"none\"`.", call. = FALSE)
+    }
+    if (!is.null(fit_measures) && (!is.character(fit_measures) || anyNA(fit_measures) ||
+        any(!nzchar(fit_measures)))) {
+        stop("`fit_measures` must be NULL or a character vector of lavaan fit measures.", call. = FALSE)
+    }
+    if (!is.logical(swain_correction) || length(swain_correction) != 1L || is.na(swain_correction)) {
+        stop("`swain_correction` must be TRUE or FALSE.", call. = FALSE)
+    }
+    if (!is.logical(return_lavaan) || length(return_lavaan) != 1L || is.na(return_lavaan)) {
+        stop("`return_lavaan` must be TRUE or FALSE.", call. = FALSE)
+    }
+    if (!is.logical(sample.cov.rescale) || length(sample.cov.rescale) != 1L ||
+        is.na(sample.cov.rescale)) {
+        stop("`sample.cov.rescale` must be TRUE or FALSE.", call. = FALSE)
+    }
+    covariances <- if (is.matrix(sample.cov)) list(sample.cov) else sample.cov
+    if (!is.list(covariances) || !length(covariances) ||
+        !all(vapply(covariances, is.matrix, logical(1)))) {
+        stop("`sample.cov` must be a covariance matrix or a list of covariance matrices.", call. = FALSE)
+    }
+    ids <- names(covariances)
+    if (is.null(ids) || (!anyNA(ids) && all(!nzchar(ids)))) {
+        ids <- as.character(seq_along(covariances))
+    } else if (anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids)) {
+        stop("Names of `sample.cov` must be non-empty and unique.", call. = FALSE)
+    }
+    names(covariances) <- ids
+    j <- length(ids)
+    align_group_values <- function(value, what, allow_vector = FALSE) {
+        if (is.null(value)) return(NULL)
+        if (j == 1L && allow_vector && is.numeric(value) && !is.list(value)) {
+            return(list(value))
+        }
+        if (!is.list(value) || length(value) != j) {
+            stop("`", what, "` must provide one value for each covariance matrix.", call. = FALSE)
+        }
+        value_names <- names(value)
+        if (!is.null(value_names) && any(nzchar(value_names))) {
+            if (anyNA(value_names) || any(!nzchar(value_names)) || anyDuplicated(value_names) ||
+                !setequal(value_names, ids)) {
+                stop("Names of `", what, "` must match the names of `sample.cov`.", call. = FALSE)
+            }
+            value <- value[ids]
+        }
+        value
+    }
+    means <- align_group_values(sample.mean, "sample.mean", allow_vector = TRUE)
+    if (!is.null(sample.nobs)) {
+        if (j == 1L && is.numeric(sample.nobs) && length(sample.nobs) == 1L) {
+            sizes <- as.list(sample.nobs)
+        } else if (is.numeric(sample.nobs) && length(sample.nobs) == j) {
+            size_names <- names(sample.nobs)
+            if (!is.null(size_names) && any(nzchar(size_names))) {
+                if (anyNA(size_names) || any(!nzchar(size_names)) || anyDuplicated(size_names) ||
+                    !setequal(size_names, ids)) {
+                    stop("Names of `sample.nobs` must match the names of `sample.cov`.", call. = FALSE)
+                }
+                sample.nobs <- sample.nobs[ids]
+            }
+            sizes <- as.list(unname(sample.nobs))
+        } else {
+            stop("`sample.nobs` must be a numeric sample size for every covariance matrix.", call. = FALSE)
+        }
+    } else {
+        stop("`sample.nobs` is required with `sample.cov`.", call. = FALSE)
+    }
+    if (!is.null(means) && length(means) != j) {
+        stop("`sample.mean` must provide one mean vector for each covariance matrix.", call. = FALSE)
+    }
+    moments <- stats::setNames(lapply(seq_len(j), function(i) {
+        entry <- list(covariance = covariances[[i]], n = sizes[[i]])
+        if (!is.null(means)) entry$mean <- means[[i]]
+        entry
+    }), ids)
+    .cluster_fit_moments(moments, model = model,
+        sample.cov.rescale = sample.cov.rescale,
+        fit_measures = fit_measures, swain_correction = swain_correction,
+        adjust = adjust, return_lavaan = return_lavaan,
+        call = match.call(), ...)
 }

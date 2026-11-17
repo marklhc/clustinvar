@@ -1,5 +1,15 @@
 # clustinvar 0.0.0.9000 (development version)
 
+## New features (covariance-input cluster fitting)
+
+* `cluster_fit()` now accepts lavaan-style `sample.cov`, `sample.mean`, and
+  `sample.nobs` inputs for single- or multiple-cluster configural CFA fits.
+  Named covariance lists set the cluster IDs and align named means and sample
+  sizes. The method retains standard-ML Wishart provenance, supports baseline
+  fit measures and Swain corrections, and marks valid saturated fits
+  admissible. `cluster_lrt()` can compare covariance-input fits when their
+  sufficient statistics match.
+
 ## New features (distributed scalar invariance)
 
 * New `cluster_scalar()` estimates common loading ratios and marker-identified
