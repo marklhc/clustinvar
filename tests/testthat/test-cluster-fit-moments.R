@@ -147,6 +147,36 @@ test_that("moment input reproduces raw-data configural fits", {
         unname(moments[[1]]$covariance * (moments[[1]]$n - 1) / moments[[1]]$n),
         tolerance = 1e-10)
 
+    # Reprofiling uses lavaan's effective sample covariance from the input
+    # fit, even though conditional moment refits disable further rescaling.
+    rescaled_configural <- fit_moments(moments, sample.cov.rescale = TRUE)
+    rescaled_metric <- cluster_metric(rescaled_configural, "y1", max_steps = 10)
+    rescaled_scalar <- cluster_scalar(rescaled_configural, "y1", max_steps = 10)
+    expect_true(all(rescaled_metric$diagnostics$cluster_profile$discrepancy_error < 1e-5))
+    expect_true(all(rescaled_scalar$diagnostics$cluster_profile$discrepancy_error < 1e-5))
+    sample_covariances <- lapply(moments, `[[`, "covariance")
+    sample_means <- lapply(moments, `[[`, "mean")
+    sample_sizes <- vapply(moments, `[[`, numeric(1), "n")
+    joint_moments_fit <- function(equal = character()) lavaan::cfa(
+        model, sample.cov = sample_covariances, sample.mean = sample_means,
+        sample.nobs = sample_sizes, sample.cov.rescale = TRUE,
+        meanstructure = TRUE, likelihood = "wishart", group.equal = equal)
+    joint_rescaled_configural <- joint_moments_fit()
+    joint_rescaled_metric <- joint_moments_fit("loadings")
+    joint_rescaled_scalar <- joint_moments_fit(c("loadings", "intercepts"))
+    expect_equal(rescaled_metric$profile$final_chisq,
+        unname(lavaan::fitMeasures(joint_rescaled_metric, "chisq")), tolerance = 1e-4)
+    expect_equal(rescaled_scalar$profile$final_chisq,
+        unname(lavaan::fitMeasures(joint_rescaled_scalar, "chisq")), tolerance = 1e-4)
+    expect_equal(rescaled_metric$profile$likelihood_ratio$statistic,
+        unname(lavaan::fitMeasures(joint_rescaled_metric, "chisq")) -
+            unname(lavaan::fitMeasures(joint_rescaled_configural, "chisq")),
+        tolerance = 1e-4)
+    expect_equal(rescaled_scalar$profile$likelihood_ratio$statistic,
+        unname(lavaan::fitMeasures(joint_rescaled_scalar, "chisq")) -
+            unname(lavaan::fitMeasures(joint_rescaled_configural, "chisq")),
+        tolerance = 1e-4)
+
     # An unused fourth covariance variable must not affect modeled P or the
     # sample-size check; df=0 alone also does not make a valid fit inadmissible.
     set.seed(10)

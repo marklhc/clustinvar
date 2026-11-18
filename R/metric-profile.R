@@ -74,6 +74,8 @@
             paste(pair[1], "~~", pair[2])
         }, character(1))
         model <- paste(c(load_line, paste(factors, "~~ NA*", factors), pair_lines), collapse = "\n")
+        # These are lavaan's effective sample statistics, after any input
+        # `sample.cov.rescale` operation. Do not rescale them a second time.
         args <- list(model = model, sample.cov = summary$moments$covariance,
                      sample.nobs = summary$moments$n,
                      sample.cov.rescale = FALSE, estimator = "ML",
