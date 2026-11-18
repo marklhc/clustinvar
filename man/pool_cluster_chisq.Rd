@@ -14,6 +14,7 @@ pool_cluster_chisq(
   fit_indices = NULL,
   rmsea_ci = FALSE,
   conf_level = 0.9,
+  pooling = c("legacy", "satterthwaite"),
   ...,
   clusters = NULL
 )
@@ -25,6 +26,7 @@ pool_cluster_chisq(
   fit_indices = NULL,
   rmsea_ci = FALSE,
   conf_level = 0.9,
+  pooling = c("legacy", "satterthwaite"),
   ...,
   clusters = NULL
 )
@@ -36,6 +38,7 @@ pool_cluster_chisq(
   fit_indices = NULL,
   rmsea_ci = FALSE,
   conf_level = 0.9,
+  pooling = c("legacy", "satterthwaite"),
   ...,
   clusters = NULL
 )
@@ -47,6 +50,7 @@ pool_cluster_chisq(
   fit_indices = NULL,
   rmsea_ci = FALSE,
   conf_level = 0.9,
+  pooling = c("legacy", "satterthwaite"),
   ...,
   clusters = NULL
 )
@@ -87,6 +91,11 @@ continuous data and fitting provenance. Defaults to \code{FALSE}.}
 
 \item{conf_level}{Confidence level for the optional pooled RMSEA interval.
 Defaults to \code{0.90}.}
+
+\item{pooling}{Pooling algorithm: \code{"legacy"} (default) or experimental
+\code{"satterthwaite"}. The latter requires configural, independently fitted
+ML/MLMVS clusters with complete data, unrounded trace components, and
+\code{use_swain = FALSE}. Its global chi-square reference is approximate.}
 
 \item{...}{Additional arguments (not used).}
 

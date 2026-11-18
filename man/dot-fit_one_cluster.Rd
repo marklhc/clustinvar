@@ -16,7 +16,8 @@
   fit_function = lavaan::lavaan,
   fit_function_args = list(),
   chisq_family = NULL,
-  is_wishart = FALSE
+  is_wishart = FALSE,
+  complete_data = !anyNA(data_j)
 )
 }
 \arguments{
@@ -55,6 +56,10 @@ Used by the admissibility check to verify required pooling columns are present.}
 
 \item{is_wishart}{Logical. \code{TRUE} if the fits use the Wishart likelihood
 (passed to \code{.fit_provenance()}).}
+
+\item{complete_data}{Logical. Whether the original, model-relevant
+observations for this cluster were complete before lavaan missing-data
+handling.}
 }
 \value{
 A list with:

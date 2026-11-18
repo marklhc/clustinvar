@@ -1,0 +1,276 @@
+make_satterthwaite_fit <- function(m1 = c(2, 8), m2 = c(2, 32), raw = c(1, 4)) {
+    ids <- as.character(seq_along(m1))
+    components <- lapply(seq_along(ids), function(i) {
+        list(raw_statistic = raw[i], model_df = 2,
+             adjusted_statistic = raw[i] / (m2[i] / m1[i]),
+             reference_df = m1[i]^2 / m2[i],
+             scaling_factor = m2[i] / m1[i], trace1 = m1[i], trace2 = m2[i],
+             information = "expected,expected",
+             observed_information = "hessian,h1", h1_information = "structured,structured",
+             mimic = "lavaan", df_convention = "unrounded",
+             selected_test = "mean.var.adjusted", base_test = "standard",
+             complete_data = TRUE, component_status = "available")
+    })
+    names(components) <- ids
+    provenance <- lapply(ids, function(id) list(
+        estimator = "MLMVS", estimator.effective = "ML",
+        test = "standard,mean.var.adjusted", likelihood = "wishart",
+        missing = "listwise", categorical = "FALSE"))
+    names(provenance) <- ids
+    df <- data.frame(cluster = seq_along(ids), n_j = 100,
+                     chisq.scaled = vapply(components, `[[`, numeric(1), "adjusted_statistic"),
+                     df.scaled = vapply(components, `[[`, numeric(1), "reference_df"),
+                     chisq.scaling.factor = vapply(components, `[[`, numeric(1), "scaling_factor"))
+    clustinvar:::new_cluster_fit(df, constraint = "none", fit_measures = character(),
+        is_scaled = TRUE, chisq_family = list(chisq = "chisq.scaled", df = "df.scaled"),
+        swain_correction = FALSE, adjust = NULL, P = 4, n_constrained = 0L,
+        likelihood = "wishart", provenance = provenance, test_components = components)
+}
+
+test_that("global Satterthwaite aggregates moments rather than local effective dfs", {
+    fit <- make_satterthwaite_fit()
+    pooled <- pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE)
+    expect_equal(pooled$scaling.factor, 3.4)
+    expect_equal(pooled$df, 100 / 34)
+    expect_equal(pooled$raw.chisq, 5)
+    expect_equal(pooled$chisq.scaled, 5 / 3.4)
+    expect_equal(pooled$structural.df, 4)
+    expect_equal(pooled$local.effective.df, 4)
+    expect_true(is.na(pooled$rmsea))
+    expect_identical(attr(pooled, "pooling"), "satterthwaite")
+})
+
+test_that("single-block and equal-scale identities hold", {
+    single <- pool_cluster_chisq(make_satterthwaite_fit(2, 2, 1),
+        pooling = "satterthwaite", use_swain = FALSE)
+    expect_equal(single$chisq.scaled, 1)
+    expect_equal(single$df, 2)
+    equal <- pool_cluster_chisq(make_satterthwaite_fit(c(2, 2), c(2, 2), c(1, 2)),
+        pooling = "satterthwaite", use_swain = FALSE)
+    expect_equal(equal$scaling.factor, 1)
+    expect_equal(equal$df, 4)
+    expect_equal(equal$chisq.scaled, 3)
+})
+
+test_that("global mode rejects unsupported inputs and preserves legacy default", {
+    fit <- make_satterthwaite_fit()
+    expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite"), "use_swain = FALSE")
+    expect_error(pool_cluster_chisq(as.data.frame(fit), pooling = "satterthwaite"),
+                 "requires a `cluster_fit` object")
+    expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE,
+                                    fit_indices = "cfi"), "Fit indices are unavailable")
+    expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE,
+                                    rmsea_ci = TRUE), "rmsea_ci.*must be FALSE")
+    expect_s3_class(pool_cluster_chisq(fit), "cluster_fit_pooled")
+    expect_equal(pool_cluster_chisq(fit),
+                 pool_cluster_chisq(fit, pooling = "legacy"))
+})
+
+test_that("global mode refuses incomplete, constrained, and inconsistent ingredients", {
+    fit <- make_satterthwaite_fit()
+    components <- attr(fit, "test_components")
+    components[[1]]$complete_data <- FALSE
+    attr(fit, "test_components") <- components
+    expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE),
+                 "complete input data")
+
+    fit <- make_satterthwaite_fit()
+    attr(fit, "constraint") <- "loadings"
+    expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE),
+                 "constraint = 'none'")
+
+    fit <- make_satterthwaite_fit()
+    components <- attr(fit, "test_components")
+    components[[1]]$trace2 <- 8
+    attr(fit, "test_components") <- components
+    expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE),
+                 "inconsistent")
+})
+
+test_that("complete-data eligibility uses the original model-variable rows", {
+    set.seed(902)
+    n <- 240L
+    eta <- rnorm(n)
+    dat <- data.frame(
+        cluster = rep(1:3, each = 80),
+        y1 = eta + rnorm(n, sd = .5), y2 = .8 * eta + rnorm(n, sd = .5),
+        y3 = .7 * eta + rnorm(n, sd = .5), y4 = .9 * eta + rnorm(n, sd = .5),
+        auxiliary = rnorm(n)
+    )
+    dat$y1[1] <- NA_real_
+    dat$auxiliary[81] <- NA_real_
+    fit <- suppressWarnings(cluster_fit(dat, cluster = "cluster",
+        model = "f =~ y1 + y2 + y3 + y4", estimator = "MLMVS",
+        likelihood = "normal", swain_correction = FALSE))
+    components <- attr(fit, "test_components")
+    expect_false(components[["1"]]$complete_data)
+    expect_true(components[["2"]]$complete_data)
+    expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE),
+                 "verified complete input data")
+    pooled <- pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE,
+                                 clusters = c(2, 3))
+    expect_equal(pooled$n_clusters, 2L)
+
+    # An unused auxiliary variable does not affect analysis-variable completeness.
+    dat$y1[1] <- eta[1] + rnorm(1, sd = .5)
+    fit_aux <- suppressWarnings(cluster_fit(dat, cluster = "cluster",
+        model = "f =~ y1 + y2 + y3 + y4", estimator = "MLMVS",
+        likelihood = "normal", swain_correction = FALSE))
+    expect_true(all(vapply(attr(fit_aux, "test_components"), `[[`,
+                           logical(1), "complete_data")))
+})
+
+test_that("lavaan-reference fitting detects listwise deletion from norig and nobs", {
+    dat <- lavaan::Demo.twolevel[lavaan::Demo.twolevel$cluster <= 5, ]
+    dat$y1[which(dat$cluster == 1)[1L]] <- NA_real_
+    model <- "level: 1\n  fw =~ y1 + y2 + y3 + y4\nlevel: 2\n  y1 ~~ y2 + y3 + y4\n  y2 ~~ y3 + y4\n  y3 ~~ y4"
+    reference <- suppressWarnings(lavaan::cfa(
+        model, data = dat, cluster = "cluster", missing = "listwise"
+    ))
+    fit <- suppressWarnings(cluster_fit(
+        reference, estimator = "MLMVS", swain_correction = FALSE
+    ))
+    expect_true(all(!vapply(attr(fit, "test_components"), `[[`,
+                            logical(1), "complete_data")))
+    expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE),
+                 "verified complete input data")
+})
+
+test_that("verified saturated blocks contribute zero moments", {
+    fit <- make_satterthwaite_fit()
+    components <- attr(fit, "test_components")
+    make_saturated <- function(x, raw = 6.93e-14) {
+        x$raw_statistic <- raw
+        x$model_df <- 0
+        x$adjusted_statistic <- NA_real_
+        x$reference_df <- NA_real_
+        x$scaling_factor <- NA_real_
+        x$trace1 <- NA_real_
+        x$trace2 <- NA_real_
+        x$base_test <- NA_character_
+        x
+    }
+    components[["1"]] <- make_saturated(components[["1"]])
+    attr(fit, "test_components") <- components
+    pooled <- pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE)
+    expect_equal(pooled$raw.chisq, 4)
+    expect_equal(pooled$structural.df, 2)
+    expect_equal(pooled$local.effective.df, 2)
+
+    fit <- make_satterthwaite_fit(c(2, 2), c(2, 2), c(0, 0))
+    components <- attr(fit, "test_components")
+    components[["1"]] <- make_saturated(components[["1"]])
+    components[["2"]] <- make_saturated(components[["2"]])
+    attr(fit, "test_components") <- components
+    pooled <- pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE)
+    expect_true(is.na(pooled$df))
+    expect_true(is.na(pooled$p.value))
+    expect_match(attr(pooled, "pooling_note"), "All selected clusters are saturated")
+
+    components[["1"]]$raw_statistic <- 1e-5
+    attr(fit, "test_components") <- components
+    expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE),
+                 "beyond numerical tolerance")
+})
+
+test_that("real saturated lavaan MLMVS fits are handled without trace moments", {
+    set.seed(412)
+    n <- 240L
+    eta <- rnorm(n)
+    dat <- data.frame(
+        cluster = rep(1:3, each = 80),
+        y1 = eta + rnorm(n, sd = .5), y2 = .8 * eta + rnorm(n, sd = .5),
+        y3 = .7 * eta + rnorm(n, sd = .5)
+    )
+    fit <- cluster_fit(dat, cluster = "cluster", model = "f =~ y1 + y2 + y3",
+        estimator = "MLMVS", likelihood = "normal", swain_correction = FALSE)
+    components <- attr(fit, "test_components")
+    expect_true(all(vapply(components, function(x) x$model_df == 0, logical(1))))
+    expect_true(all(vapply(components, function(x) is.na(x$trace1) &&
+                               is.na(x$base_test), logical(1))))
+    pooled <- pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE)
+    expect_equal(pooled$structural.df, 0)
+    expect_equal(pooled$raw.chisq, 0)
+    expect_true(is.na(pooled$df) && is.na(pooled$p.value))
+})
+
+test_that("unknown provenance and nonfinite adjusted statistics are refused", {
+    fit <- make_satterthwaite_fit()
+    provenance <- attr(fit, "provenance")
+    for (i in seq_along(provenance)) provenance[[i]]$likelihood <- NA_character_
+    attr(fit, "provenance") <- provenance
+    expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE),
+                 "complete continuous ML fits")
+
+    fit <- make_satterthwaite_fit()
+    components <- attr(fit, "test_components")
+    components[["1"]]$information <- NA_character_
+    attr(fit, "test_components") <- components
+    expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE),
+                 "known information")
+
+    fit <- make_satterthwaite_fit()
+    components <- attr(fit, "test_components")
+    components[["1"]]$adjusted_statistic <- Inf
+    attr(fit, "test_components") <- components
+    expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE),
+                 "finite, nonnegative adjusted statistics")
+})
+
+test_that("cluster fitting retains unrounded components without lavaan objects", {
+    set.seed(512)
+    n <- 240L
+    eta <- rnorm(n)
+    dat <- data.frame(
+        cluster = rep(1:3, each = 80),
+        y1 = eta + rnorm(n, sd = .5), y2 = .8 * eta + rnorm(n, sd = .5),
+        y3 = .7 * eta + rnorm(n, sd = .5), y4 = .9 * eta + rnorm(n, sd = .5)
+    )
+    fit <- cluster_fit(dat, cluster = "cluster", model = "f =~ y1 + y2 + y3 + y4",
+                       estimator = "MLMVS", likelihood = "normal",
+                       swain_correction = FALSE, return_lavaan = FALSE)
+    components <- attr(fit, "test_components")
+    expect_null(attr(fit, "lavaan_fits"))
+    expect_true(all(vapply(components, function(x) identical(x$component_status,
+                                                              "available"), logical(1))))
+    expect_true(all(vapply(components, function(x) is.finite(x$trace1) &&
+        is.finite(x$trace2) && x$complete_data, logical(1))))
+    pooled <- pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE)
+    expect_equal(pooled$n_clusters, 3L)
+    expect_true(is.na(pooled$rmsea))
+})
+
+test_that("component metadata stays keyed through filtering and cluster selection", {
+    fit <- make_satterthwaite_fit()
+    selected <- pool_cluster_chisq(fit, pooling = "satterthwaite",
+                                   use_swain = FALSE, clusters = 2)
+    expect_identical(attr(selected, "included_clusters"), "2")
+    filtered <- filter_clusters(fit, clusters = 2, verbose = FALSE)
+    expect_identical(names(attr(filtered, "test_components")), "2")
+})
+
+test_that("independent blocks match multigroup MLMVS trace moments", {
+    set.seed(731)
+    n <- 240L
+    eta <- rnorm(n)
+    dat <- data.frame(
+        cluster = rep(1:3, each = 80),
+        y1 = eta + rnorm(n, sd = .55), y2 = .8 * eta + rnorm(n, sd = .55),
+        y3 = .7 * eta + rnorm(n, sd = .55), y4 = .9 * eta + rnorm(n, sd = .55)
+    )
+    model <- "f =~ y1 + y2 + y3 + y4"
+    for (likelihood in c("normal", "wishart")) {
+        separate <- cluster_fit(dat, cluster = "cluster", model = model,
+            estimator = "MLMVS", likelihood = likelihood, swain_correction = FALSE)
+        components <- attr(separate, "test_components")
+        multigroup <- lavaan::cfa(model, data = dat, group = "cluster",
+            estimator = "MLMVS", likelihood = likelihood)
+        test <- lavaan::lavInspect(multigroup, "test")[["mean.var.adjusted"]]
+        expect_equal(sum(vapply(components, `[[`, numeric(1), "raw_statistic")),
+                     unname(lavaan::fitMeasures(multigroup, "chisq")), tolerance = 2e-5)
+        expect_equal(sum(vapply(components, `[[`, numeric(1), "trace1")),
+                     test$trace.UGamma, tolerance = 2e-5)
+        expect_equal(sum(vapply(components, `[[`, numeric(1), "trace2")),
+                     test$trace.UGamma2, tolerance = 2e-5)
+    }
+})
