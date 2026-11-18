@@ -26,8 +26,8 @@ cluster_invariance(
 }
 \arguments{
 \item{data}{A data frame containing the observed variables and cluster IDs.
-Alternatively, supply covariance-moment arguments (see Details) and leave
-\code{data}, \code{cluster}, and \code{model} unspecified.}
+Alternatively, supply covariance-moment arguments (see Details), leave
+\code{data} and \code{cluster} unspecified, and still supply \code{model}.}
 
 \item{cluster}{Name of the column in \code{data} identifying cluster membership,
 or a vector (or factor) matching the rows of \code{data}.}

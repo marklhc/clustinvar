@@ -8,8 +8,8 @@
 #' [cluster_metric()] and [cluster_scalar()].
 #'
 #' @param data A data frame containing the observed variables and cluster IDs.
-#'   Alternatively, supply covariance-moment arguments (see Details) and leave
-#'   `data`, `cluster`, and `model` unspecified.
+#'   Alternatively, supply covariance-moment arguments (see Details), leave
+#'   `data` and `cluster` unspecified, and still supply `model`.
 #' @param cluster Name of the column in `data` identifying cluster membership,
 #'   or a vector (or factor) matching the rows of `data`.
 #' @param model Lavaan model syntax string for a single-factor CFA.
@@ -154,6 +154,16 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
             swain_correction = swain_correction, adjust = adjust, call = call)
     }
 
+    if (!is.null(clusters)) {
+        # Apply selection once, before the configural early return, so
+        # configural results honor it and unselected clusters cannot fail
+        # downstream metric/scalar estimation.
+        configural <- .select_cluster_rows(configural, clusters)
+        if (nrow(configural) < 2L) {
+            stop("At least two selected clusters are required.", call. = FALSE)
+        }
+    }
+
     if (level == "configural") {
         result <- list(call = call, level = level, method = method,
             configural = configural, result = NULL)
@@ -166,11 +176,11 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
     }
     result <- if (level == "metric") {
         cluster_metric(configural, marker = marker, method = method,
-            clusters = clusters, max_steps = max_steps, control = control,
+            max_steps = max_steps, control = control,
             return_lavaan = return_lavaan && method == "profile")
     } else {
         cluster_scalar(configural, marker = marker, method = method,
-            clusters = clusters, max_steps = max_steps, control = control,
+            max_steps = max_steps, control = control,
             return_lavaan = return_lavaan && method == "profile")
     }
     out <- list(call = call, level = level, method = method,

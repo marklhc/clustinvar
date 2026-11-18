@@ -315,3 +315,78 @@ test_that("cluster_invariance print and summary for all levels", {
         method = "md")
     expect_output(print(scalar), "scalar")
 })
+
+test_that("cluster_invariance applies cluster selection to configural", {
+    skip_if_not_installed("lavaan")
+    set.seed(42)
+    n_j <- c(60, 80, 100)
+    dat <- do.call(rbind, lapply(seq_along(n_j), function(j) {
+        eta <- rnorm(n_j[j])
+        data.frame(country = paste0("c", j),
+            y1 = 0.8 * eta + rnorm(n_j[j]),
+            y2 = 0.9 * eta + 1 + rnorm(n_j[j]),
+            y3 = 1.0 * eta + 2 + rnorm(n_j[j]))
+    }))
+    model <- "f =~ y1 + y2 + y3"
+
+    # Configural level honors clusters and returns only the selected rows.
+    cfg_sel <- cluster_invariance(dat, cluster = "country", model = model,
+        clusters = c("c1", "c3"))
+    expect_identical(cfg_sel$configural$cluster, c("c1", "c3"))
+
+    # Metric/scalar estimation also honors selection: the unselected cluster
+    # must not contribute or trigger a failure before the estimator runs.
+    metric_sel <- cluster_invariance(dat, cluster = "country", model = model,
+        cluster.equal = "loadings", marker = "y1", clusters = c("c1", "c3"),
+        max_steps = 10)
+    expect_identical(metric_sel$configural$cluster, c("c1", "c3"))
+    expect_identical(metric_sel$result$cluster, c("c1", "c3"))
+    expect_true(metric_sel$result$profile$status == "score_converged")
+
+    # Selected-subset results match fitting those clusters alone.
+    subset_only <- cluster_invariance(dat[dat$country %in% c("c1", "c3"), ],
+        cluster = "country", model = model, cluster.equal = "loadings",
+        marker = "y1", max_steps = 10)
+    expect_equal(metric_sel$result$profile$likelihood_ratio$statistic,
+        subset_only$result$profile$likelihood_ratio$statistic, tolerance = 1e-6)
+
+    # Fewer than two selected clusters errors.
+    expect_error(cluster_invariance(dat, cluster = "country", model = model,
+        clusters = "c1"), "At least two selected clusters")
+    expect_error(cluster_invariance(dat, cluster = "country", model = model,
+        clusters = "nope"), "Unknown cluster ID")
+})
+
+test_that("cluster_invariance metric aligns with mean-structure refits", {
+    skip_if_not_installed("lavaan")
+    # Nonzero item and factor means: configural fits retain a mean structure,
+    # and the metric profile must reproduce the joint multigroup LR.
+    set.seed(42)
+    n_j <- c(60, 80, 100)
+    dat <- do.call(rbind, lapply(seq_along(n_j), function(j) {
+        eta <- rnorm(n_j[j], mean = 1.5)
+        data.frame(country = paste0("c", j),
+            y1 = 0.8 * eta + rnorm(n_j[j]),
+            y2 = 0.9 * eta + 1 + rnorm(n_j[j]),
+            y3 = 1.0 * eta + 2 + rnorm(n_j[j]))
+    }))
+    model <- "f =~ y1 + y2 + y3"
+    metric <- cluster_invariance(dat, cluster = "country", model = model,
+        cluster.equal = "loadings", marker = "y1", max_steps = 10)
+    expect_true(metric$result$profile$status == "score_converged")
+    mg <- function(equal) lavaan::cfa(model, data = dat, group = "country",
+        group.equal = equal, likelihood = "wishart", meanstructure = TRUE,
+        warn = FALSE)
+    config_chisq <- unname(lavaan::fitMeasures(mg(NULL), "chisq"))
+    expect_equal(metric$result$profile$likelihood_ratio$statistic,
+        unname(lavaan::fitMeasures(mg("loadings"), "chisq")) - config_chisq,
+        tolerance = 1e-4)
+    # Common loading SEs match the multigroup common-loading estimates.
+    mg_metric <- mg("loadings")
+    vc <- lavaan::lavInspect(mg_metric, "vcov")
+    pt <- lavaan::parTable(mg_metric)
+    common_rows <- pt[pt$op == "=~" & pt$free > 0, ]
+    se_common <- sqrt(diag(vc))[unique(common_rows$free)][seq_len(2)]
+    expect_equal(unname(metric$result$common$final_se), unname(se_common),
+        tolerance = 1e-4)
+})
