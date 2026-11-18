@@ -21,9 +21,9 @@ analysis.
 ## Fit the configural models
 
 Each country supplies an unbiased covariance matrix, item means, and sample
-size. `cluster_fit()` accepts these summaries in the same form as lavaan's
-`sample.cov`, `sample.mean`, and `sample.nobs` arguments. Examine country fit
-before interpreting invariance tests.
+size. `cluster_invariance()` accepts these summaries in the same form as
+lavaan's `sample.cov`, `sample.mean`, and `sample.nobs` arguments; `model`
+is still required. Examine country fit before interpreting invariance tests.
 
 ```{r configural, message=FALSE}
 library(clustinvar)
@@ -34,14 +34,14 @@ model <- '
   trstlgl ~~ trstplc
   trstplt ~~ trstprt
 '
-configural <- cluster_fit(
+configural <- cluster_invariance(
   model = model,
   sample.cov = lapply(ess4_trust_moments, `[[`, "covariance"),
   sample.mean = lapply(ess4_trust_moments, `[[`, "mean"),
   sample.nobs = vapply(ess4_trust_moments, `[[`, numeric(1), "n"),
   sample.cov.rescale = FALSE, return_lavaan = TRUE,
   swain_correction = FALSE, adjust = NULL
-)
+)$configural
 table(admissible = configural$admissible)
 summary(configural$chisq)
 ```
@@ -49,12 +49,17 @@ summary(configural$chisq)
 ## Metric and scalar invariance
 
 Metric invariance asks whether the loading pattern is common; scalar invariance
-adds common item intercepts. Both functions use `trstprl` (trust in parliament)
-to set the factor scale. Country factor means and variances may differ.
+adds common item intercepts. Both models use `trstprl` (trust in parliament)
+to set the factor scale. Country factor means and variances may differ. Each
+call refits the configural stage with the requested `cluster.equal` level;
+passing the stored `configural` result avoids the repeated refits.
 
 ```{r invariance}
-metric <- cluster_metric(configural, marker = "trstprl")
-scalar <- cluster_scalar(configural, marker = "trstprl", max_steps = 30)
+metric <- cluster_invariance(configural, cluster.equal = "loadings",
+  marker = "trstprl")$result
+scalar <- cluster_invariance(configural,
+  cluster.equal = c("loadings", "intercepts"), marker = "trstprl",
+  max_steps = 30)$result
 c(metric = metric$profile$status, scalar = scalar$profile$status)
 round(metric$common$final, 3)
 round(scalar$common$final, 3)
@@ -96,7 +101,7 @@ data.frame(
 )
 ```
 
-Both functions also offer `method = "md"` for the initial minimum-distance
+Both models also offer `method = "md"` for the initial minimum-distance
 estimate and its approximate equality test (`result$md`). These analyses use
 ordinary ML for continuous complete data; poor configural fit limits the
 interpretation of invariance, and numerical agreement does not establish
