@@ -187,6 +187,13 @@
 #' @export
 cluster_fit <- function(x = NULL, ...) UseMethod("cluster_fit")
 
+#' @export
+cluster_fit.cluster_fit <- function(x, ...) {
+    stop("`cluster_fit()` cannot be applied to an existing cluster_fit object. ",
+         "Use cluster_metric()/cluster_scalar() for invariance analysis, ",
+         "or filter_clusters() to select clusters.", call. = FALSE)
+}
+
 #' @rdname cluster_fit
 #' @export
 cluster_fit.lavaan <- function(

@@ -1,5 +1,20 @@
 # clustinvar 0.0.0.9000 (development version)
 
+## New features (separate-cluster invariance entry point)
+
+* New `cluster_invariance()` fits measurement-invariance models separately
+  within each cluster, without a pooled reference or multilevel fit, as an
+  alternative to joint multigroup lavaan estimation. The `cluster.equal`
+  argument uses lavaan's constraint vocabulary but is interpreted by this
+  package: `character(0)`/`"none"` for configural, `"loadings"` for metric,
+  and `c("loadings", "intercepts")` for scalar, estimated through
+  `cluster_metric()`/`cluster_scalar()`. Raw-data input fits each cluster
+  directly with a mean structure (no preliminary pooled CFA); moment input
+  (`sample.cov`, `sample.mean`, `sample.nobs`) reuses the covariance-input
+  pipeline. A configural `cluster_fit()` object is also accepted. Additional
+  `cluster_equal` levels, such as `"residuals"`, are rejected until dedicated
+  distributed estimators exist.
+
 ## New features (covariance-input cluster fitting)
 
 * `cluster_fit()` now accepts lavaan-style `sample.cov`, `sample.mean`, and
