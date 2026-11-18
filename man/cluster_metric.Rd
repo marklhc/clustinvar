@@ -35,8 +35,9 @@ cluster_metric(
 An object of class \code{cluster_metric}. \code{common} holds MD and final
 ratios and model-based uncertainty; \code{md} holds Q, degrees of freedom,
 tail probabilities, covariance, and descriptive cluster contributions.
-\code{profile} holds optimization status, discrepancies, and (only after regular
-score convergence) an LR test. \code{trace} records accepted states;
+\code{profile} holds optimization status, the per-cluster discrepancy errors
+live in \code{diagnostics$cluster_profile}, and (only after regular score
+convergence) an LR test. \code{trace} records accepted states;
 \code{diagnostics} contains loading summaries, final cluster diagnostics, and
 rejected trial reasons. Optional \code{lavaan_fits} contains conditional fits.
 Profile statuses include \code{finite_step}, \code{score_converged}, \code{maximum_steps},
@@ -51,7 +52,12 @@ diagnostic. Cluster contributions are not independent local tests.
 Estimates a common single-factor loading pattern from independent configural
 fits. The minimum-distance method pools loading ratios and their complete
 delta-method covariance matrices. The profile method starts at that MD
-estimate and refines it using separate conditional cluster fits.
+estimate and refines it using separate conditional cluster fits. For a
+single entry point covering the configural, metric, and scalar stages, see
+\code{\link[=cluster_invariance]{cluster_invariance()}}; a
+\code{cluster_invariance(..., cluster.equal = "none")$configural} result is a
+valid \code{x}. For scalar invariance (common loadings and intercept contrasts),
+see \code{\link[=cluster_scalar]{cluster_scalar()}}.
 }
 \details{
 The \code{"md"} method combines independent ratio estimates with their complete

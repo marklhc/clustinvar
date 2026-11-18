@@ -3,7 +3,12 @@
 #' Estimates a common single-factor loading pattern from independent configural
 #' fits. The minimum-distance method pools loading ratios and their complete
 #' delta-method covariance matrices. The profile method starts at that MD
-#' estimate and refines it using separate conditional cluster fits.
+#' estimate and refines it using separate conditional cluster fits. For a
+#' single entry point covering the configural, metric, and scalar stages, see
+#' [cluster_invariance()]; a
+#' `cluster_invariance(..., cluster.equal = "none")$configural` result is a
+#' valid `x`. For scalar invariance (common loadings and intercept contrasts),
+#' see [cluster_scalar()].
 #'
 #' @param x A configural [cluster_fit()] result with stored lavaan fits.
 #' @param marker Observed indicator used to normalize the loading pattern.
@@ -49,8 +54,9 @@
 #' @return An object of class `cluster_metric`. `common` holds MD and final
 #'   ratios and model-based uncertainty; `md` holds Q, degrees of freedom,
 #'   tail probabilities, covariance, and descriptive cluster contributions.
-#'   `profile` holds optimization status, discrepancies, and (only after regular
-#'   score convergence) an LR test. `trace` records accepted states;
+#'   `profile` holds optimization status, the per-cluster discrepancy errors
+#'   live in `diagnostics$cluster_profile`, and (only after regular score
+#'   convergence) an LR test. `trace` records accepted states;
 #'   `diagnostics` contains loading summaries, final cluster diagnostics, and
 #'   rejected trial reasons. Optional `lavaan_fits` contains conditional fits.
 #'   Profile statuses include `finite_step`, `score_converged`, `maximum_steps`,
@@ -239,6 +245,13 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
     result
 }
 
+#' Print a cluster_metric object
+#'
+#' @param x A `cluster_metric` object from [cluster_metric()].
+#' @param ... Unused.
+#' @return Invisibly returns `x`. Prints a header (method, marker, number of
+#'   clusters), the MD Q test, and, for the profile method, the status and
+#'   accepted updates.
 #' @export
 print.cluster_metric <- function(x, ...) {
     cat("<cluster_metric>", x$method, "method; marker =", x$marker,
@@ -250,5 +263,11 @@ print.cluster_metric <- function(x, ...) {
     invisible(x)
 }
 
+#' Summarize a cluster_metric object
+#'
+#' @param object A `cluster_metric` object from [cluster_metric()].
+#' @param ... Unused.
+#' @return The object, unchanged. The detailed content is accessible through
+#'   its elements (`common`, `md`, `profile`, `diagnostics`).
 #' @export
 summary.cluster_metric <- function(object, ...) object

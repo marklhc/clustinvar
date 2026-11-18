@@ -62,7 +62,9 @@ fit in their estimation. Both offer a minimum-distance (MD) estimate and an
 optional profile method that independently refits each cluster while updating
 the shared parameters by damped expected-information scoring. The MD quadratic
 statistic is an asymptotic equality test; a profile likelihood-ratio test is
-reported only after score convergence.
+reported only after score convergence. `cluster_invariance()` provides a
+single entry point that runs the configural stage and these analyses; see its
+help page and `vignette("metric-scalar-invariance", "clustinvar")`.
 
 For scalar invariance, `cluster_scalar()` jointly estimates loading ratios
 `lambda_i/lambda_marker` and intercept contrasts

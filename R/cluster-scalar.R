@@ -3,7 +3,9 @@
 #' Estimates scalar invariance for independent single-factor configural fits.
 #' The minimum-distance (MD) method pools the full covariance of loading-ratio
 #' and intercept-contrast estimates. The profile method starts from that MD
-#' estimate and refines it using separate conditional cluster fits.
+#' estimate and refines it using separate conditional cluster fits. For
+#' loadings only, see [cluster_metric()]; for a single entry point covering
+#' the configural, metric, and scalar stages, see [cluster_invariance()].
 #'
 #' @param x A configural [cluster_fit()] result with stored lavaan fits.
 #' @param marker Observed indicator used to normalize loadings and intercepts.
@@ -35,7 +37,10 @@
 #'   freedom, tail probabilities, covariance, and descriptive contributions.
 #'   `profile` contains optimization diagnostics and (at score convergence) a
 #'   configural-versus-scalar likelihood-ratio test. `trace` records accepted
-#'   states. Optional `lavaan_fits` contains conditional fits.
+#'   states. Optional `lavaan_fits` contains conditional fits. Profile
+#'   statuses include `finite_step`, `score_converged`, `maximum_steps`,
+#'   `objective_stalled`, `line_search_failed`, `nuisance_not_converged`,
+#'   `initial_inadmissible`, and `initial_profile_failed`.
 #' @examples
 #' \dontrun{
 #' cfg <- cluster_fit(dat, cluster = "country", model = model,
@@ -171,6 +176,13 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
     result
 }
 
+#' Print a cluster_scalar object
+#'
+#' @param x A `cluster_scalar` object from [cluster_scalar()].
+#' @param ... Unused.
+#' @return Invisibly returns `x`. Prints a header (method, marker, number of
+#'   clusters), the MD Q test, and, for the profile method, the status and
+#'   accepted updates.
 #' @export
 print.cluster_scalar <- function(x, ...) {
     cat("<cluster_scalar>", x$method, "method; marker =", x$marker,
@@ -182,5 +194,11 @@ print.cluster_scalar <- function(x, ...) {
     invisible(x)
 }
 
+#' Summarize a cluster_scalar object
+#'
+#' @param object A `cluster_scalar` object from [cluster_scalar()].
+#' @param ... Unused.
+#' @return The object, unchanged. The detailed content is accessible through
+#'   its elements (`common`, `md`, `profile`, `diagnostics`).
 #' @export
 summary.cluster_scalar <- function(object, ...) object

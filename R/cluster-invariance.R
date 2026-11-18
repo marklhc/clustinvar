@@ -7,25 +7,34 @@
 #' for scalar, common intercept contrasts using the distributed estimators of
 #' [cluster_metric()] and [cluster_scalar()].
 #'
-#' @param data A data frame containing the observed variables and cluster IDs.
-#'   Alternatively, supply covariance-moment arguments (see Details), leave
-#'   `data` and `cluster` unspecified, and still supply `model`.
+#' @param data A data frame containing the observed variables and cluster IDs;
+#'   an existing configural [cluster_fit()] object (`constraint = "none"`, with
+#'   lavaan fits retained via `return_lavaan = TRUE` when `cluster.equal`
+#'   requests metric or scalar models; `cluster`, `model`, and the moment
+#'   arguments must then be `NULL`); or `NULL` when supplying the
+#'   covariance-moment arguments (leave `cluster` unspecified and supply
+#'   `model`).
 #' @param cluster Name of the column in `data` identifying cluster membership,
 #'   or a vector (or factor) matching the rows of `data`.
-#' @param model Lavaan model syntax string for a single-factor CFA.
+#' @param model Lavaan model syntax string. The configural stage fits the model
+#'   as supplied; metric and scalar models additionally require a
+#'   single-factor CFA.
 #' @param cluster.equal Character vector selecting the invariance level:
 #'   `character(0)` or `"none"` (configural), `"loadings"` (metric), or
 #'   `c("loadings", "intercepts")` (scalar). Names follow lavaan's
 #'   `group.equal` vocabulary but are interpreted by this package, because
 #'   passing them to single-cluster fits cannot impose equality across
-#'   clusters. Additional lavaan options such as `"residuals"` are not yet
-#'   supported and are rejected with an error.
+#'   clusters. Additional `group.equal` values such as `"residuals"` are not
+#'   yet supported and are rejected with an error.
 #' @param marker For metric and scalar models, the observed indicator that
 #'   normalizes the common loading (and intercept) pattern.
 #' @param method For metric and scalar models, `"profile"` (default) or `"md"`;
 #'   see [cluster_metric()].
 #' @param clusters Optional character or numeric vector of cluster IDs to
-#'   select before analysis; see [cluster_metric()].
+#'   select. Selection is applied to the configural result after the
+#'   per-cluster fits, so it shapes everything returned, including the
+#'   configural table. Unknown IDs error, and at least two selected clusters
+#'   are required; see [cluster_metric()].
 #' @param max_steps For metric and scalar profile models, maximum scoring
 #'   updates; see [cluster_scalar()].
 #' @param control For metric and scalar profile models, named profile-control
@@ -36,21 +45,25 @@
 #' @param sample.cov,sample.mean,sample.nobs Covariance-moment input in
 #'   lavaan's style; see [cluster_fit()]. A named covariance matrix or list of
 #'   matrices per cluster, optional means (required for scalar models), and
-#'   sample sizes.
+#'   `sample.nobs` (required with `sample.cov`): a named numeric vector of one
+#'   sample size per covariance matrix.
 #' @param sample.cov.rescale Logical passed with lavaan-style moment input;
 #'   see [cluster_fit()].
-#' @param swain_correction,adjust Passed to [cluster_fit()] for the configural
-#'   stage.
+#' @param swain_correction,adjust Applied to the configural-stage results; for
+#'   moment input they are passed to [cluster_fit()].
 #' @param ... Additional arguments reserved for future invariance levels.
 #'
 #' @details
 #' Raw-data input fits the model separately within each cluster (Wishart
 #' likelihood, ordinary ML, expected information) with a mean structure so the
 #' same fits support metric and scalar models; no pooled reference model is
-#' estimated. Covariance-moment input uses the [cluster_fit()] moment
-#' interface: supply `sample.cov` (unbiased covariance matrices), optionally
-#' `sample.mean`, and `sample.nobs` as named lists per cluster. Means are
-#' required for scalar models.
+#' estimated, and at least two clusters are required in every input mode.
+#' Covariance-moment input uses the [cluster_fit()] moment interface: supply
+#' `sample.cov` (unbiased covariance matrices), optionally `sample.mean`, and
+#' the required `sample.nobs` as named entries per cluster. Means are required
+#' for scalar models. A previously returned `configural` result from
+#' [cluster_invariance()] (or a compatible configural [cluster_fit()] object)
+#' may be passed as `data` to avoid refitting the configural stage.
 #'
 #' Metric and scalar estimation uses the distributed estimators documented in
 #' [cluster_metric()] and [cluster_scalar()]: MD combines cluster estimates
@@ -59,9 +72,11 @@
 #' the constrained model with the configural model, not metric versus scalar.
 #'
 #' @return A list of class `cluster_invariance` with elements `level` (the
-#'   requested model), `method`, `configural` (the configural [cluster_fit()]
-#'   object), and, for metric and scalar models, `result` (a `cluster_metric`
-#'   or `cluster_scalar` object). Print methods summarize both stages.
+#'   requested model: `"configural"`, `"metric"`, or `"scalar"`), `method`,
+#'   `configural` (the configural [cluster_fit()] object), and, for metric and
+#'   scalar models, `result` (a `cluster_metric` or `cluster_scalar` object).
+#'   Print methods summarize both stages; `summary()` returns the object
+#'   unchanged.
 #'
 #' @examples
 #' \dontrun{
@@ -189,6 +204,15 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
     out
 }
 
+#' Print a cluster_invariance object
+#'
+#' Prints a header (invariance level, estimation method, number of clusters),
+#' the configural-stage `cluster_fit` table, and, for metric and scalar
+#' models, the `cluster_metric`/`cluster_scalar` summary.
+#'
+#' @param x A `cluster_invariance` object from [cluster_invariance()].
+#' @param ... Unused.
+#' @return Invisibly returns `x`.
 #' @export
 print.cluster_invariance <- function(x, ...) {
     cat("<cluster_invariance>", x$level, "model")
@@ -199,6 +223,12 @@ print.cluster_invariance <- function(x, ...) {
     invisible(x)
 }
 
+#' Summarize a cluster_invariance object
+#'
+#' @param object A `cluster_invariance` object from [cluster_invariance()].
+#' @param ... Unused.
+#' @return The object, unchanged. The detailed content is accessible through
+#'   its elements (`configural`, `result`).
 #' @export
 summary.cluster_invariance <- function(object, ...) object
 

@@ -35,13 +35,18 @@ estimates and model-based uncertainty; \code{md} contains Q, degrees of
 freedom, tail probabilities, covariance, and descriptive contributions.
 \code{profile} contains optimization diagnostics and (at score convergence) a
 configural-versus-scalar likelihood-ratio test. \code{trace} records accepted
-states. Optional \code{lavaan_fits} contains conditional fits.
+states. Optional \code{lavaan_fits} contains conditional fits. Profile
+statuses include \code{finite_step}, \code{score_converged}, \code{maximum_steps},
+\code{objective_stalled}, \code{line_search_failed}, \code{nuisance_not_converged},
+\code{initial_inadmissible}, and \code{initial_profile_failed}.
 }
 \description{
 Estimates scalar invariance for independent single-factor configural fits.
 The minimum-distance (MD) method pools the full covariance of loading-ratio
 and intercept-contrast estimates. The profile method starts from that MD
-estimate and refines it using separate conditional cluster fits.
+estimate and refines it using separate conditional cluster fits. For
+loadings only, see \code{\link[=cluster_metric]{cluster_metric()}}; for a single entry point covering
+the configural, metric, and scalar stages, see \code{\link[=cluster_invariance]{cluster_invariance()}}.
 }
 \details{
 The common coordinates are the loading ratios \code{lambda_i/lambda_marker} and

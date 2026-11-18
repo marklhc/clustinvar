@@ -73,7 +73,8 @@ estimators, or scaled measures (\code{chisq.scaled}, \code{df.scaled}, \code{pva
 \code{"loadings"} (metric invariance: loadings fixed to MCFA estimates),
 \code{"lv.variances"} (loadings and latent variances fixed, covariances free),
 \code{"residuals"} (loadings and residual variances fixed, latent covariances free),
-or \code{"all"} (implied MCFA fit: use ML estimates directly without re-fitting).}
+or \code{"all"} (implied MCFA fit: use ML estimates directly without re-fitting).
+Covariance-moment input currently supports only \code{"none"}.}
 
 \item{swain_correction}{Logical. If \code{TRUE} (default), applies Swain's (1975)
 small-sample correction to chi-square statistics for each cluster and
@@ -94,7 +95,9 @@ an \code{.adj} suffix alongside the original p-value columns.}
 
 \item{return_lavaan}{Logical. If \code{TRUE}, stores the per-cluster fitted lavaan
 objects as a \code{"lavaan_fits"} attribute on the result. Access via
-\code{\link[=cluster_lavaan_fits]{cluster_lavaan_fits()}} or \code{attr(x, "lavaan_fits")}. Default is \code{FALSE}.}
+\code{\link[=cluster_lavaan_fits]{cluster_lavaan_fits()}} or \code{attr(x, "lavaan_fits")}. Default is \code{FALSE}.
+For covariance input this is needed to use the result with
+\code{\link[=cluster_metric]{cluster_metric()}}, \code{\link[=cluster_scalar]{cluster_scalar()}}, or \code{\link[=cluster_invariance]{cluster_invariance()}}.}
 
 \item{fit_function_args}{Named list of additional arguments passed to
 \code{fit_function} for each cluster fit (e.g., \code{nfactors} and \code{rotation} for
@@ -107,7 +110,7 @@ lavaan inputs, e.g. \code{check.gradient = FALSE} or \code{warn = FALSE}. The
 for covariance input. Covariance input also fixes the estimator, test,
 standard errors, and information settings required by the invariance
 estimators. \code{return_lavaan = TRUE} is needed to retain fits for subsequent
-calls to \code{\link[=cluster_metric]{cluster_metric()}} or \code{\link[=cluster_scalar]{cluster_scalar()}}.}
+calls to \code{\link[=cluster_metric]{cluster_metric()}}, \code{\link[=cluster_scalar]{cluster_scalar()}}, or \code{\link[=cluster_invariance]{cluster_invariance()}}.}
 
 \item{sample.cov}{A named covariance matrix for one cluster, or a named list
 of covariance matrices for multiple clusters. Matrices should use the
@@ -118,15 +121,14 @@ the cluster IDs; unnamed lists receive IDs \code{"1"}, \code{"2"}, and so on.}
 list of mean vectors for multiple clusters. Supply means for every cluster
 or none.}
 
-\item{sample.nobs}{Sample size for one cluster, or a vector of sample sizes
-corresponding to the covariance matrices. Names may be used to align
-multiple clusters.}
+\item{sample.nobs}{Required with \code{sample.cov}: sample size for one cluster,
+or a named numeric vector of sample sizes corresponding to the covariance
+matrices. Names may be used to align multiple clusters.}
 
 \item{sample.cov.rescale}{Logical passed with lavaan's sample moments.
 Defaults to \code{FALSE}, appropriate for unbiased sample covariances and the
 package's default Wishart likelihood. When \code{TRUE}, lavaan rescales each
-covariance as documented for \code{lavaan::cfa()}.
-Covariance input fits are configural only (\code{constraint = "none"}).}
+covariance as documented for \code{lavaan::cfa()}.}
 }
 \value{
 A data frame with class \code{"cluster_fit"} (inherits \code{"data.frame"})
@@ -163,6 +165,10 @@ The data-frame method always fits clusters using observations in \code{x},
 even when \code{model} is a reference fit from another dataset. Rows with missing
 cluster IDs are excluded with a warning; listwise deletion follows the
 resolved lavaan missing-data option.
+
+Calling \code{cluster_fit()} on an existing \code{cluster_fit} object is an error;
+use \code{\link[=cluster_invariance]{cluster_invariance()}} for invariance analysis or \code{\link[=filter_clusters]{filter_clusters()}}
+to select clusters.
 
 The function extracts the within-level parameter table from the MCFA model,
 applies the requested constraint level, and then fits the local model to each

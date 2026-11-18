@@ -25,22 +25,28 @@ cluster_invariance(
 )
 }
 \arguments{
-\item{data}{A data frame containing the observed variables and cluster IDs.
-Alternatively, supply covariance-moment arguments (see Details), leave
-\code{data} and \code{cluster} unspecified, and still supply \code{model}.}
+\item{data}{A data frame containing the observed variables and cluster IDs;
+an existing configural \code{\link[=cluster_fit]{cluster_fit()}} object (\code{constraint = "none"}, with
+lavaan fits retained via \code{return_lavaan = TRUE} when \code{cluster.equal}
+requests metric or scalar models; \code{cluster}, \code{model}, and the moment
+arguments must then be \code{NULL}); or \code{NULL} when supplying the
+covariance-moment arguments (leave \code{cluster} unspecified and supply
+\code{model}).}
 
 \item{cluster}{Name of the column in \code{data} identifying cluster membership,
 or a vector (or factor) matching the rows of \code{data}.}
 
-\item{model}{Lavaan model syntax string for a single-factor CFA.}
+\item{model}{Lavaan model syntax string. The configural stage fits the model
+as supplied; metric and scalar models additionally require a
+single-factor CFA.}
 
 \item{cluster.equal}{Character vector selecting the invariance level:
 \code{character(0)} or \code{"none"} (configural), \code{"loadings"} (metric), or
 \code{c("loadings", "intercepts")} (scalar). Names follow lavaan's
 \code{group.equal} vocabulary but are interpreted by this package, because
 passing them to single-cluster fits cannot impose equality across
-clusters. Additional lavaan options such as \code{"residuals"} are not yet
-supported and are rejected with an error.}
+clusters. Additional \code{group.equal} values such as \code{"residuals"} are not
+yet supported and are rejected with an error.}
 
 \item{marker}{For metric and scalar models, the observed indicator that
 normalizes the common loading (and intercept) pattern.}
@@ -49,7 +55,10 @@ normalizes the common loading (and intercept) pattern.}
 see \code{\link[=cluster_metric]{cluster_metric()}}.}
 
 \item{clusters}{Optional character or numeric vector of cluster IDs to
-select before analysis; see \code{\link[=cluster_metric]{cluster_metric()}}.}
+select. Selection is applied to the configural result after the
+per-cluster fits, so it shapes everything returned, including the
+configural table. Unknown IDs error, and at least two selected clusters
+are required; see \code{\link[=cluster_metric]{cluster_metric()}}.}
 
 \item{max_steps}{For metric and scalar profile models, maximum scoring
 updates; see \code{\link[=cluster_scalar]{cluster_scalar()}}.}
@@ -64,21 +73,24 @@ conditional fits.}
 \item{sample.cov, sample.mean, sample.nobs}{Covariance-moment input in
 lavaan's style; see \code{\link[=cluster_fit]{cluster_fit()}}. A named covariance matrix or list of
 matrices per cluster, optional means (required for scalar models), and
-sample sizes.}
+\code{sample.nobs} (required with \code{sample.cov}): a named numeric vector of one
+sample size per covariance matrix.}
 
 \item{sample.cov.rescale}{Logical passed with lavaan-style moment input;
 see \code{\link[=cluster_fit]{cluster_fit()}}.}
 
-\item{swain_correction, adjust}{Passed to \code{\link[=cluster_fit]{cluster_fit()}} for the configural
-stage.}
+\item{swain_correction, adjust}{Applied to the configural-stage results; for
+moment input they are passed to \code{\link[=cluster_fit]{cluster_fit()}}.}
 
 \item{...}{Additional arguments reserved for future invariance levels.}
 }
 \value{
 A list of class \code{cluster_invariance} with elements \code{level} (the
-requested model), \code{method}, \code{configural} (the configural \code{\link[=cluster_fit]{cluster_fit()}}
-object), and, for metric and scalar models, \code{result} (a \code{cluster_metric}
-or \code{cluster_scalar} object). Print methods summarize both stages.
+requested model: \code{"configural"}, \code{"metric"}, or \code{"scalar"}), \code{method},
+\code{configural} (the configural \code{\link[=cluster_fit]{cluster_fit()}} object), and, for metric and
+scalar models, \code{result} (a \code{cluster_metric} or \code{cluster_scalar} object).
+Print methods summarize both stages; \code{summary()} returns the object
+unchanged.
 }
 \description{
 Fits measurement-invariance models separately within each cluster, as an
@@ -92,10 +104,13 @@ for scalar, common intercept contrasts using the distributed estimators of
 Raw-data input fits the model separately within each cluster (Wishart
 likelihood, ordinary ML, expected information) with a mean structure so the
 same fits support metric and scalar models; no pooled reference model is
-estimated. Covariance-moment input uses the \code{\link[=cluster_fit]{cluster_fit()}} moment
-interface: supply \code{sample.cov} (unbiased covariance matrices), optionally
-\code{sample.mean}, and \code{sample.nobs} as named lists per cluster. Means are
-required for scalar models.
+estimated, and at least two clusters are required in every input mode.
+Covariance-moment input uses the \code{\link[=cluster_fit]{cluster_fit()}} moment interface: supply
+\code{sample.cov} (unbiased covariance matrices), optionally \code{sample.mean}, and
+the required \code{sample.nobs} as named entries per cluster. Means are required
+for scalar models. A previously returned \code{configural} result from
+\code{\link[=cluster_invariance]{cluster_invariance()}} (or a compatible configural \code{\link[=cluster_fit]{cluster_fit()}} object)
+may be passed as \code{data} to avoid refitting the configural stage.
 
 Metric and scalar estimation uses the distributed estimators documented in
 \code{\link[=cluster_metric]{cluster_metric()}} and \code{\link[=cluster_scalar]{cluster_scalar()}}: MD combines cluster estimates

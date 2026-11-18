@@ -16,28 +16,23 @@
 #' @param sample.mean Optional named mean vector for one cluster, or a named
 #'   list of mean vectors for multiple clusters. Supply means for every cluster
 #'   or none.
-#' @param sample.nobs Sample size for one cluster, or a vector of sample sizes
-#'   corresponding to the covariance matrices. Names may be used to align
-#'   multiple clusters.
+#' @param sample.nobs Required with `sample.cov`: sample size for one cluster,
+#'   or a named numeric vector of sample sizes corresponding to the covariance
+#'   matrices. Names may be used to align multiple clusters.
 #' @param sample.cov.rescale Logical passed with lavaan's sample moments.
 #'   Defaults to `FALSE`, appropriate for unbiased sample covariances and the
 #'   package's default Wishart likelihood. When `TRUE`, lavaan rescales each
 #'   covariance as documented for `lavaan::cfa()`.
-#'   Covariance input fits are configural only (`constraint = "none"`).
-#' @param constraint Covariance input currently supports only `"none"`.
-#' @param return_lavaan For covariance input, store the fitted per-cluster
-#'   lavaan objects. Defaults to `FALSE`, matching the other `cluster_fit()`
-#'   methods. Set `TRUE` to use the result with [cluster_metric()] or
-#'   [cluster_scalar()].
-#' @param fit_measures Character vector of fit measures to extract. If `NULL`,
-#'   defaults to unscaled measures (`chisq`, `df`, `pvalue`, `rmsea`) for standard
-#'   estimators, or scaled measures (`chisq.scaled`, `df.scaled`, `pvalue.scaled`,
-#'   `rmsea.scaled`, `chisq.scaling.factor`) for robust (MLR/Yuan-Bentler) estimators.
 #' @param constraint One of `"none"` (configural invariance: no constraints),
 #'   `"loadings"` (metric invariance: loadings fixed to MCFA estimates),
 #'   `"lv.variances"` (loadings and latent variances fixed, covariances free),
 #'   `"residuals"` (loadings and residual variances fixed, latent covariances free),
 #'   or `"all"` (implied MCFA fit: use ML estimates directly without re-fitting).
+#'   Covariance-moment input currently supports only `"none"`.
+#' @param fit_measures Character vector of fit measures to extract. If `NULL`,
+#'   defaults to unscaled measures (`chisq`, `df`, `pvalue`, `rmsea`) for standard
+#'   estimators, or scaled measures (`chisq.scaled`, `df.scaled`, `pvalue.scaled`,
+#'   `rmsea.scaled`, `chisq.scaling.factor`) for robust (MLR/Yuan-Bentler) estimators.
 #' @param swain_correction Logical. If `TRUE` (default), applies Swain's (1975)
 #'   small-sample correction to chi-square statistics for each cluster and
 #'   adds the corrected values as new columns, alongside the always-present
@@ -56,13 +51,15 @@
 #' @param return_lavaan Logical. If `TRUE`, stores the per-cluster fitted lavaan
 #'   objects as a `"lavaan_fits"` attribute on the result. Access via
 #'   [cluster_lavaan_fits()] or `attr(x, "lavaan_fits")`. Default is `FALSE`.
+#'   For covariance input this is needed to use the result with
+#'   [cluster_metric()], [cluster_scalar()], or [cluster_invariance()].
 #' @param ... Additional arguments passed to lavaan for data-frame or fitted-
 #'   lavaan inputs, e.g. `check.gradient = FALSE` or `warn = FALSE`. The
 #'   `likelihood = "normal"` override applies to those methods; Wishart is fixed
 #'   for covariance input. Covariance input also fixes the estimator, test,
 #'   standard errors, and information settings required by the invariance
 #'   estimators. `return_lavaan = TRUE` is needed to retain fits for subsequent
-#'   calls to [cluster_metric()] or [cluster_scalar()].
+#'   calls to [cluster_metric()], [cluster_scalar()], or [cluster_invariance()].
 #'
 #' @return A data frame with class `"cluster_fit"` (inherits `"data.frame"`)
 #'   with one row per cluster containing:
@@ -88,6 +85,10 @@
 #'     inadmissible, or empty if admissible.
 #'
 #' @details
+#' Calling `cluster_fit()` on an existing `cluster_fit` object is an error;
+#' use [cluster_invariance()] for invariance analysis or [filter_clusters()]
+#' to select clusters.
+#'
 #' The function extracts the within-level parameter table from the MCFA model,
 #' applies the requested constraint level, and then fits the local model to each
 #' cluster separately.
@@ -187,11 +188,19 @@
 #' @export
 cluster_fit <- function(x = NULL, ...) UseMethod("cluster_fit")
 
+#' `cluster_fit()` cannot be applied to an existing `cluster_fit` object
+#'
+#' This method is an error guard. Use [cluster_invariance()] for invariance
+#' analysis or [filter_clusters()] to select clusters.
+#'
+#' @param x A `cluster_fit` object.
+#' @param ... Unused.
+#' @return This method always raises an error.
 #' @export
 cluster_fit.cluster_fit <- function(x, ...) {
     stop("`cluster_fit()` cannot be applied to an existing cluster_fit object. ",
-         "Use cluster_metric()/cluster_scalar() for invariance analysis, ",
-         "or filter_clusters() to select clusters.", call. = FALSE)
+         "Use cluster_invariance() for invariance analysis or ",
+         "filter_clusters() to select clusters.", call. = FALSE)
 }
 
 #' @rdname cluster_fit

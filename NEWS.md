@@ -5,15 +5,29 @@
 * New `cluster_invariance()` fits measurement-invariance models separately
   within each cluster, without a pooled reference or multilevel fit, as an
   alternative to joint multigroup lavaan estimation. The `cluster.equal`
-  argument uses lavaan's constraint vocabulary but is interpreted by this
-  package: `character(0)`/`"none"` for configural, `"loadings"` for metric,
-  and `c("loadings", "intercepts")` for scalar, estimated through
+  argument uses the names of lavaan's `group.equal` values but is interpreted
+  by this package: `character(0)`/`"none"` for configural, `"loadings"` for
+  metric, and `c("loadings", "intercepts")` for scalar, estimated through
   `cluster_metric()`/`cluster_scalar()`. Raw-data input fits each cluster
   directly with a mean structure (no preliminary pooled CFA); moment input
   (`sample.cov`, `sample.mean`, `sample.nobs`) reuses the covariance-input
   pipeline. A configural `cluster_fit()` object is also accepted. Additional
-  `cluster_equal` levels, such as `"residuals"`, are rejected until dedicated
-  distributed estimators exist.
+  `cluster.equal` levels, such as `"residuals"`, are rejected until dedicated
+  distributed estimators exist. `cluster_invariance()` accepts `clusters` to
+  select cluster IDs before the configural early return; at least two
+  selected clusters are required.
+* Calling `cluster_fit()` on an existing `cluster_fit` object now errors with
+  guidance to use `cluster_invariance()` or `filter_clusters()`.
+
+## New features (distributed metric invariance)
+
+* New `cluster_metric()` estimates common single-factor loading ratios from
+  independent configural fits. It propagates the full loading covariance
+  through the ratio Jacobian and reports the asymptotic equality-test
+  statistic separately from existing pooled LRTs. The profile method
+  independently refits conditional cluster models and uses damped
+  expected-information scoring; LR inference is reported only after score
+  convergence.
 
 ## New features (covariance-input cluster fitting)
 
@@ -39,12 +53,14 @@
 
 ## New features (cluster selection)
 
-* `pool_cluster_mi()`, `pool_cluster_chisq()`, and `filter_clusters()` accept
+* `pool_cluster_mi()`, `pool_cluster_chisq()`, `filter_clusters()`,
+  `cluster_metric()`, `cluster_scalar()`, and `cluster_invariance()` accept
   `clusters` to select exact cluster IDs before their existing admissibility,
-  fit-statistic, or MI-availability filters. Numeric and character IDs match
-  after character conversion; repeated requests are ignored, unknown IDs error,
-  and result row order is preserved. Selecting a subset of constrained pooled
-  fits warns that the original reference estimates and df adjustment are kept.
+  fit-statistic, MI-availability, or estimation filters. Numeric and character
+  IDs match after character conversion; repeated requests are ignored, unknown
+  IDs error, and result row order is preserved. Selecting a subset of
+  constrained pooled fits warns that the original reference estimates and df
+  adjustment are kept.
 
 ## New features (pooled RMSEA intervals)
 
@@ -253,12 +269,3 @@ in finite samples under either likelihood.
 * Added `summary.cluster_fit()` as a thin wrapper around `pool_cluster_chisq()`, enabling the idiomatic `summary(cluster_fit_result)` workflow.
 
 * Added `print.cluster_fit_pooled()` for one-line display of pooled chi-square results.
-## Development version
-
-* Add `cluster_metric()` with an initial minimum-distance estimator for common
-  single-factor loading ratios from independent configural fits. It propagates
-  the full loading covariance through the ratio Jacobian and reports the
-  asymptotic equality-test statistic separately from existing pooled LRTs.
-  The profile method independently refits conditional cluster models and uses
-  damped expected-information scoring; LR inference is reported only after
-  score convergence.

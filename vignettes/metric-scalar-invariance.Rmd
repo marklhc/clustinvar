@@ -50,9 +50,10 @@ summary(configural$chisq)
 
 Metric invariance asks whether the loading pattern is common; scalar invariance
 adds common item intercepts. Both models use `trstprl` (trust in parliament)
-to set the factor scale. Country factor means and variances may differ. Each
-call refits the configural stage with the requested `cluster.equal` level;
-passing the stored `configural` result avoids the repeated refits.
+to set the factor scale. Country factor means and variances may differ. Calls
+based on raw data or moment input refit the configural stage for the requested
+`cluster.equal` level; passing the stored `configural` result avoids the
+repeated refits.
 
 ```{r invariance}
 metric <- cluster_invariance(configural, cluster.equal = "loadings",
@@ -67,8 +68,9 @@ round(scalar$common$final, 3)
 
 Scalar `intercept_` values are contrasts relative to the marker, whose
 intercept is set to zero. The likelihood-ratio tests are available when the
-profile status is `"score_converged"`. Each compares its constrained model
-with the configural model; the scalar test is **not** scalar versus metric.
+profile status is `"score_converged"` and the final conditional state is
+admissible. Each compares its constrained model with the configural model;
+the scalar test is **not** scalar versus metric.
 
 ## Compare with multigroup lavaan
 
