@@ -2,18 +2,90 @@
 
 ## clustinvar 0.0.0.9000 (development version)
 
+### New features (separate-cluster invariance entry point)
+
+- New
+  [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+  fits measurement-invariance models separately within each cluster,
+  without a pooled reference or multilevel fit, as an alternative to
+  joint multigroup lavaan estimation. The `cluster.equal` argument uses
+  the names of lavaan’s `group.equal` values but is interpreted by this
+  package: `character(0)`/`"none"` for configural, `"loadings"` for
+  metric, and `c("loadings", "intercepts")` for scalar, estimated
+  through
+  [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)/[`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md).
+  Raw-data input fits each cluster directly with a mean structure (no
+  preliminary pooled CFA); moment input (`sample.cov`, `sample.mean`,
+  `sample.nobs`) reuses the covariance-input pipeline. A configural
+  [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+  object is also accepted. Additional `cluster.equal` levels, such as
+  `"residuals"`, are rejected until dedicated distributed estimators
+  exist.
+  [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+  accepts `clusters` to select cluster IDs before the configural early
+  return; at least two selected clusters are required.
+- Calling
+  [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+  on an existing `cluster_fit` object now errors with guidance to use
+  [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+  or
+  [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md).
+
+### New features (distributed metric invariance)
+
+- New
+  [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
+  estimates common single-factor loading ratios from independent
+  configural fits. It propagates the full loading covariance through the
+  ratio Jacobian and reports the asymptotic equality-test statistic
+  separately from existing pooled LRTs. The profile method independently
+  refits conditional cluster models and uses damped expected-information
+  scoring; LR inference is reported only after score convergence.
+
+### New features (covariance-input cluster fitting)
+
+- [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+  now accepts lavaan-style `sample.cov`, `sample.mean`, and
+  `sample.nobs` inputs for single- or multiple-cluster configural CFA
+  fits. Named covariance lists set the cluster IDs and align named means
+  and sample sizes. The method retains standard-ML Wishart provenance,
+  supports baseline fit measures and Swain corrections, and marks valid
+  saturated fits admissible.
+  [`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md)
+  can compare covariance-input fits when their sufficient statistics
+  match.
+
+### New features (distributed scalar invariance)
+
+- New
+  [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)
+  estimates common loading ratios and marker-identified intercept
+  contrasts across independent configural fits. Its MD method pools
+  their complete joint covariance; its profile method independently
+  refits clusters and uses damped expected-information scoring.
+  Cluster-specific factor means and variances remain free. A
+  configural-versus-scalar LR test is reported only after score
+  convergence. Supports continuous, complete-data, single-factor
+  ordinary ML Wishart fits with a mean structure and stored
+  expected-information covariance matrices; this is an asymptotic
+  model-based procedure and does not establish finite-sample
+  calibration.
+
 ### New features (cluster selection)
 
 - [`pool_cluster_mi()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_mi.md),
   [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md),
+  [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md),
+  [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md),
+  [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md),
   and
-  [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
+  [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
   accept `clusters` to select exact cluster IDs before their existing
-  admissibility, fit-statistic, or MI-availability filters. Numeric and
-  character IDs match after character conversion; repeated requests are
-  ignored, unknown IDs error, and result row order is preserved.
-  Selecting a subset of constrained pooled fits warns that the original
-  reference estimates and df adjustment are kept.
+  admissibility, fit-statistic, MI-availability, or estimation filters.
+  Numeric and character IDs match after character conversion; repeated
+  requests are ignored, unknown IDs error, and result row order is
+  preserved. Selecting a subset of constrained pooled fits warns that
+  the original reference estimates and df adjustment are kept.
 
 ### New features (pooled RMSEA intervals)
 

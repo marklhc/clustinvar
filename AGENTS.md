@@ -42,7 +42,8 @@ chi-square statistics.
 
 - `fit_cluster_mcfa.R` -
   [`cluster_fit.lavaan()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
-  method and generic, `cluster_fit.default()`
+  method and generic,
+  [`cluster_fit.default()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
 - `fit_cluster_data.R` -
   [`cluster_fit.data.frame()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
   method

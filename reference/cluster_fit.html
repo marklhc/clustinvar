@@ -59,13 +59,29 @@ different constraint levels to evaluate measurement invariance across clusters.<
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">cluster_fit</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
+<span><span class="fu">cluster_fit</span><span class="op">(</span>x <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'lavaan'</span></span>
 <span><span class="fu">cluster_fit</span><span class="op">(</span></span>
 <span>  <span class="va">x</span>,</span>
 <span>  fit_measures <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  constraint <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"loadings"</span>, <span class="st">"lv.variances"</span>, <span class="st">"residuals"</span>, <span class="st">"all"</span><span class="op">)</span>,</span>
+<span>  swain_correction <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  adjust <span class="op">=</span> <span class="st">"BH"</span>,</span>
+<span>  return_lavaan <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  <span class="va">...</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Default S3 method</span></span>
+<span><span class="fu">cluster_fit</span><span class="op">(</span></span>
+<span>  x <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  model <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  sample.cov <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  sample.mean <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  sample.nobs <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  sample.cov.rescale <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  constraint <span class="op">=</span> <span class="st">"none"</span>,</span>
+<span>  fit_measures <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  swain_correction <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  adjust <span class="op">=</span> <span class="st">"BH"</span>,</span>
 <span>  return_lavaan <span class="op">=</span> <span class="cn">FALSE</span>,</span>
@@ -79,8 +95,8 @@ different constraint levels to evaluate measurement invariance across clusters.<
 
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
 <dd><p>A fitted <code>lavaan</code> object (typically from <code><a href="https://rdrr.io/pkg/lavaan/man/cfa.html" class="external-link">lavaan::cfa()</a></code> with a
-<code>cluster</code> argument for multilevel CFA), or a <code>data.frame</code> when using the
-cluster_fit.data.frame method.</p></dd>
+<code>cluster</code> argument for multilevel CFA), a <code>data.frame</code>, or <code>NULL</code> when
+supplying covariance-moment arguments.</p></dd>
 
 
 <dt id="arg-cluster">cluster<a class="anchor" aria-label="anchor" href="#arg-cluster"></a></dt>
@@ -89,9 +105,9 @@ vector (or factor) matching the rows of <code>x</code>.</p></dd>
 
 
 <dt id="arg-model">model<a class="anchor" aria-label="anchor" href="#arg-model"></a></dt>
-<dd><p>Model specification string (e.g., lavaan syntax for CFA/SEM), a
-pre-fitted <code>lavaan</code> object to use as reference, or <code>NULL</code> to let the
-<code>fit_function</code> infer the model from data (supported by <code><a href="https://rdrr.io/pkg/lavaan/man/efa.html" class="external-link">lavaan::efa</a></code>).</p></dd>
+<dd><p>For data-frame input, a model syntax string, pre-fitted
+<code>lavaan</code> reference, or <code>NULL</code> when the fitting function infers the model.
+For covariance-moment input, a lavaan model syntax string.</p></dd>
 
 
 <dt id="arg-fit-function">fit_function<a class="anchor" aria-label="anchor" href="#arg-fit-function"></a></dt>
@@ -112,7 +128,8 @@ estimators, or scaled measures (<code>chisq.scaled</code>, <code>df.scaled</code
 <code>"loadings"</code> (metric invariance: loadings fixed to MCFA estimates),
 <code>"lv.variances"</code> (loadings and latent variances fixed, covariances free),
 <code>"residuals"</code> (loadings and residual variances fixed, latent covariances free),
-or <code>"all"</code> (implied MCFA fit: use ML estimates directly without re-fitting).</p></dd>
+or <code>"all"</code> (implied MCFA fit: use ML estimates directly without re-fitting).
+Covariance-moment input currently supports only <code>"none"</code>.</p></dd>
 
 
 <dt id="arg-swain-correction">swain_correction<a class="anchor" aria-label="anchor" href="#arg-swain-correction"></a></dt>
@@ -139,7 +156,9 @@ an <code>.adj</code> suffix alongside the original p-value columns.</p></dd>
 <dt id="arg-return-lavaan">return_lavaan<a class="anchor" aria-label="anchor" href="#arg-return-lavaan"></a></dt>
 <dd><p>Logical. If <code>TRUE</code>, stores the per-cluster fitted lavaan
 objects as a <code>"lavaan_fits"</code> attribute on the result. Access via
-<code><a href="cluster_lavaan_fits.html">cluster_lavaan_fits()</a></code> or <code>attr(x, "lavaan_fits")</code>. Default is <code>FALSE</code>.</p></dd>
+<code><a href="cluster_lavaan_fits.html">cluster_lavaan_fits()</a></code> or <code>attr(x, "lavaan_fits")</code>. Default is <code>FALSE</code>.
+For covariance input this is needed to use the result with
+<code><a href="cluster_metric.html">cluster_metric()</a></code>, <code><a href="cluster_scalar.html">cluster_scalar()</a></code>, or <code><a href="cluster_invariance.html">cluster_invariance()</a></code>.</p></dd>
 
 
 <dt id="arg-fit-function-args">fit_function_args<a class="anchor" aria-label="anchor" href="#arg-fit-function-args"></a></dt>
@@ -150,13 +169,39 @@ take precedence. Defaults to an empty list.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Additional arguments passed to <code><a href="https://rdrr.io/pkg/lavaan/man/lavaan.html" class="external-link">lavaan::lavaan()</a></code>, e.g.
-<code>check.gradient = FALSE</code>, <code>warn = FALSE</code> for speed. The <code>likelihood</code>
-option defaults to <code>"wishart"</code>, which uses the unbiased sample covariance
-and an <code>n_j - 1</code> chi-square multiplier for continuous ML models. Pass
-<code>likelihood = "normal"</code> to use the N-based convention. With Wishart,
-the Swain correction is applied coherently, using <code>n_j - 1</code> as the
-effective sample size.</p></dd>
+<dd><p>Additional arguments passed to lavaan for data-frame or fitted-
+lavaan inputs, e.g. <code>check.gradient = FALSE</code> or <code>warn = FALSE</code>. The
+<code>likelihood = "normal"</code> override applies to those methods; Wishart is fixed
+for covariance input. Covariance input also fixes the estimator, test,
+standard errors, and information settings required by the invariance
+estimators. <code>return_lavaan = TRUE</code> is needed to retain fits for subsequent
+calls to <code><a href="cluster_metric.html">cluster_metric()</a></code>, <code><a href="cluster_scalar.html">cluster_scalar()</a></code>, or <code><a href="cluster_invariance.html">cluster_invariance()</a></code>.</p></dd>
+
+
+<dt id="arg-sample-cov">sample.cov<a class="anchor" aria-label="anchor" href="#arg-sample-cov"></a></dt>
+<dd><p>A named covariance matrix for one cluster, or a named list
+of covariance matrices for multiple clusters. Matrices should use the
+unbiased <code>(n - 1)</code> denominator. With multiple matrices, their names become
+the cluster IDs; unnamed lists receive IDs <code>"1"</code>, <code>"2"</code>, and so on.</p></dd>
+
+
+<dt id="arg-sample-mean">sample.mean<a class="anchor" aria-label="anchor" href="#arg-sample-mean"></a></dt>
+<dd><p>Optional named mean vector for one cluster, or a named
+list of mean vectors for multiple clusters. Supply means for every cluster
+or none.</p></dd>
+
+
+<dt id="arg-sample-nobs">sample.nobs<a class="anchor" aria-label="anchor" href="#arg-sample-nobs"></a></dt>
+<dd><p>Required with <code>sample.cov</code>: sample size for one cluster,
+or a named numeric vector of sample sizes corresponding to the covariance
+matrices. Names may be used to align multiple clusters.</p></dd>
+
+
+<dt id="arg-sample-cov-rescale">sample.cov.rescale<a class="anchor" aria-label="anchor" href="#arg-sample-cov-rescale"></a></dt>
+<dd><p>Logical passed with lavaan's sample moments.
+Defaults to <code>FALSE</code>, appropriate for unbiased sample covariances and the
+package's default Wishart likelihood. When <code>TRUE</code>, lavaan rescales each
+covariance as documented for <code><a href="https://rdrr.io/pkg/lavaan/man/cfa.html" class="external-link">lavaan::cfa()</a></code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -189,6 +234,9 @@ inadmissible, or empty if admissible.</p></li>
 even when <code>model</code> is a reference fit from another dataset. Rows with missing
 cluster IDs are excluded with a warning; listwise deletion follows the
 resolved lavaan missing-data option.</p>
+<p>Calling <code>cluster_fit()</code> on an existing <code>cluster_fit</code> object is an error;
+use <code><a href="cluster_invariance.html">cluster_invariance()</a></code> for invariance analysis or <code><a href="filter_clusters.html">filter_clusters()</a></code>
+to select clusters.</p>
 <p>The function extracts the within-level parameter table from the MCFA model,
 applies the requested constraint level, and then fits the local model to each
 cluster separately.</p>

@@ -22,13 +22,29 @@ cluster_fit(
   ...
 )
 
-cluster_fit(x, ...)
+cluster_fit(x = NULL, ...)
 
 # S3 method for class 'lavaan'
 cluster_fit(
   x,
   fit_measures = NULL,
   constraint = c("none", "loadings", "lv.variances", "residuals", "all"),
+  swain_correction = TRUE,
+  adjust = "BH",
+  return_lavaan = FALSE,
+  ...
+)
+
+# Default S3 method
+cluster_fit(
+  x = NULL,
+  model = NULL,
+  sample.cov = NULL,
+  sample.mean = NULL,
+  sample.nobs = NULL,
+  sample.cov.rescale = FALSE,
+  constraint = "none",
+  fit_measures = NULL,
   swain_correction = TRUE,
   adjust = "BH",
   return_lavaan = FALSE,
@@ -42,8 +58,8 @@ cluster_fit(
 
   A fitted `lavaan` object (typically from
   [`lavaan::cfa()`](https://rdrr.io/pkg/lavaan/man/cfa.html) with a
-  `cluster` argument for multilevel CFA), or a `data.frame` when using
-  the cluster_fit.data.frame method.
+  `cluster` argument for multilevel CFA), a `data.frame`, or `NULL` when
+  supplying covariance-moment arguments.
 
 - cluster:
 
@@ -52,10 +68,9 @@ cluster_fit(
 
 - model:
 
-  Model specification string (e.g., lavaan syntax for CFA/SEM), a
-  pre-fitted `lavaan` object to use as reference, or `NULL` to let the
-  `fit_function` infer the model from data (supported by
-  [`lavaan::efa`](https://rdrr.io/pkg/lavaan/man/efa.html)).
+  For data-frame input, a model syntax string, pre-fitted `lavaan`
+  reference, or `NULL` when the fitting function infers the model. For
+  covariance-moment input, a lavaan model syntax string.
 
 - fit_function:
 
@@ -81,7 +96,8 @@ cluster_fit(
   `"lv.variances"` (loadings and latent variances fixed, covariances
   free), `"residuals"` (loadings and residual variances fixed, latent
   covariances free), or `"all"` (implied MCFA fit: use ML estimates
-  directly without re-fitting).
+  directly without re-fitting). Covariance-moment input currently
+  supports only `"none"`.
 
 - swain_correction:
 
@@ -110,7 +126,12 @@ cluster_fit(
   Logical. If `TRUE`, stores the per-cluster fitted lavaan objects as a
   `"lavaan_fits"` attribute on the result. Access via
   [`cluster_lavaan_fits()`](https://marklhc.github.io/clustinvar/reference/cluster_lavaan_fits.md)
-  or `attr(x, "lavaan_fits")`. Default is `FALSE`.
+  or `attr(x, "lavaan_fits")`. Default is `FALSE`. For covariance input
+  this is needed to use the result with
+  [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md),
+  [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md),
+  or
+  [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md).
 
 - fit_function_args:
 
@@ -122,14 +143,44 @@ cluster_fit(
 
 - ...:
 
-  Additional arguments passed to
-  [`lavaan::lavaan()`](https://rdrr.io/pkg/lavaan/man/lavaan.html), e.g.
-  `check.gradient = FALSE`, `warn = FALSE` for speed. The `likelihood`
-  option defaults to `"wishart"`, which uses the unbiased sample
-  covariance and an `n_j - 1` chi-square multiplier for continuous ML
-  models. Pass `likelihood = "normal"` to use the N-based convention.
-  With Wishart, the Swain correction is applied coherently, using
-  `n_j - 1` as the effective sample size.
+  Additional arguments passed to lavaan for data-frame or fitted- lavaan
+  inputs, e.g. `check.gradient = FALSE` or `warn = FALSE`. The
+  `likelihood = "normal"` override applies to those methods; Wishart is
+  fixed for covariance input. Covariance input also fixes the estimator,
+  test, standard errors, and information settings required by the
+  invariance estimators. `return_lavaan = TRUE` is needed to retain fits
+  for subsequent calls to
+  [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md),
+  [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md),
+  or
+  [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md).
+
+- sample.cov:
+
+  A named covariance matrix for one cluster, or a named list of
+  covariance matrices for multiple clusters. Matrices should use the
+  unbiased `(n - 1)` denominator. With multiple matrices, their names
+  become the cluster IDs; unnamed lists receive IDs `"1"`, `"2"`, and so
+  on.
+
+- sample.mean:
+
+  Optional named mean vector for one cluster, or a named list of mean
+  vectors for multiple clusters. Supply means for every cluster or none.
+
+- sample.nobs:
+
+  Required with `sample.cov`: sample size for one cluster, or a named
+  numeric vector of sample sizes corresponding to the covariance
+  matrices. Names may be used to align multiple clusters.
+
+- sample.cov.rescale:
+
+  Logical passed with lavaan's sample moments. Defaults to `FALSE`,
+  appropriate for unbiased sample covariances and the package's default
+  Wishart likelihood. When `TRUE`, lavaan rescales each covariance as
+  documented for
+  [`lavaan::cfa()`](https://rdrr.io/pkg/lavaan/man/cfa.html).
 
 ## Value
 
@@ -171,6 +222,13 @@ The data-frame method always fits clusters using observations in `x`,
 even when `model` is a reference fit from another dataset. Rows with
 missing cluster IDs are excluded with a warning; listwise deletion
 follows the resolved lavaan missing-data option.
+
+Calling `cluster_fit()` on an existing `cluster_fit` object is an error;
+use
+[`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+for invariance analysis or
+[`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
+to select clusters.
 
 The function extracts the within-level parameter table from the MCFA
 model, applies the requested constraint level, and then fits the local

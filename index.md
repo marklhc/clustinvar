@@ -22,7 +22,8 @@ pak::pak("marklhc/clustinvar")
 
 | Function | What it does |
 |----|----|
-| [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md) | Fits MCFA models separately within each cluster at five constraint levels: configural, metric, fixed latent variances, fixed residuals, and implied fit |
+| [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md) | Fits MCFA models separately within each cluster at five constraint levels: configural, metric, fixed latent variances, fixed residuals, and implied fit; also accepts lavaan-style `sample.cov`/`sample.mean`/`sample.nobs` moment input |
+| [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md) | Single entry point for separate-cluster invariance: runs the configural stage and, via `cluster.equal`, the distributed metric and scalar analyses |
 | [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md) | Pools per-cluster chi-square statistics into a single omnibus test, with support for both standard (ML) and robust (MLR) estimators |
 | [`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md) | Performs cluster-level likelihood ratio tests comparing two nested models |
 
@@ -210,15 +211,48 @@ approximate in finite samples. Use
 to exclude inadmissible fits explicitly; pooling otherwise uses all
 clusters with usable test statistics.
 
+## Loading-ratio minimum distance
+
+[`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
+adds a distinct minimum-distance (MD) analysis for common single-factor
+loading ratios. Start from independent configural fits with
+`se = "standard"`, `information = "expected"`, `store.vcov = TRUE`, and
+`return_lavaan = TRUE`; the fast defaults omit the covariance
+information MD requires. For example,
+`cluster_metric(config_fit, marker = "y1", method = "md")` pools
+complete delta-method covariance matrices and reports the asymptotic
+equality statistic with `(P - 1) * (J - 1)` degrees of freedom. This
+quadratic MD statistic is distinct from a likelihood-ratio test and from
+`cluster_fit(..., constraint = "loadings")`, which fixes loadings to
+estimates from a reference multilevel fit. `method = "profile"` starts
+from the MD ratios, independently profiles cluster nuisance parameters,
+and applies damped expected-information scoring. A finite-step profile
+discrepancy is an optimization approximation; the conventional
+metric-versus-configural LR test is reported only after score
+convergence. Interpret metric results conditionally when configural fit
+is poor.
+[`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)
+extends this to scalar invariance by jointly estimating common loading
+ratios and intercept contrasts, and
+[`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+provides a single entry point covering the configural, metric, and
+scalar stages; see
+[`vignette("metric-scalar-invariance", "clustinvar")`](https://marklhc.github.io/clustinvar/articles/metric-scalar-invariance.md)
+for a 28-country example.
+
 ## Data
 
-The package includes one bundled dataset:
+The package includes two bundled datasets:
 
 - `sim_res` — Simulation results for pooled omnibus
   measurement-invariance tests, comparing the normal (N-based) and
   Wishart (N-1-based) likelihoods at the configural and metric
   invariance levels, with and without Swain correction, across 10 or 50
   clusters with balanced and unbalanced sizes.
+- `ess4_trust_moments` — Country-level means, unbiased sample covariance
+  matrices, and sample sizes for five political trust items from 28
+  European Social Survey Round 4 countries, used in the metric/scalar
+  invariance vignette.
 
 ## References
 

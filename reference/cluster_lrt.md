@@ -91,11 +91,13 @@ comparison to
 [`lavaan::lavTestLRT()`](https://rdrr.io/pkg/lavaan/man/lavTestLRT.html).
 The caller must supply nested models; degrees of freedom alone do not
 establish nesting. Models must use the same observed variables,
-observations, likelihood, and compatible estimators. Failed or unmatched
-clusters appear with `NA` statistics and a diagnostic note. Stored
-lavaan fits supply df even when it was not requested as a fit measure.
-The result records likelihood and the difference in `n_constrained`
-counts for subsequent pooling.
+observations or sample moments, likelihood, and compatible estimators.
+For covariance-input fits, sufficient statistics (covariance, means when
+present, and sample size) must match. Failed or unmatched clusters
+appear with `NA` statistics and a diagnostic note. Stored lavaan fits
+supply df even when it was not requested as a fit measure. The result
+records likelihood and the difference in `n_constrained` counts for
+subsequent pooling.
 
 ## Examples
 

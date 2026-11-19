@@ -118,7 +118,9 @@ containing:</p><dl><dt>cluster</dt>
     <p>Orders models by their median degrees of freedom and delegates each
 comparison to <code><a href="https://rdrr.io/pkg/lavaan/man/lavTestLRT.html" class="external-link">lavaan::lavTestLRT()</a></code>. The caller must supply nested models;
 degrees of freedom alone do not establish nesting. Models must use the same
-observed variables, observations, likelihood, and compatible estimators.
+observed variables, observations or sample moments, likelihood, and
+compatible estimators. For covariance-input fits, sufficient statistics
+(covariance, means when present, and sample size) must match.
 Failed or unmatched clusters appear with <code>NA</code> statistics and a diagnostic
 note. Stored lavaan fits supply df even when it was not requested as a fit
 measure. The result records likelihood and the difference in <code>n_constrained</code>

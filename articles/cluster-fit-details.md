@@ -72,6 +72,37 @@ from lavaan’s unrestricted missing-data model.
 
 ## Core algorithm
 
+### Distributed metric and scalar invariance
+
+[`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
+and
+[`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)
+estimate common measurement parameters from independent configural fits,
+without using a joint multigroup fit in their estimation. Both offer a
+minimum-distance (MD) estimate and an optional profile method that
+independently refits each cluster while updating the shared parameters
+by damped expected-information scoring. The MD quadratic statistic is an
+asymptotic equality test; a profile likelihood-ratio test is reported
+only after score convergence.
+[`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+provides a single entry point that runs the configural stage and these
+analyses; see its help page and
+[`vignette("metric-scalar-invariance", "clustinvar")`](https://marklhc.github.io/clustinvar/articles/metric-scalar-invariance.md).
+
+For scalar invariance,
+[`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)
+jointly estimates loading ratios `lambda_i/lambda_marker` and intercept
+contrasts `nu_i - (lambda_i/lambda_marker) * nu_marker`. It uses
+marker-loading-one, marker-intercept-zero identification and leaves each
+cluster’s factor mean and variance free. The MD covariance includes the
+cross-covariance between loading ratios and intercept contrasts. Inputs
+need continuous complete-data ordinary ML Wishart configural fits with a
+mean structure, free observed intercepts, expected-information standard
+errors, and stored covariance matrices. Robust estimators, bounds, and
+unsupported model structures are rejected. As with the metric method,
+numerical agreement with a joint fit is a computational check, not
+evidence of finite-sample calibration.
+
 The per-cluster fitting pipeline follows these steps:
 
 1.  **Extract the within-level structure.** The function reads the
@@ -758,7 +789,7 @@ ref_fit_r <- cfa(
 )
 #> Warning: lavaan->lav_model_vcov():  
 #>    The variance-covariance matrix of the estimated parameters (vcov) does not 
-#>    appear to be positive definite! The smallest eigenvalue (= -1.467478e-15) 
+#>    appear to be positive definite! The smallest eigenvalue (= -2.809088e-15) 
 #>    is smaller than zero. This may be a symptom that the model is not 
 #>    identified.
 
@@ -783,9 +814,9 @@ robust_res
 #>                  NA      NA                 NA            NA                NA
 #>              16.248   0.478              1.335        <0.001            <0.001
 #>  pvalue.scaled.swain pvalue.scaled.swain.adj admissible
-#>                0.790                 0.79007      FALSE
+#>                0.790                 0.79013      FALSE
 #>                0.210                 0.42071      FALSE
-#>                0.737                 0.79007       TRUE
+#>                0.737                 0.79013       TRUE
 #>                   NA                      NA      FALSE
 #>               <0.001                 0.00119      FALSE
 #>                                     admissibility_note

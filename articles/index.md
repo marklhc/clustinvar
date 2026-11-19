@@ -6,6 +6,8 @@ Practical workflows for cluster_fit and pool_cluster_chisq.
 
 - [Cluster-Level Measurement Invariance with
   clustinvar](https://marklhc.github.io/clustinvar/articles/clustinvar.md):
+- [Metric and Scalar Invariance Across
+  Countries](https://marklhc.github.io/clustinvar/articles/metric-scalar-invariance.md):
 
 ### How clustinvar Works
 

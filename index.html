@@ -76,7 +76,11 @@
 <tbody>
 <tr>
 <td><code><a href="reference/cluster_fit.html">cluster_fit()</a></code></td>
-<td>Fits MCFA models separately within each cluster at five constraint levels: configural, metric, fixed latent variances, fixed residuals, and implied fit</td>
+<td>Fits MCFA models separately within each cluster at five constraint levels: configural, metric, fixed latent variances, fixed residuals, and implied fit; also accepts lavaan-style <code>sample.cov</code>/<code>sample.mean</code>/<code>sample.nobs</code> moment input</td>
+</tr>
+<tr>
+<td><code><a href="reference/cluster_invariance.html">cluster_invariance()</a></code></td>
+<td>Single entry point for separate-cluster invariance: runs the configural stage and, via <code>cluster.equal</code>, the distributed metric and scalar analyses</td>
 </tr>
 <tr>
 <td><code><a href="reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code></td>
@@ -282,12 +286,19 @@
 <p>Continuous ML fits default to the Wishart (N−1) convention; use <code>likelihood = "normal"</code> for N-based statistics. Swain correction adds <code>.swain</code> columns alongside the base statistics. Both test references are approximate in finite samples. Use <code><a href="reference/filter_clusters.html">filter_clusters()</a></code> to exclude inadmissible fits explicitly; pooling otherwise uses all clusters with usable test statistics.</p>
 </div>
 <div class="section level2">
+<h2 id="loading-ratio-minimum-distance">Loading-ratio minimum distance<a class="anchor" aria-label="anchor" href="#loading-ratio-minimum-distance"></a>
+</h2>
+<p><code><a href="reference/cluster_metric.html">cluster_metric()</a></code> adds a distinct minimum-distance (MD) analysis for common single-factor loading ratios. Start from independent configural fits with <code>se = "standard"</code>, <code>information = "expected"</code>, <code>store.vcov = TRUE</code>, and <code>return_lavaan = TRUE</code>; the fast defaults omit the covariance information MD requires. For example, <code>cluster_metric(config_fit, marker = "y1", method = "md")</code> pools complete delta-method covariance matrices and reports the asymptotic equality statistic with <code>(P - 1) * (J - 1)</code> degrees of freedom. This quadratic MD statistic is distinct from a likelihood-ratio test and from <code>cluster_fit(..., constraint = "loadings")</code>, which fixes loadings to estimates from a reference multilevel fit. <code>method = "profile"</code> starts from the MD ratios, independently profiles cluster nuisance parameters, and applies damped expected-information scoring. A finite-step profile discrepancy is an optimization approximation; the conventional metric-versus-configural LR test is reported only after score convergence. Interpret metric results conditionally when configural fit is poor. <code><a href="reference/cluster_scalar.html">cluster_scalar()</a></code> extends this to scalar invariance by jointly estimating common loading ratios and intercept contrasts, and <code><a href="reference/cluster_invariance.html">cluster_invariance()</a></code> provides a single entry point covering the configural, metric, and scalar stages; see <code><a href="articles/metric-scalar-invariance.html">vignette("metric-scalar-invariance", "clustinvar")</a></code> for a 28-country example.</p>
+</div>
+<div class="section level2">
 <h2 id="data">Data<a class="anchor" aria-label="anchor" href="#data"></a>
 </h2>
-<p>The package includes one bundled dataset:</p>
+<p>The package includes two bundled datasets:</p>
 <ul>
 <li>
 <code>sim_res</code> — Simulation results for pooled omnibus measurement-invariance tests, comparing the normal (N-based) and Wishart (N-1-based) likelihoods at the configural and metric invariance levels, with and without Swain correction, across 10 or 50 clusters with balanced and unbalanced sizes.</li>
+<li>
+<code>ess4_trust_moments</code> — Country-level means, unbiased sample covariance matrices, and sample sizes for five political trust items from 28 European Social Survey Round 4 countries, used in the metric/scalar invariance vignette.</li>
 </ul>
 </div>
 <div class="section level2">

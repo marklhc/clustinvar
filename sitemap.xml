@@ -9,13 +9,18 @@
 <url><loc>https://marklhc.github.io/clustinvar/articles/dimensionality.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/articles/example-esm.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/articles/index.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/articles/metric-scalar-invariance.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/authors.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/copilot-instructions.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/index.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/news/index.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/cluster_fit.cluster_fit.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/cluster_fit.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/cluster_invariance.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/cluster_lavaan_fits.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/cluster_lrt.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/cluster_metric.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/cluster_scalar.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-adjust_cluster_pvalues.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-apply_stage_c_indices.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-apply_swain_correction.html</loc></url>
@@ -53,6 +58,7 @@
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-swain_rmsea.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-unwrap_efa_fit.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-validate_fit_indices.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/ess4_trust_moments.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/filter_clusters.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/index.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/new_cluster_fit.html</loc></url>
@@ -61,10 +67,16 @@
 <url><loc>https://marklhc.github.io/clustinvar/reference/pool_cluster_mi.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/print.cluster_fit.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/print.cluster_fit_pooled.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/print.cluster_invariance.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/print.cluster_lrt.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/print.cluster_metric.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/print.cluster_scalar.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/sim_res.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/summarize_cluster_fit.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/summary.cluster_fit.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/summary.cluster_invariance.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/summary.cluster_lrt.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/summary.cluster_metric.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/summary.cluster_scalar.html</loc></url>
 </urlset>
 
