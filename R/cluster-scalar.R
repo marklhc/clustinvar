@@ -24,13 +24,20 @@
 #' coordinates by damped expected-information scoring. A likelihood-ratio test
 #' against configural fits is reported only after score convergence.
 #'
-#' Requires converged, admissible, complete-data, ordinary ML Wishart
-#' configural fits with expected-information standard errors and stored
-#' covariance matrices. A mean structure with freely estimated observed
-#' intercepts and factor means fixed to zero is required. Sampling weights,
-#' bounds, EFA, additional equality restrictions, and unsupported model
-#' structures are rejected. The procedure estimates a cluster-common scalar
-#' pattern; it does not impose equal latent means or variances.
+#' Requires converged, admissible, complete-data configural fits with stored
+#' covariance matrices. The `"profile"` method requires ordinary ML Wishart fits
+#' with expected-information standard errors. The `"md"` method additionally
+#' supports the continuous-data robust ML aliases `"MLM"`, `"MLR"`, `"MLMV"`, and
+#' `"MLMVS"`, using the full joint loading/intercept delta-method covariance
+#' including the loading-intercept cross-blocks. The resulting Q statistic is an
+#' asymptotic Wald/minimum-distance equality test against the configural model, not
+#' scalar versus metric and not a scaled likelihood-ratio test; no configural
+#' scaling factor, shift, Swain correction, or multiple-testing adjustment is
+#' applied to Q. A mean structure with freely estimated observed intercepts and
+#' factor means fixed to zero is required. Sampling weights, bounds, EFA,
+#' additional equality restrictions, and unsupported model structures are
+#' rejected. The procedure estimates a cluster-common scalar pattern; it does not
+#' impose equal latent means or variances.
 #'
 #' @return An object of class `cluster_scalar`. `common` contains MD and final
 #'   estimates and model-based uncertainty; `md` contains Q, degrees of
@@ -56,13 +63,9 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
                            return_lavaan = FALSE) {
     call <- match.call()
     method <- match.arg(method)
-    # Reuse the metric validator for cluster selection and supported covariance
-    # model checks; scalar inputs additionally require the observed mean model.
-    validated <- cluster_metric(x, marker, method = "md", clusters = clusters)
-    if (!is.null(validated$diagnostics$loading_summaries) &&
-        !all(vapply(validated$diagnostics$loading_summaries, `[[`, logical(1), "mean_structure"))) {
-        stop("`cluster_scalar()` requires a mean structure with freely estimated observed intercepts.", call. = FALSE)
-    }
+    if (!inherits(x, "cluster_fit")) stop("`x` must be a cluster_fit object.", call. = FALSE)
+    if (!identical(attr(x, "constraint"), "none")) stop("`x` must contain independent configural fits (`constraint = \"none\").", call. = FALSE)
+    if (length(marker) != 1L || !is.character(marker) || is.na(marker) || !nzchar(marker)) stop("`marker` must be one observed-indicator name.", call. = FALSE)
     if (!is.numeric(max_steps) || length(max_steps) != 1L || is.na(max_steps) ||
         !is.finite(max_steps) || max_steps < 0 || max_steps > .Machine$integer.max ||
         max_steps != floor(max_steps)) {
@@ -74,11 +77,24 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
     if (isTRUE(return_lavaan) && method != "profile") {
         stop("`return_lavaan = TRUE` is available only with `method = \"profile\"`.", call. = FALSE)
     }
-    controls <- .metric_control(control)
-    summaries <- validated$diagnostics$loading_summaries
     selected <- .select_cluster_rows(x, clusters)
+    if (nrow(selected) < 2L) stop("At least two selected clusters are required.", call. = FALSE)
+    controls <- .metric_control(control)
+    collected <- .metric_collect(selected, marker)
+    summaries <- collected$summaries
+    covariance_mode <- collected$covariance_mode
+    if (method == "profile" && identical(covariance_mode, "robust")) {
+        stop(
+            "Robust estimators are supported only with `method = \"md\"`; the ",
+            "profile optimizer remains ordinary-ML Wishart machinery.",
+            call. = FALSE
+        )
+    }
+    if (!all(vapply(summaries, `[[`, logical(1), "mean_structure"))) {
+        stop("`cluster_scalar()` requires a mean structure with freely estimated observed intercepts.", call. = FALSE)
+    }
     fits <- attr(selected, "lavaan_fits")
-    ids <- validated$cluster
+    ids <- collected$ids
     scalar_summaries <- lapply(ids, function(id) {
         fit <- fits[[id]]
         pt <- lavaan::parTable(fit)
@@ -145,20 +161,30 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
     names(contributions) <- ids
     q_stat <- sum(contributions)
     df <- length(md) * (length(ids) - 1L)
+    covariance_source <- if (identical(covariance_mode, "robust")) {
+        "robust parameter covariance from lavaan vcov"
+    } else {
+        "model-based parameter covariance from lavaan vcov"
+    }
     result <- list(call = call, method = method, marker = marker,
         factor = scalar_summaries[[1]]$factor,
         indicators = scalar_summaries[[1]]$indicators, cluster = ids,
-        provenance = validated$provenance,
+        provenance = attr(selected, "provenance"),
         common = list(md = md, md_se = sqrt(diag(md_cov)), final = md,
-                      source = "joint loading-ratio/intercept-contrast MD"),
+                      source = "joint loading-ratio/intercept-contrast MD",
+                      md_se_source = covariance_source),
         md = list(Q = q_stat, df = df,
             p_value = stats::pchisq(q_stat, df, lower.tail = FALSE),
             log_p_value = stats::pchisq(q_stat, df, lower.tail = FALSE, log.p = TRUE),
-            covariance = md_cov, contributions = contributions),
+            covariance = md_cov, contributions = contributions,
+            inference = "asymptotic Wald/minimum-distance equality test",
+            covariance_source = covariance_source),
         profile = list(status = "md_only", accepted_updates = 0L, evaluations = 0L),
-        trace = data.frame(), diagnostics = list(loading_summaries = scalar_summaries))
+        trace = data.frame(),
+        diagnostics = list(loading_summaries = scalar_summaries,
+                           covariance_mode = covariance_mode))
     if (method == "profile") {
-        profiling <- .scalar_run_profile(md, scalar_summaries, x, max_steps, controls)
+        profiling <- .scalar_run_profile(md, scalar_summaries, selected, max_steps, controls)
         result$common$final <- profiling$coordinates %||% md
         result$common$final_se <- profiling$se
         result$common$profile_covariance <- profiling$covariance

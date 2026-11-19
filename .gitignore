@@ -16,3 +16,8 @@ IMPLEMENTATION_CHECKLIST.txt
 
 /doc/
 /Meta/
+
+# Robust invariance plan
+IMPLEMENTATION_PLAN-robust-invariance.md
+*.Rcheck/
+*.tar.gz

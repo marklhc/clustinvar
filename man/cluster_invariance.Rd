@@ -21,7 +21,9 @@ cluster_invariance(
   sample.cov.rescale = FALSE,
   swain_correction = TRUE,
   adjust = "BH",
-  ...
+  ...,
+  estimator = NULL,
+  likelihood = NULL
 )
 }
 \arguments{
@@ -80,9 +82,22 @@ sample size per covariance matrix.}
 see \code{\link[=cluster_fit]{cluster_fit()}}.}
 
 \item{swain_correction, adjust}{Applied to the configural-stage results; for
-moment input they are passed to \code{\link[=cluster_fit]{cluster_fit()}}.}
+moment input they are passed to \code{\link[=cluster_fit]{cluster_fit()}}. For robust estimators the
+Swain correction is not applied: omission means off, and explicitly requesting
+it is an error.}
 
 \item{...}{Additional arguments reserved for future invariance levels.}
+
+\item{estimator}{Optional estimator for raw-data configural fits. \code{NULL}
+(ordinary ML) preserves the current behavior. Supported robust aliases are
+\code{"MLM"}, \code{"MLR"}, \code{"MLMV"}, and \code{"MLMVS"}. Robust fitting requires raw
+continuous data with listwise handling; covariance-moment input rejects robust
+estimators. With a stored \code{cluster_fit} object, explicit settings are checked
+against the selected stored fits and never cause a refit.}
+
+\item{likelihood}{Optional likelihood for raw-data configural fits. \code{NULL}
+resolves to \code{"wishart"} for ordinary ML and \code{"normal"} for robust aliases.
+This release supports only \code{"wishart"} with \code{estimator = "ML"}.}
 }
 \value{
 A list of class \code{cluster_invariance} with elements \code{level} (the
@@ -111,6 +126,19 @@ the required \code{sample.nobs} as named entries per cluster. Means are required
 for scalar models. A previously returned \code{configural} result from
 \code{\link[=cluster_invariance]{cluster_invariance()}} (or a compatible configural \code{\link[=cluster_fit]{cluster_fit()}} object)
 may be passed as \code{data} to avoid refitting the configural stage.
+
+For robust estimators (\code{estimator} in \code{"MLM"}, \code{"MLR"}, \code{"MLMV"},
+\code{"MLMVS"}), the configural result stores lavaan's raw and corrected
+statistics and an approximate \code{configural_test}: the sum of the independent
+per-cluster corrected statistics and their reported degrees of freedom,
+evaluated against a chi-square reference distribution. This is not a joint
+multigroup test and not a substitute for the pooled statistics in
+\code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}}. Metric and scalar models support robust estimators
+only with \code{method = "md"}; the profile optimizer remains ordinary-ML
+Wishart machinery. Robust MD uses the complete delta-method covariance from
+lavaan's robust parameter covariance and reports an asymptotic Wald-type
+equality test. It does not apply configural scaling factors, shifts, Swain, or
+multiple-testing corrections to Q.
 
 Metric and scalar estimation uses the distributed estimators documented in
 \code{\link[=cluster_metric]{cluster_metric()}} and \code{\link[=cluster_scalar]{cluster_scalar()}}: MD combines cluster estimates

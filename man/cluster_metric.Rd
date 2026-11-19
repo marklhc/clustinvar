@@ -70,17 +70,28 @@ optimization approximations; the metric-versus-configural likelihood-ratio
 test is included only at score convergence. Profile standard errors use the
 inverse expected efficient information and are not robust to misspecification.
 
-Both methods require converged, admissible, complete-data, ordinary ML
-Wishart configural fits with expected-information standard errors and stored
-lavaan objects. Sampling weights, EFA, extra identification restrictions,
-and explicit or option-based parameter bounds are not supported; bounded
-models are rejected because conditional refits must preserve model space.
-All observed variables must be indicators of the single factor; covariances
-between the factor and observed variables are not supported.
-Use \code{constraint = "none"}, \code{se = "standard"},
+Both methods require converged, admissible, complete-data configural fits
+with stored lavaan objects. The \code{"profile"} method requires ordinary ML
+Wishart fits with expected-information standard errors; robust estimators are
+rejected. The \code{"md"} method additionally supports the continuous-data robust
+ML aliases \code{"MLM"}, \code{"MLR"}, \code{"MLMV"}, and \code{"MLMVS"}, using the complete
+delta-method covariance built from lavaan's robust parameter covariance. The
+resulting Q statistic remains an asymptotic Wald/minimum-distance equality
+test; it is not a scaled likelihood-ratio test, and no configural scaling
+factor, shift, Swain correction, or multiple-testing adjustment is applied to
+Q. Sampling weights, EFA, extra identification restrictions, and explicit or
+option-based parameter bounds are not supported; bounded models are rejected
+because conditional refits must preserve model space. All observed variables
+must be indicators of the single factor; covariances between the factor and
+observed variables are not supported.
+For ordinary ML use \code{constraint = "none"}, \code{se = "standard"},
 \code{information = "expected"}, \code{store.vcov = TRUE}, and
-\code{return_lavaan = TRUE} when creating the input. This method is distinct from
-\code{cluster_fit(..., constraint = "loadings")}, which fixes loadings to a
+\code{return_lavaan = TRUE} when creating the input. For robust MD retain the
+estimator-specific robust standard errors and information settings (for example,
+\code{se = "robust.huber.white"} and \code{information = "observed"} for \code{"MLR"}, or
+\code{se = "robust.sem"} and \code{information = "expected"} for \code{"MLM"}) together
+with \code{store.vcov = TRUE} and \code{return_lavaan = TRUE}. This method is distinct
+from \code{cluster_fit(..., constraint = "loadings")}, which fixes loadings to a
 previously fitted multilevel reference.
 }
 \examples{

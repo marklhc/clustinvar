@@ -140,7 +140,12 @@ does not make the test exact in finite samples.
 
 Pooling requires finite, nonnegative chi-square and df values. Scaled pooling
 also requires finite, positive \code{chisq.scaling.factor} values, except for
-saturated clusters with zero chi-square and df. Admissibility diagnostics do
+saturated clusters with zero chi-square and df. Scaled pooling is unavailable
+for scaled-and-shifted (\code{"MLMV"}) and mean/variance-adjusted (\code{"MLMVS"})
+tests because those statistics cannot be reconstructed by multiplying by a
+scaling factor; use the approximate \code{configural_test} returned by
+\code{\link[=cluster_invariance]{cluster_invariance()}} or pool the unscaled \code{chisq} column explicitly.
+Admissibility diagnostics do
 not otherwise exclude clusters; use \code{\link[=filter_clusters]{filter_clusters()}} to apply that filter.
 \code{clusters} optionally restricts which input cluster IDs are considered before
 these statistic-validity checks, so the final contributing cohort may be

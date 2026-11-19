@@ -322,3 +322,146 @@
     }
     fit_measures
 }
+
+#' Estimators supported by the robust separate-cluster invariance extension
+#'
+#' These continuous-data ML aliases retain ordinary ML point estimation while
+#' changing the robust test and standard-error calculations. WLS/ULS and categorical
+#' estimators are outside this extension.
+#'
+#' @keywords internal
+.robust_estimators <- c("MLM", "MLR", "MLMV", "MLMVS")
+
+#' Map a robust ML estimator alias to its lavaan test family
+#'
+#' @param estimator Character scalar estimator name.
+#' @return Character scalar test name, or `NULL` when the estimator is not a
+#'   supported robust ML alias.
+#' @keywords internal
+.robust_test_family <- function(estimator) {
+    if (!is.character(estimator) || length(estimator) != 1L || is.na(estimator)) {
+        return(NULL)
+    }
+    switch(estimator,
+        MLM = "satorra.bentler",
+        MLR = "yuan.bentler.mplus",
+        MLMV = "scaled.shifted",
+        MLMVS = "mean.var.adjusted",
+        NULL
+    )
+}
+
+#' Resolve estimator and likelihood controls for invariance fitting
+#'
+#' Ordinary ML keeps the package's Wishart default. Robust ML aliases default to the
+#' normal likelihood used by lavaan's robust corrections. Covariance-moment input
+#' cannot identify a robust covariance, so robust estimators are rejected there.
+#'
+#' @param estimator `NULL` (ordinary ML) or a supported robust ML alias.
+#' @param likelihood `NULL`, `"wishart"`, or `"normal"`.
+#' @param moments Logical. `TRUE` when fitting from covariance moments.
+#'
+#' @return A list with `estimator`, `likelihood`, and `robust`.
+#' @keywords internal
+.resolve_invariance_estimator <- function(estimator = NULL, likelihood = NULL,
+                                         moments = FALSE) {
+    supported <- c("ML", .robust_estimators)
+    if (is.null(estimator)) estimator <- "ML"
+    if (!is.character(estimator) || length(estimator) != 1L || is.na(estimator) ||
+        !nzchar(estimator) || !estimator %in% supported) {
+        stop(
+            "`estimator` must be one of: ",
+            paste(supported, collapse = ", "), ".",
+            call. = FALSE
+        )
+    }
+    robust <- estimator != "ML"
+    if (moments && robust) {
+        stop(
+            "Robust estimators require raw data: covariance, mean, and sample-size ",
+            "input does not identify a robust covariance. Use `estimator = \"ML\"` ",
+            "or supply raw data.",
+            call. = FALSE
+        )
+    }
+    if (is.null(likelihood)) {
+        likelihood <- if (robust) "normal" else "wishart"
+    }
+    if (!is.character(likelihood) || length(likelihood) != 1L ||
+        is.na(likelihood) || !likelihood %in% c("normal", "wishart")) {
+        stop("`likelihood` must be \"normal\" or \"wishart\".", call. = FALSE)
+    }
+    if (!robust && !identical(likelihood, "wishart")) {
+        stop(
+            "This release supports only `likelihood = \"wishart\"` with ",
+            "`estimator = \"ML\"`.",
+            call. = FALSE
+        )
+    }
+    list(estimator = estimator, likelihood = likelihood, robust = robust)
+}
+
+#' Extract robust test information from a fitted lavaan object
+#'
+#' Reads lavaan's effective test list rather than guessing from fit-measure
+#' column names. Returns `NULL` when the fit does not expose the robust test
+#' expected for its estimator.
+#'
+#' @param fit A fitted lavaan object.
+#' @param estimator Optional estimator name; defaults to the fit's original
+#'   estimator.
+#'
+#' @return A list with `estimator`, `test`, `statistic`, `df`, `p_value`,
+#'   `scaling_factor`, and `shift_parameter`, or `NULL`.
+#' @keywords internal
+.robust_test_info <- function(fit, estimator = NULL) {
+    if (!inherits(fit, "lavaan")) return(NULL)
+    opts <- tryCatch(lavaan::lavInspect(fit, "options"), error = function(e) NULL)
+    tests <- tryCatch(lavaan::lavInspect(fit, "test"), error = function(e) NULL)
+    if (is.null(opts) || is.null(tests)) return(NULL)
+    estimator <- estimator %||% opts$estimator.orig %||% opts$estimator
+    family <- .robust_test_family(estimator)
+    if (is.null(family) || is.null(tests[[family]])) return(NULL)
+    z <- tests[[family]]
+    list(
+        estimator = as.character(estimator),
+        test = family,
+        statistic = as.numeric(z$stat %||% NA_real_),
+        df = as.numeric(z$df %||% NA_real_),
+        p_value = as.numeric(z$pvalue %||% NA_real_),
+        scaling_factor = as.numeric(z$scaling.factor %||% NA_real_),
+        shift_parameter = as.numeric(z$shift.parameter %||% NA_real_)
+    )
+}
+
+#' Detect shifted or mean/variance-adjusted test families in provenance
+#'
+#' @param provenance A named list of per-cluster provenance lists, or `NULL`.
+#'
+#' @return Logical scalar: `TRUE` when any known shifted test is present.
+#' @keywords internal
+.has_shifted_test <- function(provenance) {
+    if (is.null(provenance) || !is.list(provenance)) return(FALSE)
+    any(vapply(provenance, function(z) {
+        if (is.null(z) || is.null(z$test)) return(FALSE)
+        parts <- unlist(strsplit(as.character(z$test), ",", fixed = TRUE))
+        any(parts %in% c("scaled.shifted", "mean.var.adjusted"))
+    }, logical(1)))
+}
+
+#' Detect shifted tests from either provenance or retained robust-test metadata
+#'
+#' @param x A `cluster_fit`-like object with optional `provenance` and
+#'   `robust_test` attributes.
+#'
+#' @return Logical scalar: `TRUE` when any known shifted test is identified.
+#' @keywords internal
+.has_shifted_test_object <- function(x) {
+    if (.has_shifted_test(attr(x, "provenance"))) return(TRUE)
+    robust <- attr(x, "robust_test")
+    if (!is.list(robust)) return(FALSE)
+    any(vapply(robust, function(z) {
+        !is.null(z) && !is.null(z$test) &&
+            z$test %in% c("scaled.shifted", "mean.var.adjusted")
+    }, logical(1)))
+}

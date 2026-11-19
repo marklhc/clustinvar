@@ -1,5 +1,32 @@
 # clustinvar 0.0.0.9000 (development version)
 
+## New features (robust separate-cluster invariance)
+
+* `cluster_invariance()` gains `estimator` and `likelihood` controls for
+  continuous-data robust ML fitting. Supported aliases are `"MLM"`, `"MLR"`,
+  `"MLMV"`, and `"MLMVS"`; robust aliases default to the normal likelihood
+  and ordinary ML remains Wishart-only. Raw-data configural fits store lavaan's
+  raw and corrected statistics and a `configural_test` element: an approximate
+  omnibus that sums independent per-cluster corrected statistics and their
+  reported degrees of freedom. It is not a joint multigroup test.
+* `cluster_metric()` and `cluster_scalar()` now support robust estimators with
+  `method = "md"`, using the complete delta-method covariance from lavaan's
+  robust parameter covariance (including loading-intercept cross-blocks for
+  scalar). The Q statistic is an asymptotic Wald/minimum-distance equality test
+  and is not scaled by configural factors, shifts, Swain, or multiple-testing
+  adjustments. The profile method remains ordinary-ML Wishart only and rejects
+  robust input with guidance to use `method = "md"`.
+* Robust fitting requires raw continuous data with listwise handling; covariance
+  moments alone cannot identify a robust covariance and are rejected.
+* `pool_cluster_chisq()` now rejects scaled pooling for `"MLMV"`/`"MLMVS"`
+  provenance (including retained `robust_test` metadata) because scaled-and-shifted
+  and mean/variance-adjusted statistics cannot be reconstructed by multiplying by a
+  scaling factor. Explicit unscaled pooling remains available, and genuinely
+  provenance-free legacy objects keep backward-compatible pooling.
+* The no-fit configural omnibus now verifies the stored provenance's robust test
+  family instead of inferring it from the estimator alias, and `filter_clusters()`
+  keeps the `robust_test` attribute aligned with retained clusters.
+
 ## New features (separate-cluster invariance entry point)
 
 * New `cluster_invariance()` fits measurement-invariance models separately

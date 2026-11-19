@@ -54,7 +54,12 @@
 #'
 #' Pooling requires finite, nonnegative chi-square and df values. Scaled pooling
 #' also requires finite, positive `chisq.scaling.factor` values, except for
-#' saturated clusters with zero chi-square and df. Admissibility diagnostics do
+#' saturated clusters with zero chi-square and df. Scaled pooling is unavailable
+#' for scaled-and-shifted (`"MLMV"`) and mean/variance-adjusted (`"MLMVS"`)
+#' tests because those statistics cannot be reconstructed by multiplying by a
+#' scaling factor; use the approximate `configural_test` returned by
+#' [cluster_invariance()] or pool the unscaled `chisq` column explicitly.
+#' Admissibility diagnostics do
 #' not otherwise exclude clusters; use [filter_clusters()] to apply that filter.
 #' `clusters` optionally restricts which input cluster IDs are considered before
 #' these statistic-validity checks, so the final contributing cohort may be
@@ -189,6 +194,16 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     pool_col <- columns$chisq
     df_col <- columns$df
     is_scaled_input <- columns$is_scaled
+    if (is_scaled_input && .has_shifted_test_object(cluster_results)) {
+        stop(
+            "Scaled pooling is not supported for scaled-and-shifted or ",
+            "mean/variance-adjusted tests because their statistics cannot be ",
+            "reconstructed by multiplying by a scaling factor. Use ",
+            "`cluster_invariance(..., estimator = \"MLMV\")$configural_test` or ",
+            "pool the unscaled `chisq` column instead.",
+            call. = FALSE
+        )
+    }
     valid_idx <- is.finite(cluster_results[[pool_col]]) &
         cluster_results[[pool_col]] >= 0 &
         is.finite(cluster_results[[df_col]]) & cluster_results[[df_col]] >= 0

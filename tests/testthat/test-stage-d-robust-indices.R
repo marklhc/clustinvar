@@ -136,8 +136,6 @@ test_that("unsupported robust provenance returns NA with diagnostics", {
     cases <- list(
         list(field = "estimator.effective", value = "GLS", pattern = "Effective estimator"),
         list(field = "estimator", value = "WLSMV", pattern = "Original estimator"),
-        list(field = "test", value = "standard,scaled.shifted", pattern = "not supported"),
-        list(field = "test", value = "standard,mean.var.adjusted", pattern = "not supported"),
         list(field = "missing", value = "ml", pattern = "Missing-data"),
         list(field = "missing", value = "fiml.x", pattern = "Missing-data"),
         list(field = "categorical", value = "TRUE", pattern = "Categorical"),
@@ -460,4 +458,20 @@ test_that("normal-likelihood robust pooling agrees with a lavaan multigroup orac
     expect_equal(pooled$cfi.robust, oracle[["cfi.robust"]], tolerance = 1e-7)
     expect_equal(pooled$tli.robust, oracle[["tli.robust"]], tolerance = 1e-7)
     expect_equal(pooled$rmsea.robust, oracle[["rmsea.robust"]], tolerance = 1e-6)
+})
+
+test_that("shifted robust tests reject scaled pooling with guidance", {
+    for (shifted in c("standard,scaled.shifted", "standard,mean.var.adjusted")) {
+        x <- robust_stage_d_fixture()
+        prov <- attr(x, "provenance")
+        for (i in seq_along(prov)) prov[[i]]$test <- shifted
+        attr(x, "provenance") <- prov
+        expect_error(
+            pool_cluster_chisq(x, use_swain = FALSE),
+            "Scaled pooling is not supported"
+        )
+        # The unscaled column remains available for explicit raw pooling.
+        p <- pool_cluster_chisq(x, chisq_col = "chisq", use_swain = FALSE)
+        expect_true(is.finite(p$chisq))
+    }
 })

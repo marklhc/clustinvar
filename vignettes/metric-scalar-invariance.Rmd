@@ -108,3 +108,30 @@ estimate and its approximate equality test (`result$md`). These analyses use
 ordinary ML for continuous complete data; poor configural fit limits the
 interpretation of invariance, and numerical agreement does not establish
 small-sample calibration.
+
+## Robust estimators
+
+Robust ML aliases (`"MLM"`, `"MLR"`, `"MLMV"`, and `"MLMVS"`) require raw
+continuous data with listwise handling. `cluster_invariance()` stores lavaan's
+raw and corrected statistics and returns a `configural_test`: an approximate
+omnibus formed by summing the independent per-cluster corrected statistics and
+their reported degrees of freedom. It is not a joint multigroup test. Metric and
+scalar robust models use `method = "md"`, which propagates lavaan's robust
+parameter covariance through the same delta-method transformations. The profile
+method remains ordinary-ML Wishart machinery and rejects robust input.
+
+```{r robust, eval=FALSE}
+cfg <- cluster_invariance(dat, cluster = "country", model = model,
+  estimator = "MLM")
+cfg$configural_test
+
+metric <- cluster_invariance(dat, cluster = "country", model = model,
+  cluster.equal = "loadings", marker = "item1", method = "md",
+  estimator = "MLM")
+metric$result$md
+```
+
+The robust Q statistics are asymptotic Wald/minimum-distance equality tests;
+they are not scaled likelihood-ratio tests, and no configural scaling factor,
+shift, Swain correction, or multiple-testing adjustment is applied to Q. The ESS
+example above uses covariance moments, so it remains ordinary ML.

@@ -50,7 +50,18 @@
 #' @param sample.cov.rescale Logical passed with lavaan-style moment input;
 #'   see [cluster_fit()].
 #' @param swain_correction,adjust Applied to the configural-stage results; for
-#'   moment input they are passed to [cluster_fit()].
+#'   moment input they are passed to [cluster_fit()]. For robust estimators the
+#'   Swain correction is not applied: omission means off, and explicitly requesting
+#'   it is an error.
+#' @param estimator Optional estimator for raw-data configural fits. `NULL`
+#'   (ordinary ML) preserves the current behavior. Supported robust aliases are
+#'   `"MLM"`, `"MLR"`, `"MLMV"`, and `"MLMVS"`. Robust fitting requires raw
+#'   continuous data with listwise handling; covariance-moment input rejects robust
+#'   estimators. With a stored `cluster_fit` object, explicit settings are checked
+#'   against the selected stored fits and never cause a refit.
+#' @param likelihood Optional likelihood for raw-data configural fits. `NULL`
+#'   resolves to `"wishart"` for ordinary ML and `"normal"` for robust aliases.
+#'   This release supports only `"wishart"` with `estimator = "ML"`.
 #' @param ... Additional arguments reserved for future invariance levels.
 #'
 #' @details
@@ -64,6 +75,19 @@
 #' for scalar models. A previously returned `configural` result from
 #' [cluster_invariance()] (or a compatible configural [cluster_fit()] object)
 #' may be passed as `data` to avoid refitting the configural stage.
+#'
+#' For robust estimators (`estimator` in `"MLM"`, `"MLR"`, `"MLMV"`,
+#' `"MLMVS"`), the configural result stores lavaan's raw and corrected
+#' statistics and an approximate `configural_test`: the sum of the independent
+#' per-cluster corrected statistics and their reported degrees of freedom,
+#' evaluated against a chi-square reference distribution. This is not a joint
+#' multigroup test and not a substitute for the pooled statistics in
+#' [pool_cluster_chisq()]. Metric and scalar models support robust estimators
+#' only with `method = "md"`; the profile optimizer remains ordinary-ML
+#' Wishart machinery. Robust MD uses the complete delta-method covariance from
+#' lavaan's robust parameter covariance and reports an asymptotic Wald-type
+#' equality test. It does not apply configural scaling factors, shifts, Swain, or
+#' multiple-testing corrections to Q.
 #'
 #' Metric and scalar estimation uses the distributed estimators documented in
 #' [cluster_metric()] and [cluster_scalar()]: MD combines cluster estimates
@@ -99,9 +123,13 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
                                sample.cov = NULL, sample.mean = NULL,
                                sample.nobs = NULL,
                                sample.cov.rescale = FALSE,
-                               swain_correction = TRUE, adjust = "BH", ...) {
+                               swain_correction = TRUE, adjust = "BH", ...,
+                               estimator = NULL, likelihood = NULL) {
     call <- match.call()
     method <- match.arg(method)
+    swain_requested <- !missing(swain_correction) && isTRUE(swain_correction)
+    estimator_supplied <- !missing(estimator)
+    likelihood_supplied <- !missing(likelihood)
     dots <- list(...)
     if (length(dots)) {
         stop("Unknown arguments: ", paste(names(dots), collapse = ", "),
@@ -148,11 +176,16 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         if (length(covariances) < 2L) {
             stop("At least two clusters are required.", call. = FALSE)
         }
+        resolved <- .resolve_invariance_estimator(
+            estimator = estimator, likelihood = likelihood, moments = TRUE
+        )
         configural <- .cluster_invariance_configural(
             moments = list(sample.cov = sample.cov, sample.mean = sample.mean,
                 sample.nobs = sample.nobs),
             model = model, sample.cov.rescale = sample.cov.rescale,
             return_lavaan = return_lavaan, swain_correction = swain_correction,
+            estimator = resolved$estimator, likelihood = resolved$likelihood,
+            swain_requested = swain_requested,
             adjust = adjust, call = call)
         if (level != "configural" && is.null(attr(configural, "lavaan_fits"))) {
             stop("Configural fits must be retained for metric and scalar models: use `return_lavaan = TRUE`.", call. = FALSE)
@@ -164,9 +197,23 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         if (!is.null(sample.mean) || !is.null(sample.nobs)) {
             stop("Supply either `data`/`cluster`/`model` or moment arguments, not both.", call. = FALSE)
         }
+        resolved <- .resolve_invariance_estimator(
+            estimator = estimator, likelihood = likelihood, moments = FALSE
+        )
+        if (resolved$robust && level != "configural" && method == "profile") {
+            stop(
+                "Robust estimators are supported only with `method = \"md\"`; ",
+                "the profile optimizer remains ordinary-ML Wishart machinery. ",
+                "Use `method = \"md\"` for robust metric or scalar invariance.",
+                call. = FALSE
+            )
+        }
         .cluster_invariance_configural(data = data, cluster = cluster,
             model = model, return_lavaan = return_lavaan,
-            swain_correction = swain_correction, adjust = adjust, call = call)
+            swain_correction = if (resolved$robust) FALSE else swain_correction,
+            estimator = resolved$estimator, likelihood = resolved$likelihood,
+            swain_requested = swain_requested,
+            adjust = adjust, call = call)
     }
 
     if (!is.null(clusters)) {
@@ -179,9 +226,29 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         }
     }
 
+    if (inherits(data, "cluster_fit") && (estimator_supplied || likelihood_supplied)) {
+        .check_invariance_reuse_settings(
+            configural,
+            estimator = if (estimator_supplied) estimator else NULL,
+            likelihood = if (likelihood_supplied) likelihood else NULL
+        )
+    }
+    if (inherits(data, "cluster_fit") && swain_requested &&
+        isTRUE(attr(configural, "is_scaled"))) {
+        stop(
+            "Swain correction is not available for robust configural fits; the ",
+            "stored robust statistics are already corrected. Omit ",
+            "`swain_correction` or set it to FALSE.",
+            call. = FALSE
+        )
+    }
+
+    configural_test <- .configural_omnibus(configural)
+
     if (level == "configural") {
         result <- list(call = call, level = level, method = method,
-            configural = configural, result = NULL)
+            configural = configural, result = NULL,
+            configural_test = configural_test)
         class(result) <- "cluster_invariance"
         return(result)
     }
@@ -199,7 +266,8 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
             return_lavaan = return_lavaan && method == "profile")
     }
     out <- list(call = call, level = level, method = method,
-        configural = configural, result = result)
+        configural = configural, result = result,
+        configural_test = configural_test)
     class(out) <- "cluster_invariance"
     out
 }
@@ -219,6 +287,17 @@ print.cluster_invariance <- function(x, ...) {
     if (x$level != "configural") cat(";", x$method, "method")
     cat("; ", length(x$configural$cluster), "clusters\n", sep = "")
     print(x$configural)
+    if (!is.null(x$configural_test)) {
+        ct <- x$configural_test
+        cat("Configural robust omnibus:", ct$test_family, "\n")
+        if (identical(ct$status, "ok")) {
+            cat("  Sum of independent corrected tests: chisq =",
+                format(ct$statistic), "on", format(ct$df), "df; p =",
+                format.pval(ct$p_value), "\n")
+        } else {
+            cat("  Unavailable:", ct$reason, "\n")
+        }
+    }
     if (!is.null(x$result)) print(x$result)
     invisible(x)
 }
@@ -238,12 +317,27 @@ summary.cluster_invariance <- function(object, ...) object
 # analysis; covariance-moment input requires means only for scalar.
 .cluster_invariance_configural <- function(data = NULL, cluster = NULL,
                                             model = NULL, moments = NULL,
+                                            estimator = NULL,
+                                            likelihood = NULL,
+                                            swain_requested = FALSE,
                                             sample.cov.rescale = FALSE,
                                             return_lavaan = TRUE,
                                             swain_correction = TRUE,
                                             adjust = "BH",
                                             fit_measures = NULL,
                                             call = match.call()) {
+    resolved <- .resolve_invariance_estimator(estimator, likelihood,
+        moments = !is.null(moments))
+    is_robust <- resolved$robust
+    if (is_robust && isTRUE(swain_requested)) {
+        stop(
+            "Swain correction is not available for robust estimators; lavaan's ",
+            "robust test statistics are already corrected. Omit ",
+            "`swain_correction` or set it to FALSE.",
+            call. = FALSE
+        )
+    }
+
     if (is.null(moments)) {
         if (is.null(data) || is.null(cluster) || is.null(model)) {
             stop("Provide either `data` with `cluster` and `model`, or moment arguments.", call. = FALSE)
@@ -278,46 +372,93 @@ summary.cluster_invariance <- function(object, ...) object
         if (length(unique_clusters) < 2L) {
             stop("At least two clusters are required.", call. = FALSE)
         }
+
+        measures <- if (is_robust) {
+            c(
+                "chisq", "df", "pvalue", "rmsea",
+                "chisq.scaled", "df.scaled", "pvalue.scaled",
+                "rmsea.scaled", "chisq.scaling.factor"
+            )
+        } else {
+            c("chisq", "df", "pvalue", "rmsea")
+        }
+        chisq_family <- if (is_robust) {
+            list(chisq = "chisq.scaled", df = "df.scaled",
+                 pvalue = "pvalue.scaled", rmsea = "rmsea.scaled")
+        } else {
+            list(chisq = "chisq", df = "df", pvalue = "pvalue", rmsea = "rmsea")
+        }
+        swain_enabled <- !is_robust && isTRUE(swain_correction)
+
         fits <- vector("list", length(unique_clusters))
         names(fits) <- unique_clusters
+        robust_tests <- vector("list", length(unique_clusters))
+        names(robust_tests) <- unique_clusters
         rows <- vector("list", length(unique_clusters))
+        names(rows) <- unique_clusters
         for (id in unique_clusters) {
             data_j <- data[as.character(cluster_vec) == id, , drop = FALSE]
-            fit <- tryCatch(
-                do.call(lavaan::cfa, list(model = model, data = data_j,
-                    meanstructure = TRUE, estimator = "ML", likelihood = "wishart",
-                    test = "standard", se = "standard", information = "expected",
-                    store.vcov = TRUE, warn = FALSE)),
-                error = function(e) e)
+            fit_args <- list(
+                model = model, data = data_j,
+                meanstructure = TRUE,
+                estimator = resolved$estimator,
+                likelihood = resolved$likelihood,
+                store.vcov = TRUE,
+                warn = FALSE
+            )
+            if (!is_robust) {
+                fit_args$test <- "standard"
+                fit_args$se <- "standard"
+                fit_args$information <- "expected"
+            }
+            fit <- tryCatch(do.call(lavaan::cfa, fit_args), error = function(e) e)
             if (inherits(fit, "error")) {
                 stop("Cluster '", id, "' fit failed: ", conditionMessage(fit), call. = FALSE)
             }
             fits[[id]] <- fit
             n_j <- lavaan::lavInspect(fit, "nobs")
             n_j <- if (length(n_j)) as.numeric(n_j)[1L] else nrow(data_j)
-            fm <- tryCatch(suppressWarnings(lavaan::fitMeasures(fit,
-                c("chisq", "df", "pvalue", "rmsea"))), error = function(e) NULL)
+            fm <- tryCatch(suppressWarnings(lavaan::fitMeasures(fit, measures)),
+                error = function(e) NULL)
+            fm <- if (is.null(fm)) {
+                stats::setNames(rep(NA_real_, length(measures)), measures)
+            } else {
+                stats::setNames(as.numeric(fm[measures]), measures)
+            }
             post_check <- tryCatch(suppressWarnings(lavaan::lavInspect(fit, "post.check")),
                 error = function(e) FALSE)
             converged <- isTRUE(lavaan::lavInspect(fit, "converged"))
-            chisq <- unname(as.numeric(fm["chisq"] %||% NA_real_))
-            df <- unname(as.numeric(fm["df"] %||% NA_real_))
-            pvalue <- unname(as.numeric(fm["pvalue"] %||% NA_real_))
-            rmsea <- unname(as.numeric(fm["rmsea"] %||% NA_real_))
+            chisq <- unname(fm[chisq_family$chisq])
+            df <- unname(fm[chisq_family$df])
+            pvalue <- unname(fm[chisq_family$pvalue])
             core_finite <- is.finite(chisq) && is.finite(df)
             pvalue_available <- is.finite(pvalue) || (is.finite(df) && df == 0 && is.na(pvalue))
             admissible <- converged && isTRUE(post_check) && core_finite && pvalue_available
             note <- if (!converged) "Did not converge." else
                 if (!isTRUE(post_check)) "lavaan post-check failed." else
                 if (!core_finite || !pvalue_available) "Core fit statistics are unavailable." else ""
-            rows[[id]] <- list(cluster = id, n_j = n_j, chisq = chisq, df = df,
-                pvalue = pvalue, rmsea = rmsea, note = note,
-                admissible = admissible, admissibility_note =
-                    if (admissible) "" else note)
+            rows[[id]] <- c(
+                list(cluster = id, n_j = n_j),
+                as.list(fm),
+                list(
+                    note = note,
+                    admissible = admissible,
+                    admissibility_note = if (admissible) "" else note
+                )
+            )
+            if (is_robust) {
+                robust_tests[[id]] <- .robust_test_info(fit, resolved$estimator)
+            }
         }
-        result <- as.data.frame(do.call(rbind, lapply(rows, function(row) {
-            as.data.frame(row, stringsAsFactors = FALSE, check.names = FALSE)
-        })), stringsAsFactors = FALSE, check.names = FALSE)
+        result <- .assemble_cluster_results(rows, measures)
+        result <- .post_process_cluster_results(
+            result,
+            swain_enabled = swain_enabled,
+            chisq_family = chisq_family,
+            P = length(lavaan::lavNames(fits[[1]], type = "ov")),
+            adjust = adjust,
+            n_minus = identical(resolved$likelihood, "wishart")
+        )
         P <- length(lavaan::lavNames(fits[[1]], type = "ov"))
     } else {
         if (!is.null(data) || !is.null(cluster)) {
@@ -334,22 +475,193 @@ summary.cluster_invariance <- function(object, ...) object
             adjust = adjust, return_lavaan = return_lavaan))
     }
 
-    chisq_family <- list(chisq = "chisq", df = "df", pvalue = "pvalue", rmsea = "rmsea")
-    result <- .post_process_cluster_results(result, swain_correction,
-        chisq_family = chisq_family, P = P, adjust = adjust, n_minus = TRUE)
     provenance <- stats::setNames(lapply(fits, function(f) {
-        opts <- lavaan::lavInspect(f, "options")
-        list(estimator = opts$estimator.orig %||% opts$estimator,
-             estimator.effective = opts$estimator,
-             test = paste(opts$test, collapse = " "),
-             likelihood = opts$likelihood %||% "normal",
-             missing = opts$missing %||% NA_character_,
-             categorical = FALSE)
+        .fit_provenance(f, NULL, is_wishart = identical(resolved$likelihood, "wishart"))
     }), names(fits))
     new_cluster_fit(result, constraint = "none",
-        fit_measures = c("chisq", "df", "pvalue", "rmsea"),
-        is_scaled = FALSE, chisq_family = chisq_family,
-        swain_correction = isTRUE(swain_correction), adjust = adjust, P = P,
+        fit_measures = measures,
+        is_scaled = is_robust, chisq_family = chisq_family,
+        swain_correction = swain_enabled, adjust = adjust, P = P,
         lavaan_fits = if (isTRUE(return_lavaan)) fits else NULL,
-        call = call, likelihood = "wishart", provenance = provenance)
+        call = call, likelihood = resolved$likelihood,
+        provenance = provenance,
+        robust_test = if (is_robust) robust_tests else NULL)
+}
+
+# Build the approximate configural omnibus from a robust cluster_fit object.
+# Returns NULL for ordinary ML configural fits, where pool_cluster_chisq()
+# already provides the unscaled omnibus.
+.configural_omnibus <- function(configural) {
+    ids <- as.character(configural$cluster)
+    robust <- attr(configural, "robust_test")
+    provenance <- attr(configural, "provenance")
+    fits <- attr(configural, "lavaan_fits")
+
+    if (is.null(robust) && is.null(provenance) && is.null(fits)) {
+        return(NULL)
+    }
+    if (!isTRUE(attr(configural, "is_scaled"))) {
+        return(NULL)
+    }
+
+    infos <- lapply(seq_along(ids), function(i) {
+        id <- ids[i]
+        info <- if (!is.null(robust)) robust[[id]] else NULL
+        if (is.null(info) && !is.null(fits) && inherits(fits[[id]], "lavaan")) {
+            info <- .robust_test_info(fits[[id]])
+        }
+        if (is.null(info)) {
+            prov <- if (!is.null(provenance)) provenance[[id]] else NULL
+            info <- .configural_info_from_row(configural, i, prov)
+        }
+        info
+    })
+
+    unavailable <- function(reason, family = NA_character_) {
+        list(
+            statistic = NA_real_, df = NA_real_, p_value = NA_real_,
+            method = "sum of independent corrected chi-square statistics",
+            test_family = family, clusters = ids,
+            status = "unavailable", reason = reason
+        )
+    }
+
+    if (any(vapply(infos, is.null, logical(1)))) {
+        bad <- ids[vapply(infos, is.null, logical(1))]
+        return(unavailable(paste0(
+            "No verifiable robust test information for cluster(s): ",
+            paste(bad, collapse = ", "), "."
+        )))
+    }
+    families <- vapply(infos, `[[`, character(1), "test")
+    if (length(unique(families)) != 1L) {
+        return(unavailable(
+            "Selected clusters use different robust test families; the omnibus is unavailable.",
+            paste(unique(families), collapse = ", ")
+        ))
+    }
+    family <- families[1L]
+    stats <- vapply(infos, `[[`, numeric(1), "statistic")
+    dfs <- vapply(infos, `[[`, numeric(1), "df")
+    scaling <- vapply(infos, `[[`, numeric(1), "scaling_factor")
+
+    if (any(!is.finite(dfs) | dfs < 0)) {
+        bad <- ids[!is.finite(dfs) | dfs < 0]
+        return(unavailable(paste0(
+            "Missing or invalid robust degrees of freedom for cluster(s): ",
+            paste(bad, collapse = ", "), "."
+        ), family))
+    }
+    saturated <- dfs == 0
+    saturated_ok <- saturated & (is.na(stats) | abs(stats) < 1e-6)
+    if (any(saturated & !saturated_ok)) {
+        bad <- ids[saturated & !saturated_ok]
+        return(unavailable(paste0(
+            "Saturated cluster(s) reported a nonzero robust statistic: ",
+            paste(bad, collapse = ", "), "."
+        ), family))
+    }
+    stats[saturated_ok] <- 0
+    active <- !saturated
+    if (any(active)) {
+        if (any(!is.finite(stats[active]))) {
+            bad <- ids[active][!is.finite(stats[active])]
+            return(unavailable(paste0(
+                "Missing robust test statistics for cluster(s): ",
+                paste(bad, collapse = ", "), "."
+            ), family))
+        }
+        if (any(!is.finite(scaling[active]) | scaling[active] <= 0)) {
+            bad <- ids[active][!is.finite(scaling[active]) | scaling[active] <= 0]
+            return(unavailable(paste0(
+                "Missing or invalid robust scaling factor for cluster(s): ",
+                paste(bad, collapse = ", "), "."
+            ), family))
+        }
+    }
+
+    total_stat <- sum(stats)
+    total_df <- sum(dfs)
+    list(
+        statistic = total_stat,
+        df = total_df,
+        p_value = if (total_df > 0) {
+            stats::pchisq(total_stat, total_df, lower.tail = FALSE)
+        } else {
+            NA_real_
+        },
+        method = "sum of independent corrected chi-square statistics",
+        test_family = family,
+        clusters = ids,
+        status = "ok",
+        reason = ""
+    )
+}
+
+.configural_info_from_row <- function(configural, i, provenance) {
+    if (is.null(provenance) || length(provenance$estimator) != 1L ||
+        is.na(provenance$estimator) ||
+        !provenance$estimator %in% .robust_estimators) {
+        return(NULL)
+    }
+    family <- .robust_test_family(provenance$estimator)
+    if (is.null(family)) return(NULL)
+    # Never infer the test family from column names alone: the stored provenance
+    # must name the robust test that produced the scaled columns.
+    tests <- provenance$test
+    if (is.null(tests) || length(tests) != 1L || is.na(tests) ||
+        !family %in% unlist(strsplit(tests, ",", fixed = TRUE))) {
+        return(NULL)
+    }
+    get_col <- function(name) {
+        if (name %in% names(configural)) as.numeric(configural[[name]][i]) else NA_real_
+    }
+    list(
+        estimator = provenance$estimator,
+        test = family,
+        statistic = get_col("chisq.scaled"),
+        df = get_col("df.scaled"),
+        scaling_factor = get_col("chisq.scaling.factor"),
+        shift_parameter = get_col("chisq.shift.parameter")
+    )
+}
+
+# Verify explicit estimator/likelihood controls against the stored configural
+# fits after cluster selection. Omitted controls mean "use stored settings".
+.check_invariance_reuse_settings <- function(configural, estimator = NULL,
+                                            likelihood = NULL) {
+    if (is.null(estimator) && is.null(likelihood)) return(invisible(NULL))
+    ids <- as.character(configural$cluster)
+    provenance <- attr(configural, "provenance")
+    fits <- attr(configural, "lavaan_fits")
+    for (id in ids) {
+        prov <- if (!is.null(provenance)) provenance[[id]] else NULL
+        if (is.null(prov) && !is.null(fits) && inherits(fits[[id]], "lavaan")) {
+            prov <- .fit_provenance(fits[[id]], NULL, is_wishart = FALSE)
+        }
+        if (is.null(prov) || length(prov$estimator) != 1L || is.na(prov$estimator)) {
+            stop(
+                "Cannot verify stored fitting settings for cluster '", id, "'. ",
+                "Refit with `cluster_fit()` retaining provenance.",
+                call. = FALSE
+            )
+        }
+        if (!is.null(estimator) && !identical(estimator, prov$estimator)) {
+            stop(
+                "Stored configural fit for cluster '", id, "' used estimator '",
+                prov$estimator, "', not '", estimator, "'. Omit `estimator` to use ",
+                "the stored settings.",
+                call. = FALSE
+            )
+        }
+        if (!is.null(likelihood) && !identical(likelihood, prov$likelihood)) {
+            stop(
+                "Stored configural fit for cluster '", id, "' used likelihood '",
+                prov$likelihood, "', not '", likelihood, "'. Omit `likelihood` to use ",
+                "the stored settings.",
+                call. = FALSE
+            )
+        }
+    }
+    invisible(NULL)
 }

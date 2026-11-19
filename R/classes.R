@@ -66,6 +66,10 @@
 #'   provenance lists (estimator, robust test, likelihood, missing mode,
 #'   categorical status) captured from the effective per-cluster fits. Stored
 #'   as an attribute if non-`NULL`.
+#' @param robust_test Optional. Named list (one element per cluster) of robust
+#'   test information (test family, statistic, df, p-value, scaling factor, and
+#'   shift parameter) read from lavaan's effective tests. Stored as an attribute
+#'   if non-`NULL`.
 #'
 #' @return A `data.frame` with additional class `"cluster_fit"` and metadata attributes.
 #'
@@ -73,7 +77,7 @@
 new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_family,
                             swain_correction, adjust, P, n_constrained = 0L,
                             lavaan_fits = NULL, call = NULL, likelihood = NULL,
-                            provenance = NULL) {
+                            provenance = NULL, robust_test = NULL) {
     df <- structure(
         df,
         class = c("cluster_fit", "data.frame"),
@@ -97,6 +101,9 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
     }
     if (!is.null(provenance)) {
         attr(df, "provenance") <- provenance
+    }
+    if (!is.null(robust_test)) {
+        attr(df, "robust_test") <- robust_test
     }
     df
 }
@@ -127,7 +134,7 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
     out <- x[keep, , drop = FALSE]
     rownames(out) <- NULL
 
-    for (attribute in c("lavaan_fits", "provenance")) {
+    for (attribute in c("lavaan_fits", "provenance", "robust_test")) {
         value <- attr(out, attribute)
         if (is.list(value) && !is.null(names(value))) {
             retained <- ids[keep]

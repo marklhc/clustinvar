@@ -174,6 +174,16 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
         }
         attr(result, "provenance") <- provenance
     }
+    robust_test <- attr(result, "robust_test")
+    if (is.list(robust_test)) {
+        retained_ids <- as.character(result$cluster)
+        if (!is.null(names(robust_test))) {
+            robust_test <- robust_test[retained_ids[retained_ids %in% names(robust_test)]]
+        } else if (length(robust_test) == n_original) {
+            robust_test <- robust_test[keep]
+        }
+        attr(result, "robust_test") <- robust_test
+    }
 
     result
 }
