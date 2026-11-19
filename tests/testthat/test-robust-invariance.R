@@ -432,7 +432,7 @@ test_that("robust and model-based covariance produce different metric Q", {
             y1 = 0.8 * eta + e[, 1], y2 = 0.9 * eta + e[, 2],
             y3 = 1.0 * eta + e[, 3], y4 = 0.7 * eta + e[, 4])
     }))
-    model <- "f = ~ y1 + y2 + y3 + y4"
+    model <- "f =~ y1 + y2 + y3 + y4"
     cfg_ml <- cluster_fit(dat, cluster = "cluster", model = model,
         constraint = "none", warn = FALSE, estimator = "ML", likelihood = "wishart",
         meanstructure = TRUE, se = "standard", information = "expected",
@@ -653,7 +653,7 @@ test_that("mixed model-based and robust covariance is rejected", {
 
 test_that("robust MD rejects wrong covariance settings", {
     dat <- robust_invariance_data()
-    model <- "f = ~ y1 + y2 + y3 + y4"
+    model <- "f =~ y1 + y2 + y3 + y4"
     cfg <- cluster_fit(dat, cluster = "cluster", model = model,
         constraint = "none", warn = FALSE, estimator = "MLM",
         likelihood = "normal", meanstructure = TRUE, se = "standard",
