@@ -41,7 +41,9 @@
 #' @details Orders models by their median degrees of freedom and delegates each
 #'   comparison to [lavaan::lavTestLRT()]. The caller must supply nested models;
 #'   degrees of freedom alone do not establish nesting. Models must use the same
-#'   observed variables, observations, likelihood, and compatible estimators.
+#'   observed variables, observations or sample moments, likelihood, and
+#'   compatible estimators. For covariance-input fits, sufficient statistics
+#'   (covariance, means when present, and sample size) must match.
 #'   Failed or unmatched clusters appear with `NA` statistics and a diagnostic
 #'   note. Stored lavaan fits supply df even when it was not requested as a fit
 #'   measure. The result records likelihood and the difference in `n_constrained`
@@ -191,11 +193,23 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
             stop("Cannot compute LRT for cluster '", cl_chr,
                  "': models have different observed variables.")
         }
-        data_r <- lavaan::lavInspect(fit_r, "data")[, vars_r, drop = FALSE]
-        data_u <- lavaan::lavInspect(fit_u, "data")[, vars_r, drop = FALSE]
-        if (!isTRUE(all.equal(data_r, data_u, check.attributes = FALSE, tolerance = 0))) {
+        data_r <- tryCatch(lavaan::lavInspect(fit_r, "data"), error = function(e) NULL)
+        data_u <- tryCatch(lavaan::lavInspect(fit_u, "data"), error = function(e) NULL)
+        if (!is.null(data_r) && !is.null(data_u)) {
+            data_r <- data_r[, vars_r, drop = FALSE]
+            data_u <- data_u[, vars_r, drop = FALSE]
+            compatible_input <- isTRUE(all.equal(data_r, data_u,
+                check.attributes = FALSE, tolerance = 0))
+        } else {
+            moments_r <- .lrt_sample_moments(fit_r, vars_r)
+            moments_u <- .lrt_sample_moments(fit_u, vars_r)
+            compatible_input <- !is.null(moments_r) && !is.null(moments_u) &&
+                isTRUE(all.equal(moments_r, moments_u,
+                    check.attributes = FALSE, tolerance = 1e-12))
+        }
+        if (!compatible_input) {
             stop("Cannot compute LRT for cluster '", cl_chr,
-                 "': models were fitted to different data.")
+                 "': models were fitted to different data or sample moments.")
         }
 
         n_j <- tryCatch(
@@ -259,6 +273,26 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
         (attr(restricted_fit_obj, "n_constrained") %||% 0L) -
         (attr(unrestricted_fit_obj, "n_constrained") %||% 0L)
     result
+}
+
+.lrt_sample_moments <- function(fit, variables) {
+    options <- tryCatch(lavaan::lavInspect(fit, "options"), error = function(e) NULL)
+    if (is.null(options) || !identical(options$missing, "listwise") ||
+        isTRUE(options$categorical) ||
+        !identical(options$estimator.orig %||% options$estimator, "ML")) return(NULL)
+    sample_stats <- tryCatch(lavaan::lavInspect(fit, "sampstat"), error = function(e) NULL)
+    if (is.null(sample_stats) || is.null(sample_stats$cov)) return(NULL)
+    covariance <- tryCatch(sample_stats$cov[variables, variables, drop = FALSE],
+                           error = function(e) NULL)
+    if (is.null(covariance)) return(NULL)
+    mean <- sample_stats$mean
+    if (!is.null(mean)) {
+        mean <- tryCatch(mean[variables], error = function(e) NULL)
+        if (is.null(mean) || any(!is.finite(mean))) return(NULL)
+    }
+    nobs <- tryCatch(as.numeric(lavaan::lavInspect(fit, "nobs")), error = function(e) NULL)
+    if (is.null(nobs) || any(!is.finite(nobs))) return(NULL)
+    list(covariance = covariance, mean = mean, nobs = unname(nobs))
 }
 
 #' Extract the estimator signature from stored cluster fits

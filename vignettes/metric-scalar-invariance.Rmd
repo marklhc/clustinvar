@@ -1,0 +1,110 @@
+---
+title: "Metric and Scalar Invariance Across Countries"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Metric and Scalar Invariance Across Countries}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+Do five political trust items measure the same factor across countries? This
+example uses unweighted, complete-case sample moments from 28 countries in
+the European Social Survey (ESS), Round 4, edition 4.5. The model follows
+Ruelens, Meuleman, and Nicaise (2018). See `?ess4_trust_moments` for the
+sample and source details. This is an illustration, not a survey-weighted
+analysis.
+
+## Fit the configural models
+
+Each country supplies an unbiased covariance matrix, item means, and sample
+size. `cluster_invariance()` accepts these summaries in the same form as
+lavaan's `sample.cov`, `sample.mean`, and `sample.nobs` arguments; `model`
+is still required. Examine country fit before interpreting invariance tests.
+
+```{r configural, message=FALSE}
+library(clustinvar)
+library(lavaan)
+
+model <- '
+  trust =~ trstprl + trstlgl + trstplc + trstplt + trstprt
+  trstlgl ~~ trstplc
+  trstplt ~~ trstprt
+'
+configural <- cluster_invariance(
+  model = model,
+  sample.cov = lapply(ess4_trust_moments, `[[`, "covariance"),
+  sample.mean = lapply(ess4_trust_moments, `[[`, "mean"),
+  sample.nobs = vapply(ess4_trust_moments, `[[`, numeric(1), "n"),
+  sample.cov.rescale = FALSE, return_lavaan = TRUE,
+  swain_correction = FALSE, adjust = NULL
+)$configural
+table(admissible = configural$admissible)
+summary(configural$chisq)
+```
+
+## Metric and scalar invariance
+
+Metric invariance asks whether the loading pattern is common; scalar invariance
+adds common item intercepts. Both models use `trstprl` (trust in parliament)
+to set the factor scale. Country factor means and variances may differ. Calls
+based on raw data or moment input refit the configural stage for the requested
+`cluster.equal` level; passing the stored `configural` result avoids the
+repeated refits.
+
+```{r invariance}
+metric <- cluster_invariance(configural, cluster.equal = "loadings",
+  marker = "trstprl")$result
+scalar <- cluster_invariance(configural,
+  cluster.equal = c("loadings", "intercepts"), marker = "trstprl",
+  max_steps = 30)$result
+c(metric = metric$profile$status, scalar = scalar$profile$status)
+round(metric$common$final, 3)
+round(scalar$common$final, 3)
+```
+
+Scalar `intercept_` values are contrasts relative to the marker, whose
+intercept is set to zero. The likelihood-ratio tests are available when the
+profile status is `"score_converged"` and the final conditional state is
+admissible. Each compares its constrained model with the configural model;
+the scalar test is **not** scalar versus metric.
+
+## Compare with multigroup lavaan
+
+We fit the same models to the same country moments, using Wishart likelihood
+and no covariance rescaling. The joint fits are a comparison; they are not
+used to estimate the `clustinvar` results.
+
+```{r comparison}
+covariances <- lapply(ess4_trust_moments, `[[`, "covariance")
+means <- lapply(ess4_trust_moments, `[[`, "mean")
+sizes <- vapply(ess4_trust_moments, `[[`, numeric(1), "n")
+
+joint_fit <- function(equal = character()) cfa(
+  model, sample.cov = covariances, sample.mean = means, sample.nobs = sizes,
+  sample.cov.rescale = FALSE, likelihood = "wishart", meanstructure = TRUE,
+  group.equal = equal
+)
+joint_configural <- joint_fit()
+joint_metric <- joint_fit("loadings")
+joint_scalar <- joint_fit(c("loadings", "intercepts"))
+
+config_chisq <- unname(fitMeasures(joint_configural, "chisq"))
+data.frame(
+  comparison = c("Metric vs configural", "Scalar vs configural"),
+  clustinvar = c(metric$profile$likelihood_ratio$statistic,
+                 scalar$profile$likelihood_ratio$statistic),
+  lavaan = c(unname(fitMeasures(joint_metric, "chisq")) - config_chisq,
+             unname(fitMeasures(joint_scalar, "chisq")) - config_chisq),
+  df = c(metric$profile$likelihood_ratio$df, scalar$profile$likelihood_ratio$df)
+)
+```
+
+Both models also offer `method = "md"` for the initial minimum-distance
+estimate and its approximate equality test (`result$md`). These analyses use
+ordinary ML for continuous complete data; poor configural fit limits the
+interpretation of invariance, and numerical agreement does not establish
+small-sample calibration.

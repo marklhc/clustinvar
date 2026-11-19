@@ -1,0 +1,308 @@
+.metric_logdet <- function(x) {
+    root <- chol(x)
+    2 * sum(log(diag(root)))
+}
+
+.metric_score_components <- function(ratios, fit, moments, factor, indicators,
+                                     residual_pairs) {
+    # With a mean structure, each conditional fit freely estimates every
+    # observed intercept and fixes factor means to zero. At its optimum the
+    # implied means equal the sample means, so the mean discrepancy is zero;
+    # expected covariance/mean information is orthogonal, leaving these
+    # covariance-only profile scores and information unchanged.
+    marker <- setdiff(indicators, names(ratios))
+    a <- c(stats::setNames(1, marker), ratios)[indicators]
+    p <- length(a)
+    q <- p - 1L
+    estimates <- lavaan::lavInspect(fit, "est")
+    psi <- unname(estimates$psi[factor, factor])
+    theta <- estimates$theta[indicators, indicators, drop = FALSE]
+    sigma <- psi * tcrossprod(a) + theta
+    root <- chol(sigma)
+    precision <- chol2inv(root)
+    basis <- diag(p)
+    derivatives <- c(
+        lapply(match(names(ratios), indicators), function(k) psi * (
+            tcrossprod(basis[, k], a) + tcrossprod(a, basis[, k])
+        )),
+        list(tcrossprod(a)),
+        lapply(seq_len(p), function(k) tcrossprod(basis[, k])),
+        lapply(residual_pairs, function(pair) {
+            i <- match(pair[1], indicators); j <- match(pair[2], indicators)
+            tcrossprod(basis[, i], basis[, j]) + tcrossprod(basis[, j], basis[, i])
+        })
+    )
+    d_sigma <- vapply(derivatives, as.vector, numeric(p * p))
+    m <- moments$n - 1
+    kernel <- precision %*% moments$covariance %*% precision - precision
+    score <- drop(m / 2 * crossprod(d_sigma, as.vector(kernel)))
+    information <- m / 2 * crossprod(
+        d_sigma, kronecker(precision, precision) %*% d_sigma
+    )
+    nuisance <- seq.int(q + 1L, length(score))
+    i_eta <- information[nuisance, nuisance, drop = FALSE]
+    i_eta_r <- information[nuisance, seq_len(q), drop = FALSE]
+    i_eta_inv_s <- tryCatch(solve(i_eta, score[nuisance]), error = function(e) NULL)
+    i_eta_inv_r <- tryCatch(solve(i_eta, i_eta_r), error = function(e) NULL)
+    if (is.null(i_eta_inv_s) || is.null(i_eta_inv_r)) stop("Conditional nuisance expected information is singular.", call. = FALSE)
+    i_profile <- information[seq_len(q), seq_len(q), drop = FALSE] -
+        t(i_eta_r) %*% i_eta_inv_r
+    nuisance_decrement <- drop(crossprod(score[nuisance], i_eta_inv_s))
+    if (any(!is.finite(i_profile)) || inherits(try(chol(i_profile), silent = TRUE), "try-error")) stop("Efficient profile information is not positive definite.", call. = FALSE)
+    list(score = score, information = information,
+         profile_score = score[seq_len(q)], profile_information = i_profile,
+         nuisance_decrement = nuisance_decrement, sigma = sigma,
+         psi = psi, theta = theta)
+}
+
+.metric_profile_once <- function(ratios, summaries, previous_fits = NULL) {
+    ids <- names(summaries)
+    factors <- summaries[[1]]$factor
+    indicators <- summaries[[1]]$indicators
+    marker <- summaries[[1]]$marker
+    ratio_items <- setdiff(indicators, marker)
+    loadings <- c(1, unname(ratios[ratio_items]))
+    names(loadings) <- c(marker, ratio_items)
+    terms <- paste0(formatC(loadings, digits = 17, format = "fg", flag = "#"), "*", names(loadings))
+    load_line <- paste0(factors, " =~ ", paste(terms, collapse = " + "))
+    result_fits <- stats::setNames(vector("list", length(ids)), ids)
+    components <- stats::setNames(vector("list", length(ids)), ids)
+    failures <- list()
+    for (id in ids) {
+        summary <- summaries[[id]]
+        pair_lines <- vapply(summary$residual_pair_names, function(pair) {
+            paste(pair[1], "~~", pair[2])
+        }, character(1))
+        model <- paste(c(load_line, paste(factors, "~~ NA*", factors), pair_lines), collapse = "\n")
+        # These are lavaan's effective sample statistics, after any input
+        # `sample.cov.rescale` operation. Do not rescale them a second time.
+        args <- list(model = model, sample.cov = summary$moments$covariance,
+                     sample.nobs = summary$moments$n,
+                     sample.cov.rescale = FALSE, estimator = "ML",
+                     likelihood = "wishart", meanstructure = summary$mean_structure,
+                     auto.fix.first = FALSE, se = "none", warn = FALSE)
+        if (summary$mean_structure) args$sample.mean <- summary$moments$mean
+        if (!is.null(previous_fits)) args$start <- lavaan::coef(previous_fits[[id]])
+        fit <- tryCatch(do.call(lavaan::cfa, args), error = function(e) e)
+        if (inherits(fit, "error")) {
+            failures[[id]] <- conditionMessage(fit)
+            next
+        }
+        if (!isTRUE(lavaan::lavInspect(fit, "converged"))) {
+            failures[[id]] <- "Conditional lavaan fit did not converge."
+            next
+        }
+        admissible <- isTRUE(suppressWarnings(lavaan::lavInspect(fit, "post.check")))
+        direct <- tryCatch({
+            sigma <- lavaan::lavInspect(fit, "implied")$cov
+            sigma <- sigma[indicators, indicators, drop = FALSE]
+            k <- chol2inv(chol(sigma))
+            (summary$moments$n - 1) * (
+                .metric_logdet(sigma) + sum(k * summary$moments$covariance) -
+                    summary$moments$log_determinant - length(indicators)
+            )
+        }, error = function(e) NA_real_)
+        lavaan_chisq <- tryCatch(unname(lavaan::fitMeasures(fit, "chisq")), error = function(e) NA_real_)
+        discrepancy_error <- abs(direct - lavaan_chisq)
+        if (!is.finite(direct) || !is.finite(discrepancy_error) || discrepancy_error > 1e-5) {
+            failures[[id]] <- paste0("Direct Wishart discrepancy does not match lavaan (absolute error ", signif(discrepancy_error, 4), ").")
+            next
+        }
+        comp <- tryCatch(.metric_score_components(
+            ratios, fit, summary$moments, factors, indicators,
+            summary$residual_pair_names
+        ), error = function(e) e)
+        if (inherits(comp, "error")) {
+            failures[[id]] <- conditionMessage(comp)
+            next
+        }
+        result_fits[[id]] <- fit
+        components[[id]] <- c(comp, list(chisq = direct,
+            admissible = admissible, discrepancy_error = discrepancy_error))
+    }
+    if (length(failures)) return(list(ok = FALSE, failures = failures,
+                                      fits = result_fits, components = components))
+    score <- Reduce(`+`, lapply(components, `[[`, "profile_score"))
+    information <- Reduce(`+`, lapply(components, `[[`, "profile_information"))
+    decrement <- tryCatch(drop(crossprod(score, solve(information, score))), error = function(e) Inf)
+    list(ok = TRUE, ratios = ratios, fits = result_fits, components = components,
+         chisq = sum(vapply(components, `[[`, numeric(1), "chisq")),
+         score = score, information = information, decrement = decrement,
+         max_nuisance_decrement = max(vapply(components, `[[`, numeric(1), "nuisance_decrement")),
+         admissible = all(vapply(components, `[[`, logical(1), "admissible")),
+         discrepancy_error = max(vapply(components, `[[`, numeric(1), "discrepancy_error")))
+}
+
+.metric_control <- function(control) {
+    defaults <- list(max_backtracks = 10L, score_tolerance = 1e-6,
+                     objective_tolerance = 1e-7, nuisance_tolerance = 1e-6,
+                     armijo = 1e-4)
+    if (!is.list(control) || (length(control) &&
+        (is.null(names(control)) || anyNA(names(control)) || any(!nzchar(names(control)))))) {
+        stop("`control` must be a named list of supported profile controls.", call. = FALSE)
+    }
+    unknown <- setdiff(names(control), names(defaults))
+    if (length(unknown)) stop("Unknown profile control(s): ", paste(unknown, collapse = ", "), call. = FALSE)
+    out <- utils::modifyList(defaults, control)
+    if (!is.numeric(out$max_backtracks) || length(out$max_backtracks) != 1L ||
+        !is.finite(out$max_backtracks) || out$max_backtracks < 0 ||
+        out$max_backtracks != floor(out$max_backtracks) || out$max_backtracks > .Machine$integer.max) {
+        stop("`control$max_backtracks` must be a finite nonnegative integer.", call. = FALSE)
+    }
+    for (nm in c("score_tolerance", "objective_tolerance", "nuisance_tolerance")) {
+        if (!is.numeric(out[[nm]]) || length(out[[nm]]) != 1L || !is.finite(out[[nm]]) || out[[nm]] <= 0) {
+            stop("`control$", nm, "` must be a finite positive number.", call. = FALSE)
+        }
+    }
+    if (!is.numeric(out$armijo) || length(out$armijo) != 1L || !is.finite(out$armijo) || out$armijo <= 0 || out$armijo >= 0.5) {
+        stop("`control$armijo` must be a finite number strictly between 0 and 0.5.", call. = FALSE)
+    }
+    out$max_backtracks <- as.integer(out$max_backtracks)
+    out
+}
+
+.metric_run_profile <- function(initial_ratios, summaries, cfg, max_steps, control) {
+    started <- proc.time()[["elapsed"]]
+    configural_chisq <- sum(vapply(names(summaries), function(id) {
+        unname(lavaan::fitMeasures(attr(cfg, "lavaan_fits")[[id]], "chisq"))
+    }, numeric(1)))
+    evaluations <- 1L
+    current <- .metric_profile_once(initial_ratios, summaries)
+    trial_failures <- list()
+    empty_trace <- data.frame()
+    if (!isTRUE(current$ok)) {
+        return(list(ratios = initial_ratios, se = NULL, covariance = NULL,
+            summary = list(status = "initial_profile_failed", configural_chisq = configural_chisq,
+                initial_chisq = NA_real_, final_chisq = NA_real_,
+                increase_over_configural = NA_real_, score_decrement = NA_real_,
+                accepted_updates = 0L, evaluations = evaluations,
+                elapsed_seconds = proc.time()[["elapsed"]] - started),
+            trace = empty_trace, failures = current$failures,
+            initial_failure = current, fits = NULL))
+    }
+    ratio_fields <- paste0("ratio_", names(initial_ratios))
+    trace_row <- function(state, iteration, alpha, backtracks) {
+        data.frame(iteration = iteration, chisq = state$chisq,
+            increase_over_configural = state$chisq - configural_chisq,
+            score_decrement = state$decrement,
+            max_absolute_score = max(abs(state$score)),
+            max_nuisance_decrement = state$max_nuisance_decrement,
+            step_length = alpha, backtracks = backtracks,
+            profile_evaluations = evaluations, admissible = state$admissible,
+            discrepancy_error = state$discrepancy_error,
+            elapsed_seconds = proc.time()[["elapsed"]] - started,
+            as.list(stats::setNames(as.numeric(state$ratios), ratio_fields)),
+            check.names = FALSE)
+    }
+    # Ratios are named for trace output and the solver's common coordinates.
+    current$ratios <- initial_ratios
+    trace <- trace_row(current, 0L, 0, 0L)
+    accepted_updates <- 0L
+    status <- "maximum_steps"
+    if (!current$admissible) {
+        status <- "initial_inadmissible"
+    } else if (current$max_nuisance_decrement > control$nuisance_tolerance) {
+        status <- "nuisance_not_converged"
+    } else if (current$decrement < control$score_tolerance) {
+        status <- "score_converged"
+    } else if (max_steps == 0L) {
+        status <- "finite_step"
+    } else {
+        for (iteration in seq_len(max_steps)) {
+            direction <- tryCatch(drop(solve(current$information, current$score)),
+                                  error = function(e) NULL)
+            if (is.null(direction) || any(!is.finite(direction))) {
+                status <- "line_search_failed"
+                trial_failures[[length(trial_failures) + 1L]] <- list(
+                    iteration = iteration, reason = "Global expected information is singular or non-finite.")
+                break
+            }
+            predicted_ascent <- sum(current$score * direction)
+            if (!is.finite(predicted_ascent) || predicted_ascent <= 0) {
+                status <- "line_search_failed"
+                trial_failures[[length(trial_failures) + 1L]] <- list(
+                    iteration = iteration, reason = "Scoring direction is not an ascent direction.")
+                break
+            }
+            accepted <- FALSE
+            for (backtrack in 0:control$max_backtracks) {
+                alpha <- 2^(-backtrack)
+                candidate_ratios <- current$ratios + alpha * direction
+                candidate <- .metric_profile_once(candidate_ratios, summaries,
+                                                   previous_fits = current$fits)
+                evaluations <- evaluations + 1L
+                armijo_bound <- current$chisq - 2 * control$armijo * alpha * predicted_ascent
+                good <- isTRUE(candidate$ok) && isTRUE(candidate$admissible) &&
+                    candidate$max_nuisance_decrement <= control$nuisance_tolerance &&
+                    candidate$chisq <= armijo_bound
+                if (good) {
+                    candidate$ratios <- candidate_ratios
+                    accepted <- TRUE
+                    break
+                }
+                trial_failures[[length(trial_failures) + 1L]] <- list(
+                    iteration = iteration, alpha = alpha,
+                    reason = if (!isTRUE(candidate$ok)) candidate$failures else
+                        if (!candidate$admissible) "Conditional state is inadmissible." else
+                        if (candidate$max_nuisance_decrement > control$nuisance_tolerance) "Conditional nuisance scores exceed tolerance." else
+                        paste0("Armijo objective condition failed (trial = ", signif(candidate$chisq, 7),
+                               ", bound = ", signif(armijo_bound, 7), ")."))
+            }
+            if (!accepted) {
+                status <- "line_search_failed"
+                break
+            }
+            improvement <- current$chisq - candidate$chisq
+            current <- candidate
+            accepted_updates <- accepted_updates + 1L
+            trace <- rbind(trace, trace_row(current, iteration, alpha, backtrack))
+            if (current$decrement < control$score_tolerance) {
+                status <- "score_converged"
+                break
+            }
+            if (improvement < control$objective_tolerance) {
+                status <- "objective_stalled"
+                break
+            }
+        }
+    }
+    profile_covariance <- tryCatch(solve(current$information), error = function(e) NULL)
+    profile_se <- if (is.null(profile_covariance)) NULL else sqrt(diag(profile_covariance))
+    if (!is.null(profile_se)) names(profile_se) <- names(current$ratios)
+    lr <- NULL
+    if (identical(status, "score_converged") && current$admissible &&
+        current$max_nuisance_decrement <= control$nuisance_tolerance) {
+        expected_df <- length(initial_ratios) * (length(summaries) - 1L)
+        configural_parameters <- sum(vapply(names(summaries), function(id) {
+            length(lavaan::coef(attr(cfg, "lavaan_fits")[[id]]))
+        }, integer(1)))
+        conditional_parameters <- sum(vapply(current$fits, function(fit) length(lavaan::coef(fit)), integer(1)))
+        df <- configural_parameters - conditional_parameters - length(initial_ratios)
+        if (df != expected_df) stop("Profile LR parameter counts do not match the supported equality-test degrees of freedom.", call. = FALSE)
+        statistic <- current$chisq - configural_chisq
+        if (statistic >= 0) lr <- list(statistic = statistic, df = df,
+                   p_value = stats::pchisq(statistic, df, lower.tail = FALSE),
+                   log_p_value = stats::pchisq(statistic, df, lower.tail = FALSE, log.p = TRUE))
+    }
+    cluster_diagnostics <- do.call(rbind, lapply(names(current$components), function(id) {
+        component <- current$components[[id]]
+        data.frame(cluster = id, chisq = component$chisq,
+                   nuisance_decrement = component$nuisance_decrement,
+                   admissible = component$admissible,
+                   discrepancy_error = component$discrepancy_error,
+                   row.names = NULL)
+    }))
+    list(ratios = current$ratios, se = profile_se, covariance = profile_covariance,
+        score = current$score, information = current$information,
+        summary = list(status = status, configural_chisq = configural_chisq,
+            initial_chisq = trace$chisq[1], final_chisq = current$chisq,
+            increase_over_configural = current$chisq - configural_chisq,
+            score_decrement = current$decrement,
+            accepted_updates = accepted_updates, evaluations = evaluations,
+            elapsed_seconds = proc.time()[["elapsed"]] - started,
+            max_nuisance_decrement = current$max_nuisance_decrement,
+            admissible = current$admissible),
+        trace = trace, failures = trial_failures, initial_failure = NULL,
+        cluster_diagnostics = cluster_diagnostics,
+        fits = current$fits, lr = lr)
+}
