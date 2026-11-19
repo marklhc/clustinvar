@@ -136,6 +136,8 @@ test_that("unsupported robust provenance returns NA with diagnostics", {
     cases <- list(
         list(field = "estimator.effective", value = "GLS", pattern = "Effective estimator"),
         list(field = "estimator", value = "WLSMV", pattern = "Original estimator"),
+        list(field = "test", value = "standard,scaled.shifted", pattern = "not supported"),
+        list(field = "test", value = "standard,mean.var.adjusted", pattern = "not supported"),
         list(field = "missing", value = "ml", pattern = "Missing-data"),
         list(field = "missing", value = "fiml.x", pattern = "Missing-data"),
         list(field = "categorical", value = "TRUE", pattern = "Categorical"),
@@ -146,7 +148,11 @@ test_that("unsupported robust provenance returns NA with diagnostics", {
         prov <- attr(x, "provenance")
         for (i in seq_along(prov)) prov[[i]][[case$field]] <- case$value
         attr(x, "provenance") <- prov
-        p <- pool_cluster_chisq(x, fit_indices = "rmsea.robust", use_swain = FALSE)
+        # Raw pooling bypasses the separate scaled-pooling guard so this loop
+        # specifically retains coverage of Stage D robust-index eligibility.
+        chisq_col <- if (case$field == "test") "chisq" else NULL
+        p <- pool_cluster_chisq(x, chisq_col = chisq_col,
+            fit_indices = "rmsea.robust", use_swain = FALSE)
         expect_true(is.na(p$rmsea.robust), info = case$field)
         expect_match(attr(p, "fit_index_notes")[["rmsea.robust"]], case$pattern)
     }

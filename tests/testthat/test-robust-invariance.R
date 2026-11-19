@@ -315,6 +315,49 @@ test_that("no-fit omnibus rejects contradictory provenance tests", {
     expect_identical(missing$configural_test$status, "unavailable")
 })
 
+test_that("configural omnibus rejects unsupported retained-fit provenance", {
+    dat <- robust_invariance_data()
+    model <- "f =~ y1 + y2 + y3 + y4"
+
+    # A real robust fit with lavaan's FIML handling must not be treated as
+    # listwise/complete-data robust inference, even when its robust test exists.
+    fiml <- cluster_fit(dat, cluster = "cluster", model = model,
+        constraint = "none", estimator = "MLR", missing = "fiml",
+        se = "robust.huber.white", information = "observed",
+        store.vcov = TRUE, return_lavaan = TRUE,
+        swain_correction = FALSE, adjust = NULL)
+    fiml_out <- cluster_invariance(fiml)
+    expect_identical(fiml_out$configural_test$status, "unavailable")
+    expect_match(fiml_out$configural_test$reason, "Missing-data handling")
+
+    # Without fits, retained robust-test statistics still require provenance
+    # confirming continuous outcomes and listwise handling.
+    nofit <- cluster_invariance(dat, cluster = "cluster", model = model,
+        estimator = "MLM", return_lavaan = FALSE)
+    prov <- attr(nofit$configural, "provenance")
+    prov[["c2"]]$categorical <- "TRUE"
+    attr(nofit$configural, "provenance") <- prov
+    rt <- attr(nofit$configural, "robust_test")
+    attr(nofit$configural, "robust_test") <- rt
+    categorical_out <- cluster_invariance(nofit$configural)
+    expect_identical(categorical_out$configural_test$status, "unavailable")
+    expect_match(categorical_out$configural_test$reason, "Categorical outcomes")
+
+    prov_supported <- attr(nofit$configural, "provenance")
+    attr(nofit$configural, "provenance") <- NULL
+    no_provenance <- cluster_invariance(nofit$configural)
+    expect_identical(no_provenance$configural_test$status, "unavailable")
+    expect_match(no_provenance$configural_test$reason, "fitting provenance")
+
+    prov <- prov_supported
+    prov[["c2"]]$categorical <- "FALSE"
+    prov[["c2"]]$estimator.effective <- "GLS"
+    attr(nofit$configural, "provenance") <- prov
+    effective_out <- cluster_invariance(nofit$configural)
+    expect_identical(effective_out$configural_test$status, "unavailable")
+    expect_match(effective_out$configural_test$reason, "Effective estimator")
+})
+
 test_that("mixed robust families are unavailable but a homogeneous subset works", {
     dat <- robust_invariance_data()
     model <- "f =~ y1 + y2 + y3 + y4"

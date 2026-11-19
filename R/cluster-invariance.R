@@ -497,6 +497,15 @@ summary.cluster_invariance <- function(object, ...) object
     provenance <- attr(configural, "provenance")
     fits <- attr(configural, "lavaan_fits")
 
+    unavailable <- function(reason, family = NA_character_) {
+        list(
+            statistic = NA_real_, df = NA_real_, p_value = NA_real_,
+            method = "sum of independent corrected chi-square statistics",
+            test_family = family, clusters = ids,
+            status = "unavailable", reason = reason
+        )
+    }
+
     if (is.null(robust) && is.null(provenance) && is.null(fits)) {
         return(NULL)
     }
@@ -506,24 +515,53 @@ summary.cluster_invariance <- function(object, ...) object
 
     infos <- lapply(seq_along(ids), function(i) {
         id <- ids[i]
-        info <- if (!is.null(robust)) robust[[id]] else NULL
-        if (is.null(info) && !is.null(fits) && inherits(fits[[id]], "lavaan")) {
-            info <- .robust_test_info(fits[[id]])
+        fit <- if (!is.null(fits) && inherits(fits[[id]], "lavaan")) {
+            fits[[id]]
+        } else {
+            NULL
         }
-        if (is.null(info)) {
-            prov <- if (!is.null(provenance)) provenance[[id]] else NULL
-            info <- .configural_info_from_row(configural, i, prov)
+        prov <- if (!is.null(fit)) {
+            opts <- lavaan::lavInspect(fit, "options")
+            .fit_provenance(fit, NULL,
+                is_wishart = identical(opts$likelihood, "wishart"))
+        } else if (!is.null(provenance)) {
+            provenance[[id]]
+        } else {
+            NULL
+        }
+        eligibility <- .validate_configural_omnibus_provenance(prov)
+        if (!eligibility$eligible) {
+            return(list(unavailable_reason = eligibility$reason,
+                        test = eligibility$test %||% NA_character_))
+        }
+
+        info <- if (!is.null(fit)) {
+            .robust_test_info(fit, eligibility$estimator)
+        } else if (!is.null(robust)) {
+            robust[[id]]
+        } else {
+            .configural_info_from_row(configural, i, prov)
+        }
+        if (is.null(info) || !identical(info$test, eligibility$test) ||
+            (!is.null(info$estimator) &&
+             !identical(info$estimator, eligibility$estimator))) {
+            return(list(unavailable_reason = paste0(
+                "Robust test information does not match verified provenance for cluster '",
+                id, "'."), test = eligibility$test))
         }
         info
     })
 
-    unavailable <- function(reason, family = NA_character_) {
-        list(
-            statistic = NA_real_, df = NA_real_, p_value = NA_real_,
-            method = "sum of independent corrected chi-square statistics",
-            test_family = family, clusters = ids,
-            status = "unavailable", reason = reason
-        )
+    bad_info <- vapply(infos, function(z) !is.null(z$unavailable_reason), logical(1))
+    if (any(bad_info)) {
+        reasons <- vapply(seq_along(infos), function(i) {
+            if (bad_info[i]) paste0(ids[i], ": ", infos[[i]]$unavailable_reason) else ""
+        }, character(1))
+        families <- unique(vapply(infos[bad_info], function(z) z$test %||% NA_character_,
+                                  character(1)))
+        families <- families[!is.na(families)]
+        return(unavailable(paste(reasons[bad_info], collapse = "; "),
+                           if (length(families)) paste(families, collapse = ", ") else NA_character_))
     }
 
     if (any(vapply(infos, is.null, logical(1)))) {
@@ -624,6 +662,55 @@ summary.cluster_invariance <- function(object, ...) object
         scaling_factor = get_col("chisq.scaling.factor"),
         shift_parameter = get_col("chisq.shift.parameter")
     )
+}
+
+.validate_configural_omnibus_provenance <- function(provenance) {
+    unavailable <- function(reason, test = NA_character_) {
+        list(eligible = FALSE, reason = reason, test = test)
+    }
+    required <- c("estimator", "estimator.effective", "test", "likelihood",
+                  "missing", "categorical")
+    if (is.null(provenance) || !is.list(provenance) ||
+        !all(required %in% names(provenance))) {
+        return(unavailable("Missing fitting provenance."))
+    }
+    for (field in required) {
+        value <- provenance[[field]]
+        if (!is.character(value) || length(value) != 1L || is.na(value) ||
+            !nzchar(value)) {
+            return(unavailable(paste0("Unknown '", field, "' provenance.")))
+        }
+    }
+    if (!identical(provenance$estimator.effective, "ML")) {
+        return(unavailable(paste0("Effective estimator '",
+            provenance$estimator.effective, "' is unsupported.")))
+    }
+    if (!provenance$estimator %in% .robust_estimators) {
+        return(unavailable(paste0("Original estimator '", provenance$estimator,
+            "' is unsupported.")))
+    }
+    if (!identical(provenance$categorical, "FALSE")) {
+        return(unavailable("Categorical outcomes are unsupported."))
+    }
+    if (!identical(provenance$missing, "listwise")) {
+        return(unavailable(paste0("Missing-data handling '", provenance$missing,
+            "' is unsupported.")))
+    }
+    if (!provenance$likelihood %in% c("normal", "wishart")) {
+        return(unavailable(paste0("Likelihood '", provenance$likelihood,
+            "' is unsupported.")))
+    }
+    expected <- .robust_test_family(provenance$estimator)
+    test_parts <- unlist(strsplit(provenance$test, "[,[:space:]]+"))
+    test_parts <- test_parts[nzchar(test_parts)]
+    nonstandard <- unique(test_parts[test_parts != "standard"])
+    if (is.null(expected) || length(nonstandard) != 1L ||
+        !identical(nonstandard, expected)) {
+        return(unavailable("Robust test provenance does not match the estimator.",
+                           if (length(nonstandard)) nonstandard[1L] else NA_character_))
+    }
+    list(eligible = TRUE, reason = "", estimator = provenance$estimator,
+         test = expected)
 }
 
 # Verify explicit estimator/likelihood controls against the stored configural
