@@ -313,6 +313,12 @@ test_that("no-fit omnibus rejects contradictory provenance tests", {
     attr(cfg, "provenance") <- prov
     missing <- cluster_invariance(cfg)
     expect_identical(missing$configural_test$status, "unavailable")
+
+    prov <- attr(cfg, "provenance")
+    prov[["c2"]]$test <- "standard, mean.var.adjusted"
+    attr(cfg, "provenance") <- prov
+    whitespace <- cluster_invariance(cfg)
+    expect_identical(whitespace$configural_test$status, "ok")
 })
 
 test_that("configural omnibus rejects unsupported retained-fit provenance", {
@@ -392,6 +398,12 @@ test_that("scaled pooling guard uses real shifted fits and raw pooling", {
         expect_equal(raw$chisq, sum(cfg$configural$chisq), tolerance = 1e-10)
         expect_equal(raw$df, sum(cfg$configural$df), tolerance = 1e-10)
     }
+    shifted_with_fits <- cluster_invariance(dat, cluster = "cluster",
+        model = model, estimator = "MLMV", return_lavaan = TRUE)$configural
+    attr(shifted_with_fits, "provenance") <- NULL
+    attr(shifted_with_fits, "robust_test") <- NULL
+    expect_error(pool_cluster_chisq(shifted_with_fits, use_swain = FALSE),
+        "Scaled pooling is not supported")
     mlm <- cluster_invariance(dat, cluster = "cluster", model = model,
         estimator = "MLM", return_lavaan = FALSE)
     expect_true(is.finite(pool_cluster_chisq(mlm$configural, use_swain = FALSE)$chisq))
@@ -547,20 +559,52 @@ test_that("configural omnibus handles saturated and invalid blocks", {
         admissible = c(TRUE, TRUE), admissibility_note = c("", ""),
         note = c("", ""), stringsAsFactors = FALSE)
     rt <- list(
-        c1 = list(estimator = "MLM", test = "satorra.bentler", statistic = NA,
-            df = 0, p_value = NA, scaling_factor = NA, shift_parameter = NA),
+        c1 = list(estimator = "MLM", test = "satorra.bentler", statistic = NA_real_,
+            df = 0, p_value = NA_real_, scaling_factor = NA_real_, shift_parameter = NA_real_),
         c2 = list(estimator = "MLM", test = "satorra.bentler", statistic = 1.8,
-            df = 1, p_value = 0.18, scaling_factor = 1.2, shift_parameter = NA)
+            df = 1, p_value = 0.18, scaling_factor = 1.2, shift_parameter = NA_real_)
     )
     om <- clustinvar:::.configural_omnibus(make_obj(rt, base_df))
     expect_equal(om$statistic, 1.8)
     expect_equal(om$df, 1)
     expect_equal(om$p_value, pchisq(1.8, 1, lower.tail = FALSE))
 
+    duplicated <- make_obj(rt, base_df)[c(1L, 1L, 2L), , drop = FALSE]
+    om_dup <- clustinvar:::.configural_omnibus(duplicated)
+    expect_identical(om_dup$status, "unavailable")
+    expect_match(om_dup$reason, "unique and non-missing")
+
+    missing_id <- make_obj(rt, base_df)
+    missing_id$cluster[1L] <- NA_character_
+    om_missing <- clustinvar:::.configural_omnibus(missing_id)
+    expect_identical(om_missing$status, "unavailable")
+    expect_match(om_missing$reason, "unique and non-missing")
+
+    inadmissible_df <- base_df
+    inadmissible_df$admissible[2L] <- FALSE
+    om_inadmissible <- clustinvar:::.configural_omnibus(
+        make_obj(rt, inadmissible_df))
+    expect_identical(om_inadmissible$status, "unavailable")
+    expect_match(om_inadmissible$reason, "inadmissible")
+
+    malformed <- rt
+    malformed$c2$statistic <- -20
+    om_negative <- clustinvar:::.configural_omnibus(make_obj(malformed, base_df))
+    expect_identical(om_negative$status, "unavailable")
+    expect_match(om_negative$reason, "invalid robust statistic")
+    malformed$c2$statistic <- character()
+    om_empty <- clustinvar:::.configural_omnibus(make_obj(malformed, base_df))
+    expect_identical(om_empty$status, "unavailable")
+    expect_match(om_empty$reason, "Invalid robust statistic")
+    malformed$c2 <- "not a robust-test record"
+    om_bad_record <- clustinvar:::.configural_omnibus(make_obj(malformed, base_df))
+    expect_identical(om_bad_record$status, "unavailable")
+    expect_match(om_bad_record$reason, "does not match verified provenance")
+
     all_sat <- rt
-    all_sat$c2$statistic <- NA
+    all_sat$c2$statistic <- NA_real_
     all_sat$c2$df <- 0
-    all_sat$c2$scaling_factor <- NA
+    all_sat$c2$scaling_factor <- NA_real_
     om_sat <- clustinvar:::.configural_omnibus(make_obj(all_sat, base_df))
     expect_equal(om_sat$statistic, 0)
     expect_equal(om_sat$df, 0)

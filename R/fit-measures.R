@@ -443,8 +443,8 @@
 .has_shifted_test <- function(provenance) {
     if (is.null(provenance) || !is.list(provenance)) return(FALSE)
     any(vapply(provenance, function(z) {
-        if (is.null(z) || is.null(z$test)) return(FALSE)
-        parts <- unlist(strsplit(as.character(z$test), ",", fixed = TRUE))
+        if (is.null(z) || !is.list(z) || is.null(z$test)) return(FALSE)
+        parts <- unlist(strsplit(as.character(z$test), "[,[:space:]]+"))
         any(parts %in% c("scaled.shifted", "mean.var.adjusted"))
     }, logical(1)))
 }
@@ -459,9 +459,25 @@
 .has_shifted_test_object <- function(x) {
     if (.has_shifted_test(attr(x, "provenance"))) return(TRUE)
     robust <- attr(x, "robust_test")
-    if (!is.list(robust)) return(FALSE)
-    any(vapply(robust, function(z) {
-        !is.null(z) && !is.null(z$test) &&
-            z$test %in% c("scaled.shifted", "mean.var.adjusted")
+    if (is.list(robust) && any(vapply(robust, function(z) {
+        if (is.null(z) || !is.list(z) || is.null(z$test)) return(FALSE)
+        parts <- unlist(strsplit(as.character(z$test), "[,[:space:]]+"))
+        any(parts %in% c("scaled.shifted", "mean.var.adjusted"))
+    }, logical(1)))) {
+        return(TRUE)
+    }
+    # Some older or manually assembled cluster_fit objects retain the lavaan
+    # fits but lack the newer provenance attributes. The effective fit options
+    # are still sufficient to identify shifted test families for this guard.
+    fits <- attr(x, "lavaan_fits")
+    if (!is.list(fits)) return(FALSE)
+    any(vapply(fits, function(fit) {
+        if (!inherits(fit, "lavaan")) return(FALSE)
+        opts <- tryCatch(lavaan::lavInspect(fit, "options"),
+                         error = function(e) NULL)
+        if (is.null(opts) || is.null(opts$test)) return(FALSE)
+        parts <- unlist(strsplit(paste(opts$test, collapse = ","),
+                                 "[,[:space:]]+"))
+        any(parts %in% c("scaled.shifted", "mean.var.adjusted"))
     }, logical(1)))
 }

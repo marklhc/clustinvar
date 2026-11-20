@@ -19,13 +19,17 @@
 * Robust fitting requires raw continuous data with listwise handling; covariance
   moments alone cannot identify a robust covariance and are rejected.
 * `pool_cluster_chisq()` now rejects scaled pooling for `"MLMV"`/`"MLMVS"`
-  provenance (including retained `robust_test` metadata) because scaled-and-shifted
-  and mean/variance-adjusted statistics cannot be reconstructed by multiplying by a
-  scaling factor. Explicit unscaled pooling remains available, and genuinely
-  provenance-free legacy objects keep backward-compatible pooling.
+  provenance (including retained `robust_test` metadata or lavaan fit options)
+  because scaled-and-shifted and mean/variance-adjusted statistics cannot be
+  reconstructed by multiplying by a scaling factor. Explicit unscaled pooling
+  remains available, and genuinely provenance-free legacy objects keep
+  backward-compatible pooling.
 * The no-fit configural omnibus now verifies the stored provenance's robust test
-  family instead of inferring it from the estimator alias, and `filter_clusters()`
-  keeps the `robust_test` attribute aligned with retained clusters.
+  family instead of inferring it from the estimator alias. It rejects duplicate
+  IDs, malformed test records, unsupported/inadmissible fits, and only aggregates
+  when all selected fits have verified continuous, listwise robust-ML provenance.
+  `filter_clusters()` keeps the `robust_test` attribute aligned with retained
+  clusters.
 
 ## New features (separate-cluster invariance entry point)
 

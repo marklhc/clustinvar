@@ -133,7 +133,11 @@ statistics and an approximate \code{configural_test}: the sum of the independent
 per-cluster corrected statistics and their reported degrees of freedom,
 evaluated against a chi-square reference distribution. This is not a joint
 multigroup test and not a substitute for the pooled statistics in
-\code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}}. Metric and scalar models support robust estimators
+\code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}}. It is reported only when all selected cluster IDs are
+unique and non-missing, every configural fit is admissible, and each fit has
+verified continuous, listwise robust-ML provenance. Invalid or unsupported
+clusters make the omnibus unavailable; they are not silently dropped.
+Metric and scalar models support robust estimators
 only with \code{method = "md"}; the profile optimizer remains ordinary-ML
 Wishart machinery. Robust MD uses the complete delta-method covariance from
 lavaan's robust parameter covariance and reports an asymptotic Wald-type

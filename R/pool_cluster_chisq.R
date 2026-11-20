@@ -56,8 +56,9 @@
 #' also requires finite, positive `chisq.scaling.factor` values, except for
 #' saturated clusters with zero chi-square and df. Scaled pooling is unavailable
 #' for scaled-and-shifted (`"MLMV"`) and mean/variance-adjusted (`"MLMVS"`)
-#' tests because those statistics cannot be reconstructed by multiplying by a
-#' scaling factor; use the approximate `configural_test` returned by
+#' tests when identified by stored provenance, robust-test metadata, or retained
+#' lavaan fits because those statistics cannot be reconstructed by multiplying
+#' by a scaling factor; use the approximate `configural_test` returned by
 #' [cluster_invariance()] or pool the unscaled `chisq` column explicitly.
 #' Admissibility diagnostics do
 #' not otherwise exclude clusters; use [filter_clusters()] to apply that filter.

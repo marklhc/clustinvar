@@ -82,7 +82,11 @@
 #' per-cluster corrected statistics and their reported degrees of freedom,
 #' evaluated against a chi-square reference distribution. This is not a joint
 #' multigroup test and not a substitute for the pooled statistics in
-#' [pool_cluster_chisq()]. Metric and scalar models support robust estimators
+#' [pool_cluster_chisq()]. It is reported only when all selected cluster IDs are
+#' unique and non-missing, every configural fit is admissible, and each fit has
+#' verified continuous, listwise robust-ML provenance. Invalid or unsupported
+#' clusters make the omnibus unavailable; they are not silently dropped.
+#' Metric and scalar models support robust estimators
 #' only with `method = "md"`; the profile optimizer remains ordinary-ML
 #' Wishart machinery. Robust MD uses the complete delta-method covariance from
 #' lavaan's robust parameter covariance and reports an asymptotic Wald-type
@@ -512,20 +516,52 @@ summary.cluster_invariance <- function(object, ...) object
     if (!isTRUE(attr(configural, "is_scaled"))) {
         return(NULL)
     }
+    if (anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids)) {
+        return(unavailable(
+            "Cluster IDs must be unique and non-missing for the configural omnibus."
+        ))
+    }
 
     infos <- lapply(seq_along(ids), function(i) {
         id <- ids[i]
-        fit <- if (!is.null(fits) && inherits(fits[[id]], "lavaan")) {
+        fit_entry <- if (!is.null(fits) && !is.null(names(fits)) && id %in% names(fits)) {
             fits[[id]]
+        } else if (!is.null(fits) && is.null(names(fits)) && length(fits) == length(ids)) {
+            fits[[i]]
         } else {
             NULL
+        }
+        fit <- if (inherits(fit_entry, "lavaan")) fit_entry else NULL
+        fit_diagnostics_ok <- if (!is.null(fit)) {
+            converged <- tryCatch(lavaan::lavInspect(fit, "converged"),
+                                  error = function(e) FALSE)
+            post_check <- tryCatch(suppressWarnings(
+                lavaan::lavInspect(fit, "post.check")), error = function(e) FALSE)
+            isTRUE(converged) && isTRUE(post_check)
+        } else {
+            TRUE
+        }
+        admissibility_ok <- if ("admissible" %in% names(configural)) {
+            isTRUE(configural$admissible[i])
+        } else {
+            !is.null(fit)
+        }
+        fit_ok <- fit_diagnostics_ok && admissibility_ok
+        if (!fit_ok) {
+            return(list(unavailable_reason = paste0(
+                "Configural fit is inadmissible or its admissibility cannot be verified for cluster '",
+                id, "'."), test = NA_character_))
         }
         prov <- if (!is.null(fit)) {
             opts <- lavaan::lavInspect(fit, "options")
             .fit_provenance(fit, NULL,
                 is_wishart = identical(opts$likelihood, "wishart"))
-        } else if (!is.null(provenance)) {
+        } else if (!is.null(provenance) && !is.null(names(provenance)) &&
+                   id %in% names(provenance)) {
             provenance[[id]]
+        } else if (!is.null(provenance) && is.null(names(provenance)) &&
+                   length(provenance) == length(ids)) {
+            provenance[[i]]
         } else {
             NULL
         }
@@ -538,11 +574,18 @@ summary.cluster_invariance <- function(object, ...) object
         info <- if (!is.null(fit)) {
             .robust_test_info(fit, eligibility$estimator)
         } else if (!is.null(robust)) {
-            robust[[id]]
+            if (!is.null(names(robust)) && id %in% names(robust)) {
+                robust[[id]]
+            } else if (is.null(names(robust)) && length(robust) == length(ids)) {
+                robust[[i]]
+            } else {
+                NULL
+            }
         } else {
             .configural_info_from_row(configural, i, prov)
         }
-        if (is.null(info) || !identical(info$test, eligibility$test) ||
+        if (is.null(info) || !is.list(info) ||
+            !identical(info$test, eligibility$test) ||
             (!is.null(info$estimator) &&
              !identical(info$estimator, eligibility$estimator))) {
             return(list(unavailable_reason = paste0(
@@ -579,6 +622,34 @@ summary.cluster_invariance <- function(object, ...) object
         ))
     }
     family <- families[1L]
+    record_reason <- vapply(seq_along(infos), function(i) {
+        info <- infos[[i]]
+        for (field in c("statistic", "df", "scaling_factor")) {
+            value <- info[[field]]
+            if (!is.numeric(value) || is.complex(value) || length(value) != 1L) {
+                return(paste0("Invalid robust ", field, " for cluster '", ids[i], "'."))
+            }
+        }
+        if (!is.finite(info$df) || info$df < 0) {
+            return(paste0("Missing or invalid robust degrees of freedom for cluster '",
+                          ids[i], "'."))
+        }
+        if (!is.na(info$statistic) &&
+            (!is.finite(info$statistic) || info$statistic < 0)) {
+            return(paste0("Missing or invalid robust statistic for cluster '",
+                          ids[i], "'."))
+        }
+        if (info$df > 0 &&
+            (!is.finite(info$scaling_factor) || info$scaling_factor <= 0)) {
+            return(paste0("Missing or invalid robust scaling factor for cluster '",
+                          ids[i], "'."))
+        }
+        ""
+    }, character(1))
+    if (any(nzchar(record_reason))) {
+        return(unavailable(paste(record_reason[nzchar(record_reason)],
+                                 collapse = "; "), family))
+    }
     stats <- vapply(infos, `[[`, numeric(1), "statistic")
     dfs <- vapply(infos, `[[`, numeric(1), "df")
     scaling <- vapply(infos, `[[`, numeric(1), "scaling_factor")
@@ -648,7 +719,7 @@ summary.cluster_invariance <- function(object, ...) object
     # must name the robust test that produced the scaled columns.
     tests <- provenance$test
     if (is.null(tests) || length(tests) != 1L || is.na(tests) ||
-        !family %in% unlist(strsplit(tests, ",", fixed = TRUE))) {
+        !family %in% unlist(strsplit(tests, "[,[:space:]]+"))) {
         return(NULL)
     }
     get_col <- function(name) {
