@@ -20,6 +20,7 @@ new_cluster_fit(
   call = NULL,
   likelihood = NULL,
   provenance = NULL,
+  robust_test = NULL,
   test_components = NULL
 )
 ```
@@ -85,6 +86,13 @@ new_cluster_fit(
   Optional. Named list (one element per cluster) of fitting provenance
   lists (estimator, robust test, likelihood, missing mode, categorical
   status) captured from the effective per-cluster fits. Stored as an
+  attribute if non-`NULL`.
+
+- robust_test:
+
+  Optional. Named list (one element per cluster) of robust test
+  information (test family, statistic, df, p-value, scaling factor, and
+  shift parameter) read from lavaan's effective tests. Stored as an
   attribute if non-`NULL`.
 
 - test_components:

@@ -138,17 +138,35 @@ expected-information scoring. Finite-step profile discrepancies are
 optimization approximations; the metric-versus-configural likelihood-ratio
 test is included only at score convergence. Profile standard errors use the
 inverse expected efficient information and are not robust to misspecification.</p>
-<p>Both methods require converged, admissible, complete-data, ordinary ML
-Wishart configural fits with expected-information standard errors and stored
-lavaan objects. Sampling weights, EFA, extra identification restrictions,
-and explicit or option-based parameter bounds are not supported; bounded
-models are rejected because conditional refits must preserve model space.
-All observed variables must be indicators of the single factor; covariances
-between the factor and observed variables are not supported.
-Use <code>constraint = "none"</code>, <code>se = "standard"</code>,
+<p>Both methods require converged, admissible, complete-data configural fits
+with stored lavaan objects. The <code>"profile"</code> method requires ordinary ML
+Wishart fits with expected-information standard errors; robust estimators are
+rejected. The <code>"md"</code> method additionally supports the continuous-data robust
+ML aliases <code>"MLM"</code>, <code>"MLR"</code>, <code>"MLMV"</code>, and <code>"MLMVS"</code>, using the complete
+delta-method covariance built from lavaan's robust parameter covariance. The
+resulting Q statistic remains an asymptotic Wald/minimum-distance equality
+test; it is not a scaled likelihood-ratio test, and no configural scaling
+factor, shift, Swain correction, or multiple-testing adjustment is applied to
+Q. Sampling weights, EFA, extra identification restrictions, and explicit or
+option-based parameter bounds are not supported; bounded models are rejected
+because conditional refits must preserve model space. All observed variables
+must be indicators of the single factor; covariances between the factor and
+observed variables are not supported.
+Regular local identification, interior parameters, independent clusters, and
+common observed units/origins are assumed; <code>std.ov = TRUE</code> is rejected.
+Listwise handling targets complete cases. Missingness and cluster selection,
+especially selection by fit, may alter the target and reference probabilities.
+Robust fits must be effective ML, continuous, unweighted, single-group and
+single-level. A successful <code>post.check</code> does not establish regularity. See
+<code><a href="cluster_invariance.html">cluster_invariance()</a></code> for the inference assumptions and support boundary.
+For ordinary ML use <code>constraint = "none"</code>, <code>se = "standard"</code>,
 <code>information = "expected"</code>, <code>store.vcov = TRUE</code>, and
-<code>return_lavaan = TRUE</code> when creating the input. This method is distinct from
-<code>cluster_fit(..., constraint = "loadings")</code>, which fixes loadings to a
+<code>return_lavaan = TRUE</code> when creating the input. For robust MD retain the
+estimator-specific robust standard errors and information settings (for example,
+<code>se = "robust.huber.white"</code> and <code>information = "observed"</code> for <code>"MLR"</code>, or
+<code>se = "robust.sem"</code> and <code>information = "expected"</code> for <code>"MLM"</code>) together
+with <code>store.vcov = TRUE</code> and <code>return_lavaan = TRUE</code>. This method is distinct
+from <code>cluster_fit(..., constraint = "loadings")</code>, which fixes loadings to a
 previously fitted multilevel reference.</p>
     </div>
 

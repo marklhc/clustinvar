@@ -148,13 +148,6 @@ continuous data and fitting provenance. Defaults to <code>FALSE</code>.</p></dd>
 Defaults to <code>0.90</code>.</p></dd>
 
 
-<dt id="arg-pooling">pooling<a class="anchor" aria-label="anchor" href="#arg-pooling"></a></dt>
-<dd><p>Pooling algorithm: <code>"legacy"</code> (default) or experimental
-<code>"satterthwaite"</code>. The latter requires configural, independently fitted
-ML/MLMVS clusters with complete data, unrounded trace components, and
-<code>use_swain = FALSE</code>. Its global chi-square reference is approximate.</p></dd>
-
-
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Additional arguments (not used).</p></dd>
 
@@ -163,6 +156,13 @@ ML/MLMVS clusters with complete data, unrounded trace components, and
 <dd><p>Optional character or numeric vector of cluster IDs to
 consider. IDs are matched exactly after character conversion; duplicates
 are ignored and input row order is retained. Unknown IDs are an error.</p></dd>
+
+
+<dt id="arg-pooling">pooling<a class="anchor" aria-label="anchor" href="#arg-pooling"></a></dt>
+<dd><p>Pooling algorithm: <code>"legacy"</code> (default) or experimental
+<code>"satterthwaite"</code>. The latter requires configural, independently fitted
+ML/MLMVS clusters with complete data, unrounded trace components, and
+<code>use_swain = FALSE</code>. Its global chi-square reference is approximate.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -203,7 +203,16 @@ approximate chi-square reference distribution; disabling Swain correction
 does not make the test exact in finite samples.</p>
 <p>Pooling requires finite, nonnegative chi-square and df values. Scaled pooling
 also requires finite, positive <code>chisq.scaling.factor</code> values, except for
-saturated clusters with zero chi-square and df. Admissibility diagnostics do
+saturated clusters with zero chi-square and df. Scaled pooling is unavailable
+for scaled-and-shifted (<code>"MLMV"</code>) and mean/variance-adjusted (<code>"MLMVS"</code>)
+tests when identified by stored provenance, robust-test metadata, or retained
+lavaan fits. For MLMV, multiplication by the scaling factor does not recover
+raw T because of the shift. MLMVS is unshifted and multiplication does recover
+raw T, but legacy df-weighted rescaling does not generally preserve its
+mean/variance match. See the exploratory <code>configural_test</code> returned by
+<code><a href="cluster_invariance.html">cluster_invariance()</a></code>. Explicit raw <code>chisq</code> pooling is unadjusted, not a
+robust alternative.
+Admissibility diagnostics do
 not otherwise exclude clusters; use <code><a href="filter_clusters.html">filter_clusters()</a></code> to apply that filter.
 <code>clusters</code> optionally restricts which input cluster IDs are considered before
 these statistic-validity checks, so the final contributing cohort may be

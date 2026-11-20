@@ -325,6 +325,9 @@ The package includes two bundled datasets:
 - [`sim_res`](https://marklhc.github.io/clustinvar/reference/sim_res.md)
   : Simulation results for pooled omnibus measurement-invariance tests
 
+- [`sim_res_mlr`](https://marklhc.github.io/clustinvar/reference/sim_res_mlr.md)
+  : Scaled (MLR / robust) omnibus simulation results
+
 - [`sim_res_ordinal`](https://marklhc.github.io/clustinvar/reference/sim_res_ordinal.md)
   : Ordinal-score simulation results for cluster-level invariance
   procedures

@@ -58,6 +58,7 @@ for printing and summary methods.</p>
 <span>  call <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  likelihood <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  provenance <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  robust_test <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  test_components <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -125,6 +126,13 @@ attribute if non-<code>NULL</code>.</p></dd>
 provenance lists (estimator, robust test, likelihood, missing mode,
 categorical status) captured from the effective per-cluster fits. Stored
 as an attribute if non-<code>NULL</code>.</p></dd>
+
+
+<dt id="arg-robust-test">robust_test<a class="anchor" aria-label="anchor" href="#arg-robust-test"></a></dt>
+<dd><p>Optional. Named list (one element per cluster) of robust
+test information (test family, statistic, df, p-value, scaling factor, and
+shift parameter) read from lavaan's effective tests. Stored as an attribute
+if non-<code>NULL</code>.</p></dd>
 
 
 <dt id="arg-test-components">test_components<a class="anchor" aria-label="anchor" href="#arg-test-components"></a></dt>

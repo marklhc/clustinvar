@@ -121,13 +121,26 @@ delta-method covariance of all coordinates. The profile method independently
 refits each cluster at common loadings and intercepts and refines the
 coordinates by damped expected-information scoring. A likelihood-ratio test
 against configural fits is reported only after score convergence.</p>
-<p>Requires converged, admissible, complete-data, ordinary ML Wishart
-configural fits with expected-information standard errors and stored
-covariance matrices. A mean structure with freely estimated observed
-intercepts and factor means fixed to zero is required. Sampling weights,
-bounds, EFA, additional equality restrictions, and unsupported model
-structures are rejected. The procedure estimates a cluster-common scalar
-pattern; it does not impose equal latent means or variances.</p>
+<p>Requires converged, admissible, complete-data configural fits with stored
+covariance matrices. The <code>"profile"</code> method requires ordinary ML Wishart fits
+with expected-information standard errors. The <code>"md"</code> method additionally
+supports the continuous-data robust ML aliases <code>"MLM"</code>, <code>"MLR"</code>, <code>"MLMV"</code>, and
+<code>"MLMVS"</code>, using the full joint loading/intercept delta-method covariance
+including the loading-intercept cross-blocks. The resulting Q statistic is an
+asymptotic Wald/minimum-distance equality test against the configural model, not
+scalar versus metric and not a scaled likelihood-ratio test; no configural
+scaling factor, shift, Swain correction, or multiple-testing adjustment is
+applied to Q. A mean structure with freely estimated observed intercepts and
+factor means fixed to zero is required. Sampling weights, bounds, EFA,
+additional equality restrictions, and unsupported model structures are
+rejected. The procedure estimates a cluster-common scalar pattern; it does not
+impose equal latent means or variances.
+Regular local identification, interior parameters, independent clusters, and
+common observed units/origins are assumed; <code>std.ov = TRUE</code> is rejected.
+Robust fits require effective ML, continuous outcomes, listwise handling,
+unweighted single-group single-level structure. Complete-case and cluster
+selection can change the inferential target; <code>post.check</code> is not proof of
+regularity. See <code><a href="cluster_invariance.html">cluster_invariance()</a></code> for these assumptions in detail.</p>
     </div>
 
     <div class="section level2">

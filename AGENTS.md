@@ -5,21 +5,64 @@
 R package for cluster-level measurement invariance testing using
 multilevel confirmatory factor analysis (MCFA). Built on lavaan, enables
 fitting cluster-specific models, likelihood ratio tests, and pooling
-chi-square statistics.
+chi-square statistics. Also supports separate-cluster distributed
+metric/scalar invariance from independent configural fits, either via
+the single
+[`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+entry point or the
+[`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)/[`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)
+estimators directly.
 
 ## Key Functions
 
 - [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md) -
-  Main function with two methods:
+  Main function with methods:
   - [`cluster_fit.lavaan()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md) -
     Works with pre-fitted MCFA lavaan objects
   - [`cluster_fit.data.frame()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md) -
-    Works directly with data frames and model specifications Defaults to
-    `likelihood = "wishart"` (N−1-based chi-square, the correct
-    reference for a single cluster’s covariance matrix); pass
+    Works directly with data frames and model specifications
+  - [`cluster_fit.default()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md) -
+    Handles lavaan-style `sample.cov`/`sample.mean`/`sample.nobs` moment
+    input (single or named per-cluster covariance matrices)
+  - [`cluster_fit.cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.cluster_fit.md) -
+    Errors with guidance to use
+    [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+    or
+    [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
+    Defaults to `likelihood = "wishart"` (N−1-based chi-square, the
+    correct reference for a single cluster’s covariance matrix); pass
     `likelihood = "normal"` via `...` to opt out. Under Wishart the
     Swain correction uses (n_j − 1) as the effective sample size,
     otherwise n_j.
+- [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md) -
+  Single entry point for separate-cluster invariance. `cluster.equal`
+  selects `"none"`/`character(0)` (configural), `"loadings"` (metric),
+  or `c("loadings", "intercepts")` (scalar); accepts raw data, moment
+  input, or a configural
+  [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+  object. Returns a `cluster_invariance` list with `configural`,
+  optional `configural_test` (approximate robust omnibus for
+  `"MLM"`/`"MLR"`/`"MLMV"`/`"MLMVS"`), and, for metric/scalar, `result`.
+  `estimator`/`likelihood` control raw configural fits; robust aliases
+  default to normal likelihood and require raw continuous data.
+- [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md) -
+  Distributed metric invariance: estimates common single-factor loading
+  ratios from independent configural fits. `method = "md"` pools
+  delta-method covariances (asymptotic Wald equality test); it accepts
+  ordinary ML/Wishart or robust MLM/MLR/MLMV/MLMVS parameter covariance.
+  `"profile"` refits clusters conditionally and uses damped
+  expected-information scoring, reporting an LR test only after score
+  convergence; it remains ordinary ML/Wishart only.
+- [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md) -
+  Distributed scalar invariance: estimates common loading ratios and
+  marker-identified intercept contrasts, with cluster-specific factor
+  means and variances free. Same MD/profile machinery as
+  [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md);
+  robust MD uses the full joint loading/intercept covariance including
+  cross-blocks.
+- [`summarize_cluster_fit()`](https://marklhc.github.io/clustinvar/reference/summarize_cluster_fit.md) -
+  Descriptive distribution summary of per-cluster fit measures (counts,
+  quantiles, optional cutoff proportion).
 - [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md) -
   Pools chi-square statistics across clusters for omnibus tests; has
   methods for `cluster_fit` and `cluster_lrt` objects. `chisq_col` param
@@ -44,6 +87,9 @@ chi-square statistics.
   [`cluster_fit.lavaan()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
   method and generic,
   [`cluster_fit.default()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+  (moment input),
+  [`cluster_fit.cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.cluster_fit.md)
+  guard
 - `fit_cluster_data.R` -
   [`cluster_fit.data.frame()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
   method
@@ -105,7 +151,32 @@ chi-square statistics.
   Also computes `n_constrained` by counting distinct pooled free
   parameters from reference fit, using saved original `free` values
   before modifications.
-- `data.R` - Package data (`sim_res`)
+- `cluster-fit-moments.R` - Covariance-moment input pipeline
+  (`.cluster_fit_moments()`) used by
+  [`cluster_fit.default()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+  for `sample.cov`/`sample.mean`/`sample.nobs` fits; validates
+  per-cluster matrices and aligns means/sizes.
+- `cluster-invariance.R` - Exported
+  [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+  single entry point plus `print`/`summary` methods; resolves
+  `cluster.equal` to configural/metric/scalar and applies cluster
+  selection.
+- `cluster-metric.R` - Exported
+  [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
+  distributed metric invariance (MD and profile methods), input
+  validation, `print`/`summary`.
+- `cluster-scalar.R` - Exported
+  [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)
+  distributed scalar invariance (MD and profile methods),
+  `print`/`summary`.
+- `metric-profile.R` - Internal metric profile machinery:
+  `.metric_score_components()`, `.metric_profile_once()`,
+  `.metric_control()`, `.metric_run_profile()`.
+- `scalar-profile.R` - Internal scalar profile machinery:
+  `.scalar_score_components()`, `.scalar_profile_once()`,
+  `.scalar_run_profile()`.
+- `data.R` - Package data (`sim_res`, `sim_res_mlr`,
+  `ess4_trust_moments`)
 
 ## Dependencies
 
@@ -148,7 +219,26 @@ chi-square statistics.
   `constraint = "all"`, data-frame observation handling, cluster ID
   handling, pooled RMSEA N, scaling-factor validation, LRT df handling,
   `n_constrained` equality labels, `fit_function_args` NA names)
-- Tests use lavaan’s `Demo.twolevel` dataset for MCFA models
+- `test-cluster-fit-moments.R` - Tests for
+  `sample.cov`/`sample.mean`/`sample.nobs` input: named per-cluster
+  matrices, mean/size alignment, saturated fits, baseline measures, and
+  [`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md)
+  compatibility
+- `test-cluster-invariance.R` - Tests for
+  [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md):
+  configural/metric/scalar dispatch, raw-data and moment input,
+  configural-object reuse, cluster selection, and rejection of
+  unsupported `cluster.equal` levels
+- `test-cluster-metric.R` - Tests for
+  [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md):
+  MD ratio estimates and equality test, profile scoring and
+  mean-structure refits, cluster selection, and input validation
+- `test-cluster-scalar.R` - Tests for
+  [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md):
+  MD loading-ratio/intercept-contrast estimates, profile refinement, and
+  configural-versus-scalar LR reporting
+- Tests use lavaan’s `Demo.twolevel` dataset for MCFA models; the
+  metric/scalar/invariance tests use small simulated single-factor data
 
 ## S3 Classes
 
@@ -166,6 +256,112 @@ chi-square statistics.
   p-value/RMSEA are recomputed using adjusted df.
 - `cluster_lrt` - Per-cluster LRT results data frame with attributes
   (swain_correction, adjust)
+- `cluster_metric` - Distributed metric result: `common` (MD/final
+  ratios and uncertainty), `md` (Q, df, p-values, covariance,
+  contributions), `profile` (status, trace, LR test after score
+  convergence), `diagnostics`, optional `lavaan_fits`
+- `cluster_scalar` - Distributed scalar result: `common` (loading ratios
+  and intercept contrasts), `md`, `profile`, `trace`, optional
+  `lavaan_fits`
+- `cluster_invariance` - List with `level`, `method`, `configural`
+  (`cluster_fit`), and for metric/scalar `result`
+  (`cluster_metric`/`cluster_scalar`); `print`/`summary` methods
+
+## Recent Changes (November 2026 - Robust Estimator Support for Separate-Cluster Invariance)
+
+1.  **Robust configural fitting**:
+    [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+    gains `estimator` (`"MLM"`, `"MLR"`, `"MLMV"`, `"MLMVS"`) and
+    `likelihood` controls. Robust aliases default to normal likelihood;
+    ordinary ML stays Wishart-only. Raw configural fits store lavaan
+    raw/scaled statistics, provenance, and a per-cluster `robust_test`
+    attribute.
+2.  **Approximate configural omnibus**:
+    `cluster_invariance()$configural_test` sums independent per-cluster
+    corrected statistics and reported dfs for a supported homogeneous
+    robust cohort. It is not a joint multigroup test; it requires unique
+    IDs, admissible fits, and verified continuous/listwise ML
+    provenance, and returns unavailable for unsupported/mixed provenance
+    or malformed test records. Saturated `(0, 0)` blocks contribute
+    zero.
+3.  **Robust metric/scalar MD**:
+    [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)/[`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)
+    accept robust aliases with `method = "md"`, using the complete
+    robust parameter covariance from `lavInspect(fit, "vcov")`
+    (including loading-intercept cross-blocks for scalar). Q is an
+    asymptotic Wald/MD test; no configural scaling, shift, Swain, or BH
+    adjustment is applied. The profile method remains ordinary-ML
+    Wishart only.
+4.  **Shared inspector**: `.metric_collect()` and
+    `.md_covariance_mode()` in `R/cluster-metric.R` replace
+    [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)’s
+    call to the public metric estimator, separating structural checks
+    from estimation.
+5.  **Pooling guard**:
+    [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+    rejects scaled pooling for `scaled.shifted`/`mean.var.adjusted`
+    tests identified by provenance, `robust_test` metadata, or retained
+    lavaan options and directs users to `configural_test` or explicit
+    unscaled pooling. Genuinely provenance-free legacy objects retain
+    backward-compatible pooling.
+6.  **Review fixes**: the no-fit configural fallback now requires stored
+    provenance to name the expected robust test family (no relabeling
+    from column names);
+    [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
+    aligns the `robust_test` attribute; explicit
+    `swain_correction = TRUE` on reused robust objects errors.
+7.  **Probes**: lavaan 0.7.3; MLM → satorra.bentler, MLR →
+    yuan.bentler.mplus, MLMV → scaled.shifted, MLMVS →
+    mean.var.adjusted; MLM/MLMV/MLMVS use `robust.sem` + expected
+    information, MLR uses `robust.huber.white` + observed information.
+    All expose usable `vcov`.
+8.  **Tests**: `test-robust-invariance.R` covers direct-lavaan
+    configural agreement (raw/scaled columns and scaling factors),
+    omnibus sums, saturated/invalid blocks, MLMVS fractional df,
+    mixed-family diagnostics, selection/filter metadata alignment,
+    retained-fit reuse, profile rejection, independent metric/scalar
+    Wald reconstructions (including shifted scalar), cross-block
+    sensitivity, correction-independence, robust-vs-model covariance
+    contrast, pooling guards, moment rejection, and ordinary-ML
+    regression.
+
+## Recent Changes (November 2026 - PR \#14: Separate-Cluster Invariance)
+
+1.  **[`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+    entry point**: One call runs configural, metric, or scalar analysis
+    via `cluster.equal` (`"none"`/`character(0)`, `"loadings"`,
+    `c("loadings", "intercepts")`); accepts raw data, moment input, or a
+    configural
+    [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+    object, and supports `clusters` selection.
+2.  **[`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)**:
+    Distributed metric invariance from independent configural fits.
+    `"md"` uses complete delta-method covariances and a Wald equality
+    test with `(P-1)(J-1)` df; `"profile"` refits clusters conditionally
+    with damped expected-information scoring and reports an LR test only
+    after score convergence.
+3.  **[`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)**:
+    Distributed scalar invariance for common loading ratios and
+    marker-identified intercept contrasts; cluster-specific factor
+    means/variances remain free; same MD/profile machinery.
+4.  **Covariance-moment input**:
+    [`cluster_fit.default()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+    now accepts lavaan-style `sample.cov`/`sample.mean`/`sample.nobs`
+    (single or named per-cluster), with alignment, baseline fit
+    measures, and
+    [`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md)
+    support;
+    [`cluster_fit.cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.cluster_fit.md)
+    errors with guidance.
+5.  **New files**: `cluster-invariance.R`, `cluster-metric.R`,
+    `cluster-scalar.R`, `metric-profile.R`, `scalar-profile.R`,
+    `cluster-fit-moments.R`; new exported classes and print/summary
+    methods.
+6.  **Data**: Added `ess4_trust_moments` (28-country ESS Round 4
+    political-trust moments) and the metric/scalar invariance vignette.
+7.  **Tests**: Added `test-cluster-fit-moments.R`,
+    `test-cluster-invariance.R`, `test-cluster-metric.R`,
+    `test-cluster-scalar.R`. Full suite passes (warnings only).
 
 ## Code Quality Improvements (August 2026 - Complete)
 

@@ -108,14 +108,6 @@ pool_cluster_chisq(
   Confidence level for the optional pooled RMSEA interval. Defaults to
   `0.90`.
 
-- pooling:
-
-  Pooling algorithm: `"legacy"` (default) or experimental
-  `"satterthwaite"`. The latter requires configural, independently
-  fitted ML/MLMVS clusters with complete data, unrounded trace
-  components, and `use_swain = FALSE`. Its global chi-square reference
-  is approximate.
-
 - ...:
 
   Additional arguments (not used).
@@ -125,6 +117,14 @@ pool_cluster_chisq(
   Optional character or numeric vector of cluster IDs to consider. IDs
   are matched exactly after character conversion; duplicates are ignored
   and input row order is retained. Unknown IDs are an error.
+
+- pooling:
+
+  Pooling algorithm: `"legacy"` (default) or experimental
+  `"satterthwaite"`. The latter requires configural, independently
+  fitted ML/MLMVS clusters with complete data, unrounded trace
+  components, and `use_swain = FALSE`. Its global chi-square reference
+  is approximate.
 
 ## Value
 
@@ -180,8 +180,17 @@ correction does not make the test exact in finite samples.
 
 Pooling requires finite, nonnegative chi-square and df values. Scaled
 pooling also requires finite, positive `chisq.scaling.factor` values,
-except for saturated clusters with zero chi-square and df. Admissibility
-diagnostics do not otherwise exclude clusters; use
+except for saturated clusters with zero chi-square and df. Scaled
+pooling is unavailable for scaled-and-shifted (`"MLMV"`) and
+mean/variance-adjusted (`"MLMVS"`) tests when identified by stored
+provenance, robust-test metadata, or retained lavaan fits. For MLMV,
+multiplication by the scaling factor does not recover raw T because of
+the shift. MLMVS is unshifted and multiplication does recover raw T, but
+legacy df-weighted rescaling does not generally preserve its
+mean/variance match. See the exploratory `configural_test` returned by
+[`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md).
+Explicit raw `chisq` pooling is unadjusted, not a robust alternative.
+Admissibility diagnostics do not otherwise exclude clusters; use
 [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
 to apply that filter. `clusters` optionally restricts which input
 cluster IDs are considered before these statistic-validity checks, so

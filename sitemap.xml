@@ -36,6 +36,8 @@
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-fit_one_cluster.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-fit_provenance.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-format_cluster_fit_column.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/dot-has_shifted_test.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/dot-has_shifted_test_object.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-identify_chisq_col.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-inject_baseline_measures.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-inject_dependent_fit_measures.html</loc></url>
@@ -50,9 +52,13 @@
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-prepare_cluster_partable.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-reorder_pval_adj_columns.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-resolve_fit_measures.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/dot-resolve_invariance_estimator.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-robust_bias_sum.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/dot-robust_estimators.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-robust_pool_eligibility.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-robust_provenance_guard.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/dot-robust_test_family.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/dot-robust_test_info.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-srmr_rms_summary.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-swain_correction_factor.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-swain_rmsea.html</loc></url>
@@ -72,6 +78,7 @@
 <url><loc>https://marklhc.github.io/clustinvar/reference/print.cluster_metric.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/print.cluster_scalar.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/sim_res.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/sim_res_mlr.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/sim_res_ordinal.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/summarize_cluster_fit.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/summary.cluster_fit.html</loc></url>

@@ -38,17 +38,29 @@
 
 <div class="section level2">
 <h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a></h2>
-<p>R package for cluster-level measurement invariance testing using multilevel confirmatory factor analysis (MCFA). Built on lavaan, enables fitting cluster-specific models, likelihood ratio tests, and pooling chi-square statistics.</p>
+<p>R package for cluster-level measurement invariance testing using multilevel confirmatory factor analysis (MCFA). Built on lavaan, enables fitting cluster-specific models, likelihood ratio tests, and pooling chi-square statistics. Also supports separate-cluster distributed metric/scalar invariance from independent configural fits, either via the single <code><a href="reference/cluster_invariance.html">cluster_invariance()</a></code> entry point or the <code><a href="reference/cluster_metric.html">cluster_metric()</a></code>/<code><a href="reference/cluster_scalar.html">cluster_scalar()</a></code> estimators directly.</p>
 </div>
 <div class="section level2">
 <h2 id="key-functions">Key Functions<a class="anchor" aria-label="anchor" href="#key-functions"></a></h2>
 <ul><li>
-<code><a href="reference/cluster_fit.html">cluster_fit()</a></code> - Main function with two methods:
+<code><a href="reference/cluster_fit.html">cluster_fit()</a></code> - Main function with methods:
 <ul><li>
 <code><a href="reference/cluster_fit.html">cluster_fit.lavaan()</a></code> - Works with pre-fitted MCFA lavaan objects</li>
 <li>
-<code><a href="reference/cluster_fit.html">cluster_fit.data.frame()</a></code> - Works directly with data frames and model specifications Defaults to <code>likelihood = "wishart"</code> (N−1-based chi-square, the correct reference for a single cluster’s covariance matrix); pass <code>likelihood = "normal"</code> via <code>...</code> to opt out. Under Wishart the Swain correction uses (n_j − 1) as the effective sample size, otherwise n_j.</li>
+<code><a href="reference/cluster_fit.html">cluster_fit.data.frame()</a></code> - Works directly with data frames and model specifications</li>
+<li>
+<code><a href="reference/cluster_fit.html">cluster_fit.default()</a></code> - Handles lavaan-style <code>sample.cov</code>/<code>sample.mean</code>/<code>sample.nobs</code> moment input (single or named per-cluster covariance matrices)</li>
+<li>
+<code><a href="reference/cluster_fit.cluster_fit.html">cluster_fit.cluster_fit()</a></code> - Errors with guidance to use <code><a href="reference/cluster_invariance.html">cluster_invariance()</a></code> or <code><a href="reference/filter_clusters.html">filter_clusters()</a></code> Defaults to <code>likelihood = "wishart"</code> (N−1-based chi-square, the correct reference for a single cluster’s covariance matrix); pass <code>likelihood = "normal"</code> via <code>...</code> to opt out. Under Wishart the Swain correction uses (n_j − 1) as the effective sample size, otherwise n_j.</li>
 </ul></li>
+<li>
+<code><a href="reference/cluster_invariance.html">cluster_invariance()</a></code> - Single entry point for separate-cluster invariance. <code>cluster.equal</code> selects <code>"none"</code>/<code>character(0)</code> (configural), <code>"loadings"</code> (metric), or <code>c("loadings", "intercepts")</code> (scalar); accepts raw data, moment input, or a configural <code><a href="reference/cluster_fit.html">cluster_fit()</a></code> object. Returns a <code>cluster_invariance</code> list with <code>configural</code>, optional <code>configural_test</code> (approximate robust omnibus for <code>"MLM"</code>/<code>"MLR"</code>/<code>"MLMV"</code>/<code>"MLMVS"</code>), and, for metric/scalar, <code>result</code>. <code>estimator</code>/<code>likelihood</code> control raw configural fits; robust aliases default to normal likelihood and require raw continuous data.</li>
+<li>
+<code><a href="reference/cluster_metric.html">cluster_metric()</a></code> - Distributed metric invariance: estimates common single-factor loading ratios from independent configural fits. <code>method = "md"</code> pools delta-method covariances (asymptotic Wald equality test); it accepts ordinary ML/Wishart or robust MLM/MLR/MLMV/MLMVS parameter covariance. <code>"profile"</code> refits clusters conditionally and uses damped expected-information scoring, reporting an LR test only after score convergence; it remains ordinary ML/Wishart only.</li>
+<li>
+<code><a href="reference/cluster_scalar.html">cluster_scalar()</a></code> - Distributed scalar invariance: estimates common loading ratios and marker-identified intercept contrasts, with cluster-specific factor means and variances free. Same MD/profile machinery as <code><a href="reference/cluster_metric.html">cluster_metric()</a></code>; robust MD uses the full joint loading/intercept covariance including cross-blocks.</li>
+<li>
+<code><a href="reference/summarize_cluster_fit.html">summarize_cluster_fit()</a></code> - Descriptive distribution summary of per-cluster fit measures (counts, quantiles, optional cutoff proportion).</li>
 <li>
 <code><a href="reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> - Pools chi-square statistics across clusters for omnibus tests; has methods for <code>cluster_fit</code> and <code>cluster_lrt</code> objects. <code>chisq_col</code> param selects the base column: <code>"chisq"</code> (unscaled, gives the (N−1) Wishart omnibus) or <code>"chisq.scaled"</code> (robust MLR omnibus); <code>NULL</code> auto-detects. For constrained fits, adjusts pooled df downward by subtracting <code>n_constrained</code> (number of pooled parameters estimated once in reference fit and reused across clusters).</li>
 <li>
@@ -59,8 +71,7 @@
 <div class="section level2">
 <h2 id="package-structure-r">Package Structure (R/)<a class="anchor" aria-label="anchor" href="#package-structure-r"></a></h2>
 <ul><li>
-<code>fit_cluster_mcfa.R</code> - <code><a href="reference/cluster_fit.html">cluster_fit.lavaan()</a></code> method and generic, <code><a href="reference/cluster_fit.html">cluster_fit.default()</a></code>
-</li>
+<code>fit_cluster_mcfa.R</code> - <code><a href="reference/cluster_fit.html">cluster_fit.lavaan()</a></code> method and generic, <code><a href="reference/cluster_fit.html">cluster_fit.default()</a></code> (moment input), <code><a href="reference/cluster_fit.cluster_fit.html">cluster_fit.cluster_fit()</a></code> guard</li>
 <li>
 <code>fit_cluster_data.R</code> - <code><a href="reference/cluster_fit.html">cluster_fit.data.frame()</a></code> method</li>
 <li>
@@ -90,7 +101,19 @@
 <li>
 <code>cluster-partable.R</code> - Parameter table preparation for constraint levels (<code><a href="reference/dot-prepare_cluster_partable.html">.prepare_cluster_partable()</a></code>). Also computes <code>n_constrained</code> by counting distinct pooled free parameters from reference fit, using saved original <code>free</code> values before modifications.</li>
 <li>
-<code>data.R</code> - Package data (<code>sim_res</code>)</li>
+<code>cluster-fit-moments.R</code> - Covariance-moment input pipeline (<code>.cluster_fit_moments()</code>) used by <code><a href="reference/cluster_fit.html">cluster_fit.default()</a></code> for <code>sample.cov</code>/<code>sample.mean</code>/<code>sample.nobs</code> fits; validates per-cluster matrices and aligns means/sizes.</li>
+<li>
+<code>cluster-invariance.R</code> - Exported <code><a href="reference/cluster_invariance.html">cluster_invariance()</a></code> single entry point plus <code>print</code>/<code>summary</code> methods; resolves <code>cluster.equal</code> to configural/metric/scalar and applies cluster selection.</li>
+<li>
+<code>cluster-metric.R</code> - Exported <code><a href="reference/cluster_metric.html">cluster_metric()</a></code> distributed metric invariance (MD and profile methods), input validation, <code>print</code>/<code>summary</code>.</li>
+<li>
+<code>cluster-scalar.R</code> - Exported <code><a href="reference/cluster_scalar.html">cluster_scalar()</a></code> distributed scalar invariance (MD and profile methods), <code>print</code>/<code>summary</code>.</li>
+<li>
+<code>metric-profile.R</code> - Internal metric profile machinery: <code>.metric_score_components()</code>, <code>.metric_profile_once()</code>, <code>.metric_control()</code>, <code>.metric_run_profile()</code>.</li>
+<li>
+<code>scalar-profile.R</code> - Internal scalar profile machinery: <code>.scalar_score_components()</code>, <code>.scalar_profile_once()</code>, <code>.scalar_run_profile()</code>.</li>
+<li>
+<code>data.R</code> - Package data (<code>sim_res</code>, <code>sim_res_mlr</code>, <code>ess4_trust_moments</code>)</li>
 </ul></div>
 <div class="section level2">
 <h2 id="dependencies">Dependencies<a class="anchor" aria-label="anchor" href="#dependencies"></a></h2>
@@ -117,7 +140,15 @@
 </li>
 <li>
 <code>test-review-regressions.R</code> - Regression tests for every fix from the October 2026 review correctness pass (convergence reporting, <code>constraint = "all"</code>, data-frame observation handling, cluster ID handling, pooled RMSEA N, scaling-factor validation, LRT df handling, <code>n_constrained</code> equality labels, <code>fit_function_args</code> NA names)</li>
-<li>Tests use lavaan’s <code>Demo.twolevel</code> dataset for MCFA models</li>
+<li>
+<code>test-cluster-fit-moments.R</code> - Tests for <code>sample.cov</code>/<code>sample.mean</code>/<code>sample.nobs</code> input: named per-cluster matrices, mean/size alignment, saturated fits, baseline measures, and <code><a href="reference/cluster_lrt.html">cluster_lrt()</a></code> compatibility</li>
+<li>
+<code>test-cluster-invariance.R</code> - Tests for <code><a href="reference/cluster_invariance.html">cluster_invariance()</a></code>: configural/metric/scalar dispatch, raw-data and moment input, configural-object reuse, cluster selection, and rejection of unsupported <code>cluster.equal</code> levels</li>
+<li>
+<code>test-cluster-metric.R</code> - Tests for <code><a href="reference/cluster_metric.html">cluster_metric()</a></code>: MD ratio estimates and equality test, profile scoring and mean-structure refits, cluster selection, and input validation</li>
+<li>
+<code>test-cluster-scalar.R</code> - Tests for <code><a href="reference/cluster_scalar.html">cluster_scalar()</a></code>: MD loading-ratio/intercept-contrast estimates, profile refinement, and configural-versus-scalar LR reporting</li>
+<li>Tests use lavaan’s <code>Demo.twolevel</code> dataset for MCFA models; the metric/scalar/invariance tests use small simulated single-factor data</li>
 </ul></div>
 <div class="section level2">
 <h2 id="s3-classes">S3 Classes<a class="anchor" aria-label="anchor" href="#s3-classes"></a></h2>
@@ -127,7 +158,51 @@
 <code>cluster_fit_pooled</code> - One-row pooled result from <code><a href="reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code>, with <code>n_constrained</code> forwarded as attribute. For constrained fits, pooled df equals sum of cluster dfs minus <code>n_constrained</code>, and p-value/RMSEA are recomputed using adjusted df.</li>
 <li>
 <code>cluster_lrt</code> - Per-cluster LRT results data frame with attributes (swain_correction, adjust)</li>
+<li>
+<code>cluster_metric</code> - Distributed metric result: <code>common</code> (MD/final ratios and uncertainty), <code>md</code> (Q, df, p-values, covariance, contributions), <code>profile</code> (status, trace, LR test after score convergence), <code>diagnostics</code>, optional <code>lavaan_fits</code>
+</li>
+<li>
+<code>cluster_scalar</code> - Distributed scalar result: <code>common</code> (loading ratios and intercept contrasts), <code>md</code>, <code>profile</code>, <code>trace</code>, optional <code>lavaan_fits</code>
+</li>
+<li>
+<code>cluster_invariance</code> - List with <code>level</code>, <code>method</code>, <code>configural</code> (<code>cluster_fit</code>), and for metric/scalar <code>result</code> (<code>cluster_metric</code>/<code>cluster_scalar</code>); <code>print</code>/<code>summary</code> methods</li>
 </ul></div>
+<div class="section level2">
+<h2 id="recent-changes-november-2026---robust-estimator-support-for-separate-cluster-invariance">Recent Changes (November 2026 - Robust Estimator Support for Separate-Cluster Invariance)<a class="anchor" aria-label="anchor" href="#recent-changes-november-2026---robust-estimator-support-for-separate-cluster-invariance"></a></h2>
+<ol style="list-style-type: decimal"><li>
+<strong>Robust configural fitting</strong>: <code><a href="reference/cluster_invariance.html">cluster_invariance()</a></code> gains <code>estimator</code> (<code>"MLM"</code>, <code>"MLR"</code>, <code>"MLMV"</code>, <code>"MLMVS"</code>) and <code>likelihood</code> controls. Robust aliases default to normal likelihood; ordinary ML stays Wishart-only. Raw configural fits store lavaan raw/scaled statistics, provenance, and a per-cluster <code>robust_test</code> attribute.</li>
+<li>
+<strong>Approximate configural omnibus</strong>: <code>cluster_invariance()$configural_test</code> sums independent per-cluster corrected statistics and reported dfs for a supported homogeneous robust cohort. It is not a joint multigroup test; it requires unique IDs, admissible fits, and verified continuous/listwise ML provenance, and returns unavailable for unsupported/mixed provenance or malformed test records. Saturated <code>(0, 0)</code> blocks contribute zero.</li>
+<li>
+<strong>Robust metric/scalar MD</strong>: <code><a href="reference/cluster_metric.html">cluster_metric()</a></code>/<code><a href="reference/cluster_scalar.html">cluster_scalar()</a></code> accept robust aliases with <code>method = "md"</code>, using the complete robust parameter covariance from <code>lavInspect(fit, "vcov")</code> (including loading-intercept cross-blocks for scalar). Q is an asymptotic Wald/MD test; no configural scaling, shift, Swain, or BH adjustment is applied. The profile method remains ordinary-ML Wishart only.</li>
+<li>
+<strong>Shared inspector</strong>: <code>.metric_collect()</code> and <code>.md_covariance_mode()</code> in <code>R/cluster-metric.R</code> replace <code><a href="reference/cluster_scalar.html">cluster_scalar()</a></code>’s call to the public metric estimator, separating structural checks from estimation.</li>
+<li>
+<strong>Pooling guard</strong>: <code><a href="reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> rejects scaled pooling for <code>scaled.shifted</code>/<code>mean.var.adjusted</code> tests identified by provenance, <code>robust_test</code> metadata, or retained lavaan options and directs users to <code>configural_test</code> or explicit unscaled pooling. Genuinely provenance-free legacy objects retain backward-compatible pooling.</li>
+<li>
+<strong>Review fixes</strong>: the no-fit configural fallback now requires stored provenance to name the expected robust test family (no relabeling from column names); <code><a href="reference/filter_clusters.html">filter_clusters()</a></code> aligns the <code>robust_test</code> attribute; explicit <code>swain_correction = TRUE</code> on reused robust objects errors.</li>
+<li>
+<strong>Probes</strong>: lavaan 0.7.3; MLM → satorra.bentler, MLR → yuan.bentler.mplus, MLMV → scaled.shifted, MLMVS → mean.var.adjusted; MLM/MLMV/MLMVS use <code>robust.sem</code> + expected information, MLR uses <code>robust.huber.white</code> + observed information. All expose usable <code>vcov</code>.</li>
+<li>
+<strong>Tests</strong>: <code>test-robust-invariance.R</code> covers direct-lavaan configural agreement (raw/scaled columns and scaling factors), omnibus sums, saturated/invalid blocks, MLMVS fractional df, mixed-family diagnostics, selection/filter metadata alignment, retained-fit reuse, profile rejection, independent metric/scalar Wald reconstructions (including shifted scalar), cross-block sensitivity, correction-independence, robust-vs-model covariance contrast, pooling guards, moment rejection, and ordinary-ML regression.</li>
+</ol></div>
+<div class="section level2">
+<h2 id="recent-changes-november-2026---pr-14-separate-cluster-invariance">Recent Changes (November 2026 - PR #14: Separate-Cluster Invariance)<a class="anchor" aria-label="anchor" href="#recent-changes-november-2026---pr-14-separate-cluster-invariance"></a></h2>
+<ol style="list-style-type: decimal"><li>
+<strong><code><a href="reference/cluster_invariance.html">cluster_invariance()</a></code> entry point</strong>: One call runs configural, metric, or scalar analysis via <code>cluster.equal</code> (<code>"none"</code>/<code>character(0)</code>, <code>"loadings"</code>, <code>c("loadings", "intercepts")</code>); accepts raw data, moment input, or a configural <code><a href="reference/cluster_fit.html">cluster_fit()</a></code> object, and supports <code>clusters</code> selection.</li>
+<li>
+<strong><code><a href="reference/cluster_metric.html">cluster_metric()</a></code></strong>: Distributed metric invariance from independent configural fits. <code>"md"</code> uses complete delta-method covariances and a Wald equality test with <code>(P-1)(J-1)</code> df; <code>"profile"</code> refits clusters conditionally with damped expected-information scoring and reports an LR test only after score convergence.</li>
+<li>
+<strong><code><a href="reference/cluster_scalar.html">cluster_scalar()</a></code></strong>: Distributed scalar invariance for common loading ratios and marker-identified intercept contrasts; cluster-specific factor means/variances remain free; same MD/profile machinery.</li>
+<li>
+<strong>Covariance-moment input</strong>: <code><a href="reference/cluster_fit.html">cluster_fit.default()</a></code> now accepts lavaan-style <code>sample.cov</code>/<code>sample.mean</code>/<code>sample.nobs</code> (single or named per-cluster), with alignment, baseline fit measures, and <code><a href="reference/cluster_lrt.html">cluster_lrt()</a></code> support; <code><a href="reference/cluster_fit.cluster_fit.html">cluster_fit.cluster_fit()</a></code> errors with guidance.</li>
+<li>
+<strong>New files</strong>: <code>cluster-invariance.R</code>, <code>cluster-metric.R</code>, <code>cluster-scalar.R</code>, <code>metric-profile.R</code>, <code>scalar-profile.R</code>, <code>cluster-fit-moments.R</code>; new exported classes and print/summary methods.</li>
+<li>
+<strong>Data</strong>: Added <code>ess4_trust_moments</code> (28-country ESS Round 4 political-trust moments) and the metric/scalar invariance vignette.</li>
+<li>
+<strong>Tests</strong>: Added <code>test-cluster-fit-moments.R</code>, <code>test-cluster-invariance.R</code>, <code>test-cluster-metric.R</code>, <code>test-cluster-scalar.R</code>. Full suite passes (warnings only).</li>
+</ol></div>
 <div class="section level2">
 <h2 id="code-quality-improvements-august-2026---complete">Code Quality Improvements (August 2026 - Complete)<a class="anchor" aria-label="anchor" href="#code-quality-improvements-august-2026---complete"></a></h2>
 <p>All 11 issues from the code review have been resolved:</p>

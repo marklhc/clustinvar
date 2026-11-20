@@ -30,7 +30,9 @@ cluster_invariance(
   sample.cov.rescale = FALSE,
   swain_correction = TRUE,
   adjust = "BH",
-  ...
+  ...,
+  estimator = NULL,
+  likelihood = NULL
 )
 ```
 
@@ -122,10 +124,28 @@ cluster_invariance(
   Applied to the configural-stage results; for moment input they are
   passed to
   [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md).
+  For robust estimators the Swain correction is not applied: omission
+  means off, and explicitly requesting it is an error.
 
 - ...:
 
   Additional arguments reserved for future invariance levels.
+
+- estimator:
+
+  Optional estimator for raw-data configural fits. `NULL` (ordinary ML)
+  preserves the current behavior. Supported robust aliases are `"MLM"`,
+  `"MLR"`, `"MLMV"`, and `"MLMVS"`. Robust fitting requires raw
+  continuous data with listwise handling; covariance-moment input
+  rejects robust estimators. With a stored `cluster_fit` object,
+  explicit settings are checked against the selected stored fits and
+  never cause a refit.
+
+- likelihood:
+
+  Optional likelihood for raw-data configural fits. `NULL` resolves to
+  `"wishart"` for ordinary ML and `"normal"` for robust aliases. This
+  release supports only `"wishart"` with `estimator = "ML"`.
 
 ## Value
 
@@ -153,6 +173,47 @@ returned `configural` result from `cluster_invariance()` (or a
 compatible configural
 [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
 object) may be passed as `data` to avoid refitting the configural stage.
+
+For robust estimators (`estimator` in `"MLM"`, `"MLR"`, `"MLMV"`,
+`"MLMVS"`), the configural result stores lavaan's raw and corrected
+statistics and an exploratory `configural_test`: the sum of the
+independent per-cluster corrected statistics and their reported degrees
+of freedom, evaluated against a chi-square reference distribution. This
+is not a joint multigroup test and not a substitute for the pooled
+statistics in
+[`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md).
+It is reported only when all selected cluster IDs are unique and
+non-missing, every configural fit is admissible, and each fit has
+verified continuous, listwise robust-ML provenance. Invalid or
+unsupported clusters make the omnibus unavailable; they are not silently
+dropped. MLM/Satorra-Bentler and MLR/Yuan-Bentler-Mplus are mean-matched
+only; chi-square tails can be miscalibrated even asymptotically. MLMV
+scaled/shifted and MLMVS fractional-df tests are first-two-moment
+approximations under the supported lavaan convention, not calibrated
+p-values. Shifts and fractional degrees of freedom are preserved. An
+all-saturated cohort has status `"not_testable"`, statistic and df zero,
+and `NA` p-value. Missing structural provenance in legacy no-fit objects
+makes this inference unavailable; MLMV additionally requires verifiable
+corrected-statistic and shift metadata or a retained fit. Raw/scaled
+columns alone without the shift are insufficient.
+
+Inference assumes independent clusters, regular locally identified
+models with interior parameters, and common observed units and origins.
+Retained `std.ov = TRUE` is unsupported: cluster-specific
+standardization/centering can alter loading ratios and intercept
+contrasts. Robust inference requires effective ML, continuous outcomes,
+listwise handling, unweighted single-group single-level fits without
+inequalities or parameter bounds. A successful `post.check` is not proof
+of regular identification or interiority. Listwise inference targets the
+complete-case population; missingness and selection of clusters
+(especially by fit) can change the target and invalidate nominal
+reference probabilities. It is not an automatic full-population
+inference. Metric and scalar models support robust estimators only with
+`method = "md"`; the profile optimizer remains ordinary-ML Wishart
+machinery. Robust MD uses the complete delta-method covariance from
+lavaan's robust parameter covariance and reports an asymptotic Wald-type
+equality test. It does not apply configural scaling factors, shifts,
+Swain, or multiple-testing corrections to Q.
 
 Metric and scalar estimation uses the distributed estimators documented
 in

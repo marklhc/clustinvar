@@ -2,6 +2,58 @@
 
 ## clustinvar 0.0.0.9000 (development version)
 
+### New features (robust separate-cluster invariance)
+
+- [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+  gains `estimator` and `likelihood` controls for continuous-data robust
+  ML fitting. Supported aliases are `"MLM"`, `"MLR"`, `"MLMV"`, and
+  `"MLMVS"`; robust aliases default to the normal likelihood and
+  ordinary ML remains Wishart-only. Raw-data configural fits store
+  lavaan’s raw and corrected statistics and a `configural_test` element:
+  an approximate exploratory sum of independent per-cluster corrected
+  statistics and their reported degrees of freedom. MLM/SB and
+  MLR/YB-Mplus are mean-matched only (tails may be miscalibrated even
+  asymptotically); MLMV and MLMVS are first-two-moment approximations
+  under the supported convention, not calibrated p-values or joint
+  multigroup tests. All-saturated cohorts are `not_testable`.
+- [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
+  and
+  [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)
+  now support robust estimators with `method = "md"`, using the complete
+  delta-method covariance from lavaan’s robust parameter covariance
+  (including loading-intercept cross-blocks for scalar). The Q statistic
+  is an asymptotic Wald/minimum-distance equality test and is not scaled
+  by configural factors, shifts, Swain, or multiple-testing adjustments.
+  The profile method remains ordinary-ML Wishart only and rejects robust
+  input with guidance to use `method = "md"`.
+- Robust fitting requires raw continuous data with listwise handling;
+  covariance moments alone cannot identify a robust covariance and are
+  rejected.
+- [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+  now rejects scaled pooling for `"MLMV"`/`"MLMVS"` provenance
+  (including retained `robust_test` metadata or lavaan fit options)
+  because MLMV’s shift prevents raw-T recovery by multiplication,
+  whereas MLMVS is unshifted but legacy df-weighted rescaling does not
+  generally preserve its mean/variance match. Explicit raw pooling is
+  unadjusted, not a robust alternative, and genuinely provenance-free
+  legacy objects keep backward-compatible pooling.
+- The no-fit configural omnibus now verifies the stored provenance’s
+  robust test family instead of inferring it from the estimator alias.
+  It rejects duplicate IDs, malformed test records,
+  unsupported/inadmissible fits, and only aggregates when all selected
+  fits have verified continuous, listwise robust-ML provenance.
+  [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
+  keeps the `robust_test` attribute aligned with retained clusters.
+- Retained fit options/structure take precedence over metadata,
+  including for explicit reuse settings. Measurement invariance rejects
+  `std.ov = TRUE`; robust inference verifies effective ML,
+  continuous/listwise, unweighted, single-group/single-level, unbounded
+  fits. Legacy no-fit robust objects with unverifiable structural
+  provenance return unavailable. MLMV requires shift metadata or a
+  retained fit. MD validates covariance dimensions, free-index
+  alignment, finiteness and symmetry before transformation; formulas are
+  unchanged.
+
 ### Experimental global Satterthwaite pooling
 
 - `pool_cluster_chisq(..., pooling = "satterthwaite", use_swain = FALSE)`
@@ -84,6 +136,24 @@
   expected-information covariance matrices; this is an asymptotic
   model-based procedure and does not establish finite-sample
   calibration.
+
+### New features (scaled MLR omnibus simulation)
+
+- Added `sim_res_mlr`, a Monte Carlo evaluation of the scaled (MLR /
+  Yuan-Bentler Mplus variant) omnibus measurement-invariance procedure —
+  the robust analogue of the unscaled `sim_res` archive. The ML
+  simulation was not rerun for this study; its eight RMSEA columns were
+  separately migrated to the current normalization as documented below.
+  It crosses normal/Wishart likelihoods, configural/metric constraints,
+  and uncorrected/Swain-corrected statistics, pooled on `chisq.scaled`,
+  and also reports configural robust-RMSEA means. Rejection rates
+  decrease with larger cluster sizes, but many cells retain inflation
+  relative to 0.05: the four base-500 conditions range from 0.0536 to
+  0.1092, and the largest observed rate is 0.9888 (Wishart metric,
+  `J = 50`, unbalanced base-50). Swain correction lowers but does not
+  eliminate the largest inflation (corrected rate 0.8172). The bundled
+  run’s source-tree identity and cause of its one incomplete task were
+  not captured; see the dataset help.
 
 ### New features (cluster selection)
 
@@ -215,9 +285,16 @@
   [`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md)
   are unchanged.
 - Pooled RMSEA is `NA` if any included cluster has a missing, nonfinite,
-  or nonpositive sample size. The bundled `sim_res` data retain RMSEA
-  values from the earlier calculation; this is noted in the dataset
-  help.
+  or nonpositive sample size.
+- The eight bundled `sim_res` mean RMSEA columns now use the current
+  pooled normalization. They were updated without rerunning the ML
+  simulation by exact condition-wise rescaling: `sqrt(J*)` under Wishart
+  and `sqrt(J* * (N* - J*) / N*)` under normal likelihood, accounting
+  for the historical use of `N* - J*` in both arms. The retained cohort
+  is constant within each condition; unbalanced base-20 conditions
+  retain only the size-36 half. Test statistics, rejection rates, df,
+  and original completion metadata are unchanged. The update script and
+  a dataset attribute record provenance.
 
 ### Correctness and maintenance
 

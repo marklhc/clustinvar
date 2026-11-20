@@ -173,6 +173,96 @@ complete data; poor configural fit limits the interpretation of
 invariance, and numerical agreement does not establish small-sample
 calibration.</p>
 </div>
+<div class="section level2">
+<h2 id="robust-estimators">Robust estimators<a class="anchor" aria-label="anchor" href="#robust-estimators"></a>
+</h2>
+<p>Robust ML aliases (<code>"MLM"</code>, <code>"MLR"</code>,
+<code>"MLMV"</code>, and <code>"MLMVS"</code>) require raw continuous
+data with listwise handling. <code><a href="../reference/cluster_invariance.html">cluster_invariance()</a></code> stores
+lavaan’s raw and corrected statistics and returns a
+<code>configural_test</code>: an exploratory omnibus formed by summing
+the independent per-cluster corrected statistics and their reported
+degrees of freedom. It is not a joint multigroup test. Metric and scalar
+robust models use <code>method = "md"</code>, which propagates lavaan’s
+robust parameter covariance through the same delta-method
+transformations. The profile method remains ordinary-ML Wishart
+machinery and rejects robust input.</p>
+<p>MLM/SB and MLR/YB-Mplus sums are mean-matched only: their chi-square
+tails may be miscalibrated even asymptotically. MLMV scaled/shifted and
+MLMVS fractional-df sums are first-two-moment approximations under the
+supported lavaan convention, not calibrated p-values. Shifts and
+fractional df are retained. All-saturated cohorts are
+<code>not_testable</code> (zero statistic/df, <code>NA</code> p). MLMV
+needs a retained fit or verifiable corrected-statistic/shift metadata.
+Legacy no-fit objects lacking structural provenance return unavailable
+rather than assuming eligibility.</p>
+<p>These methods assume independent clusters, regular local
+identification, interior parameters, and common observed units/origins.
+<code>std.ov = TRUE</code> is unsupported: cluster-specific observed
+standardization/centering changes the loading-ratio or
+intercept-contrast target. Robust paths require effective ML, continuous
+outcomes, listwise handling, unweighted single-group single-level fits
+without inequalities/bounds. <code>post.check</code> is not proof of
+regularity. Listwise inference targets complete cases, not automatically
+the full population; missingness and cluster selection, particularly
+selection on fit, can change the target and the reference distribution.
+Legacy scaled pooling blocks both MLMV (multiplication by c ignores its
+shift) and MLMVS (unshifted, so multiplication recovers raw T, but
+df-weighted rescaling need not preserve the moment match). Explicit raw
+pooling is unadjusted and is not a robust alternative.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">cfg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_invariance.html">cluster_invariance</a></span><span class="op">(</span><span class="va">dat</span>, cluster <span class="op">=</span> <span class="st">"country"</span>, model <span class="op">=</span> <span class="va">model</span>,</span>
+<span>  estimator <span class="op">=</span> <span class="st">"MLM"</span><span class="op">)</span></span>
+<span><span class="va">cfg</span><span class="op">$</span><span class="va">configural_test</span></span>
+<span></span>
+<span><span class="va">metric</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_invariance.html">cluster_invariance</a></span><span class="op">(</span><span class="va">dat</span>, cluster <span class="op">=</span> <span class="st">"country"</span>, model <span class="op">=</span> <span class="va">model</span>,</span>
+<span>  cluster.equal <span class="op">=</span> <span class="st">"loadings"</span>, marker <span class="op">=</span> <span class="st">"item1"</span>, method <span class="op">=</span> <span class="st">"md"</span>,</span>
+<span>  estimator <span class="op">=</span> <span class="st">"MLM"</span><span class="op">)</span></span>
+<span><span class="va">metric</span><span class="op">$</span><span class="va">result</span><span class="op">$</span><span class="va">md</span></span></code></pre></div>
+<p>The robust Q statistics are asymptotic Wald/minimum-distance equality
+tests; they are not scaled likelihood-ratio tests, and no configural
+scaling factor, shift, Swain correction, or multiple-testing adjustment
+is applied to Q. The ESS example above uses covariance moments, so it
+remains ordinary ML.</p>
+<div class="section level3">
+<h3 id="validation-scope-and-deferred-research">Validation scope and deferred research<a class="anchor" aria-label="anchor" href="#validation-scope-and-deferred-research"></a>
+</h3>
+<p>The methodology-review regressions were verified with R 4.6.2 and
+lavaan 0.7.3. They check all four robust aliases under normal and
+Wishart likelihoods, actual observed standardization with varying
+residual variances, nonzero MLMV shift identities and retained/no-fit
+parity, all-saturated cohorts, a free-marker scalar covariance against
+central numerical differences, and a same-likelihood robust-versus-model
+covariance contrast. These verify transformations and lavaan
+integration, not independently lavaan’s sandwich or rejection-rate
+calibration.</p>
+<p>Before broader inferential claims, the following research validation
+is deferred:</p>
+<ol style="list-style-type: decimal">
+<li>Derive an independent MLR Huber–White case-score/bread oracle and a
+separate robust-SEM covariance/mean-moment sandwich oracle. Specify
+divisor, likelihood, nuisance-mean and identification conventions;
+compare full and transformed covariance blocks on deterministic skewed
+data, including a free marker and loading/intercept cross-blocks.
+Reusing lavaan’s <code>vcov</code> on both sides is not independent
+sandwich validation.</li>
+<li>Repeat the deterministic suite against an earlier supported lavaan
+release and the current release, recording effective options, test
+metadata, shifts, fractional df and free-index contracts for all eight
+alias/likelihood pairs. No version-pair validation has been completed
+here. Incompatibilities should narrow support or return unavailable, not
+silently relabel statistics.</li>
+<li>Pre-specify a larger calibration study over unequal cluster
+sizes/counts, skew/heavy tails, correct/misspecified models, local
+alternatives, weak versus regular interior identification, and
+missingness/selection. Report Monte Carlo uncertainty, failures,
+selection rates, null rejection and interval coverage separately for MD
+and each configural family. Existing small exploratory simulations
+establish neither finite-sample nor general asymptotic tail
+calibration.</li>
+</ol>
+</div>
+</div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>
 </div>
