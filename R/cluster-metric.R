@@ -30,17 +30,35 @@
 #' test is included only at score convergence. Profile standard errors use the
 #' inverse expected efficient information and are not robust to misspecification.
 #'
-#' Both methods require converged, admissible, complete-data, ordinary ML
-#' Wishart configural fits with expected-information standard errors and stored
-#' lavaan objects. Sampling weights, EFA, extra identification restrictions,
-#' and explicit or option-based parameter bounds are not supported; bounded
-#' models are rejected because conditional refits must preserve model space.
-#' All observed variables must be indicators of the single factor; covariances
-#' between the factor and observed variables are not supported.
-#' Use `constraint = "none"`, `se = "standard"`,
+#' Both methods require converged, admissible, complete-data configural fits
+#' with stored lavaan objects. The `"profile"` method requires ordinary ML
+#' Wishart fits with expected-information standard errors; robust estimators are
+#' rejected. The `"md"` method additionally supports the continuous-data robust
+#' ML aliases `"MLM"`, `"MLR"`, `"MLMV"`, and `"MLMVS"`, using the complete
+#' delta-method covariance built from lavaan's robust parameter covariance. The
+#' resulting Q statistic remains an asymptotic Wald/minimum-distance equality
+#' test; it is not a scaled likelihood-ratio test, and no configural scaling
+#' factor, shift, Swain correction, or multiple-testing adjustment is applied to
+#' Q. Sampling weights, EFA, extra identification restrictions, and explicit or
+#' option-based parameter bounds are not supported; bounded models are rejected
+#' because conditional refits must preserve model space. All observed variables
+#' must be indicators of the single factor; covariances between the factor and
+#' observed variables are not supported.
+#' Regular local identification, interior parameters, independent clusters, and
+#' common observed units/origins are assumed; `std.ov = TRUE` is rejected.
+#' Listwise handling targets complete cases. Missingness and cluster selection,
+#' especially selection by fit, may alter the target and reference probabilities.
+#' Robust fits must be effective ML, continuous, unweighted, single-group and
+#' single-level. A successful `post.check` does not establish regularity. See
+#' [cluster_invariance()] for the inference assumptions and support boundary.
+#' For ordinary ML use `constraint = "none"`, `se = "standard"`,
 #' `information = "expected"`, `store.vcov = TRUE`, and
-#' `return_lavaan = TRUE` when creating the input. This method is distinct from
-#' `cluster_fit(..., constraint = "loadings")`, which fixes loadings to a
+#' `return_lavaan = TRUE` when creating the input. For robust MD retain the
+#' estimator-specific robust standard errors and information settings (for example,
+#' `se = "robust.huber.white"` and `information = "observed"` for `"MLR"`, or
+#' `se = "robust.sem"` and `information = "expected"` for `"MLM"`) together
+#' with `store.vcov = TRUE` and `return_lavaan = TRUE`. This method is distinct
+#' from `cluster_fit(..., constraint = "loadings")`, which fixes loadings to a
 #' previously fitted multilevel reference.
 #' @examples
 #' \dontrun{
@@ -81,150 +99,47 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
     if (!is.logical(return_lavaan) || length(return_lavaan) != 1L || is.na(return_lavaan)) stop("`return_lavaan` must be TRUE or FALSE.", call. = FALSE)
     if (isTRUE(return_lavaan) && method != "profile") stop("`return_lavaan = TRUE` is available only with `method = \"profile\"`.", call. = FALSE)
     controls <- .metric_control(control)
-    fits <- attr(x, "lavaan_fits")
-    if (is.null(fits)) stop("No stored lavaan fits. Refit with `return_lavaan = TRUE`, `se = \"standard\"`, `information = \"expected\"`, and `store.vcov = TRUE`.", call. = FALSE)
-    ids <- as.character(x$cluster)
-    if (anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids)) stop("Cluster IDs must be unique and non-missing; each selected fit can contribute only once.", call. = FALSE)
-    if (any(!ids %in% names(fits))) stop("Stored lavaan fits do not cover every selected cluster.", call. = FALSE)
-    indicator_order <- NULL
-    summaries <- lapply(ids, function(id) {
-        fit <- fits[[id]]
-        if (!inherits(fit, "lavaan") || !isTRUE(lavaan::lavInspect(fit, "converged")) || !isTRUE(suppressWarnings(lavaan::lavInspect(fit, "post.check")))) stop("Cluster '", id, "' is not a converged admissible lavaan fit.", call. = FALSE)
-        opts <- lavaan::lavInspect(fit, "options")
-        if (length(fit@Data@sampling.weights)) stop("Sampling weights are unsupported in cluster '", id, "'.", call. = FALSE)
-        estimator <- opts$estimator.orig %||% opts$estimator
-        if (!identical(estimator, "ML") || !identical(opts$likelihood, "wishart") || !identical(opts$missing, "listwise")) stop("Cluster '", id, "' must use ordinary (non-robust) ML, Wishart likelihood, and complete observations.", call. = FALSE)
-        if (!identical(opts$se, "standard") || any(opts$information != "expected") || .is_scaled_estimator(opts)) stop("Cluster '", id, "' must use `se = \"standard\"`, `information = \"expected\"`, and the standard ML test; robust or observed-information covariance estimates are unsupported.", call. = FALSE)
-        pt <- lavaan::parTable(fit)
-        load_rows <- which(pt$op == "=~")
-        if ("efa" %in% names(pt) && any(!is.na(pt$efa[load_rows]) & nzchar(pt$efa[load_rows]))) stop("EFA models are unsupported in cluster '", id, "'.", call. = FALSE)
-        if (!identical(opts$bounds, "none") ||
-            any(vapply(intersect(c("lower", "upper"), names(pt)), function(nm) {
-                any(is.finite(pt[[nm]][pt$free > 0L]))
-            }, logical(1)))) stop("Parameter bounds are unsupported in cluster '", id, "'; conditional refits must use the same unbounded parameter space.", call. = FALSE)
-        if (length(unique(pt$lhs[load_rows])) != 1L || length(load_rows) < 2L) stop("Only identified single-factor CFA configural fits are supported.", call. = FALSE)
-        factor <- unique(pt$lhs[load_rows])
-        vars <- pt$rhs[load_rows]
-        if (anyDuplicated(vars) || !marker %in% vars) stop("The same indicator structure including `marker` is required in every cluster.", call. = FALSE)
-        if (any(pt$op == "~") || any(pt$op == "~~" & pt$lhs %in% vars & pt$rhs %in% vars & pt$lhs == pt$rhs & pt$free == 0L)) stop("Structural regressions and fixed residual variances are unsupported.", call. = FALSE)
-        observed <- lavaan::lavNames(fit, type = "ov")
-        if (!setequal(observed, vars)) {
-            extra <- setdiff(observed, vars)
-            missing <- setdiff(vars, observed)
-            detail <- c(if (length(extra)) paste0("extra: ", paste(extra, collapse = ", ")),
-                        if (length(missing)) paste0("missing: ", paste(missing, collapse = ", ")))
-            stop("The model's observed variables must be exactly the factor indicators in cluster '",
-                 id, "' (", paste(detail, collapse = "; "), ").", call. = FALSE)
-        }
-        covariance_rows <- which(pt$op == "~~")
-        supported_covariance <- (pt$lhs[covariance_rows] %in% vars & pt$rhs[covariance_rows] %in% vars) |
-            (pt$lhs[covariance_rows] == factor & pt$rhs[covariance_rows] == factor)
-        if (any(!supported_covariance)) {
-            bad <- covariance_rows[!supported_covariance]
-            terms <- paste(pt$lhs[bad], pt$op[bad], pt$rhs[bad])
-            stop("Unsupported covariance term(s) in cluster '", id, "': ",
-                 paste(terms, collapse = ", "),
-                 ". Only indicator residual covariances and the factor variance are supported.", call. = FALSE)
-        }
-        unsupported_ops <- setdiff(unique(pt$op), c("=~", "~~", "~1", "~", "==", "<", ">"))
-        if (length(unsupported_ops)) stop("Unsupported model operator(s) in cluster '", id, "': ", paste(unsupported_ops, collapse = ", "), ".", call. = FALSE)
-        relevant_rows <- c(
-            load_rows,
-            which(pt$op == "~~" & pt$lhs %in% c(vars, factor) & pt$rhs %in% c(vars, factor)),
-            which(pt$op == "~1" & pt$lhs %in% c(vars, factor))
+    collected <- .metric_collect(x, marker)
+    summaries <- collected$summaries
+    ids <- collected$ids
+    covariance_mode <- collected$covariance_mode
+    if (method == "profile" && identical(covariance_mode, "robust")) {
+        stop(
+            "Robust estimators are supported only with `method = \"md\"`; the ",
+            "profile optimizer remains ordinary-ML Wishart machinery.",
+            call. = FALSE
         )
-        relevant_constraints <- pt$label[relevant_rows]
-        relevant_constraints <- relevant_constraints[!is.na(relevant_constraints) & nzchar(relevant_constraints)]
-        relevant_free <- pt$free[relevant_rows]
-        relevant_free <- relevant_free[relevant_free > 0L]
-        if (anyDuplicated(relevant_constraints) || anyDuplicated(relevant_free) ||
-            any(pt$op %in% c("==", "<", ">"))) {
-            stop("Additional parameter equality or inequality constraints are unsupported.", call. = FALSE)
-        }
-        if (is.null(indicator_order)) indicator_order <<- vars
-        canonical_vars <- indicator_order
-        rows <- load_rows[match(canonical_vars, pt$rhs[load_rows])]
-        if (anyNA(rows)) stop("Selected fits have differing indicator structures.", call. = FALSE)
-        fixed_loadings <- canonical_vars[pt$free[rows] == 0L]
-        factor_variance <- which(pt$op == "~~" & pt$lhs == factor & pt$rhs == factor)
-        if (length(factor_variance) != 1L || length(fixed_loadings) > 1L ||
-            (length(fixed_loadings) == 1L) == (pt$free[factor_variance] == 0L) ||
-            (pt$free[factor_variance] == 0L && (!is.finite(pt$est[factor_variance]) || pt$est[factor_variance] <= 0)) ||
-            (length(fixed_loadings) == 1L && abs(pt$est[rows[pt$free[rows] == 0L]]) < sqrt(.Machine$double.eps))) {
-            stop("Unsupported factor identification: use either one fixed nonzero loading with free factor variance or free loadings with one fixed positive factor variance.", call. = FALSE)
-        }
-        lambda <- stats::setNames(pt$est[rows], canonical_vars)
-        vc <- tryCatch(lavaan::lavInspect(fit, "vcov"), error = function(e) NULL)
-        if (is.null(vc)) stop("Loading covariance is unavailable for cluster '", id, "'; use `se = \"standard\"`, `information = \"expected\"`, and `store.vcov = TRUE`.", call. = FALSE)
-        free <- pt$free[rows]
-        covload <- matrix(0, length(rows), length(rows), dimnames = list(canonical_vars, canonical_vars))
-        active <- which(free > 0L)
-        if (length(active)) covload[active, active] <- vc[free[active], free[active], drop = FALSE]
-        marker_i <- match(marker, canonical_vars)
-        ord <- c(marker_i, setdiff(seq_along(vars), marker_i))
-        lambda <- lambda[ord]; covload <- covload[ord, ord, drop = FALSE]
-        if (!is.finite(lambda[1]) || abs(lambda[1]) < sqrt(.Machine$double.eps)) stop("Marker loading is zero or numerically weak in cluster '", id, "'.", call. = FALSE)
-        ratio <- lambda[-1] / lambda[1]
-        jac <- cbind(-lambda[-1] / lambda[1]^2, diag(1 / lambda[1], length(ratio)))
-        v <- jac %*% covload %*% t(jac)
-        dimnames(v) <- list(names(ratio), names(ratio))
-        if (any(!is.finite(v)) || inherits(try(chol(v), silent = TRUE), "try-error")) stop("Loading-ratio covariance is not positive definite for cluster '", id, "'.", call. = FALSE)
-        residual_var_rows <- which(pt$op == "~~" & pt$lhs == pt$rhs & pt$lhs %in% canonical_vars)
-        residual_vars <- pt$lhs[residual_var_rows]
-        if (!setequal(residual_vars, canonical_vars) || any(pt$free[residual_var_rows] == 0L)) stop("Every observed residual variance must be freely estimated in cluster '", id, "'.", call. = FALSE)
-        residual_pairs <- pt[pt$op == "~~" & pt$lhs != pt$rhs & pt$lhs %in% canonical_vars & pt$rhs %in% canonical_vars, c("lhs", "rhs", "free"), drop = FALSE]
-        if (nrow(residual_pairs) && any(residual_pairs$free == 0L)) stop("Residual covariances must be freely estimated in cluster '", id, "'.", call. = FALSE)
-        pair_keys <- if (nrow(residual_pairs)) sort(apply(residual_pairs[, c("lhs", "rhs"), drop = FALSE], 1L, function(pair) paste(sort(pair), collapse = "~~"))) else character()
-        observed_intercepts <- pt[pt$op == "~1" & pt$lhs %in% canonical_vars, , drop = FALSE]
-        factor_intercepts <- pt[pt$op == "~1" & pt$lhs == factor, , drop = FALSE]
-        mean_structure <- nrow(observed_intercepts) > 0L
-        if (mean_structure && (!setequal(observed_intercepts$lhs, canonical_vars) || any(observed_intercepts$free == 0L))) stop("Observed intercepts must be freely estimated for all indicators when a mean structure is used.", call. = FALSE)
-        if (nrow(factor_intercepts) && (any(factor_intercepts$free > 0L) || any(abs(factor_intercepts$est) > 1e-10))) stop("Factor means must be fixed to zero.", call. = FALSE)
-        sampstat <- lavaan::lavInspect(fit, "sampstat")
-        sample_cov <- sampstat$cov
-        sample_cov <- sample_cov[canonical_vars, canonical_vars, drop = FALSE]
-        n_obs <- as.numeric(lavaan::lavInspect(fit, "nobs"))[1]
-        sample_mean <- if (mean_structure) sampstat$mean[canonical_vars] else NULL
-        if (!is.finite(n_obs) || n_obs < 2 || any(!is.finite(sample_cov)) ||
-            (mean_structure && (is.null(sample_mean) || any(!is.finite(sample_mean))))) {
-            stop("Usable retained sample moments are unavailable for cluster '", id, "'.", call. = FALSE)
-        }
-        moments <- list(covariance = sample_cov, mean = sample_mean, n = n_obs,
-                        log_determinant = .metric_logdet(sample_cov))
-        residual_pair_names <- if (nrow(residual_pairs)) lapply(seq_len(nrow(residual_pairs)), function(k) as.character(residual_pairs[k, c("lhs", "rhs")])) else list()
-        list(ratios = stats::setNames(ratio, names(lambda)[-1]), covariance = v,
-             loadings = lambda, factor = factor, indicators = canonical_vars,
-             residual_pairs = pair_keys, residual_pair_names = residual_pair_names,
-             mean_structure = mean_structure, moments = moments, marker = marker)
-    })
-    names(summaries) <- ids
-    patterns <- lapply(summaries, `[[`, "ratios")
-    compatible <- vapply(summaries, function(z) identical(z$factor, summaries[[1]]$factor) &&
-        identical(z$indicators, summaries[[1]]$indicators) &&
-        identical(z$residual_pairs, summaries[[1]]$residual_pairs) &&
-        identical(z$mean_structure, summaries[[1]]$mean_structure), logical(1))
-    if (!all(compatible)) stop("Selected fits have differing indicator, residual-covariance, or mean structures.", call. = FALSE)
+    }
     precision <- lapply(summaries, function(z) solve(z$covariance))
     total <- Reduce(`+`, precision)
     md_cov <- solve(total)
     md_ratio <- drop(md_cov %*% Reduce(`+`, Map(function(w, z) w %*% z$ratios, precision, summaries)))
-    md_ratio <- stats::setNames(md_ratio, names(patterns[[1]]))
+    md_ratio <- stats::setNames(md_ratio, names(summaries[[1]]$ratios))
     qj <- vapply(seq_along(summaries), function(j) {
         d <- summaries[[j]]$ratios - md_ratio
         drop(crossprod(d, precision[[j]] %*% d))
     }, numeric(1))
     q <- sum(qj); df <- length(md_ratio) * (length(summaries) - 1L)
+    covariance_source <- if (identical(covariance_mode, "robust")) {
+        "robust parameter covariance from lavaan vcov"
+    } else {
+        "model-based parameter covariance from lavaan vcov"
+    }
     result <- list(call = call, method = method, marker = marker,
         factor = summaries[[1]]$factor, indicators = c(marker, names(md_ratio)),
         cluster = ids, provenance = attr(x, "provenance"),
         common = list(md = md_ratio, md_se = sqrt(diag(md_cov)), final = md_ratio,
-                      source = "independent configural loading-ratio MD"),
+                      source = "independent configural loading-ratio MD",
+                      md_se_source = covariance_source),
         md = list(Q = q, df = df, p_value = stats::pchisq(q, df, lower.tail = FALSE),
                   log_p_value = stats::pchisq(q, df, lower.tail = FALSE, log.p = TRUE),
-                  covariance = md_cov, contributions = stats::setNames(qj, ids)),
+                  covariance = md_cov, contributions = stats::setNames(qj, ids),
+                  inference = "asymptotic Wald/minimum-distance equality test",
+                  covariance_source = covariance_source),
         profile = list(status = "md_only", accepted_updates = 0L, evaluations = 0L),
         trace = data.frame(),
-        diagnostics = list(loading_summaries = summaries))
+        diagnostics = list(loading_summaries = summaries,
+                           covariance_mode = covariance_mode))
     if (method == "profile") {
         profiling <- .metric_run_profile(md_ratio, summaries, x, max_steps, controls)
         result$common$final <- profiling$ratios %||% md_ratio
@@ -271,3 +186,331 @@ print.cluster_metric <- function(x, ...) {
 #'   its elements (`common`, `md`, `profile`, `diagnostics`).
 #' @export
 summary.cluster_metric <- function(object, ...) object
+
+# Determine whether a retained configural fit supplies model-based or robust
+# parameter covariance for minimum-distance inference. Ordinary ML keeps the existing
+# expected-information/standard-error gate; robust aliases must expose the robust
+# test and the matching robust covariance method.
+.md_covariance_mode <- function(opts, id = NULL) {
+    prefix <- if (is.null(id)) "" else paste0("Cluster '", id, "': ")
+    if (!identical(opts$std.ov, FALSE)) {
+        stop(prefix, "measurement invariance requires `std.ov = FALSE` (common observed units and origins).", call. = FALSE)
+    }
+    estimator <- opts$estimator.orig %||% opts$estimator
+    if (identical(estimator, "ML")) {
+        if (!identical(opts$likelihood, "wishart") ||
+            !identical(opts$missing, "listwise") ||
+            !identical(opts$se, "standard") ||
+            any(opts$information != "expected") ||
+            .is_scaled_estimator(opts)) {
+            stop(
+                prefix,
+                "ordinary ML requires Wishart likelihood, listwise observations, ",
+                "`se = \"standard\"`, expected information, and the standard test.",
+                call. = FALSE
+            )
+        }
+        return("model.based")
+    }
+    if (!estimator %in% .robust_estimators) {
+        stop(
+            prefix, "unsupported estimator '", estimator, "'. Robust MD supports ",
+            paste(.robust_estimators, collapse = ", "), ".",
+            call. = FALSE
+        )
+    }
+    expected_test <- .robust_test_family(estimator)
+    if (!identical(opts$estimator, "ML") || !identical(opts$categorical, FALSE)) {
+        stop(prefix, "robust MD requires effective ML and continuous outcomes.", call. = FALSE)
+    }
+    tests <- opts$test %||% character()
+    if (!expected_test %in% tests) {
+        stop(
+            prefix, "the robust test '", expected_test, "' is not available.",
+            call. = FALSE
+        )
+    }
+    if (!identical(opts$missing, "listwise")) {
+        stop(prefix, "robust MD requires listwise complete observations.", call. = FALSE)
+    }
+    if (!is.character(opts$likelihood) || length(opts$likelihood) != 1L ||
+        !opts$likelihood %in% c("normal", "wishart")) {
+        stop(prefix, "unknown likelihood convention.", call. = FALSE)
+    }
+    if (identical(estimator, "MLR")) {
+        if (!identical(opts$se, "robust.huber.white") ||
+            any(opts$information != "observed")) {
+            stop(
+                prefix, "MLR MD requires `se = \"robust.huber.white\"` and ",
+                "observed information.",
+                call. = FALSE
+            )
+        }
+    } else {
+        if (!identical(opts$se, "robust.sem") ||
+            any(opts$information != "expected")) {
+            stop(
+                prefix, "robust MD requires `se = \"robust.sem\"` and ",
+                "expected information.",
+                call. = FALSE
+            )
+        }
+    }
+    "robust"
+}
+
+# Validate retained configural fits and build the per-cluster loading-ratio
+# summaries shared by metric and scalar MD. No fitting happens here.
+.metric_collect <- function(x, marker) {
+    fits <- attr(x, "lavaan_fits")
+    if (is.null(fits)) {
+        stop(
+            "No stored lavaan fits. Refit with `return_lavaan = TRUE` and ",
+            "retain the parameter covariance (`store.vcov = TRUE`).",
+            call. = FALSE
+        )
+    }
+    ids <- as.character(x$cluster)
+    if (anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids)) {
+        stop("Cluster IDs must be unique and non-missing; each selected fit can contribute only once.", call. = FALSE)
+    }
+    if (any(!ids %in% names(fits))) {
+        stop("Stored lavaan fits do not cover every selected cluster.", call. = FALSE)
+    }
+    indicator_order <- NULL
+    covariance_mode <- NULL
+    robust_signature <- NULL
+    summaries <- lapply(seq_along(ids), function(i) {
+        id <- ids[i]
+        fit <- fits[[id]]
+        if (("admissible" %in% names(x) && !isTRUE(x$admissible[i])) ||
+            !inherits(fit, "lavaan") ||
+            !isTRUE(lavaan::lavInspect(fit, "converged")) ||
+            !isTRUE(suppressWarnings(lavaan::lavInspect(fit, "post.check")))) {
+            stop("Cluster '", id, "' is not a converged admissible lavaan fit.", call. = FALSE)
+        }
+        opts <- lavaan::lavInspect(fit, "options")
+        if (fit@Data@ngroups != 1L || fit@Data@nlevels != 1L) {
+            stop("Only single-group single-level configural fits are supported.", call. = FALSE)
+        }
+        if (length(fit@Data@sampling.weights)) {
+            stop("Sampling weights are unsupported in cluster '", id, "'.", call. = FALSE)
+        }
+        mode <- .md_covariance_mode(opts, id)
+        if (is.null(covariance_mode)) {
+            covariance_mode <<- mode
+        } else if (!identical(covariance_mode, mode)) {
+            stop(
+                "Selected clusters mix model-based and robust parameter covariance; ",
+                "MD inference requires one homogeneous covariance configuration.",
+                call. = FALSE
+            )
+        }
+        if (identical(mode, "robust")) {
+            signature <- list(
+                estimator = opts$estimator.orig %||% opts$estimator,
+                test = sort(unique(opts$test)),
+                likelihood = opts$likelihood,
+                se = opts$se,
+                information = opts$information,
+                observed.information = opts$observed.information,
+                h1.information = opts$h1.information,
+                information.meat = opts$information.meat
+            )
+            if (is.null(robust_signature)) {
+                robust_signature <<- signature
+            } else if (!identical(robust_signature, signature)) {
+                stop(
+                    "Cluster '", id, "' has a different robust estimator, test, likelihood, ",
+                    "or covariance configuration; MD inference requires one homogeneous ",
+                    "covariance configuration.",
+                    call. = FALSE
+                )
+            }
+        }
+        pt <- lavaan::parTable(fit)
+        load_rows <- which(pt$op == "=~")
+        if ("efa" %in% names(pt) && any(!is.na(pt$efa[load_rows]) & nzchar(pt$efa[load_rows]))) {
+            stop("EFA models are unsupported in cluster '", id, "'.", call. = FALSE)
+        }
+        if (!identical(opts$bounds, "none") ||
+            any(vapply(intersect(c("lower", "upper"), names(pt)), function(nm) {
+                any(is.finite(pt[[nm]][pt$free > 0L]))
+            }, logical(1)))) {
+            stop("Parameter bounds are unsupported in cluster '", id, "'; conditional refits must use the same unbounded parameter space.", call. = FALSE)
+        }
+        if (length(unique(pt$lhs[load_rows])) != 1L || length(load_rows) < 2L) {
+            stop("Only identified single-factor CFA configural fits are supported.", call. = FALSE)
+        }
+        factor <- unique(pt$lhs[load_rows])
+        vars <- pt$rhs[load_rows]
+        if (anyDuplicated(vars) || !marker %in% vars) {
+            stop("The same indicator structure including `marker` is required in every cluster.", call. = FALSE)
+        }
+        if (any(pt$op == "~") ||
+            any(pt$op == "~~" & pt$lhs %in% vars & pt$rhs %in% vars & pt$lhs == pt$rhs & pt$free == 0L)) {
+            stop("Structural regressions and fixed residual variances are unsupported.", call. = FALSE)
+        }
+        observed <- lavaan::lavNames(fit, type = "ov")
+        if (!setequal(observed, vars)) {
+            extra <- setdiff(observed, vars)
+            missing <- setdiff(vars, observed)
+            detail <- c(
+                if (length(extra)) paste0("extra: ", paste(extra, collapse = ", ")),
+                if (length(missing)) paste0("missing: ", paste(missing, collapse = ", "))
+            )
+            stop(
+                "The model's observed variables must be exactly the factor indicators in cluster '",
+                id, "' (", paste(detail, collapse = "; "), ").",
+                call. = FALSE
+            )
+        }
+        covariance_rows <- which(pt$op == "~~")
+        supported_covariance <- (pt$lhs[covariance_rows] %in% vars & pt$rhs[covariance_rows] %in% vars) |
+            (pt$lhs[covariance_rows] == factor & pt$rhs[covariance_rows] == factor)
+        if (any(!supported_covariance)) {
+            bad <- covariance_rows[!supported_covariance]
+            terms <- paste(pt$lhs[bad], pt$op[bad], pt$rhs[bad])
+            stop(
+                "Unsupported covariance term(s) in cluster '", id, "': ",
+                paste(terms, collapse = ", "),
+                ". Only indicator residual covariances and the factor variance are supported.",
+                call. = FALSE
+            )
+        }
+        unsupported_ops <- setdiff(unique(pt$op), c("=~", "~~", "~1", "~", "==", "<", ">"))
+        if (length(unsupported_ops)) {
+            stop("Unsupported model operator(s) in cluster '", id, "': ", paste(unsupported_ops, collapse = ", "), ".", call. = FALSE)
+        }
+        relevant_rows <- c(
+            load_rows,
+            which(pt$op == "~~" & pt$lhs %in% c(vars, factor) & pt$rhs %in% c(vars, factor)),
+            which(pt$op == "~1" & pt$lhs %in% c(vars, factor))
+        )
+        relevant_constraints <- pt$label[relevant_rows]
+        relevant_constraints <- relevant_constraints[!is.na(relevant_constraints) & nzchar(relevant_constraints)]
+        relevant_free <- pt$free[relevant_rows]
+        relevant_free <- relevant_free[relevant_free > 0L]
+        if (anyDuplicated(relevant_constraints) || anyDuplicated(relevant_free) ||
+            any(pt$op %in% c("==", "<", ">"))) {
+            stop("Additional parameter equality or inequality constraints are unsupported.", call. = FALSE)
+        }
+        if (is.null(indicator_order)) indicator_order <<- vars
+        canonical_vars <- indicator_order
+        rows <- load_rows[match(canonical_vars, pt$rhs[load_rows])]
+        if (anyNA(rows)) stop("Selected fits have differing indicator structures.", call. = FALSE)
+        fixed_loadings <- canonical_vars[pt$free[rows] == 0L]
+        factor_variance <- which(pt$op == "~~" & pt$lhs == factor & pt$rhs == factor)
+        if (length(factor_variance) != 1L || length(fixed_loadings) > 1L ||
+            (length(fixed_loadings) == 1L) == (pt$free[factor_variance] == 0L) ||
+            (pt$free[factor_variance] == 0L && (!is.finite(pt$est[factor_variance]) || pt$est[factor_variance] <= 0)) ||
+            (length(fixed_loadings) == 1L && abs(pt$est[rows[pt$free[rows] == 0L]]) < sqrt(.Machine$double.eps))) {
+            stop("Unsupported factor identification: use either one fixed nonzero loading with free factor variance or free loadings with one fixed positive factor variance.", call. = FALSE)
+        }
+        lambda <- stats::setNames(pt$est[rows], canonical_vars)
+        vc <- tryCatch(lavaan::lavInspect(fit, "vcov"), error = function(e) NULL)
+        if (is.null(vc)) {
+            stop(
+                "Parameter covariance is unavailable for cluster '", id, "'. ",
+                "Retain `store.vcov = TRUE`.",
+                call. = FALSE
+            )
+        }
+        .md_validate_vcov(vc, pt, id, names(lavaan::coef(fit)))
+        free <- pt$free[rows]
+        covload <- matrix(0, length(rows), length(rows), dimnames = list(canonical_vars, canonical_vars))
+        active <- which(free > 0L)
+        if (length(active)) covload[active, active] <- vc[free[active], free[active], drop = FALSE]
+        marker_i <- match(marker, canonical_vars)
+        ord <- c(marker_i, setdiff(seq_along(vars), marker_i))
+        lambda <- lambda[ord]; covload <- covload[ord, ord, drop = FALSE]
+        if (!is.finite(lambda[1]) || abs(lambda[1]) < sqrt(.Machine$double.eps)) {
+            stop("Marker loading is zero or numerically weak in cluster '", id, "'.", call. = FALSE)
+        }
+        ratio <- lambda[-1] / lambda[1]
+        jac <- cbind(-lambda[-1] / lambda[1]^2, diag(1 / lambda[1], length(ratio)))
+        v <- jac %*% covload %*% t(jac)
+        dimnames(v) <- list(names(ratio), names(ratio))
+        if (any(!is.finite(v)) || inherits(try(chol(v), silent = TRUE), "try-error")) {
+            stop("Loading-ratio covariance is not positive definite for cluster '", id, "'.", call. = FALSE)
+        }
+        residual_var_rows <- which(pt$op == "~~" & pt$lhs == pt$rhs & pt$lhs %in% canonical_vars)
+        residual_vars <- pt$lhs[residual_var_rows]
+        if (!setequal(residual_vars, canonical_vars) || any(pt$free[residual_var_rows] == 0L)) {
+            stop("Every observed residual variance must be freely estimated in cluster '", id, "'.", call. = FALSE)
+        }
+        residual_pairs <- pt[pt$op == "~~" & pt$lhs != pt$rhs & pt$lhs %in% canonical_vars & pt$rhs %in% canonical_vars, c("lhs", "rhs", "free"), drop = FALSE]
+        if (nrow(residual_pairs) && any(residual_pairs$free == 0L)) {
+            stop("Residual covariances must be freely estimated in cluster '", id, "'.", call. = FALSE)
+        }
+        pair_keys <- if (nrow(residual_pairs)) sort(apply(residual_pairs[, c("lhs", "rhs"), drop = FALSE], 1L, function(pair) paste(sort(pair), collapse = "~~"))) else character()
+        observed_intercepts <- pt[pt$op == "~1" & pt$lhs %in% canonical_vars, , drop = FALSE]
+        factor_intercepts <- pt[pt$op == "~1" & pt$lhs == factor, , drop = FALSE]
+        mean_structure <- nrow(observed_intercepts) > 0L
+        if (mean_structure && (!setequal(observed_intercepts$lhs, canonical_vars) || any(observed_intercepts$free == 0L))) {
+            stop("Observed intercepts must be freely estimated for all indicators when a mean structure is used.", call. = FALSE)
+        }
+        if (nrow(factor_intercepts) && (any(factor_intercepts$free > 0L) || any(abs(factor_intercepts$est) > 1e-10))) {
+            stop("Factor means must be fixed to zero.", call. = FALSE)
+        }
+        sampstat <- lavaan::lavInspect(fit, "sampstat")
+        sample_cov <- sampstat$cov
+        sample_cov <- sample_cov[canonical_vars, canonical_vars, drop = FALSE]
+        n_obs <- as.numeric(lavaan::lavInspect(fit, "nobs"))[1]
+        sample_mean <- if (mean_structure) sampstat$mean[canonical_vars] else NULL
+        if (!is.finite(n_obs) || n_obs < 2 || any(!is.finite(sample_cov)) ||
+            (mean_structure && (is.null(sample_mean) || any(!is.finite(sample_mean))))) {
+            stop("Usable retained sample moments are unavailable for cluster '", id, "'.", call. = FALSE)
+        }
+        moments <- list(
+            covariance = sample_cov, mean = sample_mean, n = n_obs,
+            log_determinant = .metric_logdet(sample_cov)
+        )
+        residual_pair_names <- if (nrow(residual_pairs)) {
+            lapply(seq_len(nrow(residual_pairs)), function(k) as.character(residual_pairs[k, c("lhs", "rhs")]))
+        } else {
+            list()
+        }
+        list(
+            ratios = stats::setNames(ratio, names(lambda)[-1]),
+            covariance = v,
+            loadings = lambda, factor = factor, indicators = canonical_vars,
+            residual_pairs = pair_keys, residual_pair_names = residual_pair_names,
+            mean_structure = mean_structure, moments = moments, marker = marker,
+            covariance_mode = mode
+        )
+    })
+    names(summaries) <- ids
+    compatible <- vapply(summaries, function(z) {
+        identical(z$factor, summaries[[1]]$factor) &&
+            identical(z$indicators, summaries[[1]]$indicators) &&
+            identical(z$residual_pairs, summaries[[1]]$residual_pairs) &&
+            identical(z$mean_structure, summaries[[1]]$mean_structure)
+    }, logical(1))
+    if (!all(compatible)) {
+        stop("Selected fits have differing indicator, residual-covariance, or mean structures.", call. = FALSE)
+    }
+    list(
+        summaries = summaries, ids = ids,
+        covariance_mode = covariance_mode,
+        indicator_order = indicator_order
+    )
+}
+
+# Verify the free-index contract before extracting any covariance block. The
+# full covariance may be singular under identification; transformed blocks
+# must be positive definite, as checked by each estimator.
+.md_validate_vcov <- function(vc, pt, id, parameter_names = NULL) {
+    free <- sort(unique(pt$free[pt$free > 0L]))
+    if (!is.matrix(vc) || !is.numeric(vc) ||
+        !identical(dim(vc), rep(length(free), 2L)) ||
+        !identical(as.integer(free), seq_along(free)) ||
+        any(!is.finite(vc)) || !isSymmetric(unname(vc), tol = 1e-8) ||
+        (!is.null(parameter_names) &&
+         (!identical(rownames(vc), parameter_names) ||
+          !identical(colnames(vc), parameter_names)))) {
+        stop("Invalid parameter covariance dimensions, free-parameter alignment, finiteness or symmetry for cluster '",
+             id, "'.", call. = FALSE)
+    }
+    invisible(NULL)
+}

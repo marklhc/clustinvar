@@ -58,7 +58,16 @@
 #'
 #' Pooling requires finite, nonnegative chi-square and df values. Scaled pooling
 #' also requires finite, positive `chisq.scaling.factor` values, except for
-#' saturated clusters with zero chi-square and df. Admissibility diagnostics do
+#' saturated clusters with zero chi-square and df. Scaled pooling is unavailable
+#' for scaled-and-shifted (`"MLMV"`) and mean/variance-adjusted (`"MLMVS"`)
+#' tests when identified by stored provenance, robust-test metadata, or retained
+#' lavaan fits. For MLMV, multiplication by the scaling factor does not recover
+#' raw T because of the shift. MLMVS is unshifted and multiplication does recover
+#' raw T, but legacy df-weighted rescaling does not generally preserve its
+#' mean/variance match. See the exploratory `configural_test` returned by
+#' [cluster_invariance()]. Explicit raw `chisq` pooling is unadjusted, not a
+#' robust alternative.
+#' Admissibility diagnostics do
 #' not otherwise exclude clusters; use [filter_clusters()] to apply that filter.
 #' `clusters` optionally restricts which input cluster IDs are considered before
 #' these statistic-validity checks, so the final contributing cohort may be
@@ -200,20 +209,22 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     pool_col <- columns$chisq
     df_col <- columns$df
     is_scaled_input <- columns$is_scaled
-    valid_idx <- is.finite(cluster_results[[pool_col]]) &
-        cluster_results[[pool_col]] >= 0 &
-        is.finite(cluster_results[[df_col]]) & cluster_results[[df_col]] >= 0
-
-    if (is_scaled_input) {
-        if (!"chisq.scaling.factor" %in% names(cluster_results)) {
-            stop("Scaled pooling requires 'chisq.scaling.factor'.")
-        }
-        scaling <- cluster_results[["chisq.scaling.factor"]]
-        saturated <- valid_idx & cluster_results[[df_col]] == 0 &
-            cluster_results[[pool_col]] == 0
-        scaling[saturated] <- 1
-        valid_idx <- valid_idx & is.finite(scaling) & scaling > 0
+    if (is_scaled_input && .has_shifted_test_object(cluster_results)) {
+        stop(
+            "Scaled pooling is not supported for scaled-and-shifted or ",
+            "mean/variance-adjusted tests. MLMV's shift prevents raw-T recovery by multiplication; ",
+            "MLMVS is unshifted but legacy df-weighted rescaling does not preserve the moment match. See ",
+            "the `configural_test` returned by `cluster_invariance()`, or ",
+            "explicit raw `chisq` pooling is unadjusted, not a robust alternative.",
+            call. = FALSE
+        )
     }
+    if (is_scaled_input && !"chisq.scaling.factor" %in% names(cluster_results)) {
+        stop("Scaled pooling requires 'chisq.scaling.factor'.")
+    }
+    cohort <- .pool_chisq_cohort(cluster_results[[pool_col]], cluster_results[[df_col]],
+                                if (is_scaled_input) cluster_results[["chisq.scaling.factor"]])
+    valid_idx <- cohort$valid
 
     valid_results <- cluster_results[valid_idx, , drop = FALSE]
     J <- nrow(valid_results)
@@ -244,7 +255,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 
     if (is_scaled_input) {
         chisq_scaled_j <- valid_results[[pool_col]]
-        scale_factors_j <- scaling[valid_idx]
+        scale_factors_j <- cohort$scaling[valid_idx]
         df_j <- valid_results[[df_col]]
         global_scale_factor <- if (global_df > 0) {
             sum(scale_factors_j * df_j) / global_df
@@ -305,6 +316,17 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 
 .pool_effective_n <- function(total_n, J, likelihood = NULL) {
     if (identical(likelihood, "normal")) total_n else total_n - J
+}
+
+# Share the omnibus row filter with the MLR simulation provenance check.
+.pool_chisq_cohort <- function(chisq, df, scaling = NULL) {
+    valid <- is.finite(chisq) & chisq >= 0 & is.finite(df) & df >= 0
+    if (!is.null(scaling)) {
+        saturated <- valid & df == 0 & chisq == 0
+        scaling[saturated] <- 1
+        valid <- valid & is.finite(scaling) & scaling > 0
+    }
+    list(valid = valid, scaling = scaling)
 }
 
 # Validate retained per-cluster sample sizes individually. RMSEA is NA unless

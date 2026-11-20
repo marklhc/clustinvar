@@ -148,7 +148,11 @@ test_that("unsupported robust provenance returns NA with diagnostics", {
         prov <- attr(x, "provenance")
         for (i in seq_along(prov)) prov[[i]][[case$field]] <- case$value
         attr(x, "provenance") <- prov
-        p <- pool_cluster_chisq(x, fit_indices = "rmsea.robust", use_swain = FALSE)
+        # Raw pooling bypasses the separate scaled-pooling guard so this loop
+        # specifically retains coverage of Stage D robust-index eligibility.
+        chisq_col <- if (case$field == "test") "chisq" else NULL
+        p <- pool_cluster_chisq(x, chisq_col = chisq_col,
+            fit_indices = "rmsea.robust", use_swain = FALSE)
         expect_true(is.na(p$rmsea.robust), info = case$field)
         expect_match(attr(p, "fit_index_notes")[["rmsea.robust"]], case$pattern)
     }
@@ -460,4 +464,20 @@ test_that("normal-likelihood robust pooling agrees with a lavaan multigroup orac
     expect_equal(pooled$cfi.robust, oracle[["cfi.robust"]], tolerance = 1e-7)
     expect_equal(pooled$tli.robust, oracle[["tli.robust"]], tolerance = 1e-7)
     expect_equal(pooled$rmsea.robust, oracle[["rmsea.robust"]], tolerance = 1e-6)
+})
+
+test_that("shifted robust tests reject scaled pooling with guidance", {
+    for (shifted in c("standard,scaled.shifted", "standard,mean.var.adjusted")) {
+        x <- robust_stage_d_fixture()
+        prov <- attr(x, "provenance")
+        for (i in seq_along(prov)) prov[[i]]$test <- shifted
+        attr(x, "provenance") <- prov
+        expect_error(
+            pool_cluster_chisq(x, use_swain = FALSE),
+            "Scaled pooling is not supported"
+        )
+        # The unscaled column remains available for explicit raw pooling.
+        p <- pool_cluster_chisq(x, chisq_col = "chisq", use_swain = FALSE)
+        expect_true(is.finite(p$chisq))
+    }
 })

@@ -71,7 +71,14 @@ test_that("cluster_metric computes full-covariance loading-ratio MD", {
         constraint = "none", warn = FALSE, estimator = "MLR", likelihood = "wishart",
         se = "robust.huber.white", information = "observed", store.vcov = TRUE,
         return_lavaan = TRUE, swain_correction = FALSE, adjust = NULL)
-    expect_error(cluster_metric(cfg_robust, marker = "y1", method = "md"), "ordinary.*ML")
+    robust_md <- cluster_metric(cfg_robust, marker = "y1", method = "md")
+    expect_s3_class(robust_md, "cluster_metric")
+    expect_true(is.finite(robust_md$md$Q))
+    expect_identical(robust_md$diagnostics$covariance_mode, "robust")
+    expect_error(
+        cluster_metric(cfg_robust, marker = "y1", method = "profile"),
+        "method = \"md\""
+    )
     d$z <- rnorm(nrow(d))
     cfg_sem <- cluster_fit(d, cluster = "cluster", model = paste(model, "f ~ z", sep = "\n"),
         constraint = "none", warn = FALSE, estimator = "ML", likelihood = "wishart",

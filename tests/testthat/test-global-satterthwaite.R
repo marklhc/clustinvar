@@ -121,7 +121,7 @@ test_that("single-block and equal-scale identities hold", {
     expect_equal(equal$chisq.scaled, 3)
 })
 
-test_that("global mode rejects unsupported inputs and preserves legacy default", {
+test_that("global mode rejects unsupported inputs and legacy guard is family-aware", {
     fit <- make_satterthwaite_fit()
     expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite"), "use_swain = FALSE")
     expect_error(pool_cluster_chisq(as.data.frame(fit), pooling = "satterthwaite"),
@@ -130,9 +130,20 @@ test_that("global mode rejects unsupported inputs and preserves legacy default",
                                     fit_indices = "cfi"), "Fit indices are unavailable")
     expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE,
                                     rmsea_ci = TRUE), "rmsea_ci.*must be FALSE")
-    expect_s3_class(pool_cluster_chisq(fit), "cluster_fit_pooled")
-    expect_equal(pool_cluster_chisq(fit),
-                 pool_cluster_chisq(fit, pooling = "legacy"))
+    expect_error(pool_cluster_chisq(fit), "Scaled pooling is not supported")
+    expect_error(pool_cluster_chisq(fit, pooling = "legacy"),
+                 "Scaled pooling is not supported")
+
+    ordinary <- clustinvar:::new_cluster_fit(
+        data.frame(cluster = c("a", "b"), n_j = c(100, 100),
+                   chisq = c(2, 3), df = c(1, 1)),
+        constraint = "none", fit_measures = c("chisq", "df"),
+        is_scaled = FALSE, chisq_family = list(chisq = "chisq", df = "df"),
+        swain_correction = FALSE, adjust = NULL, P = 2
+    )
+    expect_s3_class(pool_cluster_chisq(ordinary), "cluster_fit_pooled")
+    expect_equal(pool_cluster_chisq(ordinary),
+                 pool_cluster_chisq(ordinary, pooling = "legacy"))
 })
 
 test_that("global mode refuses incomplete, constrained, and inconsistent ingredients", {

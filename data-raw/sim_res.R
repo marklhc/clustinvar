@@ -1,6 +1,9 @@
 ## Simulate configural and metric omnibus tests under normal and Wishart
 ## likelihoods, with and without Swain correction. Metric invariance holds
 ## in the generating model, so rejection rates at 0.05 assess test size.
+## The original saved results were generated at commit 7d0e261. For the
+## formula-only RMSEA migration of that archive (no simulation), see
+## data-raw/update-sim-res-rmsea.R. Running this generator fits models afresh.
 
 library(SimDesign)
 devtools::load_all(".")

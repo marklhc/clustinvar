@@ -92,16 +92,16 @@ continuous data and fitting provenance. Defaults to \code{FALSE}.}
 \item{conf_level}{Confidence level for the optional pooled RMSEA interval.
 Defaults to \code{0.90}.}
 
-\item{pooling}{Pooling algorithm: \code{"legacy"} (default) or experimental
-\code{"satterthwaite"}. The latter requires configural, independently fitted
-ML/MLMVS clusters with complete data, unrounded trace components, and
-\code{use_swain = FALSE}. Its global chi-square reference is approximate.}
-
 \item{...}{Additional arguments (not used).}
 
 \item{clusters}{Optional character or numeric vector of cluster IDs to
 consider. IDs are matched exactly after character conversion; duplicates
 are ignored and input row order is retained. Unknown IDs are an error.}
+
+\item{pooling}{Pooling algorithm: \code{"legacy"} (default) or experimental
+\code{"satterthwaite"}. The latter requires configural, independently fitted
+ML/MLMVS clusters with complete data, unrounded trace components, and
+\code{use_swain = FALSE}. Its global chi-square reference is approximate.}
 }
 \value{
 A one-row data frame containing:
@@ -149,7 +149,16 @@ does not make the test exact in finite samples.
 
 Pooling requires finite, nonnegative chi-square and df values. Scaled pooling
 also requires finite, positive \code{chisq.scaling.factor} values, except for
-saturated clusters with zero chi-square and df. Admissibility diagnostics do
+saturated clusters with zero chi-square and df. Scaled pooling is unavailable
+for scaled-and-shifted (\code{"MLMV"}) and mean/variance-adjusted (\code{"MLMVS"})
+tests when identified by stored provenance, robust-test metadata, or retained
+lavaan fits. For MLMV, multiplication by the scaling factor does not recover
+raw T because of the shift. MLMVS is unshifted and multiplication does recover
+raw T, but legacy df-weighted rescaling does not generally preserve its
+mean/variance match. See the exploratory \code{configural_test} returned by
+\code{\link[=cluster_invariance]{cluster_invariance()}}. Explicit raw \code{chisq} pooling is unadjusted, not a
+robust alternative.
+Admissibility diagnostics do
 not otherwise exclude clusters; use \code{\link[=filter_clusters]{filter_clusters()}} to apply that filter.
 \code{clusters} optionally restricts which input cluster IDs are considered before
 these statistic-validity checks, so the final contributing cohort may be

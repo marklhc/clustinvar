@@ -58,13 +58,26 @@ refits each cluster at common loadings and intercepts and refines the
 coordinates by damped expected-information scoring. A likelihood-ratio test
 against configural fits is reported only after score convergence.
 
-Requires converged, admissible, complete-data, ordinary ML Wishart
-configural fits with expected-information standard errors and stored
-covariance matrices. A mean structure with freely estimated observed
-intercepts and factor means fixed to zero is required. Sampling weights,
-bounds, EFA, additional equality restrictions, and unsupported model
-structures are rejected. The procedure estimates a cluster-common scalar
-pattern; it does not impose equal latent means or variances.
+Requires converged, admissible, complete-data configural fits with stored
+covariance matrices. The \code{"profile"} method requires ordinary ML Wishart fits
+with expected-information standard errors. The \code{"md"} method additionally
+supports the continuous-data robust ML aliases \code{"MLM"}, \code{"MLR"}, \code{"MLMV"}, and
+\code{"MLMVS"}, using the full joint loading/intercept delta-method covariance
+including the loading-intercept cross-blocks. The resulting Q statistic is an
+asymptotic Wald/minimum-distance equality test against the configural model, not
+scalar versus metric and not a scaled likelihood-ratio test; no configural
+scaling factor, shift, Swain correction, or multiple-testing adjustment is
+applied to Q. A mean structure with freely estimated observed intercepts and
+factor means fixed to zero is required. Sampling weights, bounds, EFA,
+additional equality restrictions, and unsupported model structures are
+rejected. The procedure estimates a cluster-common scalar pattern; it does not
+impose equal latent means or variances.
+Regular local identification, interior parameters, independent clusters, and
+common observed units/origins are assumed; \code{std.ov = TRUE} is rejected.
+Robust fits require effective ML, continuous outcomes, listwise handling,
+unweighted single-group single-level structure. Complete-case and cluster
+selection can change the inferential target; \code{post.check} is not proof of
+regularity. See \code{\link[=cluster_invariance]{cluster_invariance()}} for these assumptions in detail.
 }
 \examples{
 \dontrun{
