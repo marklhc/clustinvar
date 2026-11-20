@@ -23,7 +23,8 @@ fitting function (e.g.,
   fit_function = lavaan::lavaan,
   fit_function_args = list(),
   chisq_family = NULL,
-  is_wishart = FALSE
+  is_wishart = FALSE,
+  complete_data = !anyNA(data_j)
 )
 ```
 
@@ -92,6 +93,11 @@ fitting function (e.g.,
 
   Logical. `TRUE` if the fits use the Wishart likelihood (passed to
   [`.fit_provenance()`](https://marklhc.github.io/clustinvar/reference/dot-fit_provenance.md)).
+
+- complete_data:
+
+  Logical. Whether the original, model-relevant observations for this
+  cluster were complete before lavaan missing-data handling.
 
 ## Value
 

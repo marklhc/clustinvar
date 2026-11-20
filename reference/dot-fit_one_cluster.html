@@ -62,7 +62,8 @@ fallback. Generalized to work with any lavaan fitting function (e.g.,
 <span>  fit_function <span class="op">=</span> <span class="fu">lavaan</span><span class="fu">::</span><span class="va"><a href="https://rdrr.io/pkg/lavaan/man/lavaan.html" class="external-link">lavaan</a></span>,</span>
 <span>  fit_function_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  chisq_family <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  is_wishart <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  is_wishart <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  complete_data <span class="op">=</span> <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">anyNA</a></span><span class="op">(</span><span class="va">data_j</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -128,6 +129,12 @@ Used by the admissibility check to verify required pooling columns are present.<
 <dt id="arg-is-wishart">is_wishart<a class="anchor" aria-label="anchor" href="#arg-is-wishart"></a></dt>
 <dd><p>Logical. <code>TRUE</code> if the fits use the Wishart likelihood
 (passed to <code><a href="dot-fit_provenance.html">.fit_provenance()</a></code>).</p></dd>
+
+
+<dt id="arg-complete-data">complete_data<a class="anchor" aria-label="anchor" href="#arg-complete-data"></a></dt>
+<dd><p>Logical. Whether the original, model-relevant
+observations for this cluster were complete before lavaan missing-data
+handling.</p></dd>
 
 </dl></div>
     <div class="section level2">

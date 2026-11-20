@@ -54,7 +54,7 @@
       <h1>How clustinvar Computes Cluster-Specific Fit</h1>
                         <h4 data-toc-skip class="author">Mark Lai</h4>
             
-            <h4 data-toc-skip class="date">2026-11-19</h4>
+            <h4 data-toc-skip class="date">2026-11-20</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/vignettes/cluster-fit-details.Rmd" class="external-link"><code>vignettes/cluster-fit-details.Rmd</code></a></small>
       <div class="d-none name"><code>cluster-fit-details.Rmd</code></div>
@@ -1064,13 +1064,40 @@ pooling also requires a finite positive scaling factor, except for
 saturated clusters with zero chi-square and df. It does not otherwise
 filter by <code>admissible</code>. Use <code><a href="../reference/filter_clusters.html">filter_clusters()</a></code> to
 exclude post-check failures explicitly.</p>
+</div>
+<div class="section level3">
+<h3 id="experimental-global-satterthwaite-pooling-for-mlmvs">Experimental global Satterthwaite pooling for MLMVS<a class="anchor" aria-label="anchor" href="#experimental-global-satterthwaite-pooling-for-mlmvs"></a>
+</h3>
+<p>For independently estimated, configural ML/MLMVS cluster fits, an
+experimental alternative can moment-match the sum of the raw cluster
+discrepancies. It uses the unrounded trace moments retained by current
+<code><a href="../reference/cluster_fit.html">cluster_fit()</a></code> results:</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">pooled_mlmvs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span></span>
+<span>  <span class="va">mlmvs_configural_fit</span>,</span>
+<span>  pooling <span class="op">=</span> <span class="st">"satterthwaite"</span>,</span>
+<span>  use_swain <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p>The global scale is <code>sum(trace2) / sum(trace1)</code> and the
+reference df is <code>sum(trace1)^2 / sum(trace2)</code>. The returned
+<code>structural.df</code> and <code>local.effective.df</code> are
+separately reported for interpretation. This mode requires complete
+continuous data, homogeneous unrounded MLMVS components, and known
+independent fits; unsupported inputs error rather than silently falling
+back to legacy pooling. Constraints/reference reuse, shifted tests,
+FIML, Swain correction, LRTs, RMSEA intervals, and optional fit indices
+are not supported. RMSEA is reported as unavailable. This is an
+asymptotic moment approximation, not a finite-sample calibration
+guarantee; treat results as experimental and validate the intended
+design independently. The default <code>pooling = "legacy"</code> is
+unchanged.</p>
 <p>Use <code>clusters</code> to choose cluster IDs before those checks.
 IDs are matched exactly after conversion to character; they are not row
 positions. Repeated IDs are ignored, input row order is retained, and
 unknown IDs cause an error. The requested set can be larger than the
 contributing set because clusters with unusable statistics are excluded.
 For example:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">config_res</span>, clusters <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">5</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/filter_clusters.html">filter_clusters</a></span><span class="op">(</span><span class="va">config_res</span>, clusters <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">5</span><span class="op">)</span>, admissible <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
 <p><code><a href="../reference/filter_clusters.html">filter_clusters()</a></code> applies its admissibility and
@@ -1084,14 +1111,14 @@ finite modification indices.</p>
 </h3>
 <p>The <code><a href="../reference/filter_clusters.html">filter_clusters()</a></code> helper provides a convenient way
 to keep only usable clusters before downstream analysis:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Keep only admissible clusters</span></span>
 <span><span class="va">valid_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/filter_clusters.html">filter_clusters</a></span><span class="op">(</span><span class="va">config_res</span><span class="op">)</span></span>
 <span><span class="co">#&gt; filter_clusters: 1 of 5 clusters retained</span></span>
 <span><span class="co">#&gt;   - 4 dropped for inadmissibility</span></span></code></pre></div>
 <p>You can also apply fit-quality thresholds on top of the admissibility
 filter:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Also drop clusters with RMSEA &gt; 0.15 or p &lt; 0.001</span></span>
 <span><span class="va">strict_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/filter_clusters.html">filter_clusters</a></span><span class="op">(</span></span>
 <span>  <span class="va">config_res</span>,</span>
@@ -1103,7 +1130,7 @@ clusters (those that failed to converge, had Heywood cases, or produced
 missing fit statistics). If you want to keep structurally invalid
 clusters and only apply fit-quality thresholds, set
 <code>admissible = FALSE</code>:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Skip admissibility filter, only check RMSEA threshold</span></span>
 <span><span class="va">loose_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/filter_clusters.html">filter_clusters</a></span><span class="op">(</span></span>
 <span>  <span class="va">config_res</span>,</span>
@@ -1131,7 +1158,7 @@ then calculated over those comparisons.</p>
 <p>Beyond the pooled omnibus result, it is often useful to describe how
 a fit measure is distributed <em>across</em> clusters.
 <code><a href="../reference/summarize_cluster_fit.html">summarize_cluster_fit()</a></code> provides that summary:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Default: every RMSEA variant column present (plus srmr when collected)</span></span>
 <span><span class="va">dist</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/summarize_cluster_fit.html">summarize_cluster_fit</a></span><span class="op">(</span><span class="va">config_res</span><span class="op">)</span></span>
 <span></span>

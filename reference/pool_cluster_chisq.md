@@ -14,7 +14,8 @@ pool_cluster_chisq(
   rmsea_ci = FALSE,
   conf_level = 0.9,
   ...,
-  clusters = NULL
+  clusters = NULL,
+  pooling = c("legacy", "satterthwaite")
 )
 
 # Default S3 method
@@ -26,7 +27,8 @@ pool_cluster_chisq(
   rmsea_ci = FALSE,
   conf_level = 0.9,
   ...,
-  clusters = NULL
+  clusters = NULL,
+  pooling = c("legacy", "satterthwaite")
 )
 
 # S3 method for class 'cluster_fit'
@@ -38,7 +40,8 @@ pool_cluster_chisq(
   rmsea_ci = FALSE,
   conf_level = 0.9,
   ...,
-  clusters = NULL
+  clusters = NULL,
+  pooling = c("legacy", "satterthwaite")
 )
 
 # S3 method for class 'cluster_lrt'
@@ -50,7 +53,8 @@ pool_cluster_chisq(
   rmsea_ci = FALSE,
   conf_level = 0.9,
   ...,
-  clusters = NULL
+  clusters = NULL,
+  pooling = c("legacy", "satterthwaite")
 )
 ```
 
@@ -103,6 +107,14 @@ pool_cluster_chisq(
 
   Confidence level for the optional pooled RMSEA interval. Defaults to
   `0.90`.
+
+- pooling:
+
+  Pooling algorithm: `"legacy"` (default) or experimental
+  `"satterthwaite"`. The latter requires configural, independently
+  fitted ML/MLMVS clusters with complete data, unrounded trace
+  components, and `use_swain = FALSE`. Its global chi-square reference
+  is approximate.
 
 - ...:
 

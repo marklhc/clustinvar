@@ -926,6 +926,36 @@ filter by `admissible`. Use
 [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
 to exclude post-check failures explicitly.
 
+### Experimental global Satterthwaite pooling for MLMVS
+
+For independently estimated, configural ML/MLMVS cluster fits, an
+experimental alternative can moment-match the sum of the raw cluster
+discrepancies. It uses the unrounded trace moments retained by current
+[`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+results:
+
+``` r
+
+pooled_mlmvs <- pool_cluster_chisq(
+  mlmvs_configural_fit,
+  pooling = "satterthwaite",
+  use_swain = FALSE
+)
+```
+
+The global scale is `sum(trace2) / sum(trace1)` and the reference df is
+`sum(trace1)^2 / sum(trace2)`. The returned `structural.df` and
+`local.effective.df` are separately reported for interpretation. This
+mode requires complete continuous data, homogeneous unrounded MLMVS
+components, and known independent fits; unsupported inputs error rather
+than silently falling back to legacy pooling. Constraints/reference
+reuse, shifted tests, FIML, Swain correction, LRTs, RMSEA intervals, and
+optional fit indices are not supported. RMSEA is reported as
+unavailable. This is an asymptotic moment approximation, not a
+finite-sample calibration guarantee; treat results as experimental and
+validate the intended design independently. The default
+`pooling = "legacy"` is unchanged.
+
 Use `clusters` to choose cluster IDs before those checks. IDs are
 matched exactly after conversion to character; they are not row
 positions. Repeated IDs are ignored, input row order is retained, and

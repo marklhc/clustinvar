@@ -60,6 +60,10 @@
 - [`sim_res`](https://marklhc.github.io/clustinvar/reference/sim_res.md)
   : Simulation results for pooled omnibus measurement-invariance tests
 
+- [`sim_res_ordinal`](https://marklhc.github.io/clustinvar/reference/sim_res_ordinal.md)
+  : Ordinal-score simulation results for cluster-level invariance
+  procedures
+
 - [`summarize_cluster_fit()`](https://marklhc.github.io/clustinvar/reference/summarize_cluster_fit.md)
   : Summarize the Distribution of Per-Cluster Fit Measures
 

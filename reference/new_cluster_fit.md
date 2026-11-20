@@ -19,7 +19,8 @@ new_cluster_fit(
   lavaan_fits = NULL,
   call = NULL,
   likelihood = NULL,
-  provenance = NULL
+  provenance = NULL,
+  test_components = NULL
 )
 ```
 
@@ -85,6 +86,10 @@ new_cluster_fit(
   lists (estimator, robust test, likelihood, missing mode, categorical
   status) captured from the effective per-cluster fits. Stored as an
   attribute if non-`NULL`.
+
+- test_components:
+
+  Optional named list of unrounded robust test moments.
 
 ## Value
 
