@@ -54,7 +54,9 @@ created with \code{return_lavaan = TRUE}.
 Orders models by their median degrees of freedom and delegates each
 comparison to \code{\link[lavaan:lavTestLRT]{lavaan::lavTestLRT()}}. The caller must supply nested models;
 degrees of freedom alone do not establish nesting. Models must use the same
-observed variables, observations, likelihood, and compatible estimators.
+observed variables, observations or sample moments, likelihood, and
+compatible estimators. For covariance-input fits, sufficient statistics
+(covariance, means when present, and sample size) must match.
 Failed or unmatched clusters appear with \code{NA} statistics and a diagnostic
 note. Stored lavaan fits supply df even when it was not requested as a fit
 measure. The result records likelihood and the difference in \code{n_constrained}

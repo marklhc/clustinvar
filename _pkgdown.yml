@@ -8,6 +8,7 @@ articles:
     Practical workflows for cluster_fit and pool_cluster_chisq.
   contents:
   - clustinvar
+  - metric-scalar-invariance
 - title: How clustinvar Works
   desc: >
     Theory and implementation details behind the package's algorithms.
