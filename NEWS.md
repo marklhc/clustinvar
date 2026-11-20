@@ -42,6 +42,19 @@
   metadata or a retained fit. MD validates covariance dimensions, free-index
   alignment, finiteness and symmetry before transformation; formulas are unchanged.
 
+## Experimental global Satterthwaite pooling
+
+* `pool_cluster_chisq(..., pooling = "satterthwaite", use_swain = FALSE)` adds
+  an opt-in global moment-matched test for independently fitted, configural
+  ML/MLMVS clusters. It sums raw discrepancies and their first/second trace
+  moments, then uses the resulting global scale and fractional reference df.
+  The default `pooling = "legacy"` is unchanged. This experimental mode
+  requires complete continuous data and homogeneous unrounded MLMVS components;
+  constrained/reference-reuse, shifted, FIML, Swain, LRT, fit-index, and
+  provenance-free cases are unsupported. RMSEA is returned as unavailable.
+  The calculation is asymptotic and is not established as a generally
+  calibrated finite-sample procedure.
+
 ## New features (separate-cluster invariance entry point)
 
 * New `cluster_invariance()` fits measurement-invariance models separately

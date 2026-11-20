@@ -15,7 +15,8 @@ pool_cluster_chisq(
   rmsea_ci = FALSE,
   conf_level = 0.9,
   ...,
-  clusters = NULL
+  clusters = NULL,
+  pooling = c("legacy", "satterthwaite")
 )
 
 \method{pool_cluster_chisq}{default}(
@@ -26,7 +27,8 @@ pool_cluster_chisq(
   rmsea_ci = FALSE,
   conf_level = 0.9,
   ...,
-  clusters = NULL
+  clusters = NULL,
+  pooling = c("legacy", "satterthwaite")
 )
 
 \method{pool_cluster_chisq}{cluster_fit}(
@@ -37,7 +39,8 @@ pool_cluster_chisq(
   rmsea_ci = FALSE,
   conf_level = 0.9,
   ...,
-  clusters = NULL
+  clusters = NULL,
+  pooling = c("legacy", "satterthwaite")
 )
 
 \method{pool_cluster_chisq}{cluster_lrt}(
@@ -48,7 +51,8 @@ pool_cluster_chisq(
   rmsea_ci = FALSE,
   conf_level = 0.9,
   ...,
-  clusters = NULL
+  clusters = NULL,
+  pooling = c("legacy", "satterthwaite")
 )
 }
 \arguments{
@@ -93,6 +97,11 @@ Defaults to \code{0.90}.}
 \item{clusters}{Optional character or numeric vector of cluster IDs to
 consider. IDs are matched exactly after character conversion; duplicates
 are ignored and input row order is retained. Unknown IDs are an error.}
+
+\item{pooling}{Pooling algorithm: \code{"legacy"} (default) or experimental
+\code{"satterthwaite"}. The latter requires configural, independently fitted
+ML/MLMVS clusters with complete data, unrounded trace components, and
+\code{use_swain = FALSE}. Its global chi-square reference is approximate.}
 }
 \value{
 A one-row data frame containing:

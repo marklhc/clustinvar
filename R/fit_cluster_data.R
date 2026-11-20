@@ -120,6 +120,11 @@ cluster_fit.data.frame <- function(
              paste(setdiff(vars, names(fit_data)), collapse = ", "))
     }
     data <- fit_data[, vars, drop = FALSE]
+    input_clusters <- unique(cluster_vec[!is.na(cluster_vec)])
+    input_complete_by_cluster <- stats::setNames(vapply(input_clusters, function(cl) {
+        rows <- !is.na(cluster_vec) & cluster_vec == cl
+        all(stats::complete.cases(data[rows, , drop = FALSE]))
+    }, logical(1)), as.character(input_clusters))
 
     lav_opts <- .clean_lavaan_options(ref_fit)
 
@@ -170,6 +175,8 @@ cluster_fit.data.frame <- function(
     result_rows <- vector("list", n_clusters)
     cluster_provenance <- vector("list", n_clusters)
     names(cluster_provenance) <- as.character(unique_clusters)
+    cluster_components <- vector("list", n_clusters)
+    names(cluster_components) <- as.character(unique_clusters)
     lavaan_objects <- vector("list", n_clusters)
     names(lavaan_objects) <- as.character(unique_clusters)
 
@@ -189,7 +196,8 @@ cluster_fit.data.frame <- function(
             P = P,
             fit_function = fit_function,
             chisq_family = chisq_family,
-            is_wishart = is_wishart
+            is_wishart = is_wishart,
+            complete_data = isTRUE(input_complete_by_cluster[[as.character(cl)]])
         )
 
         row <- c(list(cluster = cl, n_j = cluster_result$n_j %||% n_j), as.list(cluster_result$fm))
@@ -201,7 +209,10 @@ cluster_fit.data.frame <- function(
             list(estimator = NA_character_, estimator.effective = NA_character_,
                  test = NA_character_,
                  likelihood = if (is_wishart) "wishart" else "normal",
-                 missing = NA_character_, categorical = NA_character_)
+                  missing = NA_character_, categorical = NA_character_)
+        cluster_components[[i]] <- cluster_result$test_components %||%
+            list(component_status = "unavailable",
+                 complete_data = isTRUE(input_complete_by_cluster[[as.character(cl)]]))
 
         if (return_lavaan) {
             lavaan_objects[i] <- list(cluster_result$fit)
@@ -230,6 +241,7 @@ cluster_fit.data.frame <- function(
         n_constrained = n_constrained,
         lavaan_fits = if (return_lavaan) lavaan_objects else NULL,
         likelihood = lav_opts$likelihood,
-        provenance = cluster_provenance
+        provenance = cluster_provenance,
+        test_components = cluster_components
     )
 }

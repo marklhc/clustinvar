@@ -182,6 +182,9 @@
 #'   the fit object is unavailable (passed to `.fit_provenance()`).
 #' @param is_wishart Logical. `TRUE` if the fits use the Wishart likelihood
 #'   (passed to `.fit_provenance()`).
+#' @param complete_data Logical. Whether the original, model-relevant
+#'   observations for this cluster were complete before lavaan missing-data
+#'   handling.
 #'
 #' @return A list with:
 #'   * `fm`: Named numeric vector of fit measures (or `NULL` if fitting failed).
@@ -207,7 +210,8 @@
     fit_function = lavaan::lavaan,
     fit_function_args = list(),
     chisq_family = NULL,
-    is_wishart = FALSE
+    is_wishart = FALSE,
+    complete_data = !anyNA(data_j)
 ) {
     n_j <- nrow(data_j)
 
@@ -320,6 +324,9 @@
     }
 
     provenance <- .fit_provenance(cluster_result, lav_opts, is_wishart = is_wishart)
+    test_components <- .extract_mlmvs_components(
+        cluster_result, complete_data = complete_data
+    )
 
     list(
         fm = fm,
@@ -328,6 +335,50 @@
         note = note,
         admissible = adm$admissible,
         admissibility_note = adm$reason,
-        provenance = provenance
+        provenance = provenance,
+        test_components = test_components
+    )
+}
+
+# Keep the unrounded test ingredients needed for global moment matching without
+# retaining the lavaan object. Missing ingredients remain explicit NAs.
+.extract_mlmvs_components <- function(fit, complete_data) {
+    unavailable <- list(complete_data = isTRUE(complete_data),
+                        component_status = "unavailable")
+    if (!inherits(fit, "lavaan")) return(unavailable)
+    tests <- try(lavaan::lavInspect(fit, "test"), silent = TRUE)
+    if (inherits(tests, "try-error") || !is.list(tests) ||
+        is.null(tests[["mean.var.adjusted"]])) return(unavailable)
+    robust <- tests[["mean.var.adjusted"]]
+    standard <- tests[["standard"]]
+    opts <- try(lavaan::lavInspect(fit, "options"), silent = TRUE)
+    if (inherits(opts, "try-error") || !is.list(opts)) opts <- list()
+    number <- function(x, key) {
+        value <- x[[key]]
+        if (is.numeric(value) && length(value) == 1L) as.numeric(value) else NA_real_
+    }
+    list(
+        raw_statistic = number(standard, "stat"),
+        model_df = number(standard, "df"),
+        adjusted_statistic = number(robust, "stat"),
+        reference_df = number(robust, "df"),
+        scaling_factor = number(robust, "scaling.factor"),
+        trace1 = number(robust, "trace.UGamma"),
+        trace2 = number(robust, "trace.UGamma2"),
+        selected_test = robust$test %||% NA_character_,
+        base_test = robust$scaled.test %||% NA_character_,
+        information = paste(opts$information, collapse = ","),
+        observed_information = paste(opts$observed.information, collapse = ","),
+        h1_information = paste(opts$h1.information, collapse = ","),
+        mimic = as.character(opts$mimic %||% NA_character_),
+        df_convention = if (identical(tolower(opts$mimic %||% ""), "mplus")) {
+            "rounded"
+        } else if (identical(tolower(opts$mimic %||% ""), "lavaan")) {
+            "unrounded"
+        } else {
+            NA_character_
+        },
+        complete_data = isTRUE(complete_data),
+        component_status = "available"
     )
 }

@@ -164,15 +164,17 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
         lavaan_fits <- lavaan_fits[retained_ids[retained_ids %in% names(lavaan_fits)]]
         attr(result, "lavaan_fits") <- lavaan_fits
     }
-    provenance <- attr(result, "provenance")
-    if (is.list(provenance)) {
+    for (metadata_name in c("provenance", "test_components")) {
+      provenance <- attr(result, metadata_name)
+      if (is.list(provenance)) {
         retained_ids <- as.character(result$cluster)
         if (!is.null(names(provenance))) {
             provenance <- provenance[retained_ids[retained_ids %in% names(provenance)]]
         } else if (length(provenance) == n_original) {
             provenance <- provenance[keep]
         }
-        attr(result, "provenance") <- provenance
+        attr(result, metadata_name) <- provenance
+      }
     }
     robust_test <- attr(result, "robust_test")
     if (is.list(robust_test)) {

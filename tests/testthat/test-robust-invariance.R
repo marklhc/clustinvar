@@ -404,8 +404,19 @@ test_that("scaled pooling guard uses real shifted fits and raw pooling", {
     attr(shifted_with_fits, "robust_test") <- NULL
     expect_error(pool_cluster_chisq(shifted_with_fits, use_swain = FALSE),
         "Scaled pooling is not supported")
+
     mlm <- cluster_invariance(dat, cluster = "cluster", model = model,
         estimator = "MLM", return_lavaan = FALSE)
+    components_only <- mlm$configural
+    attr(components_only, "provenance") <- NULL
+    attr(components_only, "robust_test") <- NULL
+    attr(components_only, "lavaan_fits") <- NULL
+    attr(components_only, "test_components") <- setNames(
+        lapply(seq_len(nrow(components_only)), function(i) {
+            list(selected_test = "mean.var.adjusted")
+        }), as.character(components_only$cluster))
+    expect_error(pool_cluster_chisq(components_only, use_swain = FALSE),
+        "Scaled pooling is not supported")
     expect_true(is.finite(pool_cluster_chisq(mlm$configural, use_swain = FALSE)$chisq))
 
     # robust_test alone must also trigger the guard

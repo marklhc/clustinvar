@@ -18,7 +18,8 @@ new_cluster_fit(
   call = NULL,
   likelihood = NULL,
   provenance = NULL,
-  robust_test = NULL
+  robust_test = NULL,
+  test_components = NULL
 )
 }
 \arguments{
@@ -61,6 +62,8 @@ as an attribute if non-\code{NULL}.}
 test information (test family, statistic, df, p-value, scaling factor, and
 shift parameter) read from lavaan's effective tests. Stored as an attribute
 if non-\code{NULL}.}
+
+\item{test_components}{Optional named list of unrounded robust test moments.}
 }
 \value{
 A \code{data.frame} with additional class \code{"cluster_fit"} and metadata attributes.

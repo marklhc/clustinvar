@@ -70,6 +70,7 @@
 #'   test information (test family, statistic, df, p-value, scaling factor, and
 #'   shift parameter) read from lavaan's effective tests. Stored as an attribute
 #'   if non-`NULL`.
+#' @param test_components Optional named list of unrounded robust test moments.
 #'
 #' @return A `data.frame` with additional class `"cluster_fit"` and metadata attributes.
 #'
@@ -77,7 +78,8 @@
 new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_family,
                             swain_correction, adjust, P, n_constrained = 0L,
                             lavaan_fits = NULL, call = NULL, likelihood = NULL,
-                            provenance = NULL, robust_test = NULL) {
+                            provenance = NULL, robust_test = NULL,
+                            test_components = NULL) {
     df <- structure(
         df,
         class = c("cluster_fit", "data.frame"),
@@ -104,6 +106,9 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
     }
     if (!is.null(robust_test)) {
         attr(df, "robust_test") <- robust_test
+    }
+    if (!is.null(test_components)) {
+        attr(df, "test_components") <- test_components
     }
     df
 }
@@ -134,12 +139,12 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
     out <- x[keep, , drop = FALSE]
     rownames(out) <- NULL
 
-    for (attribute in c("lavaan_fits", "provenance", "robust_test")) {
+    for (attribute in c("lavaan_fits", "provenance", "robust_test", "test_components")) {
         value <- attr(out, attribute)
         if (is.list(value) && !is.null(names(value))) {
             retained <- ids[keep]
             attr(out, attribute) <- value[retained[retained %in% names(value)]]
-        } else if (attribute == "provenance" && is.list(value) &&
+        } else if (attribute %in% c("provenance", "robust_test", "test_components") && is.list(value) &&
                    length(value) == length(ids)) {
             attr(out, attribute) <- value[keep]
         }

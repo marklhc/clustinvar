@@ -36,6 +36,10 @@
 #' @param clusters Optional character or numeric vector of cluster IDs to
 #'   consider. IDs are matched exactly after character conversion; duplicates
 #'   are ignored and input row order is retained. Unknown IDs are an error.
+#' @param pooling Pooling algorithm: `"legacy"` (default) or experimental
+#'   `"satterthwaite"`. The latter requires configural, independently fitted
+#'   ML/MLMVS clusters with complete data, unrounded trace components, and
+#'   `use_swain = FALSE`. Its global chi-square reference is approximate.
 #' @param ... Additional arguments (not used).
 #'
 #' @details
@@ -170,7 +174,8 @@
 #' @export
 pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, chisq_col = NULL,
                                fit_indices = NULL, rmsea_ci = FALSE,
-                               conf_level = 0.90, ..., clusters = NULL) {
+                               conf_level = 0.90, ..., clusters = NULL,
+                               pooling = c("legacy", "satterthwaite")) {
     UseMethod("pool_cluster_chisq")
 }
 
@@ -179,7 +184,13 @@ pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, chisq_col = NU
 pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
                                        chisq_col = NULL, fit_indices = NULL,
                                        rmsea_ci = FALSE, conf_level = 0.90, ...,
-                                       clusters = NULL) {
+                                       clusters = NULL,
+                                       pooling = c("legacy", "satterthwaite")) {
+    pooling <- match.arg(pooling)
+    if (pooling != "legacy") {
+        stop("Global Satterthwaite pooling requires a `cluster_fit` object with fitting metadata.",
+             call. = FALSE)
+    }
     if (!is.data.frame(cluster_results)) {
         stop("cluster_results must be a data frame.")
     }
@@ -203,7 +214,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
             "Scaled pooling is not supported for scaled-and-shifted or ",
             "mean/variance-adjusted tests. MLMV's shift prevents raw-T recovery by multiplication; ",
             "MLMVS is unshifted but legacy df-weighted rescaling does not preserve the moment match. See ",
-            "`cluster_invariance(..., estimator = \"MLMV\")$configural_test` or ",
+            "the `configural_test` returned by `cluster_invariance()`, or ",
             "explicit raw `chisq` pooling is unadjusted, not a robust alternative.",
             call. = FALSE
         )
@@ -1410,16 +1421,182 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 
 
 
+.pool_global_satterthwaite <- function(results, use_swain, chisq_col,
+                                       fit_indices, rmsea_ci) {
+    fail <- function(message) stop(message, call. = FALSE)
+    if (!identical(use_swain, FALSE)) fail("Global Satterthwaite pooling requires `use_swain = FALSE`.")
+    if (!identical(rmsea_ci, FALSE)) fail("`rmsea_ci` must be FALSE for global Satterthwaite pooling.")
+    if (!is.null(fit_indices) && length(fit_indices)) fail("Fit indices are unavailable for global Satterthwaite pooling.")
+    if (!identical(attr(results, "constraint"), "none") ||
+        !identical(attr(results, "n_constrained"), 0L)) {
+        fail("Global Satterthwaite pooling requires `constraint = 'none'` and known `n_constrained = 0`.")
+    }
+    if (is.null(chisq_col)) chisq_col <- "chisq.scaled"
+    if (!identical(chisq_col, "chisq.scaled")) {
+        fail("Global Satterthwaite pooling requires `chisq_col = 'chisq.scaled'` for MLMVS.")
+    }
+    ids <- as.character(results$cluster)
+    if (anyNA(ids) || anyDuplicated(ids) || any(!nzchar(ids))) fail("Global Satterthwaite pooling requires unique known cluster IDs.")
+    components <- attr(results, "test_components")
+    provenance <- attr(results, "provenance")
+    if (!is.list(components) || is.null(names(components)) ||
+        anyDuplicated(names(components)) || !all(ids %in% names(components))) {
+        fail("Unrounded per-cluster test components are missing; refit with the current cluster_fit version.")
+    }
+    if (!is.list(provenance) || is.null(names(provenance)) ||
+        anyDuplicated(names(provenance)) || !all(ids %in% names(provenance))) {
+        fail("Per-cluster fitting provenance is required for global Satterthwaite pooling.")
+    }
+    comp <- components[match(ids, names(components))]
+    prov <- provenance[match(ids, names(provenance))]
+    component_available <- vapply(comp, function(x) {
+        is.list(x) && identical(x$component_status, "available") &&
+            isTRUE(x$complete_data) &&
+            identical(x$selected_test, "mean.var.adjusted")
+    }, logical(1))
+    if (any(!component_available)) {
+        fail("Every selected cluster must have available MLMVS components and verified complete input data; select an explicit usable cohort with `clusters=`.")
+    }
+    if (any(!vapply(prov, function(x) {
+        tests <- strsplit(x$test %||% "", ",", fixed = TRUE)[[1L]]
+        identical(x$estimator.effective, "ML") &&
+            x$estimator %in% c("ML", "MLMVS") &&
+            setequal(tests, c("standard", "mean.var.adjusted")) &&
+            identical(x$likelihood %||% NA_character_, x$likelihood) &&
+            x$likelihood %in% c("normal", "wishart") &&
+            identical(x$missing, "listwise") &&
+            identical(x$categorical, "FALSE")
+    }, logical(1)))) {
+        fail("Global Satterthwaite pooling supports only complete continuous ML fits using `mean.var.adjusted`.")
+    }
+    known_component_text <- function(x) {
+        required <- c("information", "observed_information", "h1_information",
+                      "mimic", "df_convention")
+        all(vapply(required, function(nm) is.character(x[[nm]]) &&
+                   length(x[[nm]]) == 1L && !is.na(x[[nm]]) &&
+                   nzchar(x[[nm]]) && !identical(x[[nm]], "NA"), logical(1)))
+    }
+    if (any(!vapply(comp, known_component_text, logical(1)))) {
+        fail("Global Satterthwaite pooling requires known information and degrees-of-freedom provenance.")
+    }
+    settings_known <- vapply(comp, function(x) {
+        info <- strsplit(x$information, ",", fixed = TRUE)[[1L]]
+        observed <- strsplit(x$observed_information, ",", fixed = TRUE)[[1L]]
+        h1 <- strsplit(x$h1_information, ",", fixed = TRUE)[[1L]]
+        all(info %in% c("expected", "observed", "first.order")) &&
+            all(observed %in% c("hessian", "observed", "first.order", "h1")) &&
+            all(h1 %in% c("structured", "unstructured")) &&
+            identical(tolower(x$mimic), "lavaan") &&
+            identical(x$df_convention, "unrounded")
+    }, logical(1))
+    if (any(!settings_known)) fail("Information or df-rounding settings are unsupported or unknown; only unrounded lavaan MLMVS moments are accepted.")
+    signatures <- vapply(comp, function(x) paste(x$information,
+        x$observed_information, x$h1_information, x$mimic, x$df_convention,
+        sep = "|"), character(1))
+    if (length(unique(signatures)) != 1L) fail("Information settings must be homogeneous across clusters.")
+    fit_signatures <- vapply(prov, function(x) paste(x$estimator, x$estimator.effective,
+        x$likelihood, x$missing, x$categorical, sep = "|"), character(1))
+    if (length(unique(fit_signatures)) != 1L) fail("Estimator, likelihood, and data provenance must be homogeneous across clusters.")
+    field <- function(name) {
+        values <- lapply(comp, `[[`, name)
+        valid_shape <- vapply(values, function(x) is.numeric(x) && length(x) == 1L,
+                              logical(1))
+        if (any(!valid_shape)) fail("Each stored component field must be a scalar numeric value: `", name, "`.")
+        vapply(values, as.numeric, numeric(1))
+    }
+    raw_T <- field("raw_statistic")
+    model_df <- field("model_df")
+    adjusted_T <- field("adjusted_statistic")
+    local_df <- field("reference_df")
+    scaling <- field("scaling_factor")
+    m1 <- field("trace1")
+    m2 <- field("trace2")
+    if (any(!is.finite(raw_T) | raw_T < 0) || any(!is.finite(model_df) | model_df < 0)) {
+        fail("Raw statistics and structural degrees of freedom must be finite and nonnegative.")
+    }
+    # lavaan can leave an O(1e-14) numerical residual for an exactly saturated
+    # model. Treat only tiny absolute residuals as zero; larger values remain
+    # invalid for a zero-df block.
+    saturated <- model_df == 0 & raw_T <= 1e-10
+    if (any(model_df == 0 & !saturated)) fail("A zero-df cluster has a nonzero raw statistic beyond numerical tolerance.")
+    if (any(!saturated & (!is.finite(adjusted_T) | adjusted_T < 0))) {
+        fail("Nonsaturated clusters require finite, nonnegative adjusted statistics.")
+    }
+    base_tests <- vapply(comp, function(x) as.character(x$base_test %||% NA_character_),
+                         character(1))
+    if (any(!saturated & base_tests != "standard")) {
+        fail("Nonsaturated MLMVS components must use the standard base test.")
+    }
+    nonsaturated <- !saturated
+    if (any(nonsaturated & (!is.finite(m1) | !is.finite(m2) | m1 <= 0 | m2 <= 0 |
+                            !is.finite(scaling) | scaling <= 0 | !is.finite(local_df) | local_df <= 0))) {
+        fail("Nonsaturated clusters require positive finite trace, scale, and effective-df components.")
+    }
+    if (any(nonsaturated & (abs(scaling - m2 / m1) > 1e-6 * pmax(1, abs(scaling)) |
+                            abs(local_df - m1^2 / m2) > 1e-6 * pmax(1, abs(local_df)) |
+                            abs(adjusted_T - raw_T / scaling) > 1e-6 * pmax(1, abs(adjusted_T))))) {
+        fail("Stored MLMVS statistics and moment components are inconsistent.")
+    }
+    raw_T[saturated] <- 0
+    local_df[saturated] <- 0
+    m1[saturated] <- 0
+    m2[saturated] <- 0
+    if (!any(nonsaturated)) {
+        result <- data.frame(n_clusters = length(ids), chisq.scaled = 0,
+            raw.chisq = 0, df = NA_real_, structural.df = 0,
+            local.effective.df = 0, scaling.factor = NA_real_, M1 = 0,
+            M2 = 0, p.value = NA_real_, rmsea = NA_real_,
+            n_total = if ("n_j" %in% names(results)) sum(results$n_j) else NA_real_)
+        attr(result, "pooling_note") <- "All selected clusters are saturated; no test is defined."
+    } else {
+        M1 <- sum(m1); M2 <- sum(m2); raw_sum <- sum(raw_T)
+        structural_df <- sum(model_df)
+        local_df_sum <- sum(local_df)
+        global_scale <- M2 / M1
+        global_df <- M1^2 / M2
+        statistic <- raw_sum / global_scale
+        if (!all(is.finite(c(M1, M2, raw_sum, structural_df, local_df_sum,
+                             global_scale, global_df, statistic))) ||
+            M1 <= 0 || M2 <= 0 || global_scale <= 0 || global_df <= 0) {
+            fail("Global moment totals are invalid or overflowed.")
+        }
+        result <- data.frame(n_clusters = length(ids), chisq.scaled = statistic,
+            raw.chisq = raw_sum, df = global_df,
+            structural.df = structural_df,
+            local.effective.df = local_df_sum, scaling.factor = global_scale,
+            M1 = M1, M2 = M2,
+            p.value = stats::pchisq(statistic, global_df, lower.tail = FALSE),
+            rmsea = NA_real_,
+            n_total = if ("n_j" %in% names(results)) sum(results$n_j) else NA_real_)
+        attr(result, "pooling_note") <- paste(
+            "Global Satterthwaite moment-matched chi-square is experimental and approximate.",
+            "RMSEA and fit indices are not defined for this pooling mode."
+        )
+    }
+    structure(result, class = c("cluster_fit_pooled", "data.frame"),
+        n_clusters = nrow(results), chisq_col = "chisq.scaled",
+        pooling = "satterthwaite", included_clusters = ids,
+        constraint = "none", n_constrained = 0L)
+}
+
 #' @rdname pool_cluster_chisq
 #' @export
 pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
                                            chisq_col = NULL, fit_indices = NULL,
                                            rmsea_ci = FALSE, conf_level = 0.90, ...,
-                                           clusters = NULL) {
+                                           clusters = NULL,
+                                           pooling = c("legacy", "satterthwaite")) {
+    pooling <- match.arg(pooling)
     original_ids <- if ("cluster" %in% names(cluster_results)) {
         as.character(cluster_results$cluster)
     } else character()
     cluster_results <- .select_cluster_rows(cluster_results, clusters)
+    if (pooling == "satterthwaite") {
+        return(.pool_global_satterthwaite(
+            cluster_results, use_swain = use_swain, chisq_col = chisq_col,
+            fit_indices = fit_indices, rmsea_ci = rmsea_ci
+        ))
+    }
     .warn_subset_constrained(original_ids, cluster_results, clusters)
     .validate_fit_indices(fit_indices, cluster_results)
     pooled <- pool_cluster_chisq.default(cluster_results, use_swain = use_swain,
@@ -1491,7 +1668,13 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
 pool_cluster_chisq.cluster_lrt <- function(cluster_results, use_swain = TRUE,
                                            chisq_col = NULL, fit_indices = NULL,
                                            rmsea_ci = FALSE, conf_level = 0.90, ...,
-                                           clusters = NULL) {
+                                           clusters = NULL,
+                                           pooling = c("legacy", "satterthwaite")) {
+    pooling <- match.arg(pooling)
+    if (pooling != "legacy") {
+        stop("Global Satterthwaite pooling is not supported for cluster_lrt objects.",
+             call. = FALSE)
+    }
     original_ids <- if ("cluster" %in% names(cluster_results)) {
         as.character(cluster_results$cluster)
     } else character()
@@ -1590,6 +1773,9 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
         format(x[[chisq_col]], digits = digits, scientific = FALSE),
         format.pval(x$p.value, digits = digits, eps = 10^-digits)
     )
+    if (identical(attr(x, "pooling"), "satterthwaite")) {
+        header_parts <- paste0(header_parts, " [global Satterthwaite, approximate]")
+    }
 
     if (!is.na(x$rmsea)) {
         header_parts <- paste0(header_parts, ", RMSEA = ", format(x$rmsea, digits = digits, scientific = FALSE))
@@ -1650,6 +1836,8 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
             cat(sprintf("  - %s: %s\n", names(notes)[i], notes[i]))
         }
     }
+    pooling_note <- attr(x, "pooling_note")
+    if (!is.null(pooling_note)) cat("\nPooling note: ", pooling_note, "\n", sep = "")
     ci_note <- attr(x, "rmsea_ci_note")
     if (!is.null(ci_note)) cat("\nRMSEA CI unavailable: ", ci_note, "\n", sep = "")
 

@@ -478,6 +478,13 @@
     }, logical(1)))) {
         return(TRUE)
     }
+    components <- attr(x, "test_components")
+    if (is.list(components) && any(vapply(components, function(z) {
+        !is.null(z) && is.list(z) &&
+            identical(z$selected_test, "mean.var.adjusted")
+    }, logical(1)))) {
+        return(TRUE)
+    }
     # Some older or manually assembled cluster_fit objects retain the lavaan
     # fits but lack the newer provenance attributes. The effective fit options
     # are still sufficient to identify shifted test families for this guard.

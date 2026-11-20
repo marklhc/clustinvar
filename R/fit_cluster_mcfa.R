@@ -249,6 +249,17 @@ cluster_fit.lavaan <- function(
     cluster_positions <- unique(cluster_idx)
     clusters <- lavaan::lavInspect(x, "cluster.id")[cluster_positions]
     n_clusters <- length(clusters)
+    original_n <- try(lavaan::lavInspect(x, "norig"), silent = TRUE)
+    retained_n <- try(lavaan::lavInspect(x, "nobs"), silent = TRUE)
+    counts_known <- !inherits(original_n, "try-error") &&
+        !inherits(retained_n, "try-error") && is.numeric(original_n) &&
+        is.numeric(retained_n) && length(original_n) > 0L && length(retained_n) > 0L &&
+        all(is.finite(original_n)) && all(is.finite(retained_n))
+    counts_match <- counts_known && sum(original_n) == sum(retained_n)
+    complete_by_cluster <- stats::setNames(vapply(seq_along(clusters), function(i) {
+        rows <- cluster_idx == cluster_positions[[i]]
+        counts_match && !anyNA(data[rows, vars, drop = FALSE])
+    }, logical(1)), as.character(clusters))
 
     # Split row indices once to avoid rescanning the data for each cluster.
     cluster_rows <- split(
@@ -259,6 +270,8 @@ cluster_fit.lavaan <- function(
     result_rows <- vector("list", n_clusters)
     cluster_provenance <- vector("list", n_clusters)
     names(cluster_provenance) <- as.character(clusters)
+    cluster_components <- vector("list", n_clusters)
+    names(cluster_components) <- as.character(clusters)
 
     lavaan_objects <- vector("list", n_clusters)
     names(lavaan_objects) <- as.character(clusters)
@@ -279,7 +292,8 @@ cluster_fit.lavaan <- function(
             P = P,
             fit_function = lavaan::lavaan,
             chisq_family = chisq_family,
-            is_wishart = is_wishart
+            is_wishart = is_wishart,
+            complete_data = isTRUE(complete_by_cluster[[as.character(cl)]])
         )
 
         row <- c(list(cluster = cl, n_j = cluster_result$n_j %||% n_j), as.list(cluster_result$fm))
@@ -291,7 +305,10 @@ cluster_fit.lavaan <- function(
             list(estimator = NA_character_, estimator.effective = NA_character_,
                  test = NA_character_,
                  likelihood = if (is_wishart) "wishart" else "normal",
-                 missing = NA_character_, categorical = NA_character_)
+                  missing = NA_character_, categorical = NA_character_)
+        cluster_components[[i]] <- cluster_result$test_components %||%
+            list(component_status = "unavailable",
+                 complete_data = isTRUE(complete_by_cluster[[as.character(cl)]]))
 
         if (return_lavaan) {
             lavaan_objects[i] <- list(cluster_result$fit)
@@ -320,7 +337,8 @@ cluster_fit.lavaan <- function(
         n_constrained = n_constrained,
         lavaan_fits = if (return_lavaan) lavaan_objects else NULL,
         likelihood = lav_opts$likelihood,
-        provenance = cluster_provenance
+        provenance = cluster_provenance,
+        test_components = cluster_components
     )
 }
 
