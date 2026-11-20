@@ -17,7 +17,8 @@ new_cluster_fit(
   lavaan_fits = NULL,
   call = NULL,
   likelihood = NULL,
-  provenance = NULL
+  provenance = NULL,
+  test_components = NULL
 )
 }
 \arguments{
@@ -55,6 +56,8 @@ attribute if non-\code{NULL}.}
 provenance lists (estimator, robust test, likelihood, missing mode,
 categorical status) captured from the effective per-cluster fits. Stored
 as an attribute if non-\code{NULL}.}
+
+\item{test_components}{Optional named list of unrounded robust test moments.}
 }
 \value{
 A \code{data.frame} with additional class \code{"cluster_fit"} and metadata attributes.
