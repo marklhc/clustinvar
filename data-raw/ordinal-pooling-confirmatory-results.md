@@ -10,13 +10,23 @@ prefixes. The equal-size batch used seed `310515` and is archived at
 unequal-size batch used seed `310517` and is archived at
 `data-local/ordinal-pooling-extension-unequal-v3-confirmatory/`. Both manifests
 record R/lavaan versions, RNG streams, fit settings, and source MD5s; every
-replication has an atomic checkpoint. The unequal v3 runner MD5 matches the
-current script. The equal v2 manifest records an earlier runner MD5
-(`c3d643d2902d83c37db200eb1d25d254`), while the current runner MD5 is
-`e8c4f2e2b2ab7190dcd6852b0cac55b7`; the original equal-arm script snapshot is
-not present in the worktree. Its generated equal-size data path matches the
-audited parent generator exactly, but this runner-version distinction remains
-part of the provenance. No source archive was changed.
+replication has an atomic checkpoint. The unequal v3 manifest records runner
+MD5 `e8c4f2e2b2ab7190dcd6852b0cac55b7`, whose exact script source is recoverable
+from commit `3d87e84`; the equal v2 manifest records
+`c3d643d2902d83c37db200eb1d25d254`, whose exact script snapshot was not
+recovered. The corrected current runner MD5 is
+`c024b0fdbfa065723cab87d12eedbbff`. The correction makes legacy pooling use
+the selected test's effective df and reconstructs the pooled numerator from
+the selected local statistics, matching `pool_cluster_chisq()`. A read-only
+check of all 8,000 checkpoints per arm found that every available local record
+for the legacy ML/SB/YB tests has effective df equal to structural df; the
+largest absolute `T * scaling - raw_T` discrepancy was `1.16e-11`. Thus the
+corrected scale weights and reference dfs agree with the saved runs. A
+conservative floating-point bound on the numerator reconstruction leaves all
+saved legacy pooled p-values on the same side of .05 (minimum remaining margin
+`7.0e-08` in the equal arm and `1.4e-06` in the unequal arm); the reported
+rejection rates are unchanged. The equal-size data path matches the audited
+parent generator exactly. No source archive was changed.
 
 Unequal sizes were drawn independently per replication from
 `n_j * {0.5, 1, 1.5}` with equal probabilities. Thus the expected cluster size

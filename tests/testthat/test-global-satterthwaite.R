@@ -27,6 +27,75 @@ make_satterthwaite_fit <- function(m1 = c(2, 8), m2 = c(2, 32), raw = c(1, 4)) {
         likelihood = "wishart", provenance = provenance, test_components = components)
 }
 
+test_that("legacy pooling preserves positional dots and uses selected df", {
+    plain <- data.frame(chisq = c(2, 3), df = c(2, 2))
+    positional <- pool_cluster_chisq(
+        plain, FALSE, "chisq", NULL, FALSE, 0.90, "previously captured by dots"
+    )
+    expect_equal(positional$chisq, 5)
+    expect_equal(positional$df, 4)
+
+    scaled <- data.frame(
+        chisq.scaled = c(3, 1), df.scaled = c(1.5, 2.5),
+        chisq.scaling.factor = c(2, 4)
+    )
+    expect_warning(
+        pooled <- pool_cluster_chisq(
+            scaled, use_swain = FALSE, chisq_col = "chisq.scaled"
+        ),
+        "Degrees of freedom are not constant"
+    )
+    expected_scale <- sum(c(2, 4) * c(1.5, 2.5)) / sum(c(1.5, 2.5))
+    expected_statistic <- sum(c(3, 1) * c(2, 4)) / expected_scale
+    expect_equal(pooled$df, 4)
+    expect_equal(pooled$scaling.factor, expected_scale)
+    expect_equal(pooled$chisq.scaled, expected_statistic)
+})
+
+test_that("research runner aggregates selected df and selected statistics directly", {
+    runner_path <- test_path("..", "..", "data-raw",
+                             "sim_res_ordinal_pooling_extension.R")
+    skip_if_not(file.exists(runner_path),
+                "Research runner is excluded from source-package builds")
+    runner <- new.env(parent = globalenv())
+    expressions <- parse(runner_path)
+    definition <- Filter(function(expr) {
+        is.call(expr) && identical(expr[[1L]], as.name("<-")) &&
+            identical(expr[[2L]], as.name("pool_aggregate"))
+    }, as.list(expressions))[[1L]]
+    eval(definition, envir = runner)
+    aggregate <- runner$pool_aggregate
+
+    ## Deliberately distinguish structural df (4) from selected effective df
+    ## (3), and raw_T_sum (10.75) from the package-style reconstructed numerator
+    ## (10). This fails if either runner pooling weight/reference df or numerator
+    ## reverts to the former implementation.
+    local <- data.frame(
+        test = "satorra.bentler", raw_T = c(6.25, 4.5), raw_df = c(2, 2),
+        T = c(3, 1), df = c(1.25, 1.75), scaling = c(2, 4),
+        trace1 = NA_real_, trace2 = NA_real_
+    )
+    pooled <- aggregate(local, "MLM_SB")
+    expect_equal(pooled[["raw_T_sum"]], 10.75)
+    expect_equal(pooled[["structural_df"]], 4)
+    expect_equal(pooled[["local_df_sum"]], 3)
+    expect_equal(pooled[["scale"]], 19 / 6)
+    expect_equal(pooled[["T"]], 60 / 19)
+    expect_equal(pooled[["df"]], 3)
+    expect_equal(pooled[["p"]], pchisq(60 / 19, 3, lower.tail = FALSE))
+
+    ## The experimental global branch continues to use summed direct moments.
+    global <- local
+    global$test <- "mean.var.adjusted"
+    global$raw_T <- c(1, 4)
+    global$trace1 <- c(2, 8)
+    global$trace2 <- c(2, 32)
+    pooled_global <- aggregate(global, "MLMVS_global_experimental")
+    expect_equal(pooled_global[["scale"]], 3.4)
+    expect_equal(pooled_global[["df"]], 100 / 34)
+    expect_equal(pooled_global[["T"]], 5 / 3.4)
+})
+
 test_that("global Satterthwaite aggregates moments rather than local effective dfs", {
     fit <- make_satterthwaite_fit()
     pooled <- pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE)

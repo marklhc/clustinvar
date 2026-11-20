@@ -165,9 +165,8 @@
 #' @export
 pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, chisq_col = NULL,
                                fit_indices = NULL, rmsea_ci = FALSE,
-                               conf_level = 0.90,
-                               pooling = c("legacy", "satterthwaite"),
-                               ..., clusters = NULL) {
+                               conf_level = 0.90, ..., clusters = NULL,
+                               pooling = c("legacy", "satterthwaite")) {
     UseMethod("pool_cluster_chisq")
 }
 
@@ -175,9 +174,9 @@ pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, chisq_col = NU
 #' @export
 pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
                                        chisq_col = NULL, fit_indices = NULL,
-                                       rmsea_ci = FALSE, conf_level = 0.90,
-                                       pooling = c("legacy", "satterthwaite"),
-                                       ..., clusters = NULL) {
+                                       rmsea_ci = FALSE, conf_level = 0.90, ...,
+                                       clusters = NULL,
+                                       pooling = c("legacy", "satterthwaite")) {
     pooling <- match.arg(pooling)
     if (pooling != "legacy") {
         stop("Global Satterthwaite pooling requires a `cluster_fit` object with fitting metadata.",
@@ -1565,9 +1564,9 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 #' @export
 pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
                                            chisq_col = NULL, fit_indices = NULL,
-                                           rmsea_ci = FALSE, conf_level = 0.90,
-                                           pooling = c("legacy", "satterthwaite"),
-                                           ..., clusters = NULL) {
+                                           rmsea_ci = FALSE, conf_level = 0.90, ...,
+                                           clusters = NULL,
+                                           pooling = c("legacy", "satterthwaite")) {
     pooling <- match.arg(pooling)
     original_ids <- if ("cluster" %in% names(cluster_results)) {
         as.character(cluster_results$cluster)
@@ -1649,9 +1648,9 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
 #' @export
 pool_cluster_chisq.cluster_lrt <- function(cluster_results, use_swain = TRUE,
                                            chisq_col = NULL, fit_indices = NULL,
-                                           rmsea_ci = FALSE, conf_level = 0.90,
-                                           pooling = c("legacy", "satterthwaite"),
-                                           ..., clusters = NULL) {
+                                           rmsea_ci = FALSE, conf_level = 0.90, ...,
+                                           clusters = NULL,
+                                           pooling = c("legacy", "satterthwaite")) {
     pooling <- match.arg(pooling)
     if (pooling != "legacy") {
         stop("Global Satterthwaite pooling is not supported for cluster_lrt objects.",

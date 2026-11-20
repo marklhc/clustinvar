@@ -202,12 +202,18 @@ pool_aggregate <- function(z, method) {
   if (method == "MLMVS_global_experimental") {
     stopifnot(all(z$test == "mean.var.adjusted"), all(z$trace1 > 0),
               all(z$trace2 > 0))
-    scale <- m2/m1; df <- m1^2/m2
+    scale <- m2/m1; df <- m1^2/m2; numerator <- raw
   } else {
-    ## Existing configural package pooling for ML and mean-scaled tests.
-    df <- structural; scale <- sum(z$scaling * z$raw_df)/structural
+    ## Match pool_cluster_chisq(): use the selected test's df for both the
+    ## scale weights and reference distribution. For ordinary ML this equals
+    ## structural df; robust tests can report their own effective df.
+    df <- local_df
+    scale <- sum(z$scaling * z$df)/local_df
+    ## Match the package's reconstruction from selected local tests. Keep the
+    ## sum of raw standard statistics as a separate diagnostic above.
+    numerator <- sum(z$T * z$scaling)
   }
-  T <- raw/scale
+  T <- numerator/scale
   c(raw_T_sum = raw, structural_df = structural, local_df_sum = local_df,
     trace1_sum = m1, trace2_sum = m2, scale = scale, T = T, df = df,
     p = pchisq(T, df, lower.tail = FALSE))
@@ -263,7 +269,11 @@ pool_replication <- function(condition, replication, rng, manifest) {
     dat <- generated[[response]][seq.int(offsets[[j]] + 1L, offsets[[j + 1L]]), ]
     stopifnot(!anyNA(dat), nrow(dat) == sizes[[j]])
     z <- pool_local(dat, j, response, manifest$settings)
-    z$local$size_pattern <- condition$sizes %||% "equal"
+    z$local$size_pattern <- if ("sizes" %in% names(condition)) {
+      condition$sizes[[1L]]
+    } else {
+      "equal"
+    }
     locals[[length(locals)+1L]] <- z$local
     components <- c(components, z$components)
   }

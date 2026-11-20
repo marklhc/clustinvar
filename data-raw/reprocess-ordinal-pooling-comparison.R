@@ -73,6 +73,8 @@ candidate_defs$canonical_source_setting <-
     } else {
         M1 <- sum(z$trace1)
         M2 <- sum(z$trace2)
+        ## Mirrors pool_cluster_chisq(): selected local df defines both the
+        ## scale weighting and the pooled chi-square reference distribution.
         scale <- sum(z$scaling * z$df) / local_df
         statistic <- sum(z$T * z$scaling) / scale
         reference_df <- local_df

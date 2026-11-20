@@ -20,7 +20,8 @@ remains experimental pending larger independent simulation validation.
 - The main workspace `/home/marklai/scratch/clustinvar` is a different checkout.
   Perform this work in the ordinal-simulation worktree.
 - Read that worktree's `AGENTS.md` and inspect Git status before changing files.
-- Existing untracked research files are intentional work to retain:
+- The files below were untracked at the original handoff and have since been
+  added to the branch:
   - `data-raw/sim_res_ordinal_robust_followup.R`
   - `data-raw/sim_res_ordinal_information.R`
   - `data-raw/sim_res_ordinal_information.md`

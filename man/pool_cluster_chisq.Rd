@@ -14,9 +14,9 @@ pool_cluster_chisq(
   fit_indices = NULL,
   rmsea_ci = FALSE,
   conf_level = 0.9,
-  pooling = c("legacy", "satterthwaite"),
   ...,
-  clusters = NULL
+  clusters = NULL,
+  pooling = c("legacy", "satterthwaite")
 )
 
 \method{pool_cluster_chisq}{default}(
@@ -26,9 +26,9 @@ pool_cluster_chisq(
   fit_indices = NULL,
   rmsea_ci = FALSE,
   conf_level = 0.9,
-  pooling = c("legacy", "satterthwaite"),
   ...,
-  clusters = NULL
+  clusters = NULL,
+  pooling = c("legacy", "satterthwaite")
 )
 
 \method{pool_cluster_chisq}{cluster_fit}(
@@ -38,9 +38,9 @@ pool_cluster_chisq(
   fit_indices = NULL,
   rmsea_ci = FALSE,
   conf_level = 0.9,
-  pooling = c("legacy", "satterthwaite"),
   ...,
-  clusters = NULL
+  clusters = NULL,
+  pooling = c("legacy", "satterthwaite")
 )
 
 \method{pool_cluster_chisq}{cluster_lrt}(
@@ -50,9 +50,9 @@ pool_cluster_chisq(
   fit_indices = NULL,
   rmsea_ci = FALSE,
   conf_level = 0.9,
-  pooling = c("legacy", "satterthwaite"),
   ...,
-  clusters = NULL
+  clusters = NULL,
+  pooling = c("legacy", "satterthwaite")
 )
 }
 \arguments{
