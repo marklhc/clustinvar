@@ -84,6 +84,13 @@ option-based parameter bounds are not supported; bounded models are rejected
 because conditional refits must preserve model space. All observed variables
 must be indicators of the single factor; covariances between the factor and
 observed variables are not supported.
+Regular local identification, interior parameters, independent clusters, and
+common observed units/origins are assumed; \code{std.ov = TRUE} is rejected.
+Listwise handling targets complete cases. Missingness and cluster selection,
+especially selection by fit, may alter the target and reference probabilities.
+Robust fits must be effective ML, continuous, unweighted, single-group and
+single-level. A successful \code{post.check} does not establish regularity. See
+\code{\link[=cluster_invariance]{cluster_invariance()}} for the inference assumptions and support boundary.
 For ordinary ML use \code{constraint = "none"}, \code{se = "standard"},
 \code{information = "expected"}, \code{store.vcov = TRUE}, and
 \code{return_lavaan = TRUE} when creating the input. For robust MD retain the

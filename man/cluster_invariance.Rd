@@ -129,7 +129,7 @@ may be passed as \code{data} to avoid refitting the configural stage.
 
 For robust estimators (\code{estimator} in \code{"MLM"}, \code{"MLR"}, \code{"MLMV"},
 \code{"MLMVS"}), the configural result stores lavaan's raw and corrected
-statistics and an approximate \code{configural_test}: the sum of the independent
+statistics and an exploratory \code{configural_test}: the sum of the independent
 per-cluster corrected statistics and their reported degrees of freedom,
 evaluated against a chi-square reference distribution. This is not a joint
 multigroup test and not a substitute for the pooled statistics in
@@ -137,6 +137,26 @@ multigroup test and not a substitute for the pooled statistics in
 unique and non-missing, every configural fit is admissible, and each fit has
 verified continuous, listwise robust-ML provenance. Invalid or unsupported
 clusters make the omnibus unavailable; they are not silently dropped.
+MLM/Satorra-Bentler and MLR/Yuan-Bentler-Mplus are mean-matched only;
+chi-square tails can be miscalibrated even asymptotically. MLMV scaled/shifted
+and MLMVS fractional-df tests are first-two-moment approximations under the
+supported lavaan convention, not calibrated p-values. Shifts and fractional
+degrees of freedom are preserved. An all-saturated cohort has status
+\code{"not_testable"}, statistic and df zero, and \code{NA} p-value. Missing structural
+provenance in legacy no-fit objects makes this inference unavailable; MLMV
+additionally requires verifiable corrected-statistic and shift metadata or a
+retained fit. Raw/scaled columns alone without the shift are insufficient.
+
+Inference assumes independent clusters, regular locally identified models
+with interior parameters, and common observed units and origins. Retained
+\code{std.ov = TRUE} is unsupported: cluster-specific standardization/centering
+can alter loading ratios and intercept contrasts. Robust inference requires
+effective ML, continuous outcomes, listwise handling, unweighted single-group
+single-level fits without inequalities or parameter bounds. A successful
+\code{post.check} is not proof of regular identification or interiority. Listwise
+inference targets the complete-case population; missingness and selection of
+clusters (especially by fit) can change the target and invalidate nominal
+reference probabilities. It is not an automatic full-population inference.
 Metric and scalar models support robust estimators
 only with \code{method = "md"}; the profile optimizer remains ordinary-ML
 Wishart machinery. Robust MD uses the complete delta-method covariance from

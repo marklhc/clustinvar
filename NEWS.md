@@ -7,8 +7,11 @@
   `"MLMV"`, and `"MLMVS"`; robust aliases default to the normal likelihood
   and ordinary ML remains Wishart-only. Raw-data configural fits store lavaan's
   raw and corrected statistics and a `configural_test` element: an approximate
-  omnibus that sums independent per-cluster corrected statistics and their
-  reported degrees of freedom. It is not a joint multigroup test.
+  exploratory sum of independent per-cluster corrected statistics and their
+  reported degrees of freedom. MLM/SB and MLR/YB-Mplus are mean-matched only
+  (tails may be miscalibrated even asymptotically); MLMV and MLMVS are
+  first-two-moment approximations under the supported convention, not calibrated
+  p-values or joint multigroup tests. All-saturated cohorts are `not_testable`.
 * `cluster_metric()` and `cluster_scalar()` now support robust estimators with
   `method = "md"`, using the complete delta-method covariance from lavaan's
   robust parameter covariance (including loading-intercept cross-blocks for
@@ -20,9 +23,10 @@
   moments alone cannot identify a robust covariance and are rejected.
 * `pool_cluster_chisq()` now rejects scaled pooling for `"MLMV"`/`"MLMVS"`
   provenance (including retained `robust_test` metadata or lavaan fit options)
-  because scaled-and-shifted and mean/variance-adjusted statistics cannot be
-  reconstructed by multiplying by a scaling factor. Explicit unscaled pooling
-  remains available, and genuinely provenance-free legacy objects keep
+  because MLMV's shift prevents raw-T recovery by multiplication, whereas MLMVS
+  is unshifted but legacy df-weighted rescaling does not generally preserve its
+  mean/variance match. Explicit raw pooling is unadjusted, not a robust
+  alternative, and genuinely provenance-free legacy objects keep
   backward-compatible pooling.
 * The no-fit configural omnibus now verifies the stored provenance's robust test
   family instead of inferring it from the estimator alias. It rejects duplicate
@@ -30,6 +34,13 @@
   when all selected fits have verified continuous, listwise robust-ML provenance.
   `filter_clusters()` keeps the `robust_test` attribute aligned with retained
   clusters.
+* Retained fit options/structure take precedence over metadata, including for
+  explicit reuse settings. Measurement invariance rejects `std.ov = TRUE`;
+  robust inference verifies effective ML, continuous/listwise, unweighted,
+  single-group/single-level, unbounded fits. Legacy no-fit robust objects with
+  unverifiable structural provenance return unavailable. MLMV requires shift
+  metadata or a retained fit. MD validates covariance dimensions, free-index
+  alignment, finiteness and symmetry before transformation; formulas are unchanged.
 
 ## New features (separate-cluster invariance entry point)
 

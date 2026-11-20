@@ -38,6 +38,12 @@
 #' additional equality restrictions, and unsupported model structures are
 #' rejected. The procedure estimates a cluster-common scalar pattern; it does not
 #' impose equal latent means or variances.
+#' Regular local identification, interior parameters, independent clusters, and
+#' common observed units/origins are assumed; `std.ov = TRUE` is rejected.
+#' Robust fits require effective ML, continuous outcomes, listwise handling,
+#' unweighted single-group single-level structure. Complete-case and cluster
+#' selection can change the inferential target; `post.check` is not proof of
+#' regularity. See [cluster_invariance()] for these assumptions in detail.
 #'
 #' @return An object of class `cluster_scalar`. `common` contains MD and final
 #'   estimates and model-based uncertainty; `md` contains Q, degrees of
@@ -114,6 +120,7 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
         if (!is.finite(nu[1])) stop("Observed intercept estimates are unavailable for cluster '", id, "'.", call. = FALSE)
         vc <- tryCatch(lavaan::lavInspect(fit, "vcov"), error = function(e) NULL)
         if (is.null(vc)) stop("Loading/intercept covariance is unavailable for cluster '", id, "'.", call. = FALSE)
+        .md_validate_vcov(vc, pt, id, names(lavaan::coef(fit)))
         parameter_rows <- c(load_rows, int_rows)
         free <- pt$free[parameter_rows]
         cov_parameter <- matrix(0, 2L * length(vars), 2L * length(vars))

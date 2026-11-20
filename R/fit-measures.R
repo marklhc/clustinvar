@@ -184,7 +184,7 @@
     likelihood_eff <- opts$likelihood %||% NULL
     likelihood <- if (effective && !is.null(likelihood_eff) &&
                       length(likelihood_eff) == 1L && !is.na(likelihood_eff)) {
-        if (tolower(likelihood_eff) == "wishart") "wishart" else "normal"
+        tolower(likelihood_eff)
     } else {
         if (isTRUE(is_wishart)) "wishart" else "normal"
     }
@@ -196,6 +196,18 @@
         test = as.character(test),
         likelihood = as.character(likelihood),
         missing = as.character(opts$missing %||% NA_character_),
+        std.ov = as.character(opts$std.ov %||% NA),
+        unweighted = if (effective) as.character(!length(fit@Data@sampling.weights)) else NA_character_,
+        single.group = if (effective) as.character(fit@Data@ngroups == 1L) else NA_character_,
+        single.level = if (effective) as.character(fit@Data@nlevels == 1L) else NA_character_,
+        unbounded = if (effective) {
+            pt <- lavaan::parTable(fit)
+            as.character(identical(opts$bounds, "none") &&
+                !any(pt$op %in% c("<", ">")) &&
+                !any(vapply(intersect(c("lower", "upper"), names(pt)), function(nm) {
+                    any(is.finite(pt[[nm]][pt$free > 0L]))
+                }, logical(1))))
+        } else NA_character_,
         categorical = if (is.null(categorical) || is.na(categorical)) {
             NA_character_
         } else {

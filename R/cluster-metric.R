@@ -44,6 +44,13 @@
 #' because conditional refits must preserve model space. All observed variables
 #' must be indicators of the single factor; covariances between the factor and
 #' observed variables are not supported.
+#' Regular local identification, interior parameters, independent clusters, and
+#' common observed units/origins are assumed; `std.ov = TRUE` is rejected.
+#' Listwise handling targets complete cases. Missingness and cluster selection,
+#' especially selection by fit, may alter the target and reference probabilities.
+#' Robust fits must be effective ML, continuous, unweighted, single-group and
+#' single-level. A successful `post.check` does not establish regularity. See
+#' [cluster_invariance()] for the inference assumptions and support boundary.
 #' For ordinary ML use `constraint = "none"`, `se = "standard"`,
 #' `information = "expected"`, `store.vcov = TRUE`, and
 #' `return_lavaan = TRUE` when creating the input. For robust MD retain the
@@ -186,6 +193,9 @@ summary.cluster_metric <- function(object, ...) object
 # test and the matching robust covariance method.
 .md_covariance_mode <- function(opts, id = NULL) {
     prefix <- if (is.null(id)) "" else paste0("Cluster '", id, "': ")
+    if (!identical(opts$std.ov, FALSE)) {
+        stop(prefix, "measurement invariance requires `std.ov = FALSE` (common observed units and origins).", call. = FALSE)
+    }
     estimator <- opts$estimator.orig %||% opts$estimator
     if (identical(estimator, "ML")) {
         if (!identical(opts$likelihood, "wishart") ||
@@ -210,6 +220,9 @@ summary.cluster_metric <- function(object, ...) object
         )
     }
     expected_test <- .robust_test_family(estimator)
+    if (!identical(opts$estimator, "ML") || !identical(opts$categorical, FALSE)) {
+        stop(prefix, "robust MD requires effective ML and continuous outcomes.", call. = FALSE)
+    }
     tests <- opts$test %||% character()
     if (!expected_test %in% tests) {
         stop(
@@ -274,6 +287,9 @@ summary.cluster_metric <- function(object, ...) object
             stop("Cluster '", id, "' is not a converged admissible lavaan fit.", call. = FALSE)
         }
         opts <- lavaan::lavInspect(fit, "options")
+        if (fit@Data@ngroups != 1L || fit@Data@nlevels != 1L) {
+            stop("Only single-group single-level configural fits are supported.", call. = FALSE)
+        }
         if (length(fit@Data@sampling.weights)) {
             stop("Sampling weights are unsupported in cluster '", id, "'.", call. = FALSE)
         }
@@ -375,6 +391,7 @@ summary.cluster_metric <- function(object, ...) object
                 call. = FALSE
             )
         }
+        .md_validate_vcov(vc, pt, id, names(lavaan::coef(fit)))
         free <- pt$free[rows]
         covload <- matrix(0, length(rows), length(rows), dimnames = list(canonical_vars, canonical_vars))
         active <- which(free > 0L)
@@ -453,4 +470,22 @@ summary.cluster_metric <- function(object, ...) object
         covariance_mode = covariance_mode,
         indicator_order = indicator_order
     )
+}
+
+# Verify the free-index contract before extracting any covariance block. The
+# full covariance may be singular under identification; transformed blocks
+# must be positive definite, as checked by each estimator.
+.md_validate_vcov <- function(vc, pt, id, parameter_names = NULL) {
+    free <- sort(unique(pt$free[pt$free > 0L]))
+    if (!is.matrix(vc) || !is.numeric(vc) ||
+        !identical(dim(vc), rep(length(free), 2L)) ||
+        !identical(as.integer(free), seq_along(free)) ||
+        any(!is.finite(vc)) || !isSymmetric(unname(vc), tol = 1e-8) ||
+        (!is.null(parameter_names) &&
+         (!identical(rownames(vc), parameter_names) ||
+          !identical(colnames(vc), parameter_names)))) {
+        stop("Invalid parameter covariance dimensions, free-parameter alignment, finiteness or symmetry for cluster '",
+             id, "'.", call. = FALSE)
+    }
+    invisible(NULL)
 }

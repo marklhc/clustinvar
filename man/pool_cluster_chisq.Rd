@@ -143,9 +143,12 @@ also requires finite, positive \code{chisq.scaling.factor} values, except for
 saturated clusters with zero chi-square and df. Scaled pooling is unavailable
 for scaled-and-shifted (\code{"MLMV"}) and mean/variance-adjusted (\code{"MLMVS"})
 tests when identified by stored provenance, robust-test metadata, or retained
-lavaan fits because those statistics cannot be reconstructed by multiplying
-by a scaling factor; use the approximate \code{configural_test} returned by
-\code{\link[=cluster_invariance]{cluster_invariance()}} or pool the unscaled \code{chisq} column explicitly.
+lavaan fits. For MLMV, multiplication by the scaling factor does not recover
+raw T because of the shift. MLMVS is unshifted and multiplication does recover
+raw T, but legacy df-weighted rescaling does not generally preserve its
+mean/variance match. See the exploratory \code{configural_test} returned by
+\code{\link[=cluster_invariance]{cluster_invariance()}}. Explicit raw \code{chisq} pooling is unadjusted, not a
+robust alternative.
 Admissibility diagnostics do
 not otherwise exclude clusters; use \code{\link[=filter_clusters]{filter_clusters()}} to apply that filter.
 \code{clusters} optionally restricts which input cluster IDs are considered before

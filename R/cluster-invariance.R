@@ -78,7 +78,7 @@
 #'
 #' For robust estimators (`estimator` in `"MLM"`, `"MLR"`, `"MLMV"`,
 #' `"MLMVS"`), the configural result stores lavaan's raw and corrected
-#' statistics and an approximate `configural_test`: the sum of the independent
+#' statistics and an exploratory `configural_test`: the sum of the independent
 #' per-cluster corrected statistics and their reported degrees of freedom,
 #' evaluated against a chi-square reference distribution. This is not a joint
 #' multigroup test and not a substitute for the pooled statistics in
@@ -86,6 +86,26 @@
 #' unique and non-missing, every configural fit is admissible, and each fit has
 #' verified continuous, listwise robust-ML provenance. Invalid or unsupported
 #' clusters make the omnibus unavailable; they are not silently dropped.
+#' MLM/Satorra-Bentler and MLR/Yuan-Bentler-Mplus are mean-matched only;
+#' chi-square tails can be miscalibrated even asymptotically. MLMV scaled/shifted
+#' and MLMVS fractional-df tests are first-two-moment approximations under the
+#' supported lavaan convention, not calibrated p-values. Shifts and fractional
+#' degrees of freedom are preserved. An all-saturated cohort has status
+#' `"not_testable"`, statistic and df zero, and `NA` p-value. Missing structural
+#' provenance in legacy no-fit objects makes this inference unavailable; MLMV
+#' additionally requires verifiable corrected-statistic and shift metadata or a
+#' retained fit. Raw/scaled columns alone without the shift are insufficient.
+#'
+#' Inference assumes independent clusters, regular locally identified models
+#' with interior parameters, and common observed units and origins. Retained
+#' `std.ov = TRUE` is unsupported: cluster-specific standardization/centering
+#' can alter loading ratios and intercept contrasts. Robust inference requires
+#' effective ML, continuous outcomes, listwise handling, unweighted single-group
+#' single-level fits without inequalities or parameter bounds. A successful
+#' `post.check` is not proof of regular identification or interiority. Listwise
+#' inference targets the complete-case population; missingness and selection of
+#' clusters (especially by fit) can change the target and invalidate nominal
+#' reference probabilities. It is not an automatic full-population inference.
 #' Metric and scalar models support robust estimators
 #' only with `method = "md"`; the profile optimizer remains ordinary-ML
 #' Wishart machinery. Robust MD uses the complete delta-method covariance from
@@ -293,13 +313,14 @@ print.cluster_invariance <- function(x, ...) {
     print(x$configural)
     if (!is.null(x$configural_test)) {
         ct <- x$configural_test
-        cat("Configural robust omnibus:", ct$test_family, "\n")
+        cat("Exploratory configural robust sum:", ct$test_family, "\n")
         if (identical(ct$status, "ok")) {
             cat("  Sum of independent corrected tests: chisq =",
-                format(ct$statistic), "on", format(ct$df), "df; p =",
+                format(ct$statistic), "on", format(ct$df), "df; approximate reference p =",
                 format.pval(ct$p_value), "\n")
+            cat("  Family-specific moment approximation; not a calibrated p-value.\n")
         } else {
-            cat("  Unavailable:", ct$reason, "\n")
+            cat(" ", ct$status, ":", ct$reason, "\n")
         }
     }
     if (!is.null(x$result)) print(x$result)
@@ -644,6 +665,11 @@ summary.cluster_invariance <- function(object, ...) object
             return(paste0("Missing or invalid robust scaling factor for cluster '",
                           ids[i], "'."))
         }
+        if (identical(family, "scaled.shifted") && info$df > 0 &&
+            (!is.numeric(info$shift_parameter) || length(info$shift_parameter) != 1L ||
+             !is.finite(info$shift_parameter))) {
+            return(paste0("Missing or invalid MLMV shift metadata for cluster '", ids[i], "'."))
+        }
         ""
     }, character(1))
     if (any(nzchar(record_reason))) {
@@ -702,8 +728,8 @@ summary.cluster_invariance <- function(object, ...) object
         method = "sum of independent corrected chi-square statistics",
         test_family = family,
         clusters = ids,
-        status = "ok",
-        reason = ""
+        status = if (total_df > 0) "ok" else "not_testable",
+        reason = if (total_df > 0) "" else "All selected clusters are saturated (zero statistic and df)."
     )
 }
 
@@ -740,7 +766,8 @@ summary.cluster_invariance <- function(object, ...) object
         list(eligible = FALSE, reason = reason, test = test)
     }
     required <- c("estimator", "estimator.effective", "test", "likelihood",
-                  "missing", "categorical")
+                  "missing", "categorical", "std.ov", "unweighted",
+                  "single.group", "single.level", "unbounded")
     if (is.null(provenance) || !is.list(provenance) ||
         !all(required %in% names(provenance))) {
         return(unavailable("Missing fitting provenance."))
@@ -762,6 +789,14 @@ summary.cluster_invariance <- function(object, ...) object
     }
     if (!identical(provenance$categorical, "FALSE")) {
         return(unavailable("Categorical outcomes are unsupported."))
+    }
+    if (!identical(provenance$std.ov, "FALSE")) {
+        return(unavailable("Robust configural inference requires std.ov = FALSE (common observed units and origins)."))
+    }
+    for (field in c("unweighted", "single.group", "single.level", "unbounded")) {
+        if (!identical(provenance[[field]], "TRUE")) {
+            return(unavailable(paste0("Unsupported or unverifiable structural provenance: ", field, ".")))
+        }
     }
     if (!identical(provenance$missing, "listwise")) {
         return(unavailable(paste0("Missing-data handling '", provenance$missing,
@@ -794,7 +829,7 @@ summary.cluster_invariance <- function(object, ...) object
     fits <- attr(configural, "lavaan_fits")
     for (id in ids) {
         prov <- if (!is.null(provenance)) provenance[[id]] else NULL
-        if (is.null(prov) && !is.null(fits) && inherits(fits[[id]], "lavaan")) {
+        if (!is.null(fits) && inherits(fits[[id]], "lavaan")) {
             prov <- .fit_provenance(fits[[id]], NULL, is_wishart = FALSE)
         }
         if (is.null(prov) || length(prov$estimator) != 1L || is.na(prov$estimator)) {

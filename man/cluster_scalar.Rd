@@ -72,6 +72,12 @@ factor means fixed to zero is required. Sampling weights, bounds, EFA,
 additional equality restrictions, and unsupported model structures are
 rejected. The procedure estimates a cluster-common scalar pattern; it does not
 impose equal latent means or variances.
+Regular local identification, interior parameters, independent clusters, and
+common observed units/origins are assumed; \code{std.ov = TRUE} is rejected.
+Robust fits require effective ML, continuous outcomes, listwise handling,
+unweighted single-group single-level structure. Complete-case and cluster
+selection can change the inferential target; \code{post.check} is not proof of
+regularity. See \code{\link[=cluster_invariance]{cluster_invariance()}} for these assumptions in detail.
 }
 \examples{
 \dontrun{

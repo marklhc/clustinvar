@@ -57,9 +57,12 @@
 #' saturated clusters with zero chi-square and df. Scaled pooling is unavailable
 #' for scaled-and-shifted (`"MLMV"`) and mean/variance-adjusted (`"MLMVS"`)
 #' tests when identified by stored provenance, robust-test metadata, or retained
-#' lavaan fits because those statistics cannot be reconstructed by multiplying
-#' by a scaling factor; use the approximate `configural_test` returned by
-#' [cluster_invariance()] or pool the unscaled `chisq` column explicitly.
+#' lavaan fits. For MLMV, multiplication by the scaling factor does not recover
+#' raw T because of the shift. MLMVS is unshifted and multiplication does recover
+#' raw T, but legacy df-weighted rescaling does not generally preserve its
+#' mean/variance match. See the exploratory `configural_test` returned by
+#' [cluster_invariance()]. Explicit raw `chisq` pooling is unadjusted, not a
+#' robust alternative.
 #' Admissibility diagnostics do
 #' not otherwise exclude clusters; use [filter_clusters()] to apply that filter.
 #' `clusters` optionally restricts which input cluster IDs are considered before
@@ -198,10 +201,10 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     if (is_scaled_input && .has_shifted_test_object(cluster_results)) {
         stop(
             "Scaled pooling is not supported for scaled-and-shifted or ",
-            "mean/variance-adjusted tests because their statistics cannot be ",
-            "reconstructed by multiplying by a scaling factor. Use ",
+            "mean/variance-adjusted tests. MLMV's shift prevents raw-T recovery by multiplication; ",
+            "MLMVS is unshifted but legacy df-weighted rescaling does not preserve the moment match. See ",
             "`cluster_invariance(..., estimator = \"MLMV\")$configural_test` or ",
-            "pool the unscaled `chisq` column instead.",
+            "explicit raw `chisq` pooling is unadjusted, not a robust alternative.",
             call. = FALSE
         )
     }
