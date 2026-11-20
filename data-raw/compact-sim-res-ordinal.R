@@ -50,12 +50,15 @@ compact_ordinal_archive <- function(output) {
   ledger_path <- file.path(output, "compaction.rds")
   ledger <- if (file.exists(ledger_path)) readRDS(ledger_path) else list(
     generation_manifest_md5 = manifest_hash, files = list(),
-    source_summary = "summary-before-lightweight.rds", source_pairs = "paired-comparisons-before-lightweight.rds"
+    source_summary = "summary-before-lightweight.rds",
+    source_pairs = "paired-comparisons-before-lightweight.rds",
+    source_response_comparisons = "response-comparisons-before-lightweight.rds"
   )
   if (!identical(ledger$generation_manifest_md5, manifest_hash)) stop("Generation manifest changed during compaction.")
+  ledger$source_response_comparisons <- "response-comparisons-before-lightweight.rds"
   # Small derived tables are retained for comparison; bulky model objects are
   # intentionally not backed up. Every data draw is reproducible from its RNG.
-  for (name in c("summary", "paired-comparisons")) {
+  for (name in c("summary", "paired-comparisons", "response-comparisons")) {
     from <- file.path(output, paste0(name, ".rds"))
     to <- file.path(output, paste0(name, "-before-lightweight.rds"))
     if (file.exists(from) && !file.exists(to)) ordinal_save(readRDS(from), to)

@@ -168,7 +168,9 @@ atomically replaces one checkpoint at a time. `compaction.rds` retains
 before/after checksums and sizes, supports interrupted restarts, and records
 processing code hashes. Original generation manifests remain unchanged;
 processing provenance is attached separately to regenerated summaries. Small
-pre-migration summary/contrast tables are kept as `*-before-lightweight.rds`.
+pre-migration summary, paired-comparison, and response-comparison tables are
+kept as `*-before-lightweight.rds` (including
+`response-comparisons-before-lightweight.rds`).
 The discarded full models are reproducible from saved RNG states but are not
 backed up. The initial feasibility run's unsupported convergence counts are
 marked missing; missing optimizer states are never reconstructed as false.

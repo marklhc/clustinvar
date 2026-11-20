@@ -97,6 +97,42 @@ test_that("response bridges pair on replication and save both cohort scopes", {
   expect_null(ordinal_response_summary(a))
 })
 
+test_that("compaction retains the original response-comparison table", {
+  output <- tempfile("ordinal-compact-")
+  dir.create(output)
+  on.exit(unlink(output, recursive = TRUE))
+  ordinal_save(manifest, file.path(output, "manifest.rds"))
+  checkpoint <- ordinal_checkpoint_plan(manifest, output)$path[1L]
+  ordinal_save(list(fixture), checkpoint)
+
+  originals <- list(
+    summary = data.frame(version = "pre-compaction-summary"),
+    `paired-comparisons` = data.frame(version = "pre-compaction-pairs"),
+    `response-comparisons` = data.frame(version = "pre-compaction-response-contrasts")
+  )
+  for (name in names(originals)) {
+    ordinal_save(originals[[name]], file.path(output, paste0(name, ".rds")))
+  }
+
+  compact_ordinal_archive(output)
+  backups <- lapply(names(originals), function(name) {
+    readRDS(file.path(output, paste0(name, "-before-lightweight.rds")))
+  })
+  names(backups) <- names(originals)
+  expect_identical(backups, originals)
+  expect_identical(readRDS(file.path(output, "compaction.rds"))$source_response_comparisons,
+                   "response-comparisons-before-lightweight.rds")
+
+  # Recompaction regenerates the live summaries but must not replace the
+  # original pre-migration response-comparison backup.
+  compact_ordinal_archive(output)
+  backups_after_resume <- lapply(names(originals), function(name) {
+    readRDS(file.path(output, paste0(name, "-before-lightweight.rds")))
+  })
+  names(backups_after_resume) <- names(originals)
+  expect_identical(backups_after_resume, originals)
+})
+
 test_that("selected completion differs from global completion without changing generation provenance", {
   output <- tempfile("ordinal-test-")
   dir.create(output)
