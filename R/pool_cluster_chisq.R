@@ -219,20 +219,12 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
             call. = FALSE
         )
     }
-    valid_idx <- is.finite(cluster_results[[pool_col]]) &
-        cluster_results[[pool_col]] >= 0 &
-        is.finite(cluster_results[[df_col]]) & cluster_results[[df_col]] >= 0
-
-    if (is_scaled_input) {
-        if (!"chisq.scaling.factor" %in% names(cluster_results)) {
-            stop("Scaled pooling requires 'chisq.scaling.factor'.")
-        }
-        scaling <- cluster_results[["chisq.scaling.factor"]]
-        saturated <- valid_idx & cluster_results[[df_col]] == 0 &
-            cluster_results[[pool_col]] == 0
-        scaling[saturated] <- 1
-        valid_idx <- valid_idx & is.finite(scaling) & scaling > 0
+    if (is_scaled_input && !"chisq.scaling.factor" %in% names(cluster_results)) {
+        stop("Scaled pooling requires 'chisq.scaling.factor'.")
     }
+    cohort <- .pool_chisq_cohort(cluster_results[[pool_col]], cluster_results[[df_col]],
+                                if (is_scaled_input) cluster_results[["chisq.scaling.factor"]])
+    valid_idx <- cohort$valid
 
     valid_results <- cluster_results[valid_idx, , drop = FALSE]
     J <- nrow(valid_results)
@@ -263,7 +255,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 
     if (is_scaled_input) {
         chisq_scaled_j <- valid_results[[pool_col]]
-        scale_factors_j <- scaling[valid_idx]
+        scale_factors_j <- cohort$scaling[valid_idx]
         df_j <- valid_results[[df_col]]
         global_scale_factor <- if (global_df > 0) {
             sum(scale_factors_j * df_j) / global_df
@@ -324,6 +316,17 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 
 .pool_effective_n <- function(total_n, J, likelihood = NULL) {
     if (identical(likelihood, "normal")) total_n else total_n - J
+}
+
+# Share the omnibus row filter with the MLR simulation provenance check.
+.pool_chisq_cohort <- function(chisq, df, scaling = NULL) {
+    valid <- is.finite(chisq) & chisq >= 0 & is.finite(df) & df >= 0
+    if (!is.null(scaling)) {
+        saturated <- valid & df == 0 & chisq == 0
+        scaling[saturated] <- 1
+        valid <- valid & is.finite(scaling) & scaling > 0
+    }
+    list(valid = valid, scaling = scaling)
 }
 
 # Validate retained per-cluster sample sizes individually. RMSEA is NA unless

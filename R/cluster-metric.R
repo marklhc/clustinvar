@@ -279,9 +279,12 @@ summary.cluster_metric <- function(object, ...) object
     }
     indicator_order <- NULL
     covariance_mode <- NULL
-    summaries <- lapply(ids, function(id) {
+    robust_signature <- NULL
+    summaries <- lapply(seq_along(ids), function(i) {
+        id <- ids[i]
         fit <- fits[[id]]
-        if (!inherits(fit, "lavaan") ||
+        if (("admissible" %in% names(x) && !isTRUE(x$admissible[i])) ||
+            !inherits(fit, "lavaan") ||
             !isTRUE(lavaan::lavInspect(fit, "converged")) ||
             !isTRUE(suppressWarnings(lavaan::lavInspect(fit, "post.check")))) {
             stop("Cluster '", id, "' is not a converged admissible lavaan fit.", call. = FALSE)
@@ -302,6 +305,28 @@ summary.cluster_metric <- function(object, ...) object
                 "MD inference requires one homogeneous covariance configuration.",
                 call. = FALSE
             )
+        }
+        if (identical(mode, "robust")) {
+            signature <- list(
+                estimator = opts$estimator.orig %||% opts$estimator,
+                test = sort(unique(opts$test)),
+                likelihood = opts$likelihood,
+                se = opts$se,
+                information = opts$information,
+                observed.information = opts$observed.information,
+                h1.information = opts$h1.information,
+                information.meat = opts$information.meat
+            )
+            if (is.null(robust_signature)) {
+                robust_signature <<- signature
+            } else if (!identical(robust_signature, signature)) {
+                stop(
+                    "Cluster '", id, "' has a different robust estimator, test, likelihood, ",
+                    "or covariance configuration; MD inference requires one homogeneous ",
+                    "covariance configuration.",
+                    call. = FALSE
+                )
+            }
         }
         pt <- lavaan::parTable(fit)
         load_rows <- which(pt$op == "=~")

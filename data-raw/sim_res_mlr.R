@@ -207,15 +207,35 @@ status_row <- function(arm, stage, status, error = "", warnings = character()) {
 }
 
 # Verify a lavaan fit is genuinely MLR with the requested single robust test.
-assert_mlr_options <- function(fit) {
+assert_mlr_options <- function(fit, likelihood) {
   opts <- lavaan::lavInspect(fit, "options")
   nonstandard <- setdiff(opts$test, "standard")
   stopifnot(
     identical(opts$estimator.orig, "MLR"),
     identical(opts$estimator, "ML"),
-    identical(nonstandard, robust_test)
+    identical(nonstandard, robust_test),
+    identical(opts$likelihood, likelihood)
   )
   opts
+}
+
+# Use the same row eligibility as the scaled omnibus, including saturated rows.
+mlr_pool_cohort <- function(res, chisq_col) {
+  if (!all(c(chisq_col, "df.scaled", "chisq.scaling.factor") %in% names(res))) {
+    return(integer())
+  }
+  which(clustinvar:::.pool_chisq_cohort(
+    res[[chisq_col]], res$df.scaled, res$chisq.scaling.factor
+  )$valid)
+}
+
+mlr_provenance_ok <- function(pv, n, cohort, likelihood) {
+  is.list(pv) && length(pv) == n && all(vapply(pv[cohort], function(e) {
+    is.list(e) && identical(e$estimator, "MLR") &&
+      identical(e$estimator.effective, "ML") &&
+      identical(e$test, paste0("standard,", robust_test)) &&
+      identical(e$likelihood, likelihood)
+  }, logical(1)))
 }
 
 # Pull the pooled statistic plus the cohort/provenance needed to recompute the
@@ -288,7 +308,7 @@ Analyze <- function(condition, dat, fixed_objects = NULL) {
     }))
     return(out)
   }
-  chk <- attempt(assert_mlr_options(ref))
+  chk <- attempt(assert_mlr_options(ref, "normal"))
   if (inherits(chk, "try-error")) {
     out$reference_error <- as.character(chk)
     out$status <- do.call(rbind, lapply(combo_suffixes, function(arm) {
@@ -322,6 +342,19 @@ Analyze <- function(condition, dat, fixed_objects = NULL) {
       next
     }
     res_df <- as.data.frame(res)
+    uncorrected_rows <- mlr_pool_cohort(res_df, "chisq.scaled")
+    swain_rows <- mlr_pool_cohort(res_df, "chisq.scaled.swain")
+    contributors <- union(uncorrected_rows, swain_rows)
+    if (length(contributors) && !mlr_provenance_ok(
+        attr(res, "provenance"), nrow(res_df), contributors, likelihood)) {
+      status_rows[[i]] <- status_row(
+        suffix, "pool_provenance", "failed",
+        paste0("A contributing cluster lacks the requested MLR estimator, test, ",
+               "or ", likelihood, " likelihood provenance."),
+        c(ref_attempt$warnings, fit_attempt$warnings)
+      )
+      next
+    }
 
     u_attempt <- attempt_diagnostic(
       extract_pool(res, FALSE, include_robust = (label == "config"))
@@ -341,11 +374,13 @@ Analyze <- function(condition, dat, fixed_objects = NULL) {
 
     # Paired validity: both Swain selections valid on the identical cohort.
     paired_ok <- pool_is_valid(u) && pool_is_valid(s) &&
+      identical(uncorrected_rows, swain_rows) &&
+      u$J == length(uncorrected_rows) && s$J == length(swain_rows) &&
       identical(u$J, s$J) && identical(u$df, s$df) && identical(u$N, s$N)
     if (!paired_ok) {
       status_rows[[i]] <- status_row(
         suffix, "paired_pool_validation", "invalid",
-        "Uncorrected and Swain pools were not both valid on matching J, df, and N.",
+        "Uncorrected and Swain pools were not both valid on the same clusters with matching J, df, and N.",
         c(fit_attempt$warnings, u_attempt$warnings, s_attempt$warnings)
       )
       next
@@ -363,21 +398,6 @@ Analyze <- function(condition, dat, fixed_objects = NULL) {
       out$stats[paste0("rmsea_robust_", suffix)] <- u$robust
     }
 
-    # Provenance integrity: every cluster in the unadjusted pooling cohort
-    # (finite scaled statistic and df) must be homogeneous MLR with the
-    # requested single robust test and this local likelihood. Provenance is a
-    # per-cluster list aligned to res_df rows; excluded/failed clusters are
-    # ignored so they do not pollute the diagnostic.
-    pv <- attr(res, "provenance")
-    pool_cohort <- is.finite(res_df$chisq.scaled) & res_df$chisq.scaled >= 0 &
-      is.finite(res_df$df.scaled) & res_df$df.scaled > 0
-    provenance_ok <- is.list(pv) && length(pv) == nrow(res_df) && any(pool_cohort) &&
-      all(vapply(pv[pool_cohort], function(e) {
-        identical(e$estimator, "MLR") &&
-          identical(e$estimator.effective, "ML") &&
-          identical(e$test, paste0("standard,", robust_test)) &&
-          identical(e$likelihood, likelihood)
-      }, logical(1)))
     n_fallback <- sum(res_df$note == "Fallback to expected information",
                       na.rm = TRUE)
     n_inadmissible <- sum(!res_df$admissible, na.rm = TRUE)
@@ -394,7 +414,7 @@ Analyze <- function(condition, dat, fixed_objects = NULL) {
       scaling_factor = u$scaling,
       n_fallback = n_fallback,
       n_inadmissible = n_inadmissible,
-      provenance_ok = provenance_ok,
+      provenance_ok = TRUE,
       stringsAsFactors = FALSE
     )
     status_rows[[i]] <- status_row(
@@ -567,6 +587,16 @@ capture_source_identity <- function() {
   )
 }
 
+validate_production <- function(run) {
+  if (any(run$status$stage %in% c("reference_validation", "pool_provenance"))) {
+    stop("MLR provenance validation failed; diagnostics saved, data not bundled.")
+  }
+  vmat <- as.matrix(run$summary[paste0("Valid_Reps_", combo_suffixes)])
+  if (any(!is.finite(vmat)) || any(vmat == 0)) {
+    stop("At least one arm has no valid replications; provenance saved, data not bundled.")
+  }
+}
+
 # -------------------------------------------------------------------
 # 6. Deterministic one-dataset smoke check (definitions-only; fits one dataset)
 # -------------------------------------------------------------------
@@ -583,7 +613,7 @@ sanity_check_mlr <- function() {
   ))
   stopifnot(!inherits(ref, "try-error"),
             isTRUE(lavaan::lavInspect(ref, "converged")))
-  assert_mlr_options(ref)
+  assert_mlr_options(ref, "normal")
 
   for (likelihood in likelihoods) {
     for (label in names(constraints)) {
@@ -598,8 +628,8 @@ sanity_check_mlr <- function() {
       fits <- clustinvar::cluster_lavaan_fits(res)
       stopifnot(length(fits) > 0,
                 all(vapply(fits, function(f) {
-                  assert_mlr_options(f)
-                  identical(lavaan::lavInspect(f, "options")$likelihood, likelihood)
+                   assert_mlr_options(f, likelihood)
+                   TRUE
                 }, logical(1))))
       # raw == scaled * scaling factor per cluster
       r <- as.data.frame(res)
@@ -651,7 +681,7 @@ if (define_only) {
     reference_likelihood = "normal",
     reference_information = "observed/hessian",
     primary_cohort = "package pooling cohort; Swain contrast uses the identical paired cohort",
-    validity = "both Swain pools valid with identical J, df, and N per combination",
+    validity = "MLR provenance verified and both pools valid on identical clusters with matching J, df, and N",
     seed_rule = "seed + rep + 2500*(design_row-1)",
     rng_kind = RNGkind(),
     production = production, cores = n_cores, reps = n_reps,
@@ -676,11 +706,7 @@ if (define_only) {
           if (!is.null(run$prov)) paste0(" (", nrow(run$prov), " arm rows)") else "")
 
   if (production) {
-    validity_cols <- paste0("Valid_Reps_", combo_suffixes)
-    vmat <- as.matrix(sim_res_mlr[validity_cols])
-    if (any(!is.finite(vmat)) || any(vmat == 0)) {
-      stop("At least one arm has no valid replications; provenance saved, data not bundled.")
-    }
+    validate_production(run)
     save(sim_res_mlr, file = "data/sim_res_mlr.rda", compress = "xz", version = 2)
     message("Saved data/sim_res_mlr.rda; inspect validity and MCSE before release.")
   }

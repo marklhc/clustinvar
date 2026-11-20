@@ -757,6 +757,38 @@ test_that("mixed model-based and robust covariance is rejected", {
     )
 })
 
+test_that("robust MD rejects selected inadmissible rows even with valid lavaan fits", {
+    dat <- robust_invariance_data()
+    cfg <- cluster_invariance(dat, cluster = "cluster", model = "f =~ y1 + y2 + y3 + y4",
+        estimator = "MLR", return_lavaan = TRUE)$configural
+    expect_true(all(cfg$admissible))
+    cfg$admissible[2] <- FALSE
+    expect_error(cluster_metric(cfg, marker = "y1"), "c2.*not a converged admissible")
+    expect_error(cluster_scalar(cfg, marker = "y1"), "c2.*not a converged admissible")
+    cfg$admissible[2] <- NA
+    expect_error(cluster_metric(cfg, marker = "y1"), "c2.*not a converged admissible")
+    expect_s3_class(cluster_scalar(cfg, marker = "y1", method = "md", clusters = c("c3", "c1")),
+        "cluster_scalar")
+})
+
+test_that("robust MD rejects mixed robust conventions in the selected fits", {
+    dat <- robust_invariance_data()
+    model <- "f =~ y1 + y2 + y3 + y4"
+    cfg <- cluster_invariance(dat, cluster = "cluster", model = model,
+        estimator = "MLM", return_lavaan = TRUE)$configural
+    for (other in list(c("MLR", "normal"), c("MLM", "wishart"))) {
+        replacement <- cluster_invariance(dat, cluster = "cluster", model = model,
+            estimator = other[1], likelihood = other[2], return_lavaan = TRUE)$configural
+        fits <- attr(cfg, "lavaan_fits")
+        fits[["c2"]] <- attr(replacement, "lavaan_fits")[["c2"]]
+        attr(cfg, "lavaan_fits") <- fits
+        expect_error(cluster_metric(cfg, marker = "y1"), "different robust estimator")
+        expect_error(cluster_scalar(cfg, marker = "y1"), "different robust estimator")
+    }
+    expect_s3_class(cluster_metric(cfg, marker = "y1", method = "md", clusters = c("c1", "c3")),
+        "cluster_metric")
+})
+
 test_that("robust MD rejects wrong covariance settings", {
     dat <- robust_invariance_data()
     model <- "f =~ y1 + y2 + y3 + y4"
