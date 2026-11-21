@@ -6,6 +6,8 @@
   optional Swain statistics on raw data, preserving raw ML fit measures.
   `pool_cluster_chisq()` can sum the custom statistics descriptively;
   nested LRTs and distributed invariance remain unsupported for this test.
+  A requested Swain correction that is unavailable for the selected column
+  warns instead of silently pooling the uncorrected statistic.
 
 * `fiml_sb()` provides a person-level SB-type mean correction from
   expected/structured information for normal ML FIML fits, with an optional

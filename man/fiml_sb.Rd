@@ -56,8 +56,10 @@ case, not general missing at random. Treat this variant as a sensitivity
 analysis outside those conditions. This diagnostic does not
 adjust for serial dependence, compare nested fits, or provide an omnibus
 invariance test. It relies on private information-matrix interfaces in
-lavaan (tested with 0.7-3). Refit objects saved with any other version
-using the installed version before calling this function.
+lavaan (tested with 0.7-3). The expected internal signatures are
+verified before computation; if they change, the function stops with
+guidance instead of returning a number. Refit objects saved with any other
+version using the installed version before calling this function.
 }
 \references{
 Savalei, V., & Rosseel, Y. (2022). Computational options for

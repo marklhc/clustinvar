@@ -458,6 +458,16 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         }
         swain_col
     }
+    # SB-FIML results have separate corrected and uncorrected columns.
+    # Silently pooling the uncorrected one after a Swain request would
+    # report a different statistic than the caller asked for.
+    if (.has_fiml_sb(results) && isTRUE(use_swain) &&
+        !swain_col %in% names(results) &&
+        chisq_col %in% c("chisq", "chisq.sb.fiml")) {
+        warning("Swain correction requested but '", swain_col,
+                "' is not available; pooling the uncorrected '", chisq_col,
+                "' statistic.", call. = FALSE)
+    }
     df_col <- if (chisq_col == "chisq.scaled") "df.scaled" else "df"
     if (!all(c(pool_col, df_col) %in% names(results))) {
         stop("Cannot pool: chi-square/df columns not found. Expected '", pool_col,

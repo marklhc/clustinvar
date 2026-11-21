@@ -176,3 +176,81 @@ test_that("filtering prioritizes the SB-FIML Swain columns over the base columns
     expect_equal(filter_clusters(dat, rmsea_cutoff = .05, verbose = FALSE)$cluster, "a")
     expect_equal(filter_clusters(dat, p_cutoff = .05, verbose = FALSE)$cluster, "a")
 })
+
+test_that("a requested Swain correction is not silently dropped for SB-FIML", {
+    z <- sb_cluster_fixture()
+    got <- cluster_fit(z$data, "school", z$model, test = "fiml.sb",
+                       swain_correction = FALSE, warn = FALSE)
+    expect_false("chisq.sb.fiml.swain" %in% names(got))
+    expect_warning(
+        pool_cluster_chisq(got, chisq_col = "chisq.sb.fiml", use_swain = TRUE),
+        "uncorrected"
+    )
+    expect_silent(
+        pool_cluster_chisq(got, chisq_col = "chisq.sb.fiml", use_swain = FALSE)
+    )
+    # The raw ML family never carries a Swain column in an SB-FIML result.
+    expect_warning(
+        pool_cluster_chisq(got, chisq_col = "chisq", use_swain = TRUE),
+        "uncorrected"
+    )
+})
+
+test_that("SB-FIML accepts the explicit FIML alias and rejects conflicting options", {
+    z <- sb_cluster_fixture()
+    default <- cluster_fit(z$data, "school", z$model, test = "fiml.sb", warn = FALSE)
+    alias <- cluster_fit(z$data, "school", z$model, test = "FIML.SB",
+                         missing = "fiml", warn = FALSE)
+    expect_equal(alias$chisq.sb.fiml, default$chisq.sb.fiml)
+
+    resolved <- .fiml_sb_options(list(test = "fiml.sb", missing = "fiml"), "none")
+    expect_identical(resolved$test, "standard")
+    expect_identical(resolved$missing, "ml")
+    expect_identical(resolved$estimator, "ML")
+    expect_identical(resolved$likelihood, "normal")
+    expect_true(resolved$meanstructure)
+    expect_true(resolved$h1)
+
+    expect_error(.fiml_sb_options(list(test = "fiml.sb", missing = "listwise"), "none"),
+                 "missing")
+    expect_error(.fiml_sb_options(list(test = "fiml.sb", estimator = "MLR"), "none"),
+                 "estimator")
+    expect_error(.fiml_sb_options(list(test = "fiml.sb", test = "standard"), "none"),
+                 "only once")
+})
+
+test_that("the supported lavaan information-matrix interface is pinned", {
+    internals <- .fiml_sb_internals()
+    expect_named(internals, c("info", "firstorder", "delta", "h1_em", "warn"))
+    expect_true(all(vapply(internals, is.function, logical(1))))
+    expect_true(all(c("lavobject") %in% names(formals(internals$info))))
+    expect_true(all(c("lavobject") %in% names(formals(internals$firstorder))))
+    expect_true(all(c("lavmodel") %in% names(formals(internals$delta))))
+    expect_true(all(c("y", "aux", "mp", "yp", "nobs", "max_iter", "tol",
+                      "non_pd_action", "non_pd_tol", "acceleration") %in%
+                      names(formals(internals$h1_em))))
+    expect_true(all(c("x") %in% names(formals(internals$warn))))
+    expect_error(.fiml_sb_internals(package_version("0.6-19")), "Update lavaan")
+})
+
+test_that("partially observed SB-FIML uses retained sample sizes and drops empty rows", {
+    z <- sb_cluster_fixture()
+    dat <- z$data
+    school <- dat$school[1]
+    rows <- which(dat$school == school)
+    dat$x2[rows[seq(1, length(rows), by = 2)]] <- NA_real_
+    got <- cluster_fit(dat, "school", z$model, test = "fiml.sb", warn = FALSE)
+    kept <- got[got$cluster == school, ]
+    retained <- sum(rowSums(!is.na(dat[dat$school == school, paste0("x", 1:5)])) > 0)
+    expect_equal(kept$n_j, retained)
+    expect_true(is.finite(kept$chisq.sb.fiml))
+    expect_equal(kept$rmsea.sb.fiml,
+                 sqrt(pmax(kept$chisq.sb.fiml - kept$df, 0) / (kept$df * kept$n_j)))
+
+    dat[dat$school == school, paste0("x", 1:5)] <- NA_real_
+    dropped <- cluster_fit(dat, "school", z$model, test = "fiml.sb", warn = FALSE)
+    expect_false(school %in% dropped$cluster)
+    expect_equal(nrow(dropped), 1L)
+    expect_true(is.finite(dropped$chisq.sb.fiml))
+})
+
