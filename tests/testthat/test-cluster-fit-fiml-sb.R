@@ -121,14 +121,22 @@ test_that("both raw interfaces use normal FIML and only refitted constraints", {
         restricted <- cluster_fit(ref, test = "fiml.sb", constraint = constraint)
         keep <- is.finite(restricted$chisq.sb.fiml.swain)
         expect_true(any(keep))
-        pooled <- pool_cluster_chisq(restricted)
-        expect_equal(pooled$df, sum(restricted$df[keep]) - attr(restricted, "n_constrained"))
-        expect_equal(pooled$chisq.sb.fiml.swain, sum(restricted$chisq.sb.fiml.swain[keep]))
-        expect_equal(pooled$rmsea,
-                     sqrt(sum(keep) * max(sum(restricted$chisq.sb.fiml.swain[keep]) -
-                                             pooled$df, 0) /
-                              (pooled$df * sum(restricted$n_j[keep]))))
+        expect_gt(attr(restricted, "n_constrained"), 0L)
+        expect_error(pool_cluster_chisq(restricted), "constrained")
+        expect_error(pool_cluster_chisq(restricted, chisq_col = "chisq"),
+                       "constrained")
+        expect_error(pool_cluster_chisq(restricted, use_swain = FALSE),
+                       "constrained")
     }
+})
+
+test_that("configural SB-FIML pooling labels its p-value as nominal", {
+    z <- sb_cluster_fixture()
+    got <- cluster_fit(z$data, "school", z$model, test = "fiml.sb", warn = FALSE)
+    pooled <- pool_cluster_chisq(got)
+    expect_identical(attr(pooled, "p_value_note"),
+                     "nominal p-value, not a calibrated joint test")
+    expect_output(print(pooled), "nominal p-value")
 })
 
 test_that("SB-FIML local failures and Swain scope are reported in rows", {

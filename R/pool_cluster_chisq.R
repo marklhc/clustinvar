@@ -20,14 +20,18 @@
 #'
 #' @details For `chisq_col = "chisq.sb.fiml"`, pooling sums the available
 #'   corrected statistics directly (no scaling-factor reweighting) and
-#'   uses the sum of their degrees of freedom, with the usual subtraction
-#'   for reused reference parameters when applicable. RMSEA uses the same
+#'   uses the sum of their degrees of freedom. It is supported only for
+#'   configural (`constraint = "none"`) results: the reused reference
+#'   estimates of a constrained fit are not a joint maximum, so subtracting
+#'   `n_constrained` would not give a valid reference distribution.
+#'   RMSEA uses the same
 #'   multigroup convention as the other test families: one group per
 #'   contributing cluster and retained `N` under the normal likelihood.
-#'   Pooling is descriptive; nominal
-#'   p-values are not from a calibrated joint robust invariance test.
-#'   RMSEA confidence intervals and matching baseline/robust indices are
-#'   not available for this family.
+#'   Pooling is descriptive. The `p.value` and any Swain-adjusted p-value
+#'   are nominal reference tail areas, not calibrated joint tests of
+#'   configural fit or invariance; the result carries a `p_value_note`
+#'   attribute recording this. RMSEA confidence intervals and matching
+#'   baseline/robust indices are not available for this family.
 #' @param fit_indices Character or NULL. Optional pooled fit indices to compute.
 #'   Supported names: `"cfi"` and `"tli"` (computed from pooled target and
 #'   baseline totals, honoring the `use_swain` selection with a separate,
@@ -416,7 +420,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     length(n_j_vec) > 0 && all(is.finite(n_j_vec) & n_j_vec > 0)
 }
 
-.pool_chisq_columns <- function(results, use_swain, chisq_col) {
+.pool_chisq_columns <- function(results, use_swain, chisq_col, warn_swain = TRUE) {
     if (is.null(chisq_col)) {
         chisq_col <- attr(results, "chisq_family")$chisq
     }
@@ -461,7 +465,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     # SB-FIML results have separate corrected and uncorrected columns.
     # Silently pooling the uncorrected one after a Swain request would
     # report a different statistic than the caller asked for.
-    if (.has_fiml_sb(results) && isTRUE(use_swain) &&
+    if (warn_swain && .has_fiml_sb(results) && isTRUE(use_swain) &&
         !swain_col %in% names(results) &&
         chisq_col %in% c("chisq", "chisq.sb.fiml")) {
         warning("Swain correction requested but '", swain_col,
@@ -1732,12 +1736,25 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
     }
     .warn_subset_constrained(original_ids, cluster_results, clusters)
     .validate_fit_indices(fit_indices, cluster_results)
+    n_constrained <- attr(cluster_results, "n_constrained") %||% 0L
+    if (n_constrained > 0 &&
+        (.has_fiml_sb(cluster_results) || identical(chisq_col, "chisq.sb.fiml"))) {
+        stop(
+            "Pooling SB-FIML results across constrained clusters is unsupported. ",
+            "The reused reference estimates are not a joint maximum, so subtracting ",
+            "`n_constrained` from the summed df does not give a valid reference ",
+            "distribution. Pool configural (`constraint = \"none\"`) SB-FIML results, ",
+            "or summarize the local conditional statistics descriptively.",
+            call. = FALSE
+        )
+    }
     pooled <- pool_cluster_chisq.default(cluster_results, use_swain = use_swain,
                                          chisq_col = chisq_col, fit_indices = NULL,
                                          rmsea_ci = rmsea_ci, conf_level = conf_level)
 
     pooled_chisq_col <- .identify_chisq_col(pooled)
-    columns <- .pool_chisq_columns(cluster_results, use_swain, chisq_col)
+    columns <- .pool_chisq_columns(cluster_results, use_swain, chisq_col,
+                                   warn_swain = FALSE)
 
     # Subtract df consumed by pooled parameters reused across clusters
     n_constrained <- attr(cluster_results, "n_constrained") %||% 0L
@@ -1792,7 +1809,10 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
         df = pooled$df,
         constraint = attr(cluster_results, "constraint"),
         adjust = attr(cluster_results, "adjust"),
-        n_constrained = n_constrained
+        n_constrained = n_constrained,
+        p_value_note = if (columns$is_fiml_sb) {
+            "nominal p-value, not a calibrated joint test"
+        } else NULL
     )
     pooled
 }
@@ -1909,6 +1929,9 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
     )
     if (identical(attr(x, "pooling"), "satterthwaite")) {
         header_parts <- paste0(header_parts, " [global Satterthwaite, approximate]")
+    }
+    if (!is.null(attr(x, "p_value_note"))) {
+        header_parts <- paste0(header_parts, " [", attr(x, "p_value_note"), "]")
     }
 
     if (!is.na(x$rmsea)) {

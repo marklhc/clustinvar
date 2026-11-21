@@ -147,14 +147,18 @@ test, handling both scaled (robust) and unscaled estimators.
 \details{
 For \code{chisq_col = "chisq.sb.fiml"}, pooling sums the available
 corrected statistics directly (no scaling-factor reweighting) and
-uses the sum of their degrees of freedom, with the usual subtraction
-for reused reference parameters when applicable. RMSEA uses the same
+uses the sum of their degrees of freedom. It is supported only for
+configural (\code{constraint = "none"}) results: the reused reference
+estimates of a constrained fit are not a joint maximum, so subtracting
+\code{n_constrained} would not give a valid reference distribution.
+RMSEA uses the same
 multigroup convention as the other test families: one group per
 contributing cluster and retained \code{N} under the normal likelihood.
-Pooling is descriptive; nominal
-p-values are not from a calibrated joint robust invariance test.
-RMSEA confidence intervals and matching baseline/robust indices are
-not available for this family.
+Pooling is descriptive. The \code{p.value} and any Swain-adjusted p-value
+are nominal reference tail areas, not calibrated joint tests of
+configural fit or invariance; the result carries a \code{p_value_note}
+attribute recording this. RMSEA confidence intervals and matching
+baseline/robust indices are not available for this family.
 
 When per-cluster fits use the Wishart likelihood (\code{likelihood = "wishart"}
 in \code{\link[=cluster_fit]{cluster_fit()}}), the unscaled \code{chisq} column holds the (N-1)-based

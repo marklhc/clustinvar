@@ -150,14 +150,16 @@ further small-sample adjustment. We compute both after fitting with FIML,
 following Savalei and Rosseel (2022, Equations 30, 35–37, and 39,
 [doi:10.1080/10705511.2021.1877548](https://doi.org/10.1080/10705511.2021.1877548)).
 The `test = "fiml.sb"` option uses structured expected information and a
-saturated-model covariance matrix. This is the correction lavaan reports as
-`"satorra.bentler"`, but it can be computed when observations are missing
-and FIML is used; lavaan's built-in robust tests cannot handle that
-combination. One caveat from the authors' Table 6 is that this
-expected-information version is derived for complete data or data missing
-completely at random, so it is an approximation under more general
-missingness. Combining it with Swain is an empirical extension, and neither
-correction accounts for serial dependence across occasions.
+saturated-model covariance matrix. It is the expected-information
+Yuan–Bentler correction, which agrees with the usual Satorra–Bentler
+correction on complete data when the information options match. Lavaan can
+compute a FIML Yuan–Bentler correction with `test = "yuan.bentler"` and
+explicit information options, but its default FIML settings differ. One
+caveat from the authors' Table 6 is that this expected-information version
+is derived for complete data or data missing completely at random, so it is an
+approximation under more general missingness. Combining it with Swain is an
+empirical extension, and neither correction accounts for serial dependence
+across occasions.
 
 Using the Westhoff data prepared above, we fit the same one-factor model
 separately for each participant, without requiring the loadings to be equal
@@ -206,8 +208,8 @@ archived MLR pool uses the same RMSEA convention but a different correction
 and cohort (\(\chi^2=704\), \(df=208\), RMSEA .151). Per-person RMSEA
 values, by contrast, are computed within each person using that person's own
 sample size. Because the pooled SB-FIML statistic is a simple sum of person
-statistics, it is a descriptive summary rather than a validated test of
-invariance across people.
+statistics, its p-value is a nominal reference tail area, not a calibrated
+test of joint configural fit or of invariance across people.
 
 ## Cluster Fit with Full Constraints
 

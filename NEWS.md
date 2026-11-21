@@ -7,7 +7,11 @@
   `pool_cluster_chisq()` can sum the custom statistics descriptively;
   nested LRTs and distributed invariance remain unsupported for this test.
   A requested Swain correction that is unavailable for the selected column
-  warns instead of silently pooling the uncorrected statistic.
+  warns instead of silently pooling the uncorrected statistic. Pooling
+  constrained (`n_constrained > 0`) SB-FIML results is rejected because
+  reusing reference estimates does not give a valid pooled reference df.
+  The pooled SB-FIML p-value is labeled as a nominal reference tail area,
+  not a calibrated joint test.
 
 * `fiml_sb()` provides a person-level SB-type mean correction from
   expected/structured information for normal ML FIML fits, with an optional
