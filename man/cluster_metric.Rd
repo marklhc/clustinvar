@@ -37,7 +37,10 @@ ratios and model-based uncertainty; \code{md} holds Q, degrees of freedom,
 tail probabilities, covariance, and descriptive cluster contributions.
 \code{profile} holds optimization status, the per-cluster discrepancy errors
 live in \code{diagnostics$cluster_profile}, and (only after regular score
-convergence) an LR test. \code{trace} records accepted states;
+convergence) an LR test. Negative LR differences within a small
+machine-precision tolerance scaled by the underlying sample size are
+treated as zero; a more negative difference gives a
+\code{likelihood_ratio_note} instead of a test. \code{trace} records accepted states;
 \code{diagnostics} contains loading summaries, final cluster diagnostics, and
 rejected trial reasons. Optional \code{lavaan_fits} contains conditional fits.
 Profile statuses include \code{finite_step}, \code{score_converged}, \code{maximum_steps},

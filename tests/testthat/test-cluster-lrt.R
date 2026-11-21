@@ -23,10 +23,10 @@ hand_c_swain <- function(df_j, n_eff, P) {
 # so cluster_lrt() can access the per-cluster lavaan objects.
 # `likelihood = NULL` (default) exercises the package default ("wishart");
 # pass "normal" to opt out.
-lrt_fixture <- function(likelihood = NULL) {
-    set.seed(123)
+lrt_fixture <- function(likelihood = NULL, estimator = NULL, test = NULL,
+                        seed = 123, n_per = 40) {
+    set.seed(seed)
     J <- 5
-    n_per <- 40
     clusters <- rep(1:J, each = n_per)
     y1 <- rnorm(J * n_per)
     y2 <- 0.8 * y1 + 0.6 * rnorm(J * n_per)
@@ -42,18 +42,23 @@ lrt_fixture <- function(likelihood = NULL) {
     # 2 factors: df = 21 - 13 = 8 (unrestricted)
     m2 <- "f1 =~ y1 + y2 + y3\nf2 =~ y4 + y5 + y6"
 
-    fit_args <- list(
-        dd, cluster = "cluster",
+    options <- list(
+        cluster = "cluster",
         constraint = "none", return_lavaan = TRUE, warn = FALSE
     )
     if (!is.null(likelihood)) {
-        fit_args$likelihood <- likelihood
+        options$likelihood <- likelihood
     }
-
-    list(
-        fit_1f = do.call(cluster_fit, c(fit_args, list(model = m1))),
-        fit_2f = do.call(cluster_fit, c(fit_args, list(model = m2)))
-    )
+    if (!is.null(estimator)) options$fit_function_args <- list(estimator = estimator)
+    if (!is.null(test)) options$fit_function_args$test <- test
+    test_fixture("lrt-pair", list(data = dd, models = c(m1, m2), options = options),
+                 function() {
+                     args <- c(list(dd), options)
+                     list(
+                         fit_1f = do.call(cluster_fit, c(args, list(model = m1))),
+                         fit_2f = do.call(cluster_fit, c(args, list(model = m2)))
+                     )
+                 })
 }
 
 # Like lrt_fixture(), but forces a specific robust estimator (and optionally a
@@ -61,31 +66,7 @@ lrt_fixture <- function(likelihood = NULL) {
 # exercised. `seed`/`n_per` are exposed so a positive-control fixture with fully
 # finite statistics can be built.
 lrt_estimator_fixture <- function(estimator, test = NULL, seed = 123, n_per = 40) {
-    set.seed(seed)
-    J <- 5
-    clusters <- rep(1:J, each = n_per)
-    y1 <- rnorm(J * n_per)
-    y2 <- 0.8 * y1 + 0.6 * rnorm(J * n_per)
-    y3 <- 0.7 * y1 + 0.7 * rnorm(J * n_per)
-    y4 <- rnorm(J * n_per)
-    y5 <- 0.8 * y4 + 0.6 * rnorm(J * n_per)
-    y6 <- 0.7 * y4 + 0.7 * rnorm(J * n_per)
-    dd <- data.frame(cluster = clusters, y1 = y1, y2 = y2, y3 = y3,
-        y4 = y4, y5 = y5, y6 = y6)
-    m1 <- "f1 =~ y1 + y2 + y3 + y4 + y5 + y6"
-    m2 <- "f1 =~ y1 + y2 + y3\nf2 =~ y4 + y5 + y6"
-    fit_args <- list(
-        dd, cluster = "cluster",
-        constraint = "none", return_lavaan = TRUE, warn = FALSE,
-        fit_function_args = list(estimator = estimator)
-    )
-    if (!is.null(test)) {
-        fit_args$fit_function_args$test <- test
-    }
-    list(
-        fit_1f = do.call(cluster_fit, c(fit_args, list(model = m1))),
-        fit_2f = do.call(cluster_fit, c(fit_args, list(model = m2)))
-    )
+    lrt_fixture(estimator = estimator, test = test, seed = seed, n_per = n_per)
 }
 
 test_that("cluster_lrt basic LRT correctness", {
@@ -266,10 +247,12 @@ test_that("cluster_lrt errors when models use different robust estimators", {
 
     # Both are scaled (is_scaled = TRUE), so the scaled/unscaled guard passes;
     # the estimator-specific guard must still reject MLR vs MLM.
-    expect_error(
-        cluster_lrt(mlr$fit_1f, mlm$fit_2f, swain_correction = FALSE),
-        "different estimators or robust tests"
-    )
+    for (swain in c(TRUE, FALSE)) {
+        expect_error(
+            cluster_lrt(mlr$fit_1f, mlm$fit_2f, swain_correction = swain),
+            "different estimators or robust tests"
+        )
+    }
 
     # The signature helper distinguishes the two estimators...
     sig_mlr <- clustinvar:::.lrt_estimator_signature(cluster_lavaan_fits(mlr$fit_1f))
@@ -297,10 +280,12 @@ test_that("cluster_lrt positive control and estimator/test guards", {
     #     rejected: the Satorra-Bentler and unscaled chi-square scales differ.
     sb <- lrt_estimator_fixture("MLR", test = "Satorra-Bentler")
     cs <- lrt_estimator_fixture("MLR", test = "chi-square")
-    expect_error(
-        cluster_lrt(sb$fit_1f, cs$fit_2f, swain_correction = FALSE),
-        "different estimators or robust tests"
-    )
+    for (swain in c(TRUE, FALSE)) {
+        expect_error(
+            cluster_lrt(sb$fit_1f, cs$fit_2f, swain_correction = swain),
+            "different estimators or robust tests"
+        )
+    }
 
     # (c) An unscaled (ML) vs scaled (MLM) pair reaches the scaled/unscaled
     #     guard before the estimator-specific one.

@@ -9,6 +9,7 @@ test_that("pool_cluster_chisq handles unscaled chi-square correctly", {
     )
 
     result <- pool_cluster_chisq(cluster_results)
+    expect_s3_class(result, "data.frame")
 
     # Expected: chi-square = 10.5 + 12.3 + 8.7 = 31.5
     # df = 5 + 5 + 5 = 15

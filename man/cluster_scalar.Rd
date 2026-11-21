@@ -34,7 +34,10 @@ An object of class \code{cluster_scalar}. \code{common} contains MD and final
 estimates and model-based uncertainty; \code{md} contains Q, degrees of
 freedom, tail probabilities, covariance, and descriptive contributions.
 \code{profile} contains optimization diagnostics and (at score convergence) a
-configural-versus-scalar likelihood-ratio test. \code{trace} records accepted
+configural-versus-scalar likelihood-ratio test. Negative LR differences
+within a small machine-precision tolerance scaled by the underlying sample
+size are treated as zero; a more negative difference gives a
+\code{likelihood_ratio_note} instead of a test. \code{trace} records accepted
 states. Optional \code{lavaan_fits} contains conditional fits. Profile
 statuses include \code{finite_step}, \code{score_converged}, \code{maximum_steps},
 \code{objective_stalled}, \code{line_search_failed}, \code{nuisance_not_converged},

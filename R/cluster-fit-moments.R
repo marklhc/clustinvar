@@ -114,11 +114,9 @@
         note <- if (!isTRUE(post_check)) "lavaan post-check failed." else
             if (!core_finite || !pvalue_available) "Core fit statistics are unavailable." else ""
         c(list(cluster = id, n_j = moments[[id]]$n), as.list(measure_values),
-          list(note = "", admissible = admissible, admissibility_note = note))
+          list(note = note, admissible = admissible, admissibility_note = note))
     })
-    result <- as.data.frame(do.call(rbind, lapply(rows, function(row) {
-        as.data.frame(row, stringsAsFactors = FALSE, check.names = FALSE)
-    })), stringsAsFactors = FALSE, check.names = FALSE)
+    result <- .assemble_cluster_results(rows, fit_measures)
     chisq_family <- list(chisq = "chisq", df = "df", pvalue = "pvalue", rmsea = "rmsea")
     swain_enabled <- isTRUE(swain_correction)
     result <- .post_process_cluster_results(result, swain_enabled,

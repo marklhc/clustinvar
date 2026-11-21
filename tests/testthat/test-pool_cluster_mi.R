@@ -1,22 +1,18 @@
-test_that("pool_cluster_mi aggregates candidate MIs and adjusts p-values", {
-  skip_if_not_installed("lavaan")
-  dat <- lavaan::Demo.twolevel
-  dat <- dat[dat$cluster <= 4, , drop = FALSE]
-  model <- '
-    level: 1
-      fw =~ y1 + y2 + y3 + y4
-    level: 2
-      y1 ~~ y2 + y3 + y4
-      y2 ~~ y3 + y4
-      y3 ~~ y4
-  '
-  ref <- suppressWarnings(lavaan::cfa(model, data = dat, cluster = "cluster"))
-  cf <- cluster_fit(ref, constraint = "none", return_lavaan = TRUE,
-                    warn = FALSE, check.gradient = FALSE)
+mi_cluster_fit <- function(max_cluster) {
+  dat <- test_demo_data()
+  cf <- suppressWarnings(test_demo_fit(
+    return_lavaan = TRUE, check.gradient = FALSE,
+    data = dat[dat$cluster <= max_cluster, , drop = FALSE]
+  ))
   fits <- cluster_lavaan_fits(cf)
   good <- names(fits)[vapply(fits, inherits, logical(1), what = "lavaan")]
   cf <- cf[as.character(cf$cluster) %in% good, , drop = FALSE]
   attr(cf, "lavaan_fits") <- fits[good]
+  cf
+}
+
+test_that("pool_cluster_mi aggregates candidate MIs and adjusts p-values", {
+  cf <- mi_cluster_fit(4)
   cf$admissible <- TRUE
 
   got <- pool_cluster_mi(cf, op = "~~")
@@ -51,7 +47,7 @@ test_that("pool_cluster_mi aggregates candidate MIs and adjusts p-values", {
     !is.na(mixed$admissible) & mixed$admissible
   ])
   filtered <- pool_cluster_mi(mixed, op = "~~", adjust = NULL)
-  expected <- lapply(fits[mixed_ids], lavaan::modindices)
+  expected <- per_fit[mixed_ids]
   pair_expected <- vapply(expected, function(mi) {
     mi$mi[mi$lhs == pair$lhs & mi$op == pair$op & mi$rhs == pair$rhs][1]
   }, numeric(1))
@@ -83,24 +79,7 @@ test_that("pool_cluster_mi validates the input and requires stored fits", {
 })
 
 test_that("pool_cluster_mi rejects statistic-dependent filters and invalid options", {
-  skip_if_not_installed("lavaan")
-  dat <- lavaan::Demo.twolevel
-  dat <- dat[dat$cluster <= 3, , drop = FALSE]
-  model <- '
-    level: 1
-      fw =~ y1 + y2 + y3 + y4
-    level: 2
-      y1 ~~ y2 + y3 + y4
-      y2 ~~ y3 + y4
-      y3 ~~ y4
-  '
-  ref <- suppressWarnings(lavaan::cfa(model, data = dat, cluster = "cluster"))
-  cf <- cluster_fit(ref, constraint = "none", return_lavaan = TRUE,
-                    warn = FALSE, check.gradient = FALSE)
-  fits <- cluster_lavaan_fits(cf)
-  good <- names(fits)[vapply(fits, inherits, logical(1), what = "lavaan")]
-  cf <- cf[as.character(cf$cluster) %in% good, , drop = FALSE]
-  attr(cf, "lavaan_fits") <- fits[good]
+  cf <- mi_cluster_fit(3)
   expect_error(pool_cluster_mi(cf, minimum_value = 0.1), "filter candidate parameters")
   expect_error(pool_cluster_mi(cf, minimum_val = 0.1), "filter candidate parameters")
   expect_error(pool_cluster_mi(cf, minimum.value = 0.1), "filter candidate parameters")
@@ -121,24 +100,7 @@ test_that("pool_cluster_mi rejects statistic-dependent filters and invalid optio
 })
 
 test_that("pool_cluster_mi exposes partial failure and inference qualifications", {
-  skip_if_not_installed("lavaan")
-  dat <- lavaan::Demo.twolevel
-  dat <- dat[dat$cluster <= 3, , drop = FALSE]
-  model <- '
-    level: 1
-      fw =~ y1 + y2 + y3 + y4
-    level: 2
-      y1 ~~ y2 + y3 + y4
-      y2 ~~ y3 + y4
-      y3 ~~ y4
-  '
-  ref <- suppressWarnings(lavaan::cfa(model, data = dat, cluster = "cluster"))
-  cf <- cluster_fit(ref, constraint = "none", return_lavaan = TRUE,
-                    warn = FALSE, check.gradient = FALSE)
-  fits <- cluster_lavaan_fits(cf)
-  good <- names(fits)[vapply(fits, inherits, logical(1), what = "lavaan")]
-  cf <- cf[as.character(cf$cluster) %in% good, , drop = FALSE]
-  attr(cf, "lavaan_fits") <- fits[good]
+  cf <- mi_cluster_fit(3)
   cf$admissible <- TRUE
   fits <- cluster_lavaan_fits(cf)
   invalid_id <- names(fits)[1]
@@ -166,25 +128,8 @@ test_that("pool_cluster_mi exposes partial failure and inference qualifications"
 })
 
 test_that("pool_cluster_mi accounts for candidate-level unavailable indices", {
-  skip_if_not_installed("lavaan")
-  dat <- lavaan::Demo.twolevel
-  dat <- dat[dat$cluster <= 3, , drop = FALSE]
-  model <- '
-    level: 1
-      fw =~ y1 + y2 + y3 + y4
-    level: 2
-      y1 ~~ y2 + y3 + y4
-      y2 ~~ y3 + y4
-      y3 ~~ y4
-  '
-  ref <- suppressWarnings(lavaan::cfa(model, data = dat, cluster = "cluster"))
-  cf <- cluster_fit(ref, constraint = "none", return_lavaan = TRUE,
-                    warn = FALSE, check.gradient = FALSE)
+  cf <- mi_cluster_fit(3)
   fits <- cluster_lavaan_fits(cf)
-  good <- names(fits)[vapply(fits, inherits, logical(1), what = "lavaan")]
-  cf <- cf[as.character(cf$cluster) %in% good, , drop = FALSE]
-  fits <- fits[good]
-  attr(cf, "lavaan_fits") <- fits
   cf$admissible <- TRUE
 
   original <- clustinvar:::.cluster_modindices

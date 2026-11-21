@@ -11,7 +11,7 @@ summarize_cluster_fit(x, measures = NULL, admissible = TRUE, cutoffs = NULL)
 
 \item{measures}{Character or NULL. Measure (column) names to summarize.
 \code{NULL} (default) selects every RMSEA variant column present in \code{x}
-(\code{rmsea.scaled.swain}, \code{rmsea.robust.swain}, \code{rmsea.swain},
+(\code{rmsea.sb.fiml.swain}, \code{rmsea.sb.fiml}, \code{rmsea.scaled.swain}, \code{rmsea.robust.swain}, \code{rmsea.swain},
 \code{rmsea.scaled}, \code{rmsea.robust}, \code{rmsea}), plus \code{srmr} when present. Each
 requested name must be an actual column of \code{x}; explicit names select
 exactly those columns and never silently fall back to another variant.}

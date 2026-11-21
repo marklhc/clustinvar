@@ -12,12 +12,22 @@
 #'   column. If `FALSE`, or if no `.swain` column is present, the uncorrected
 #'   base column is pooled.
 #' @param chisq_col Character. Name of the base chi-square column to pool
-#'   from. One of `"chisq"` (unscaled / ML) or `"chisq.scaled"` (robust /
-#'   MLR). The corresponding Swain-corrected column (`"chisq.swain"` or
-#'   `"chisq.scaled.swain"`) is used when `use_swain = TRUE`. Defaults to
+#'   from. One of `"chisq"` (unscaled ML), `"chisq.scaled"` (e.g., MLR),
+#'   or `"chisq.sb.fiml"` (custom SB-FIML). The corresponding `.swain`
+#'   column is used when available and `use_swain = TRUE`. Defaults to
 #'   `NULL`, which auto-detects the column from the `chisq_family` attribute
-#'   (backward compatible). Use `"chisq"` to pool the unscaled (N-1) Wishart
-#'   omnibus statistic.
+#'   (backward compatible). Use `"chisq"` to pool the raw ML statistic.
+#'
+#' @details For `chisq_col = "chisq.sb.fiml"`, pooling sums the available
+#'   corrected statistics directly (no scaling-factor reweighting) and
+#'   uses the sum of their degrees of freedom, with the usual subtraction
+#'   for reused reference parameters when applicable. RMSEA uses the same
+#'   multigroup convention as the other test families: one group per
+#'   contributing cluster and retained `N` under the normal likelihood.
+#'   Pooling is descriptive; nominal
+#'   p-values are not from a calibrated joint robust invariance test.
+#'   RMSEA confidence intervals and matching baseline/robust indices are
+#'   not available for this family.
 #' @param fit_indices Character or NULL. Optional pooled fit indices to compute.
 #'   Supported names: `"cfi"` and `"tli"` (computed from pooled target and
 #'   baseline totals, honoring the `use_swain` selection with a separate,
@@ -37,9 +47,13 @@
 #'   consider. IDs are matched exactly after character conversion; duplicates
 #'   are ignored and input row order is retained. Unknown IDs are an error.
 #' @param pooling Pooling algorithm: `"legacy"` (default) or experimental
-#'   `"satterthwaite"`. The latter requires configural, independently fitted
-#'   ML/MLMVS clusters with complete data, unrounded trace components, and
-#'   `use_swain = FALSE`. Its global chi-square reference is approximate.
+#'   `"satterthwaite"`. The latter is an MLMVS moment-matched global test that
+#'   sums the per-cluster trace moments and uses a Satterthwaite fractional-df
+#'   reference; it requires configural, independently fitted, admissible ML/MLMVS
+#'   clusters with verified complete continuous data and unbounded parameter
+#'   spaces, unrounded trace components, `chisq_col = "chisq.scaled"`, and
+#'   `use_swain = FALSE`. Its global
+#'   chi-square reference is approximate (see Details).
 #' @param ... Additional arguments (not used).
 #'
 #' @details
@@ -56,6 +70,22 @@
 #' approximate chi-square reference distribution; disabling Swain correction
 #' does not make the test exact in finite samples.
 #'
+#' The chi-square family and the Swain correction are two independent choices.
+#' `chisq_col` selects the base family: `"chisq"` (unscaled/ML, the (N-1)
+#' Wishart statistic under the default likelihood) or `"chisq.scaled"` (robust,
+#' e.g. MLR). `use_swain` then selects, *within the chosen family*, whether to
+#' pool the Swain-corrected column (`"chisq.swain"` or `"chisq.scaled.swain"`)
+#' or the uncorrected base column. Each family's Swain-corrected column is
+#' corrected using that family's own degrees of freedom (the raw family's
+#' `chisq.swain` is computed from the raw `df`, not the scaled family's
+#' scaled-df `c.swain` factor), so `chisq_col = "chisq"` can pool the raw family
+#' under the fitted likelihood convention even when the active family is
+#' scaled. The raw family is not robust-scaled; it is an ordinary chi-square
+#' omnibus and not a substitute for a robust test. With `use_swain = FALSE` it
+#' pools the uncorrected raw statistics, and with `use_swain = TRUE` the
+#' per-cluster raw-df Swain-corrected `chisq.swain` column. Toggling
+#' `use_swain` does not change the family.
+#'
 #' Pooling requires finite, nonnegative chi-square and df values. Scaled pooling
 #' also requires finite, positive `chisq.scaling.factor` values, except for
 #' saturated clusters with zero chi-square and df. Scaled pooling is unavailable
@@ -64,14 +94,51 @@
 #' lavaan fits. For MLMV, multiplication by the scaling factor does not recover
 #' raw T because of the shift. MLMVS is unshifted and multiplication does recover
 #' raw T, but legacy df-weighted rescaling does not generally preserve its
-#' mean/variance match. See the exploratory `configural_test` returned by
-#' [cluster_invariance()]. Explicit raw `chisq` pooling is unadjusted, not a
-#' robust alternative.
+#' mean/variance match. For a robust configural cohort, the exploratory
+#' `configural_test` returned by [cluster_invariance()] is a different,
+#' approximate omnibus: it sums the *independent per-cluster* corrected
+#' (robust) chi-square statistics and evaluates them against a chi-square
+#' reference with the *sum of the per-cluster reported* degrees of freedom. It
+#' is not the legacy df-weighted scaled pooling performed here (which is
+#' unavailable for MLMV/MLMVS) and not a joint multigroup test. Explicit raw
+#' `chisq` pooling is not robust-scaled.
 #' Admissibility diagnostics do
 #' not otherwise exclude clusters; use [filter_clusters()] to apply that filter.
 #' `clusters` optionally restricts which input cluster IDs are considered before
 #' these statistic-validity checks, so the final contributing cohort may be
 #' smaller than the requested set.
+#'
+#' With `pooling = "satterthwaite"` the per-cluster MLMVS trace moments
+#' (`trace.UGamma` and `trace.UGamma2`) are summed into global moments `M1` and
+#' `M2`; the global scale is `M2 / M1`, the global reference df is
+#' `M1^2 / M2` (Satterthwaite's approximation), and the global statistic is
+#' `sum(raw_statistic) / (M2 / M1)` evaluated against a chi-square distribution
+#' with `M1^2 / M2` fractional df. This is a moment-matched global test over the
+#' independently fitted clusters; it is approximate and is not a validated
+#' finite-sample or joint multigroup procedure. This mode requires a configural
+#' (`constraint = "none"`, `n_constrained = 0`), independently fitted,
+#' admissible ML/MLMVS `cluster_fit` with verified complete continuous data and
+#' unbounded parameter spaces, `chisq_col = "chisq.scaled"`,
+#' `use_swain = FALSE`, and `rmsea_ci = FALSE`;
+#' fit indices, constrained or shifted (MLMV) families, and LRT inputs are
+#' rejected. The unrounded MLMVS components are extracted at fit time and
+#' carried in the `test_components` attribute even when `return_lavaan =
+#' FALSE`, so this mode runs from a stored object without the retained lavaan
+#' fits; every included cluster's component must have `component_status =
+#' "available"` and `complete_data = TRUE`, or an explicit usable cohort must be
+#' selected with `clusters`.
+#'
+#' Multiple-testing adjustment (legacy mode): in `pooling = "legacy"` mode the
+#' `adjust` attribute on the result is forwarded from the input `cluster_fit`
+#' object and records the method (e.g. `"BH"`) used to produce the per-cluster
+#' `.adj` p-value columns at fit time. Those per-cluster adjusted p-values are
+#' computed over the full cohort present when `cluster_fit()` was called;
+#' selecting a subset with `clusters` changes the pooled omnibus statistic and
+#' its p-value (computed fresh over the selected cohort) but does not re-run the
+#' per-cluster multiple-testing adjustment, which remains stored against the
+#' original cohort. The pooled omnibus p-value itself is never
+#' multiple-testing-adjusted. Satterthwaite mode does not forward or carry an
+#' `adjust` attribute.
 #'
 #' Pooled CFI/TLI are computed from pooled target and baseline totals over the
 #' same included cluster IDs (not by averaging per-cluster CFI/TLI values):
@@ -164,6 +231,14 @@
 #'   * Optional columns requested via `fit_indices`: `cfi`, `tli`, `srmr.rms`,
 #'     and supported robust indices `rmsea.robust`, `cfi.robust`, `tli.robust`
 #'     (unsupported robust cases are `NA` with diagnostics).
+#'   * For `pooling = "satterthwaite"`, the chi-square column is
+#'     `chisq.scaled`, alongside `raw.chisq` (sum of per-cluster raw
+#'     statistics), `df` (global `M1^2 / M2` fractional df), `structural.df`
+#'     (sum of per-cluster model df), `local.effective.df` (sum of per-cluster
+#'     local Satterthwaite df), `scaling.factor` (global `M2 / M1` scale), and
+#'     `M1` / `M2` (the summed trace moments). `rmsea` is always `NA` in this
+#'     mode, and the result carries `pooling = "satterthwaite"`,
+#'     `included_clusters`, and a `pooling_note` attribute.
 #'
 #' When called on a `cluster_fit` or `cluster_lrt` object, the result has class
 #' `"cluster_fit_pooled"` and metadata attributes. When `fit_indices` are
@@ -209,6 +284,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     pool_col <- columns$chisq
     df_col <- columns$df
     is_scaled_input <- columns$is_scaled
+    sb_fiml <- columns$is_fiml_sb
     if (is_scaled_input && .has_shifted_test_object(cluster_results)) {
         stop(
             "Scaled pooling is not supported for scaled-and-shifted or ",
@@ -281,7 +357,8 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     )
     names(result_df)[names(result_df) == "chisq"] <- pool_col
 
-    rmsea_n <- .pool_effective_n(total_n, J, attr(cluster_results, "likelihood"))
+    rmsea_n <- .pool_effective_n(total_n, J,
+                                if (sb_fiml) "normal" else attr(cluster_results, "likelihood"))
     result_df$rmsea <- if (.pool_n_valid(n_j_vec)) {
         .pooled_rmsea(global_chisq, global_df, rmsea_n, n_groups = J)
     } else {
@@ -290,7 +367,9 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     result_df$n_total <- total_n
 
     if (rmsea_ci) {
-        eligibility <- .pooled_rmsea_ci_eligibility(
+        eligibility <- if (sb_fiml) {
+            list(eligible = FALSE, reason = "RMSEA confidence intervals are unsupported for SB-FIML.")
+        } else .pooled_rmsea_ci_eligibility(
             cluster_results, which(valid_idx), pool_col, use_swain
         )
         ci <- if (eligibility$eligible && .pool_n_valid(n_j_vec)) {
@@ -342,7 +421,8 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         chisq_col <- attr(results, "chisq_family")$chisq
     }
     if (is.null(chisq_col)) {
-        for (candidate in c("chisq.scaled", "chisq")) {
+        for (candidate in c("chisq.sb.fiml", "chisq.scaled", "chisq")) {
+            if (candidate == "chisq.sb.fiml" && !"n_j" %in% names(results)) next
             df <- if (candidate == "chisq.scaled") "df.scaled" else "df"
             if (any(c(candidate, paste0(candidate, ".swain")) %in% names(results)) &&
                 df %in% names(results)) {
@@ -355,8 +435,17 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         stop("Input data frame must contain chi-square and df columns.")
     }
     if (length(chisq_col) != 1L || is.na(chisq_col) ||
-        !chisq_col %in% c("chisq", "chisq.scaled")) {
-        stop("Invalid chisq_col; must be 'chisq' or 'chisq.scaled'.")
+        !chisq_col %in% c("chisq", "chisq.scaled", "chisq.sb.fiml")) {
+        stop("Invalid chisq_col; must be 'chisq', 'chisq.scaled', or 'chisq.sb.fiml'.")
+    }
+    sb_fiml <- identical(chisq_col, "chisq.sb.fiml")
+    if (sb_fiml && !"n_j" %in% names(results)) {
+        stop("Invalid chisq_col for this input: SB-FIML pooling requires cluster results with 'n_j'.")
+    }
+    if (identical(chisq_col, "chisq.scaled") &&
+        (.has_fiml_sb(results) || any(.fiml_sb_columns(FALSE) %in% names(results)))) {
+        stop("SB-FIML does not support scaled pooling; select 'chisq.sb.fiml'.",
+             call. = FALSE)
     }
     swain_col <- paste0(chisq_col, ".swain")
     pool_col <- if (isTRUE(use_swain) && swain_col %in% names(results)) {
@@ -374,7 +463,8 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         stop("Cannot pool: chi-square/df columns not found. Expected '", pool_col,
              "' and '", df_col, "'.")
     }
-    list(chisq = pool_col, df = df_col, is_scaled = chisq_col == "chisq.scaled")
+    list(chisq = pool_col, df = df_col, is_scaled = chisq_col == "chisq.scaled",
+         is_fiml_sb = sb_fiml)
 }
 
 #' Validate optional pooled fit-index requests
@@ -1213,6 +1303,14 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 
     methods <- character(0)
     notes <- character(0)
+    if (isTRUE(columns$is_fiml_sb)) {
+        unsupported <- setdiff(requested, "srmr.rms")
+        for (idx in unsupported) {
+            pooled[[idx]] <- NA_real_
+            notes[[idx]] <- "No matching baseline or robust fit index is defined for SB-FIML pooling."
+        }
+        requested <- intersect(requested, "srmr.rms")
+    }
 
     likelihood <- tolower(as.character(attr(cluster_results, "likelihood") %||% "wishart"))
     is_wishart <- !identical(likelihood, "normal")
@@ -1440,6 +1538,13 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     }
     ids <- as.character(results$cluster)
     if (anyNA(ids) || anyDuplicated(ids) || any(!nzchar(ids))) fail("Global Satterthwaite pooling requires unique known cluster IDs.")
+    if (!"admissible" %in% names(results)) {
+        fail("Global Satterthwaite pooling requires per-cluster admissibility diagnostics.")
+    }
+    admissible <- results$admissible
+    if (!is.logical(admissible) || anyNA(admissible) || any(!admissible)) {
+        fail("Global Satterthwaite pooling requires admissible fits for every selected cluster.")
+    }
     components <- attr(results, "test_components")
     provenance <- attr(results, "provenance")
     if (!is.list(components) || is.null(names(components)) ||
@@ -1470,7 +1575,18 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
             identical(x$missing, "listwise") &&
             identical(x$categorical, "FALSE")
     }, logical(1)))) {
-        fail("Global Satterthwaite pooling supports only complete continuous ML fits using `mean.var.adjusted`.")
+        fail("Global Satterthwaite pooling supports only complete continuous ML/MLMVS fits using `mean.var.adjusted`.")
+    }
+    structural_mismatch <- function(field, expected) {
+        any(!vapply(prov, function(x) identical(x[[field]], expected), logical(1)))
+    }
+    if (structural_mismatch("std.ov", "FALSE")) {
+        fail("Global Satterthwaite pooling requires std.ov = FALSE (common observed units and origins).")
+    }
+    for (field in c("unweighted", "single.group", "single.level", "unbounded")) {
+        if (structural_mismatch(field, "TRUE")) {
+            fail(paste0("Global Satterthwaite pooling requires verified structural provenance: ", field, "."))
+        }
     }
     known_component_text <- function(x) {
         required <- c("information", "observed_information", "h1_information",
@@ -1595,6 +1711,10 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
     } else character()
     cluster_results <- .select_cluster_rows(cluster_results, clusters)
     if (pooling == "satterthwaite") {
+        if (.has_fiml_sb(cluster_results) || identical(chisq_col, "chisq.sb.fiml")) {
+            stop("Satterthwaite pooling is unsupported for SB-FIML; use pooling = 'legacy'.",
+                 call. = FALSE)
+        }
         return(.pool_global_satterthwaite(
             cluster_results, use_swain = use_swain, chisq_col = chisq_col,
             fit_indices = fit_indices, rmsea_ci = rmsea_ci
@@ -1607,6 +1727,7 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
                                          rmsea_ci = rmsea_ci, conf_level = conf_level)
 
     pooled_chisq_col <- .identify_chisq_col(pooled)
+    columns <- .pool_chisq_columns(cluster_results, use_swain, chisq_col)
 
     # Subtract df consumed by pooled parameters reused across clusters
     n_constrained <- attr(cluster_results, "n_constrained") %||% 0L
@@ -1639,7 +1760,8 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
                     chisq = pooled[[pooled_chisq_col]],
                     df = pooled$df,
                     n = .pool_effective_n(pooled$n_total, pooled$n_clusters,
-                                          attr(cluster_results, "likelihood")),
+                                          if (columns$is_fiml_sb) "normal" else
+                                              attr(cluster_results, "likelihood")),
                     n_groups = pooled$n_clusters
                 )
             }
@@ -1648,7 +1770,6 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
 
     # Stage C indices use the FINAL adjusted df (D includes the
     # n_constrained subtraction) and the full requested index set.
-    columns <- .pool_chisq_columns(cluster_results, use_swain, chisq_col)
     pooled <- .apply_stage_c_indices(
         cluster_results, pooled, fit_indices, columns, use_swain
     )
@@ -1859,6 +1980,7 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
 #' @keywords internal
 .identify_chisq_col <- function(df) {
     candidates <- c(
+        "chisq.sb.fiml.swain", "chisq.sb.fiml",
         "chisq.scaled.swain", "chisq.diff.swain", "chisq.swain",
         "chisq.scaled", "chisq.diff.pooled",
         "chisq"

@@ -16,7 +16,7 @@
     root <- chol(sigma)
     precision <- chol2inv(root)
     basis <- diag(p)
-    d_sigma <- c(
+    derivatives <- c(
         lapply(seq_len(q), function(k) psi * (
             tcrossprod(basis[, k + 1L], a) + tcrossprod(a, basis[, k + 1L])
         )),
@@ -29,7 +29,7 @@
             tcrossprod(basis[, i], basis[, j]) + tcrossprod(basis[, j], basis[, i])
         })
     )
-    d_sigma <- vapply(d_sigma, as.vector, numeric(p * p))
+    d_sigma <- vapply(derivatives, as.vector, numeric(p * p))
     d_mu <- cbind(alpha * basis[, -1L, drop = FALSE],
                   basis[, -1L, drop = FALSE], a,
                   matrix(0, p, 1L + p + length(residual_pairs)))
@@ -39,9 +39,8 @@
     score_cov <- drop(m / 2 * crossprod(d_sigma, as.vector(kernel)))
     score_mean <- drop(m * crossprod(d_mu, precision %*% residual))
     score <- score_cov + score_mean
-    information <- m / 2 * crossprod(
-        d_sigma, kronecker(precision, precision) %*% d_sigma
-    ) + m * crossprod(d_mu, precision %*% d_mu)
+    information <- m / 2 * .profile_cov_information(precision, derivatives, d_sigma) +
+        m * crossprod(d_mu, precision %*% d_mu)
     n_common <- 2L * q
     nuisance <- seq.int(n_common + 1L, length(score))
     i_eta <- information[nuisance, nuisance, drop = FALSE]
@@ -62,7 +61,7 @@
          psi = psi, alpha = alpha, theta = theta)
 }
 
-.scalar_profile_once <- function(coordinates, summaries, previous_fits = NULL) {
+.scalar_profile_once <- function(coordinates, summaries, previous_fits = NULL, baseline = TRUE) {
     ids <- names(summaries)
     first <- summaries[[1L]]
     indicators <- first$indicators
@@ -94,7 +93,8 @@
                      sample.nobs = summary$moments$n,
                      sample.cov.rescale = FALSE, estimator = "ML",
                      likelihood = "wishart", meanstructure = TRUE,
-                     auto.fix.first = FALSE, se = "none", warn = FALSE)
+                      auto.fix.first = FALSE, se = "none", warn = FALSE,
+                      baseline = baseline)
         if (!is.null(previous_fits)) args$start <- lavaan::coef(previous_fits[[id]])
         fit <- tryCatch(do.call(lavaan::cfa, args), error = function(e) e)
         if (inherits(fit, "error")) {
@@ -150,13 +150,14 @@
          discrepancy_error = max(vapply(components, `[[`, numeric(1), "discrepancy_error")))
 }
 
-.scalar_run_profile <- function(initial_coordinates, summaries, cfg, max_steps, control) {
+.scalar_run_profile <- function(initial_coordinates, summaries, cfg, max_steps, control,
+                                baseline = TRUE) {
     started <- proc.time()[["elapsed"]]
     configural_chisq <- sum(vapply(names(summaries), function(id) {
         unname(lavaan::fitMeasures(attr(cfg, "lavaan_fits")[[id]], "chisq"))
     }, numeric(1)))
     evaluations <- 1L
-    current <- .scalar_profile_once(initial_coordinates, summaries)
+    current <- .scalar_profile_once(initial_coordinates, summaries, baseline = baseline)
     failures <- list()
     if (!isTRUE(current$ok)) return(list(coordinates = initial_coordinates,
         summary = list(status = "initial_profile_failed", configural_chisq = configural_chisq,
@@ -207,7 +208,7 @@
             alpha <- 2^(-backtrack)
             candidate_coordinates <- current$coordinates + alpha * direction
             candidate <- .scalar_profile_once(candidate_coordinates, summaries,
-                                               previous_fits = current$fits)
+                previous_fits = current$fits, baseline = baseline)
             evaluations <- evaluations + 1L
             bound <- current$chisq - 2 * control$armijo * alpha * predicted_ascent
             good <- isTRUE(candidate$ok) && isTRUE(candidate$admissible) &&
@@ -244,7 +245,7 @@
     }
     covariance <- tryCatch(solve(current$information), error = function(e) NULL)
     se <- if (is.null(covariance)) NULL else stats::setNames(sqrt(diag(covariance)), coordinate_names)
-    lr <- NULL
+    lr <- lr_note <- NULL
     if (identical(status, "score_converged") && current$admissible &&
         current$max_nuisance_decrement <= control$nuisance_tolerance) {
         expected_df <- length(initial_coordinates) * (length(summaries) - 1L)
@@ -254,10 +255,12 @@
         conditional_parameters <- sum(vapply(current$fits, function(fit) length(lavaan::coef(fit)), integer(1)))
         df <- configural_parameters - conditional_parameters - length(initial_coordinates)
         if (df != expected_df) stop("Scalar profile LR parameter counts do not match the supported equality-test degrees of freedom.", call. = FALSE)
-        statistic <- current$chisq - configural_chisq
-        if (statistic >= 0) lr <- list(statistic = statistic, df = df,
-            p_value = stats::pchisq(statistic, df, lower.tail = FALSE),
-            log_p_value = stats::pchisq(statistic, df, lower.tail = FALSE, log.p = TRUE))
+        error_scale <- sum(vapply(summaries, function(z) z$moments$n - 1,
+                                  numeric(1)))
+        checked <- .profile_lr_test(current$chisq, configural_chisq, df,
+                                   error_scale = error_scale)
+        lr <- checked$test
+        lr_note <- checked$note
     }
     diagnostics <- do.call(rbind, lapply(names(current$components), function(id) {
         component <- current$components[[id]]
@@ -277,5 +280,5 @@
             max_nuisance_decrement = current$max_nuisance_decrement,
             admissible = current$admissible),
         trace = trace, failures = failures, cluster_diagnostics = diagnostics,
-        fits = current$fits, lr = lr)
+         fits = current$fits, lr = lr, lr_note = lr_note)
 }

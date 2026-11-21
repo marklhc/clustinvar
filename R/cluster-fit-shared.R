@@ -17,6 +17,8 @@
 #'   requested (see [cluster_fit()]).
 #' @param dots Named list of user-supplied additional arguments (from `...`)
 #'   that override the fast-fit options.
+#' @param fiml_sb_test Logical. If `TRUE`, append the custom SB-FIML family
+#'   after resolving ordinary lavaan measures.
 #'
 #' @return A list with:
 #'   * `fit_measures`: The resolved fit measure names.
@@ -35,8 +37,13 @@
     fit_measures,
     lav_opts,
     swain_correction = TRUE,
-    dots = list()
+    dots = list(),
+    fiml_sb_test = FALSE
 ) {
+    if (fiml_sb_test && (!is.logical(swain_correction) ||
+                         length(swain_correction) != 1L || is.na(swain_correction))) {
+        stop("`swain_correction` must be TRUE or FALSE.", call. = FALSE)
+    }
     for (opt in names(dots)) {
         lav_opts[[opt]] <- dots[[opt]]
     }
@@ -92,7 +99,16 @@
         lav_opts$sample.cov.rescale <- !is_wishart
     }
 
-    chisq_family <- .detect_chisq_family(fit_measures)
+    if (fiml_sb_test) {
+        fit_measures <- unique(c(setdiff(fit_measures, .fiml_sb_columns()),
+                                 "chisq", "df", "pvalue",
+                                 .fiml_sb_columns(swain_correction)))
+        chisq_family <- list(family = "fiml.sb", chisq = "chisq.sb.fiml",
+                             df = "df", pvalue = "pvalue.sb.fiml",
+                             rmsea = "rmsea.sb.fiml", scaling.factor = "c.sb.fiml")
+    } else {
+        chisq_family <- .detect_chisq_family(fit_measures)
+    }
 
     swain_enabled <- swain_correction &&
         !is.null(chisq_family$chisq) &&
@@ -171,7 +187,7 @@
     adjust,
     n_minus = FALSE
 ) {
-    if (swain_enabled) {
+    if (swain_enabled && !identical(chisq_family$family, "fiml.sb")) {
         results <- .apply_swain_correction(results, chisq_family, P, n_minus = n_minus)
     }
 

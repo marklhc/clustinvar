@@ -84,7 +84,9 @@ uncorrected statistics. For unscaled fit measures this adds \code{chisq.swain},
 \code{chisq.scaled.swain}, \code{pvalue.scaled.swain}, and \code{c.swain}. If RMSEA
 (\code{rmsea}/\code{rmsea.scaled}) or robust RMSEA (\code{rmsea.robust}) is requested,
 Swain-corrected versions (\code{rmsea.swain}, \code{rmsea.scaled.swain},
-\code{rmsea.robust.swain}) are added too. The base columns (\code{chisq},
+\code{rmsea.robust.swain}) are added too. If both raw and scaled families
+are present, each uses its own degrees of freedom; \code{c.swain} records
+the active (scaled) family's factor. The base columns (\code{chisq},
 \code{chisq.scaled}, etc.) are never overwritten. If \code{FALSE}, no correction
 columns are added.}
 
@@ -110,7 +112,9 @@ lavaan inputs, e.g. \code{check.gradient = FALSE} or \code{warn = FALSE}. The
 for covariance input. Covariance input also fixes the estimator, test,
 standard errors, and information settings required by the invariance
 estimators. \code{return_lavaan = TRUE} is needed to retain fits for subsequent
-calls to \code{\link[=cluster_metric]{cluster_metric()}}, \code{\link[=cluster_scalar]{cluster_scalar()}}, or \code{\link[=cluster_invariance]{cluster_invariance()}}.}
+calls to \code{\link[=cluster_metric]{cluster_metric()}}, \code{\link[=cluster_scalar]{cluster_scalar()}}, or \code{\link[=cluster_invariance]{cluster_invariance()}}.
+\code{test = "fiml.sb"} selects the custom SB-FIML correction for raw
+observations (see Details).}
 
 \item{sample.cov}{A named covariance matrix for one cluster, or a named list
 of covariance matrices for multiple clusters. Matrices should use the
@@ -173,6 +177,28 @@ to select clusters.
 The function extracts the within-level parameter table from the MCFA model,
 applies the requested constraint level, and then fits the local model to each
 cluster separately.
+
+With \code{test = "fiml.sb"}, clusters are fitted with the standard ML test,
+normal likelihood, FIML (\code{missing = "ml"}), a mean structure and a
+saturated H1. Conflicting explicit settings are rejected. The raw ML
+\code{chisq}, \code{df}, and \code{pvalue} are preserved; the custom test adds
+\code{chisq.sb.fiml}, \code{c.sb.fiml}, \code{pvalue.sb.fiml}, and \code{rmsea.sb.fiml}.
+Per-cluster SB-FIML RMSEA is \code{sqrt(max(T - df, 0) / (df * n_j))},
+where \code{T} is the corrected statistic and \code{n_j} is that cluster's
+retained sample size; the Swain variant substitutes the Swain statistic.
+When Swain is requested, \code{\link[=fiml_sb]{fiml_sb()}} computes the empirical adjustment
+once, using retained \code{N}; results are reported as \code{c.swain} and the
+\code{.swain} variants of the custom chi-square, p-value, and RMSEA.
+A failed correction or unavailable requested Swain adjustment is marked
+inadmissible with a per-cluster note. The saturated H1 EM step is rerun
+for partially observed data, which adds computational cost. The correction
+is not calibrated for general MAR or serial dependence. The plug-in
+\code{constraint = "all"} and covariance-moment input are unsupported.
+With a fitted reference, only observations stored in that object
+are available; refit a listwise reference using FIML to recover
+partially observed rows, or supply raw data via the data-frame method.
+Fixed reference parameters under other constraint levels can be used for
+descriptive fit diagnostics, not nested LRTs or distributed invariance.
 
 When \code{fit_measures} includes baseline-relative indices (e.g., \code{cfi}, \code{tli}),
 the per-cluster target chi-square/df and baseline chi-square/df statistics

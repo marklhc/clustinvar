@@ -88,15 +88,17 @@ changes require a separate output directory. `SIM_SEED` defaults to 12345 and
 
 Before reuse and summary generation, checkpoint validation checks replication
 IDs/ranges, unique response-method keys and metadata, statistic/cohort
-consistency, thresholds, and exact expected RNG states. Invalid checkpoints
-stop the run rather than being silently accepted or redrawn.
+consistency, thresholds, and exact expected RNG states. Usable schema-2 rows
+must have a verified estimator/test/likelihood provenance flag and a blank
+error. Invalid checkpoints stop the run rather than being silently accepted or
+redrawn. Earlier checkpoints remain readable under the earlier checks.
 `completion.rds` distinguishes completion of the current selected cells from
 the entire configured grid, and lists completed replication ranges by cell.
 `execution-requests.rds` logs cell selections without making selection part of
 generation compatibility, so subsequent invocations can accumulate more cells.
 
 The default 56-cell production design has 140,000 attempted ordinal datasets
-and about 33.6 million planned local fitting calls before structural skips.
+and 36.8 million planned local fitting calls before structural skips.
 The optional continuous bridge doubles analysis cost. Budget using pilot timing
 and memory measurements; the script does not launch production when sourced
 in define-only mode.
@@ -171,6 +173,8 @@ processing provenance is attached separately to regenerated summaries. Small
 pre-migration summary, paired-comparison, and response-comparison tables are
 kept as `*-before-lightweight.rds` (including
 `response-comparisons-before-lightweight.rds`).
+Compaction leaves legacy records at their original schema if they lack the
+evidence required for schema 2; it does not infer missing verification.
 The discarded full models are reproducible from saved RNG states but are not
 backed up. The initial feasibility run's unsupported convergence counts are
 marked missing; missing optimizer states are never reconstructed as false.

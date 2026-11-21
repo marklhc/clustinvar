@@ -21,8 +21,10 @@ level (\code{config}, \code{metric}), nine columns:
 \item{Mean_RMSEA}{Mean pooled RMSEA (uncorrected).}
 \item{Mean_RMSEA_swain}{Mean pooled RMSEA (Swain-corrected).}
 }
-\item \code{Valid_Reps}: Proportion of replications that produced a valid pooled
-test.
+\item \code{Valid_Reps}: Proportion of replications with a recorded normal-likelihood
+configural statistic. The generator records that statistic only if both
+uncorrected and Swain statistics are present for that combination; this
+is not a validity count across all likelihoods and constraints.
 \item \code{repetitions}, \code{seed}, \code{completed}: Number of simulation replications,
 random seed, and completion date.
 }

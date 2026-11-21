@@ -15,9 +15,11 @@ make_satterthwaite_fit <- function(m1 = c(2, 8), m2 = c(2, 32), raw = c(1, 4)) {
     provenance <- lapply(ids, function(id) list(
         estimator = "MLMVS", estimator.effective = "ML",
         test = "standard,mean.var.adjusted", likelihood = "wishart",
-        missing = "listwise", categorical = "FALSE"))
+        missing = "listwise", categorical = "FALSE", std.ov = "FALSE",
+        unweighted = "TRUE", single.group = "TRUE", single.level = "TRUE",
+        unbounded = "TRUE"))
     names(provenance) <- ids
-    df <- data.frame(cluster = seq_along(ids), n_j = 100,
+    df <- data.frame(cluster = seq_along(ids), n_j = 100, admissible = TRUE,
                      chisq.scaled = vapply(components, `[[`, numeric(1), "adjusted_statistic"),
                      df.scaled = vapply(components, `[[`, numeric(1), "reference_df"),
                      chisq.scaling.factor = vapply(components, `[[`, numeric(1), "scaling_factor"))
@@ -213,6 +215,9 @@ test_that("lavaan-reference fitting detects listwise deletion from norig and nob
     expect_true(all(!vapply(attr(fit, "test_components"), `[[`,
                             logical(1), "complete_data")))
     expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE),
+                 "admissible fits")
+    expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE,
+                                   clusters = 3),
                  "verified complete input data")
 })
 
@@ -280,7 +285,7 @@ test_that("unknown provenance and nonfinite adjusted statistics are refused", {
     for (i in seq_along(provenance)) provenance[[i]]$likelihood <- NA_character_
     attr(fit, "provenance") <- provenance
     expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE),
-                 "complete continuous ML fits")
+                 "complete continuous")
 
     fit <- make_satterthwaite_fit()
     components <- attr(fit, "test_components")
@@ -353,4 +358,56 @@ test_that("independent blocks match multigroup MLMVS trace moments", {
         expect_equal(sum(vapply(components, `[[`, numeric(1), "trace2")),
                      test$trace.UGamma2, tolerance = 2e-5)
     }
+})
+
+test_that("raw invariance preserves MLMVS pooling metadata without retained fits", {
+    set.seed(731)
+    n <- 240L
+    eta <- rnorm(n)
+    dat <- data.frame(
+        cluster = rep(1:3, each = 80),
+        y1 = eta + rnorm(n, sd = .55), y2 = .8 * eta + rnorm(n, sd = .55),
+        y3 = .7 * eta + rnorm(n, sd = .55), y4 = .9 * eta + rnorm(n, sd = .55)
+    )
+    model <- "f =~ y1 + y2 + y3 + y4"
+    dat$irrelevant <- NA_real_
+    pooled <- function(x) pool_cluster_chisq(x, pooling = "satterthwaite", use_swain = FALSE)
+    cfg <- cluster_invariance(dat, cluster = "cluster", model = model,
+        estimator = "MLMVS", clusters = c(3, 1), return_lavaan = FALSE)$configural
+    expect_null(attr(cfg, "lavaan_fits"))
+    expect_identical(names(attr(cfg, "test_components")), c("1", "3"))
+    expect_identical(names(attr(cfg, "provenance")), c("1", "3"))
+    expect_identical(names(attr(cfg, "robust_test")), c("1", "3"))
+    global <- pooled(cfg)
+    expect_identical(attr(global, "included_clusters"), c("1", "3"))
+    selected_dat <- dat[dat$cluster != 2, ]
+    direct <- lavaan::cfa(model, data = selected_dat, group = "cluster",
+        estimator = "MLMVS", likelihood = "normal", meanstructure = TRUE)
+    tests <- lavaan::lavInspect(direct, "test")
+    expect_equal(global$M1, tests[["mean.var.adjusted"]]$trace.UGamma, tolerance = 2e-5)
+    expect_equal(global$M2, tests[["mean.var.adjusted"]]$trace.UGamma2, tolerance = 2e-5)
+    expect_equal(global$raw.chisq, tests[["standard"]]$stat, tolerance = 2e-5)
+    expect_equal(global$chisq.scaled, tests[["mean.var.adjusted"]]$stat, tolerance = 2e-5)
+    expect_equal(global$df, tests[["mean.var.adjusted"]]$df, tolerance = 2e-5)
+    ref <- cluster_invariance(selected_dat, cluster = "cluster", model = model,
+        estimator = "MLMVS", return_lavaan = TRUE)$configural
+    expect_equal(pooled(cfg), pooled(ref))
+
+    dat$y1[which(dat$cluster == 2)[1L]] <- NA_real_
+    all_cfg <- cluster_invariance(dat, cluster = "cluster", model = model,
+        estimator = "MLMVS", return_lavaan = FALSE)$configural
+    expect_false(attr(all_cfg, "test_components")[["2"]]$complete_data)
+    expect_error(pooled(all_cfg), "verified complete input data")
+    reused <- cluster_invariance(all_cfg, clusters = c(3, 1))$configural
+    expect_identical(names(attr(reused, "test_components")), c("1", "3"))
+    expect_equal(pooled(reused), pooled(cfg))
+
+    inadmissible <- cfg
+    inadmissible$admissible[1] <- FALSE
+    expect_error(pooled(inadmissible), "admissible fits")
+    bounded <- cfg
+    bounded_provenance <- attr(bounded, "provenance")
+    bounded_provenance[[1]]$unbounded <- "FALSE"
+    attr(bounded, "provenance") <- bounded_provenance
+    expect_error(pooled(bounded), "unbounded")
 })

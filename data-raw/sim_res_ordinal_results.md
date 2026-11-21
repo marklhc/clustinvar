@@ -7,9 +7,10 @@ worktree with seed 12345 and 2,500 replications in each of 56 cells: 48 primary
 latent-response conditions and 8 observed-covariance-null controls. The grid
 includes four/five categories, symmetric/skewed marginal distributions,
 balanced/unbalanced cluster sizes, and ML/MLR, normal/Wishart, configural/metric,
-raw/Swain analyses. The production archive is
-`data-local/ordinal-production/`; the compact bundled summary is
-`data/sim_res_ordinal.rda` (`sim_res_ordinal`, 3,584 rows).
+raw/Swain analyses. The compact bundled summary is `data/sim_res_ordinal.rda`
+(`sim_res_ordinal`, 3,584 rows). The original checkpoints were written to
+`data-local/ordinal-production/`, a gitignored run archive not distributed
+with the package.
 
 All ordinal responses were analyzed as **numeric category scores**, not with an
 ordinal-response likelihood. Equal loadings in the latent-response generator
@@ -23,7 +24,7 @@ ordinal/MLR statistics is an empirical extension.
 ## Overall pattern
 
 In the primary 48 cells, the equal-cell mean rejection rate for the **normal,
-uncorrected** analysis was:
+uncorrected** analysis (available policy and scope) was:
 
 | Estimator | Configural | Metric |
 |---|---:|---:|
@@ -38,7 +39,8 @@ reduced rejection, but metric rejection remained very high in many cells.
 
 The observed-covariance-null controls show that distortions also occur when the
 within-cluster score covariance matrices are compound symmetric. For the
-Wishart, raw, configural analysis:
+Wishart, raw, configural analysis (available policy and scope; 2,500 usable
+replications in every row):
 
 | Categories / shape | Cluster size | ML rejection | MLR rejection |
 |---|---:|---:|---:|
@@ -54,28 +56,39 @@ Wishart, raw, configural analysis:
 Rates near .05 occur in some large-cluster MLR controls, especially for
 symmetric outcomes, while small-cluster MLR and ML remain inflated. The
 continuous matched bridge was run for the eight controls at 250 replications
-per cell in `data-local/ordinal-null-bridge-250/`. It indicates that some
-small-cluster inflation is present even before thresholding, while skewed
-ordinal scores add substantial rejection in some conditions. The bridge is a
-separate, smaller run and is not part of the production object.
+per cell in `data-local/ordinal-null-bridge-250/`. Its exploratory results
+suggest that some small-cluster inflation is present even before thresholding,
+while skewed ordinal scores add rejection in some conditions. The bridge is a
+separate, smaller run; neither its paired estimates nor their uncertainty can
+be recovered from the production object.
 
 ## Availability and uncertainty
 
-For available-cluster pooling, replication availability ranged from .9996 to
-1 across summary rows (mean .99997). Full-cluster replication counts ranged
-from 0 to 2,500. The zero-full-cluster cases are the unbalanced base-size-20
-conditions, where half of clusters have size four and the current four-indicator
-fitting path cannot fit them. Partial-cohort estimates reuse reference
-parameters estimated from the generated dataset and are approximate
-retained-cohort analyses. The bundled summary separately reports available and
-full-cluster scopes, and both available-cluster and admissible-only policies.
+In the `available` scope, 64 of 896 cell-by-method rows for each cohort policy
+had 2,499 usable replications; the other 832 had 2,500 (availability .9996 to 1).
+In the `full_cluster` scope, usable counts ranged from 0 to 2,500. Of the 896
+rows per policy, 136 available-cluster rows and 192 admissible-only rows had
+zero full-cluster replications. For each policy, 128 of those zero rows are
+from unbalanced base-size-20 conditions, where half the clusters have size four
+and cannot be fitted by the four-indicator fitting path. The remaining zero
+rows are from unbalanced base-size-50 conditions (8 available-cluster rows,
+all configural analyses in cell 34, and 48 admissible-only rows) and balanced
+base-size-20 conditions (16 admissible-only rows). These are summary-row
+counts, not numbers of failed datasets. The summary cannot identify the
+underlying causes of cluster loss. Partial-cohort metric estimates reuse
+reference parameters estimated from the generated dataset and are approximate
+retained-cohort analyses.
 
 At 2,500 usable replications, the plug-in Monte Carlo SE at a rejection rate
-near .05 is about .0044. Reported binomial intervals are Wilson intervals.
-The study is descriptive across many conditions; no multiplicity adjustment is
-applied. The production run did **not** request the continuous bridge, so its
-`response-comparisons.rds` is NULL. Use the dedicated 250-replication bridge
-archive for paired ordinal/continuous contrasts and its cohort denominators.
+near .05 is about .0044. The bundled summary reports this SE and a 95% Wilson
+interval for each rejection rate using that row's usable denominator (no
+estimate when it is zero). These are marginal, conditional-on-usability
+uncertainties, not paired contrast intervals or uncertainty for equal-cell
+averages. The study is descriptive; there is no multiplicity adjustment.
+The production run did **not** request the continuous bridge, so its
+`response-comparisons.rds` is NULL. Paired uncertainty and matched-cohort
+denominators require the corresponding run archive, including the separate
+250-replication archive for ordinal/continuous contrasts.
 
 ## Validation/provenance
 
@@ -83,8 +96,11 @@ All 56 cells completed with 2,500 attempted replications each (140,000
 datasets). The production runner validated each checkpoint's cell/replication
 keys, method coverage, RNG states, thresholds, cohorts, and pooled
 statistic/df/p-value consistency. `completion.rds` marks both selected cells
-and the full grid complete. The generated package data object is 161,336 bytes;
-replicate-level diagnostics remain in the gitignored archive.
+and the full grid complete. Current archive validation additionally requires
+schema-2 usable rows to record verified provenance and a blank error; the
+bundled summary was not regenerated under that check. The summary includes
+generation and processing manifests, but not replicate-level diagnostics or
+paired tables. Those require access to the original archive.
 
 Full model objects are not saved in production checkpoints. Convergence counts
 are counts of retained converged fits; discarded fits have unknown optimizer

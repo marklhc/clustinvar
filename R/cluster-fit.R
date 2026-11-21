@@ -214,6 +214,12 @@
     complete_data = !anyNA(data_j)
 ) {
     n_j <- nrow(data_j)
+    fiml_sb_test <- identical(chisq_family$family, "fiml.sb")
+    sb_provenance <- function(fit) {
+        provenance <- .fit_provenance(fit, lav_opts, is_wishart = FALSE)
+        provenance$test <- "fiml.sb"
+        provenance
+    }
 
     if (n_j <= P) {
         return(list(
@@ -221,7 +227,8 @@
             fit = NULL,
             note = "n_j <= P (covariance matrix would be singular)",
             admissible = FALSE,
-            admissibility_note = "n_j <= P (covariance matrix would be singular)"
+            admissibility_note = "n_j <= P (covariance matrix would be singular)",
+            provenance = if (fiml_sb_test) sb_provenance(NULL)
         ))
     }
 
@@ -268,7 +275,7 @@
     cluster_args$model <- model_input
     cluster_args$data <- data_j
     cluster_args$do.fit <- run_do_fit
-    cluster_args$optim.force.converged <- !run_do_fit
+    if (!fiml_sb_test) cluster_args$optim.force.converged <- !run_do_fit
 
     cluster_result <- try(
         .unwrap_efa_fit(do.call(fit_function, cluster_args)),
@@ -287,16 +294,24 @@
     }
 
     if (!.is_valid_cluster_fit(cluster_result, is_scaled)) {
+        reason <- if (fiml_sb_test) {
+            paste0("SB-FIML: ", if (inherits(cluster_result, "try-error")) {
+                conditionMessage(attr(cluster_result, "condition"))
+            } else "H0 fit did not converge.")
+        } else "Fit failed"
         return(list(
             fm = NULL,
             fit = NULL,
-            note = "Fit failed, did not converge, or produced an invalid robust scaling factor",
+            note = if (fiml_sb_test) reason else
+                "Fit failed, did not converge, or produced an invalid robust scaling factor",
             admissible = FALSE,
-            admissibility_note = "Fit failed"
+            admissibility_note = reason,
+            provenance = if (fiml_sb_test) sb_provenance(cluster_result)
         ))
     }
 
-    fm <- try(lavaan::fitMeasures(cluster_result, fit_measures), silent = TRUE)
+    lav_measures <- if (fiml_sb_test) setdiff(fit_measures, .fiml_sb_columns()) else fit_measures
+    fm <- try(lavaan::fitMeasures(cluster_result, lav_measures), silent = TRUE)
 
     if (inherits(fm, "try-error")) {
         return(list(
@@ -304,12 +319,31 @@
             fit = NULL,
             note = "fitMeasures failed",
             admissible = FALSE,
-            admissibility_note = "Fit measures unavailable"
+            admissibility_note = "Fit measures unavailable",
+            provenance = if (fiml_sb_test) sb_provenance(cluster_result)
         ))
     }
 
     # Unavailable measures may be omitted by lavaan; restore them as named NAs.
-    fm <- stats::setNames(as.numeric(fm[fit_measures]), fit_measures)
+    fm <- stats::setNames(as.numeric(fm[lav_measures]), lav_measures)
+
+    sb_note <- ""
+    if (fiml_sb_test) {
+        swain <- "chisq.sb.fiml.swain" %in% fit_measures
+        sb <- tryCatch(fiml_sb(cluster_result, swain_correction = swain), error = identity)
+        if (inherits(sb, "error")) {
+            sb_note <- paste0("SB-FIML: ", conditionMessage(sb))
+        } else {
+            sb$rmsea.sb.fiml <- .pooled_rmsea(sb$chisq.sb.fiml, sb$df, sb$n)
+            if (swain) {
+                sb$rmsea.sb.fiml.swain <- .pooled_rmsea(sb$chisq.sb.fiml.swain, sb$df, sb$n)
+                if (is.na(sb$c.swain)) {
+                    sb_note <- "SB-FIML: Swain unavailable; requires covariance-only df and a valid Swain factor."
+                }
+            }
+            fm <- c(fm, unlist(sb[.fiml_sb_columns(swain)], use.names = TRUE))
+        }
+    }
 
     adm <- .cluster_admissibility(
         fit = cluster_result,
@@ -318,12 +352,14 @@
         chisq_family = chisq_family
     )
 
-    note <- ""
+    note <- sb_note
+    if (nzchar(sb_note)) adm <- list(admissible = FALSE, reason = sb_note)
     if (fallback_triggered) {
         note <- "Fallback to expected information"
     }
 
-    provenance <- .fit_provenance(cluster_result, lav_opts, is_wishart = is_wishart)
+    provenance <- if (fiml_sb_test) sb_provenance(cluster_result) else
+        .fit_provenance(cluster_result, lav_opts, is_wishart = is_wishart)
     test_components <- .extract_mlmvs_components(
         cluster_result, complete_data = complete_data
     )
