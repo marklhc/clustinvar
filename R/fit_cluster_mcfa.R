@@ -114,9 +114,10 @@
 #' for partially observed data, which adds computational cost. The correction
 #' is not calibrated for general MAR or serial dependence. The plug-in
 #' `constraint = "all"` and covariance-moment input are unsupported.
-#' With a fitted reference, only observations stored in that object
-#' are available; refit a listwise reference using FIML to recover
-#' partially observed rows, or supply raw data via the data-frame method.
+#' With a fitted reference, only observations stored in that object are
+#' available. If the original fit used listwise deletion, refit the reference
+#' on the original raw data with `missing = "ml"`, or pass the original raw
+#' data directly to `cluster_fit()` via the data-frame method.
 #' Fixed reference parameters under other constraint levels can be used for
 #' descriptive fit diagnostics, not nested LRTs or distributed invariance.
 #'

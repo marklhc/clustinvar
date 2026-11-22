@@ -13,6 +13,17 @@ test_that("profile LR distinguishes roundoff from a materially negative differen
                  pchisq(1, 3, lower.tail = FALSE))
 })
 
+test_that("large profile discrepancies do not multiply the sample-size allowance", {
+    n <- 1e7
+    tiny <- .profile_lr_test(n - 1e-7, n, 3, error_scale = n)
+    expect_identical(tiny$test$statistic, 0)
+    expect_null(tiny$note)
+
+    bad <- .profile_lr_test(n - 2.2, n, 3, error_scale = n)
+    expect_null(bad$test)
+    expect_match(bad$note, "invalid discrepancy difference (-2.2)", fixed = TRUE)
+})
+
 test_that("identical cluster moments yield a near-zero profile LR for both models", {
     set.seed(1)
     n <- 200L

@@ -7,14 +7,15 @@
 # in their subtraction, but do not turn a materially negative LR into a test.
 .profile_lr_test <- function(constrained, configural, df, error_scale = NULL) {
     difference <- constrained - configural
-    # The two discrepancies are formed separately before subtraction, so the
-    # cancellation floor is the arithmetic precision of their common scale, not
-    # the (possibly near-zero) size of the difference itself.
-    tolerance <- sqrt(.Machine$double.eps)
+    # Allow for cancellation at the scale of the discrepancies and for
+    # roundoff from forming them. The sample-size term is already an
+    # absolute allowance; multiplying it by the discrepancy scale again
+    # would make it grow quadratically when the discrepancies grow with N.
+    tolerance <- sqrt(.Machine$double.eps) *
+        max(1, abs(constrained), abs(configural))
     if (!is.null(error_scale) && is.finite(error_scale) && error_scale > 0) {
         tolerance <- max(tolerance, 100 * .Machine$double.eps * error_scale)
     }
-    tolerance <- tolerance * max(1, abs(constrained), abs(configural))
     if (!is.finite(difference) || difference < -tolerance) {
         return(list(test = NULL, note = paste0(
             "Profile likelihood-ratio test unavailable: invalid discrepancy difference (",
