@@ -109,7 +109,9 @@ cluster_fit(
   it adds `chisq.scaled.swain`, `pvalue.scaled.swain`, and `c.swain`. If
   RMSEA (`rmsea`/`rmsea.scaled`) or robust RMSEA (`rmsea.robust`) is
   requested, Swain-corrected versions (`rmsea.swain`,
-  `rmsea.scaled.swain`, `rmsea.robust.swain`) are added too. The base
+  `rmsea.scaled.swain`, `rmsea.robust.swain`) are added too. If both raw
+  and scaled families are present, each uses its own degrees of freedom;
+  `c.swain` records the active (scaled) family's factor. The base
   columns (`chisq`, `chisq.scaled`, etc.) are never overwritten. If
   `FALSE`, no correction columns are added.
 
@@ -154,6 +156,8 @@ cluster_fit(
   [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md),
   or
   [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md).
+  `test = "fiml.sb"` selects the custom SB-FIML correction for raw
+  observations (see Details).
 
 - sample.cov:
 
@@ -233,6 +237,32 @@ to select clusters.
 The function extracts the within-level parameter table from the MCFA
 model, applies the requested constraint level, and then fits the local
 model to each cluster separately.
+
+With `test = "fiml.sb"`, clusters are fitted with the standard ML test,
+normal likelihood, FIML (`missing = "ml"`), a mean structure and a
+saturated H1. Conflicting explicit settings are rejected. The raw ML
+`chisq`, `df`, and `pvalue` are preserved; the custom test adds
+`chisq.sb.fiml`, `c.sb.fiml`, `pvalue.sb.fiml`, and `rmsea.sb.fiml`.
+Per-cluster SB-FIML RMSEA is `sqrt(max(T - df, 0) / (df * n_j))`, where
+`T` is the corrected statistic and `n_j` is that cluster's retained
+sample size; the Swain variant substitutes the Swain statistic. When
+Swain is requested,
+[`fiml_sb()`](https://marklhc.github.io/clustinvar/reference/fiml_sb.md)
+computes the empirical adjustment once, using retained `N`; results are
+reported as `c.swain` and the `.swain` variants of the custom
+chi-square, p-value, and RMSEA. A failed SB-FIML correction is marked
+inadmissible with a per-cluster note. An unavailable optional Swain
+adjustment is noted without changing admissibility. The saturated H1 EM
+step is rerun for partially observed data, which adds computational
+cost. The correction is not calibrated for general MAR or serial
+dependence. The plug-in `constraint = "all"` and covariance-moment input
+are unsupported. With a fitted reference, only observations stored in
+that object are available. If the original fit used listwise deletion,
+refit the reference on the original raw data with `missing = "ml"`, or
+pass the original raw data directly to `cluster_fit()` via the
+data-frame method. Fixed reference parameters under other constraint
+levels can be used for descriptive fit diagnostics, not nested LRTs or
+distributed invariance.
 
 When `fit_measures` includes baseline-relative indices (e.g., `cfi`,
 `tli`), the per-cluster target chi-square/df and baseline chi-square/df

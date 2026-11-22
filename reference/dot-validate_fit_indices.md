@@ -14,7 +14,12 @@ evaluates eligibility).
 ## Usage
 
 ``` r
-.validate_fit_indices(fit_indices, results, for_lrt = FALSE)
+.validate_fit_indices(
+  fit_indices,
+  results,
+  for_lrt = FALSE,
+  is_fiml_sb = FALSE
+)
 ```
 
 ## Arguments
@@ -30,6 +35,11 @@ evaluates eligibility).
 - for_lrt:
 
   Logical. TRUE when called on a cluster_lrt object.
+
+- is_fiml_sb:
+
+  Logical. TRUE when the selected statistic is SB-FIML; matching
+  baseline indices are unavailable regardless of stored columns.
 
 ## Value
 

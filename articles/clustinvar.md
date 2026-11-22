@@ -519,7 +519,7 @@ fit_robust <- cfa(
 )
 #> Warning: lavaan->lav_model_vcov():  
 #>    The variance-covariance matrix of the estimated parameters (vcov) does not 
-#>    appear to be positive definite! The smallest eigenvalue (= -3.179462e-15) 
+#>    appear to be positive definite! The smallest eigenvalue (= -2.540842e-15) 
 #>    is smaller than zero. This may be a symptom that the model is not 
 #>    identified.
 
@@ -572,7 +572,7 @@ head(scaled_results)
 # Pool the scaled chi-squares
 omnibus_result <- pool_cluster_chisq(scaled_results)
 print(omnibus_result)
-#> Pooled chi-square(18) = 52, p = <0.001, RMSEA = 0.445
+#> Pooled chi-square(18) = 52, p = <0.001, RMSEA (scaled statistic) = 0.445
 #>  n_clusters chisq.scaled.swain df scaling.factor p.value rmsea n_total
 #>           9                 52 18          0.536  <0.001 0.445      95
 ```

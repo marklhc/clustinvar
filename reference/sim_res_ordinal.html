@@ -71,15 +71,17 @@ neither ML nor MLR is an ordinal-response likelihood estimator.</p>
 <code>use_swain</code>, <code>cohort_policy</code>, <code>method</code>, and
 <code>scope</code>. The remaining columns report attempted and usable
 replications, availability, full-cluster counts, rejection rate, plug-in
-Monte Carlo SE and Wilson interval, mean/variance of T and df diagnostics,
+Monte Carlo SE and 95\<!-- % Wilson interval using the row's usable denominator, -->
+mean/variance of T and df diagnostics,
 pooled RMSEA, retained sample/cluster counts, convergence, and
 admissibility summaries. <code>mean_converged_clusters</code> counts retained
 converged fits; a discarded fit has unknown optimizer convergence.</p>
 <p>The original generation manifest is in the <code>simulation_provenance</code>
-attribute. Reproducible per-replication diagnostics, RNG states, and paired
-comparisons are in the gitignored <code>data-local/ordinal-production/</code>
-archive; that archive is required to reproduce the Monte Carlo uncertainty
-and failure diagnostics.</p>
+attribute. Marginal rejection uncertainty can be computed from the bundled
+rates and usable counts. Replication-level diagnostics, RNG states, and
+matched-cohort method comparisons require the original gitignored
+<code>data-local/ordinal-production/</code> archive, which is not distributed with
+the package.</p>
     </div>
     <div class="section level2">
     <h2 id="source">Source<a class="anchor" aria-label="anchor" href="#source"></a></h2>
@@ -87,8 +89,8 @@ and failure diagnostics.</p>
 replications per cell, seed 12345, L'Ecuyer-CMRG cell streams and
 replication substreams. Fits ML and MLR to numeric scores, crossed with
 normal/Wishart conventions, configural/metric constraints, and raw/Swain
-pooling. Reproducible source and run-specific archives are under
-<code>data-raw/</code> and gitignored <code>data-local/</code>, respectively.</p>
+pooling. The generator is under <code>data-raw/</code>; run-specific archives
+were written to gitignored <code>data-local/</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -97,9 +99,9 @@ observed-score covariance model is invariant. Accordingly, rejection rates
 in the primary DGP are robustness results, not automatically Type I error.
 Wishart denotes an N-1 covariance-scaling convention; Swain on ordinal-score
 or MLR statistics is evaluated empirically, not asserted to be theoretically
-calibrated. The matched continuous bridge and paired response contrasts are
-stored in the run-specific <code>data-local/ordinal-null-bridge-250/</code>
-archive rather than in this bundled summary.</p>
+calibrated. The matched continuous bridge was a separate 250-replication
+run. Its paired response contrasts require access to the gitignored
+<code>data-local/ordinal-null-bridge-250/</code> archive, not this bundled summary.</p>
 <p>The production run contains 56 design cells (48 latent-response conditions
 and 8 observed-covariance-null controls), 2,500 replications per cell, seed
 12345. The summary has 3,584 rows: each cell is crossed with 16 analysis

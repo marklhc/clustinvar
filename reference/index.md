@@ -33,6 +33,9 @@
 - [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
   : Filter Clusters by Admissibility and Fit Thresholds
 
+- [`fiml_sb()`](https://marklhc.github.io/clustinvar/reference/fiml_sb.md)
+  : SB-type mean correction for a single FIML fit
+
 - [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
   : Pool Cluster-Level Chi-Square Statistics into an Omnibus Test
 

@@ -98,8 +98,10 @@ level (<code>config</code>, <code>metric</code>), nine columns:</p><dl><dt>Mean_
 
 
 </dl></li>
-<li><p><code>Valid_Reps</code>: Proportion of replications that produced a valid pooled
-test.</p></li>
+<li><p><code>Valid_Reps</code>: Proportion of replications with a recorded normal-likelihood
+configural statistic. The generator records that statistic only if both
+uncorrected and Swain statistics are present for that combination; this
+is not a validity count across all likelihoods and constraints.</p></li>
 <li><p><code>repetitions</code>, <code>seed</code>, <code>completed</code>: Number of simulation replications,
 random seed, and completion date.</p></li>
 </ul><p>The <code>Mean_RMSEA*</code> columns use the current <code><a href="pool_cluster_chisq.html">pool_cluster_chisq()</a></code> normalization:

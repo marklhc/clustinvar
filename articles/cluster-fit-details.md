@@ -789,7 +789,7 @@ ref_fit_r <- cfa(
 )
 #> Warning: lavaan->lav_model_vcov():  
 #>    The variance-covariance matrix of the estimated parameters (vcov) does not 
-#>    appear to be positive definite! The smallest eigenvalue (= -2.809088e-15) 
+#>    appear to be positive definite! The smallest eigenvalue (= -1.467478e-15) 
 #>    is smaller than zero. This may be a symptom that the model is not 
 #>    identified.
 
@@ -814,9 +814,9 @@ robust_res
 #>                  NA      NA                 NA            NA                NA
 #>              16.248   0.478              1.335        <0.001            <0.001
 #>  pvalue.scaled.swain pvalue.scaled.swain.adj admissible
-#>                0.790                 0.79013      FALSE
+#>                0.790                 0.79007      FALSE
 #>                0.210                 0.42071      FALSE
-#>                0.737                 0.79013       TRUE
+#>                0.737                 0.79007       TRUE
 #>                   NA                      NA      FALSE
 #>               <0.001                 0.00119      FALSE
 #>                                     admissibility_note
@@ -833,7 +833,7 @@ robust_res
 #> 
 
 pool_cluster_chisq(robust_res)
-#> Pooled chi-square(8) = 18.4, p = 0.0184, RMSEA = 0.41
+#> Pooled chi-square(8) = 18.4, p = 0.0184, RMSEA (scaled statistic) = 0.41
 #>  n_clusters chisq.scaled.swain df scaling.factor p.value rmsea n_total
 #>           4               18.4  8          0.409  0.0184  0.41      35
 ```
@@ -919,12 +919,14 @@ entirely remain `admissible = FALSE` with an explanatory note in
 
 ### How pooling handles admissibility
 
-Pooling requires finite, nonnegative chi-square and df values; scaled
-pooling also requires a finite positive scaling factor, except for
-saturated clusters with zero chi-square and df. It does not otherwise
-filter by `admissible`. Use
+Legacy pooling requires finite, nonnegative chi-square and df values;
+scaled pooling also requires a finite positive scaling factor, except
+for saturated clusters with zero chi-square and df. It does not
+otherwise filter by `admissible`. Use
 [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
-to exclude post-check failures explicitly.
+to exclude post-check failures explicitly. Experimental Satterthwaite
+pooling is stricter: it requires every selected cluster to be admissible
+with an unbounded parameter space.
 
 ### Experimental global Satterthwaite pooling for MLMVS
 

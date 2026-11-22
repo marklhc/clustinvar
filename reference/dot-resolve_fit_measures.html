@@ -45,7 +45,8 @@
 <span>  <span class="va">fit_measures</span>,</span>
 <span>  <span class="va">lav_opts</span>,</span>
 <span>  swain_correction <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  dots <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span></span>
+<span>  dots <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  fiml_sb_test <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -70,6 +71,11 @@ requested (see <code><a href="cluster_fit.html">cluster_fit()</a></code>).</p></
 <dt id="arg-dots">dots<a class="anchor" aria-label="anchor" href="#arg-dots"></a></dt>
 <dd><p>Named list of user-supplied additional arguments (from <code>...</code>)
 that override the fast-fit options.</p></dd>
+
+
+<dt id="arg-fiml-sb-test">fiml_sb_test<a class="anchor" aria-label="anchor" href="#arg-fiml-sb-test"></a></dt>
+<dd><p>Logical. If <code>TRUE</code>, append the custom SB-FIML family
+after resolving ordinary lavaan measures.</p></dd>
 
 </dl></div>
     <div class="section level2">

@@ -10,7 +10,8 @@ methods.
   fit_measures,
   lav_opts,
   swain_correction = TRUE,
-  dots = list()
+  dots = list(),
+  fiml_sb_test = FALSE
 )
 ```
 
@@ -35,6 +36,11 @@ methods.
 
   Named list of user-supplied additional arguments (from `...`) that
   override the fast-fit options.
+
+- fiml_sb_test:
+
+  Logical. If `TRUE`, append the custom SB-FIML family after resolving
+  ordinary lavaan measures.
 
 ## Value
 

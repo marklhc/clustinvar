@@ -33,7 +33,9 @@ estimators directly.
     correct reference for a single cluster’s covariance matrix); pass
     `likelihood = "normal"` via `...` to opt out. Under Wishart the
     Swain correction uses (n_j − 1) as the effective sample size,
-    otherwise n_j.
+    otherwise n_j. `test = "fiml.sb"` requests the first-class FIML
+    Satorra–Bentler correction (raw data / fitted lavaan only; see
+    Recent Changes).
 - [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md) -
   Single entry point for separate-cluster invariance. `cluster.equal`
   selects `"none"`/`character(0)` (configural), `"loadings"` (metric),
@@ -187,6 +189,13 @@ estimators directly.
 
 - Uses testthat edition 3
 - Tests in `tests/testthat/` directory
+- `helper-fixtures.R` provides a lazy, process-local `test_fixture()`
+  cache keyed by exact inputs and options; it returns an independent
+  copy per retrieval. Shared helpers: `test_demo_data()`,
+  `test_demo_reference()`, `test_demo_fit()`, `test_tiny_cluster_fit()`,
+  and `test_demo_control` (`iter.max = 250L`, only for non-optimizer
+  Demo variants verified against default results). Do not cache
+  warning/call-count assertions or mocked code.
 - Primary test file: `test-cluster_fit.R` with comprehensive coverage of
   both methods, constraint levels, Swain corrections, p-value
   adjustments, print/summary methods, return_lavaan functionality, and
@@ -266,6 +275,69 @@ estimators directly.
 - `cluster_invariance` - List with `level`, `method`, `configural`
   (`cluster_fit`), and for metric/scalar `result`
   (`cluster_metric`/`cluster_scalar`); `print`/`summary` methods
+
+## Recent Changes (Post-PR \#16 review)
+
+- [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+  selects raw and moment inputs before fitting and adjustment; reused
+  configural fits retain their original adjustments.
+- Fresh raw MLMVS configural fits carry named `test_components` without
+  needing to retain lavaan objects, enabling experimental Satterthwaite
+  pooling for eligible inputs.
+- Metric/scalar profiles share an LR roundoff policy and a
+  Kronecker-free covariance-information calculation. Baseline fits are
+  skipped when conditional fits are not returned.
+- Raw and scaled Swain statistics use their own df. Moment fits populate
+  both diagnostic columns when inadmissible.
+
+## Recent Changes (November 2026 - First-Class FIML Satorra–Bentler Test)
+
+1.  **`cluster_fit(..., test = "fiml.sb")`**: SB-FIML is a first-class
+    per-cluster test for raw-data and fitted-lavaan input. Per-cluster
+    fits use `test = "standard"`;
+    [`fiml_sb()`](https://marklhc.github.io/clustinvar/reference/fiml_sb.md)
+    (R/fiml-sb.R) then supplies the reported statistic. Required
+    settings are forced (`ML`, `missing = "ml"`,
+    `likelihood = "normal"`, meanstructure, saturated H1); conflicting
+    user options stop with clear errors. Covariance-moment input and
+    `constraint = "all"` are rejected up front.
+2.  **Columns**: raw ML `chisq`/`pvalue` are preserved; SB-FIML
+    statistics live under their own names (`chisq.sb.fiml`,
+    `pvalue.sb.fiml`, `df`, `c.sb.fiml`, Swain columns
+    `chisq.sb.fiml.swain`/`pvalue.sb.fiml.swain`/`c.swain`,
+    `rmsea.sb.fiml`). No generic
+    [`.apply_swain_correction()`](https://marklhc.github.io/clustinvar/reference/dot-apply_swain_correction.md)
+    on the SB family (no double correction). BH adjustment covers SB
+    p-values; `chisq_family` maps the SB-FIML family.
+3.  **Failure handling**:
+    [`fiml_sb()`](https://marklhc.github.io/clustinvar/reference/fiml_sb.md)
+    per-cluster failures (forced convergence, gradients, H1 EM warnings,
+    bounds) become inadmissible rows with `admissibility_note` messages,
+    not package errors. Westhoff: 103/113 finite, 88 admissible, 7
+    rejected.
+4.  **Pooling/filtering**:
+    `pool_cluster_chisq(..., chisq_col = "chisq.sb.fiml", use_swain = TRUE)`
+    sums available Swain-corrected statistics (sum_adjusted rule);
+    pooled RMSEA uses the same multigroup convention as other families
+    (J contributors, total retained N under normal likelihood; Westhoff:
+    .1235 raw / .1213 Swain, 103 clusters, df 206, N 9,961). Per-cluster
+    RMSEA is single-group with retained `n_j`.
+    [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
+    recognizes `rmsea.sb.fiml`/`rmsea.sb.fiml.swain` and SB p-value
+    columns.
+    [`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md)/[`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)/moment
+    paths reject SB-FIML provenance.
+5.  **Tests**: `tests/testthat/test-cluster-fit-fiml-sb.R` (equivalence
+    vs manual
+    [`fiml_sb()`](https://marklhc.github.io/clustinvar/reference/fiml_sb.md),
+    pooled sum_adjusted + RMSEA convention pins, double-Swain guard,
+    failure-mode inadmissibility, rejections, BH adjustment, backward
+    compatibility). Full suite: 1,870 pass, 0 fail.
+    `R CMD check --no-manual`: Status OK.
+6.  **Vignette**: `vignettes/example-esm.Rmd` sensitivity section now
+    uses the first-class path (`cluster_fit(test = "fiml.sb")` +
+    `pool_cluster_chisq(chisq_col = "chisq.sb.fiml")`), kept
+    `eval = FALSE` with archived MLR sections separate.
 
 ## Recent Changes (November 2026 - Robust Estimator Support for Separate-Cluster Invariance)
 
@@ -532,14 +604,13 @@ CODE_REVIEW_IMPLEMENTATION_SUMMARY.md for details.
     column to pool: `"chisq"` (unscaled / (N−1) Wishart omnibus) or
     `"chisq.scaled"` (robust MLR omnibus). Default `NULL` auto-detects
     (backward compatible).
-2.  **`chisq.swain` stored when scaled family is active**: When
-    `chisq_family` is `"scaled"` and an unscaled `"chisq"` column is
-    also present,
+2.  **`chisq.swain` stored when scaled family is active**: When the raw
+    `"chisq"` and `"df"` columns are also present,
     [`.apply_swain_correction()`](https://marklhc.github.io/clustinvar/reference/dot-apply_swain_correction.md)
-    now additionally stores `chisq.swain`, `pvalue.swain`, and
-    `rmsea.swain` (using the same `c.swain` factor). This enables
-    `pool_cluster_chisq(cfg, chisq_col = "chisq")` to produce the (N−1)
-    Wishart omnibus directly.
+    corrects them using raw df rather than the active family’s `c.swain`
+    factor (which uses scaled df). This enables
+    `pool_cluster_chisq(cfg, chisq_col = "chisq")` to pool the raw
+    family under the fitted likelihood convention.
 
 ## Recent Changes (September 2026 - RMSEA Fix + LRT Tests)
 

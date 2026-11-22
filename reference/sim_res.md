@@ -63,8 +63,11 @@ A data frame with 12 rows (one per design condition) and 43 columns:
 
     Mean pooled RMSEA (Swain-corrected).
 
-- `Valid_Reps`: Proportion of replications that produced a valid pooled
-  test.
+- `Valid_Reps`: Proportion of replications with a recorded
+  normal-likelihood configural statistic. The generator records that
+  statistic only if both uncorrected and Swain statistics are present
+  for that combination; this is not a validity count across all
+  likelihoods and constraints.
 
 - `repetitions`, `seed`, `completed`: Number of simulation replications,
   random seed, and completion date.

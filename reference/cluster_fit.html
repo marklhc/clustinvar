@@ -141,7 +141,9 @@ uncorrected statistics. For unscaled fit measures this adds <code>chisq.swain</c
 <code>chisq.scaled.swain</code>, <code>pvalue.scaled.swain</code>, and <code>c.swain</code>. If RMSEA
 (<code>rmsea</code>/<code>rmsea.scaled</code>) or robust RMSEA (<code>rmsea.robust</code>) is requested,
 Swain-corrected versions (<code>rmsea.swain</code>, <code>rmsea.scaled.swain</code>,
-<code>rmsea.robust.swain</code>) are added too. The base columns (<code>chisq</code>,
+<code>rmsea.robust.swain</code>) are added too. If both raw and scaled families
+are present, each uses its own degrees of freedom; <code>c.swain</code> records
+the active (scaled) family's factor. The base columns (<code>chisq</code>,
 <code>chisq.scaled</code>, etc.) are never overwritten. If <code>FALSE</code>, no correction
 columns are added.</p></dd>
 
@@ -175,7 +177,9 @@ lavaan inputs, e.g. <code>check.gradient = FALSE</code> or <code>warn = FALSE</c
 for covariance input. Covariance input also fixes the estimator, test,
 standard errors, and information settings required by the invariance
 estimators. <code>return_lavaan = TRUE</code> is needed to retain fits for subsequent
-calls to <code><a href="cluster_metric.html">cluster_metric()</a></code>, <code><a href="cluster_scalar.html">cluster_scalar()</a></code>, or <code><a href="cluster_invariance.html">cluster_invariance()</a></code>.</p></dd>
+calls to <code><a href="cluster_metric.html">cluster_metric()</a></code>, <code><a href="cluster_scalar.html">cluster_scalar()</a></code>, or <code><a href="cluster_invariance.html">cluster_invariance()</a></code>.
+<code>test = "fiml.sb"</code> selects the custom SB-FIML correction for raw
+observations (see Details).</p></dd>
 
 
 <dt id="arg-sample-cov">sample.cov<a class="anchor" aria-label="anchor" href="#arg-sample-cov"></a></dt>
@@ -240,6 +244,29 @@ to select clusters.</p>
 <p>The function extracts the within-level parameter table from the MCFA model,
 applies the requested constraint level, and then fits the local model to each
 cluster separately.</p>
+<p>With <code>test = "fiml.sb"</code>, clusters are fitted with the standard ML test,
+normal likelihood, FIML (<code>missing = "ml"</code>), a mean structure and a
+saturated H1. Conflicting explicit settings are rejected. The raw ML
+<code>chisq</code>, <code>df</code>, and <code>pvalue</code> are preserved; the custom test adds
+<code>chisq.sb.fiml</code>, <code>c.sb.fiml</code>, <code>pvalue.sb.fiml</code>, and <code>rmsea.sb.fiml</code>.
+Per-cluster SB-FIML RMSEA is <code>sqrt(max(T - df, 0) / (df * n_j))</code>,
+where <code>T</code> is the corrected statistic and <code>n_j</code> is that cluster's
+retained sample size; the Swain variant substitutes the Swain statistic.
+When Swain is requested, <code><a href="fiml_sb.html">fiml_sb()</a></code> computes the empirical adjustment
+once, using retained <code>N</code>; results are reported as <code>c.swain</code> and the
+<code>.swain</code> variants of the custom chi-square, p-value, and RMSEA.
+A failed SB-FIML correction is marked inadmissible with a per-cluster note.
+An unavailable optional Swain adjustment is noted without changing
+admissibility. The saturated H1 EM step is rerun
+for partially observed data, which adds computational cost. The correction
+is not calibrated for general MAR or serial dependence. The plug-in
+<code>constraint = "all"</code> and covariance-moment input are unsupported.
+With a fitted reference, only observations stored in that object are
+available. If the original fit used listwise deletion, refit the reference
+on the original raw data with <code>missing = "ml"</code>, or pass the original raw
+data directly to <code>cluster_fit()</code> via the data-frame method.
+Fixed reference parameters under other constraint levels can be used for
+descriptive fit diagnostics, not nested LRTs or distributed invariance.</p>
 <p>When <code>fit_measures</code> includes baseline-relative indices (e.g., <code>cfi</code>, <code>tli</code>),
 the per-cluster target chi-square/df and baseline chi-square/df statistics
 are collected automatically from the same per-cluster fits (lavaan computes

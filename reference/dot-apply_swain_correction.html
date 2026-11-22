@@ -91,9 +91,10 @@ RMSEA use <code>n_j - 1</code> as the effective sample size instead of <code>n_j
 scaling factor as <code>c_hat</code>), when robust RMSEA and the scaling factor
 are available</p></li>
 <li><p><code>c.swain</code>: the correction factor</p></li>
-<li><p>When the family is <code>"scaled"</code> and an unscaled <code>"chisq"</code> column is also
-present: <code>chisq.swain</code>, <code>pvalue.swain</code>, and <code>rmsea.swain</code> are
-additionally stored (using the same <code>c.swain</code> factor).</p></li>
+<li><p>When the family is <code>"scaled"</code> and the unscaled <code>"chisq"</code> and <code>"df"</code>
+columns are also present, the unscaled statistics are corrected
+separately using the unscaled degrees of freedom. <code>c.swain</code> continues
+to record the active family's factor.</p></li>
 </ul></div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

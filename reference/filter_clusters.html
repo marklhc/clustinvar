@@ -81,15 +81,17 @@ admissibility filter and only apply fit-quality thresholds. Defaults to
 
 <dt id="arg-rmsea-cutoff">rmsea_cutoff<a class="anchor" aria-label="anchor" href="#arg-rmsea-cutoff"></a></dt>
 <dd><p>Numeric. If supplied, also require RMSEA at or below this
-threshold. Column priority: <code>rmsea.scaled.swain</code> &gt; <code>rmsea.robust.swain</code> &gt;
-<code>rmsea.swain</code> &gt; <code>rmsea.scaled</code> &gt; <code>rmsea.robust</code> &gt; <code>rmsea</code> (first found is used).
+threshold. Column priority: <code>rmsea.sb.fiml.swain</code> &gt; <code>rmsea.scaled.swain</code> &gt;
+<code>rmsea.robust.swain</code> &gt; <code>rmsea.swain</code> &gt; <code>rmsea.sb.fiml</code> &gt;
+<code>rmsea.scaled</code> &gt; <code>rmsea.robust</code> &gt; <code>rmsea</code> (first found is used).
 Defaults to <code>NULL</code> (no filter).</p></dd>
 
 
 <dt id="arg-p-cutoff">p_cutoff<a class="anchor" aria-label="anchor" href="#arg-p-cutoff"></a></dt>
 <dd><p>Numeric. If supplied, also require p-value at or above this
-threshold. Column priority: <code>pvalue.scaled.swain</code> &gt; <code>pvalue.swain</code> &gt;
-<code>pvalue.scaled</code> &gt; <code>pvalue</code> (first found is used). Defaults to <code>NULL</code> (no filter).</p></dd>
+threshold. Column priority: <code>pvalue.sb.fiml.swain</code> &gt; <code>pvalue.scaled.swain</code> &gt;
+<code>pvalue.swain</code> &gt; <code>pvalue.sb.fiml</code> &gt; <code>pvalue.scaled</code> &gt; <code>pvalue</code>
+(first found is used). Defaults to <code>NULL</code> (no filter).</p></dd>
 
 
 <dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>

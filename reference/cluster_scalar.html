@@ -105,7 +105,10 @@ the configural, metric, and scalar stages, see <code><a href="cluster_invariance
 estimates and model-based uncertainty; <code>md</code> contains Q, degrees of
 freedom, tail probabilities, covariance, and descriptive contributions.
 <code>profile</code> contains optimization diagnostics and (at score convergence) a
-configural-versus-scalar likelihood-ratio test. <code>trace</code> records accepted
+configural-versus-scalar likelihood-ratio test. Negative LR differences
+within a small machine-precision tolerance scaled by the underlying sample
+size are treated as zero; a more negative difference gives a
+<code>likelihood_ratio_note</code> instead of a test. <code>trace</code> records accepted
 states. Optional <code>lavaan_fits</code> contains conditional fits. Profile
 statuses include <code>finite_step</code>, <code>score_converged</code>, <code>maximum_steps</code>,
 <code>objective_stalled</code>, <code>line_search_failed</code>, <code>nuisance_not_converged</code>,

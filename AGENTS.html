@@ -51,7 +51,7 @@
 <li>
 <code><a href="reference/cluster_fit.html">cluster_fit.default()</a></code> - Handles lavaan-style <code>sample.cov</code>/<code>sample.mean</code>/<code>sample.nobs</code> moment input (single or named per-cluster covariance matrices)</li>
 <li>
-<code><a href="reference/cluster_fit.cluster_fit.html">cluster_fit.cluster_fit()</a></code> - Errors with guidance to use <code><a href="reference/cluster_invariance.html">cluster_invariance()</a></code> or <code><a href="reference/filter_clusters.html">filter_clusters()</a></code> Defaults to <code>likelihood = "wishart"</code> (N−1-based chi-square, the correct reference for a single cluster’s covariance matrix); pass <code>likelihood = "normal"</code> via <code>...</code> to opt out. Under Wishart the Swain correction uses (n_j − 1) as the effective sample size, otherwise n_j.</li>
+<code><a href="reference/cluster_fit.cluster_fit.html">cluster_fit.cluster_fit()</a></code> - Errors with guidance to use <code><a href="reference/cluster_invariance.html">cluster_invariance()</a></code> or <code><a href="reference/filter_clusters.html">filter_clusters()</a></code> Defaults to <code>likelihood = "wishart"</code> (N−1-based chi-square, the correct reference for a single cluster’s covariance matrix); pass <code>likelihood = "normal"</code> via <code>...</code> to opt out. Under Wishart the Swain correction uses (n_j − 1) as the effective sample size, otherwise n_j. <code>test = "fiml.sb"</code> requests the first-class FIML Satorra–Bentler correction (raw data / fitted lavaan only; see Recent Changes).</li>
 </ul></li>
 <li>
 <code><a href="reference/cluster_invariance.html">cluster_invariance()</a></code> - Single entry point for separate-cluster invariance. <code>cluster.equal</code> selects <code>"none"</code>/<code>character(0)</code> (configural), <code>"loadings"</code> (metric), or <code>c("loadings", "intercepts")</code> (scalar); accepts raw data, moment input, or a configural <code><a href="reference/cluster_fit.html">cluster_fit()</a></code> object. Returns a <code>cluster_invariance</code> list with <code>configural</code>, optional <code>configural_test</code> (approximate robust omnibus for <code>"MLM"</code>/<code>"MLR"</code>/<code>"MLMV"</code>/<code>"MLMVS"</code>), and, for metric/scalar, <code>result</code>. <code>estimator</code>/<code>likelihood</code> control raw configural fits; robust aliases default to normal likelihood and require raw continuous data.</li>
@@ -126,6 +126,8 @@
 <h2 id="test-setup">Test Setup<a class="anchor" aria-label="anchor" href="#test-setup"></a></h2>
 <ul><li>Uses testthat edition 3</li>
 <li>Tests in <code>tests/testthat/</code> directory</li>
+<li>
+<code>helper-fixtures.R</code> provides a lazy, process-local <code>test_fixture()</code> cache keyed by exact inputs and options; it returns an independent copy per retrieval. Shared helpers: <code>test_demo_data()</code>, <code>test_demo_reference()</code>, <code>test_demo_fit()</code>, <code>test_tiny_cluster_fit()</code>, and <code>test_demo_control</code> (<code>iter.max = 250L</code>, only for non-optimizer Demo variants verified against default results). Do not cache warning/call-count assertions or mocked code.</li>
 <li>Primary test file: <code>test-cluster_fit.R</code> with comprehensive coverage of both methods, constraint levels, Swain corrections, p-value adjustments, print/summary methods, return_lavaan functionality, and cluster LRT</li>
 <li>
 <code>test-n_constrained.R</code> - Tests for pooled df adjustment: correct <code>n_constrained</code> counts per constraint level, df subtraction in pooling, p-value/RMSEA recomputation, backward compatibility with <code>"none"</code> and plain data frames</li>
@@ -167,6 +169,29 @@
 <li>
 <code>cluster_invariance</code> - List with <code>level</code>, <code>method</code>, <code>configural</code> (<code>cluster_fit</code>), and for metric/scalar <code>result</code> (<code>cluster_metric</code>/<code>cluster_scalar</code>); <code>print</code>/<code>summary</code> methods</li>
 </ul></div>
+<div class="section level2">
+<h2 id="recent-changes-post-pr-16-review">Recent Changes (Post-PR #16 review)<a class="anchor" aria-label="anchor" href="#recent-changes-post-pr-16-review"></a></h2>
+<ul><li>
+<code><a href="reference/cluster_invariance.html">cluster_invariance()</a></code> selects raw and moment inputs before fitting and adjustment; reused configural fits retain their original adjustments.</li>
+<li>Fresh raw MLMVS configural fits carry named <code>test_components</code> without needing to retain lavaan objects, enabling experimental Satterthwaite pooling for eligible inputs.</li>
+<li>Metric/scalar profiles share an LR roundoff policy and a Kronecker-free covariance-information calculation. Baseline fits are skipped when conditional fits are not returned.</li>
+<li>Raw and scaled Swain statistics use their own df. Moment fits populate both diagnostic columns when inadmissible.</li>
+</ul></div>
+<div class="section level2">
+<h2 id="recent-changes-november-2026---first-class-fiml-satorrabentler-test">Recent Changes (November 2026 - First-Class FIML Satorra–Bentler Test)<a class="anchor" aria-label="anchor" href="#recent-changes-november-2026---first-class-fiml-satorrabentler-test"></a></h2>
+<ol style="list-style-type: decimal"><li>
+<strong><code>cluster_fit(..., test = "fiml.sb")</code></strong>: SB-FIML is a first-class per-cluster test for raw-data and fitted-lavaan input. Per-cluster fits use <code>test = "standard"</code>; <code><a href="reference/fiml_sb.html">fiml_sb()</a></code> (R/fiml-sb.R) then supplies the reported statistic. Required settings are forced (<code>ML</code>, <code>missing = "ml"</code>, <code>likelihood = "normal"</code>, meanstructure, saturated H1); conflicting user options stop with clear errors. Covariance-moment input and <code>constraint = "all"</code> are rejected up front.</li>
+<li>
+<strong>Columns</strong>: raw ML <code>chisq</code>/<code>pvalue</code> are preserved; SB-FIML statistics live under their own names (<code>chisq.sb.fiml</code>, <code>pvalue.sb.fiml</code>, <code>df</code>, <code>c.sb.fiml</code>, Swain columns <code>chisq.sb.fiml.swain</code>/<code>pvalue.sb.fiml.swain</code>/<code>c.swain</code>, <code>rmsea.sb.fiml</code>). No generic <code><a href="reference/dot-apply_swain_correction.html">.apply_swain_correction()</a></code> on the SB family (no double correction). BH adjustment covers SB p-values; <code>chisq_family</code> maps the SB-FIML family.</li>
+<li>
+<strong>Failure handling</strong>: <code><a href="reference/fiml_sb.html">fiml_sb()</a></code> per-cluster failures (forced convergence, gradients, H1 EM warnings, bounds) become inadmissible rows with <code>admissibility_note</code> messages, not package errors. Westhoff: 103/113 finite, 88 admissible, 7 rejected.</li>
+<li>
+<strong>Pooling/filtering</strong>: <code>pool_cluster_chisq(..., chisq_col = "chisq.sb.fiml", use_swain = TRUE)</code> sums available Swain-corrected statistics (sum_adjusted rule); pooled RMSEA uses the same multigroup convention as other families (J contributors, total retained N under normal likelihood; Westhoff: .1235 raw / .1213 Swain, 103 clusters, df 206, N 9,961). Per-cluster RMSEA is single-group with retained <code>n_j</code>. <code><a href="reference/filter_clusters.html">filter_clusters()</a></code> recognizes <code>rmsea.sb.fiml</code>/<code>rmsea.sb.fiml.swain</code> and SB p-value columns. <code><a href="reference/cluster_lrt.html">cluster_lrt()</a></code>/<code><a href="reference/cluster_invariance.html">cluster_invariance()</a></code>/moment paths reject SB-FIML provenance.</li>
+<li>
+<strong>Tests</strong>: <code>tests/testthat/test-cluster-fit-fiml-sb.R</code> (equivalence vs manual <code><a href="reference/fiml_sb.html">fiml_sb()</a></code>, pooled sum_adjusted + RMSEA convention pins, double-Swain guard, failure-mode inadmissibility, rejections, BH adjustment, backward compatibility). Full suite: 1,870 pass, 0 fail. <code>R CMD check --no-manual</code>: Status OK.</li>
+<li>
+<strong>Vignette</strong>: <code>vignettes/example-esm.Rmd</code> sensitivity section now uses the first-class path (<code>cluster_fit(test = "fiml.sb")</code> + <code>pool_cluster_chisq(chisq_col = "chisq.sb.fiml")</code>), kept <code>eval = FALSE</code> with archived MLR sections separate.</li>
+</ol></div>
 <div class="section level2">
 <h2 id="recent-changes-november-2026---robust-estimator-support-for-separate-cluster-invariance">Recent Changes (November 2026 - Robust Estimator Support for Separate-Cluster Invariance)<a class="anchor" aria-label="anchor" href="#recent-changes-november-2026---robust-estimator-support-for-separate-cluster-invariance"></a></h2>
 <ol style="list-style-type: decimal"><li>
@@ -285,7 +310,7 @@
 <ol style="list-style-type: decimal"><li>
 <strong><code><a href="reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> gains <code>chisq_col</code> parameter</strong>: Explicitly select the base chi-square column to pool: <code>"chisq"</code> (unscaled / (N−1) Wishart omnibus) or <code>"chisq.scaled"</code> (robust MLR omnibus). Default <code>NULL</code> auto-detects (backward compatible).</li>
 <li>
-<strong><code>chisq.swain</code> stored when scaled family is active</strong>: When <code>chisq_family</code> is <code>"scaled"</code> and an unscaled <code>"chisq"</code> column is also present, <code><a href="reference/dot-apply_swain_correction.html">.apply_swain_correction()</a></code> now additionally stores <code>chisq.swain</code>, <code>pvalue.swain</code>, and <code>rmsea.swain</code> (using the same <code>c.swain</code> factor). This enables <code>pool_cluster_chisq(cfg, chisq_col = "chisq")</code> to produce the (N−1) Wishart omnibus directly.</li>
+<strong><code>chisq.swain</code> stored when scaled family is active</strong>: When the raw <code>"chisq"</code> and <code>"df"</code> columns are also present, <code><a href="reference/dot-apply_swain_correction.html">.apply_swain_correction()</a></code> corrects them using raw df rather than the active family’s <code>c.swain</code> factor (which uses scaled df). This enables <code>pool_cluster_chisq(cfg, chisq_col = "chisq")</code> to pool the raw family under the fitted likelihood convention.</li>
 </ol></div>
 <div class="section level2">
 <h2 id="recent-changes-september-2026---rmsea-fix--lrt-tests">Recent Changes (September 2026 - RMSEA Fix + LRT Tests)<a class="anchor" aria-label="anchor" href="#recent-changes-september-2026---rmsea-fix--lrt-tests"></a></h2>

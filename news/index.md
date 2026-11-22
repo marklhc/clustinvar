@@ -2,6 +2,57 @@
 
 ## clustinvar 0.0.0.9000 (development version)
 
+### Post-review fixes and improvements
+
+- `cluster_fit(test = "fiml.sb")` now computes per-cluster SB-FIML and
+  optional Swain statistics on raw data, preserving raw ML fit measures.
+  [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+  can sum the custom statistics descriptively; nested LRTs and
+  distributed invariance remain unsupported for this test. A requested
+  Swain correction that is unavailable for the selected column warns
+  instead of silently pooling the uncorrected statistic, and a partially
+  available Swain column reports which clusters leave the cohort. An
+  unavailable Swain factor is informational: the SB statistic stays
+  valid and the fit stays admissible. Pooling constrained
+  (`n_constrained > 0`) SB-FIML results is rejected because reusing
+  reference estimates does not give a valid pooled reference df;
+  constraint levels that fix no estimated parameter remain poolable. The
+  pooled SB-FIML p-value is labeled as a nominal reference tail area,
+  not a calibrated joint test, and a scaled or SB-FIML pooled RMSEA is
+  labeled as a scaled-statistic RMSEA. `data-raw/sim_fiml_sb_missing.R`
+  reports a targeted MCAR/MAR calibration study showing that the
+  correction restores nominal rejection under MCAR but drifts under MAR.
+
+- [`fiml_sb()`](https://marklhc.github.io/clustinvar/reference/fiml_sb.md)
+  provides a person-level SB-type mean correction from
+  expected/structured information for normal ML FIML fits, with an
+  optional empirical Swain correction. It does not change pooling or
+  invariance tests.
+
+- [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+  applies `clusters` before fitting raw or covariance inputs.
+  Per-cluster p-values are adjusted over the selected cohort; selecting
+  stored fits does not refit them or recompute their adjustments. All
+  input modes require at least two clusters.
+
+- Fresh MLMVS configural fits retain the unrounded `test_components`
+  needed for experimental Satterthwaite pooling, even with
+  `return_lavaan = FALSE`. This does not change `configural_test` or the
+  pooling eligibility rules.
+
+- Metric and scalar profile fits report an LR statistic of zero for tiny
+  negative differences due to roundoff and give a diagnostic for
+  materially negative differences. Profile fitting avoids an explicit
+  Kronecker matrix and skips unused baseline fits when conditional fits
+  are not returned.
+
+- When both raw and scaled statistics are present, Swain corrections use
+  each family’s own df. Inadmissible moment fits now populate `note`.
+
+- Added `sim_res_ordinal`, the bundled ordinal-score robustness summary.
+  Schema-2 ordinal checkpoints now require usable results to have
+  verified provenance and no recorded error.
+
 ### New features (robust separate-cluster invariance)
 
 - [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
@@ -35,8 +86,9 @@
   because MLMV’s shift prevents raw-T recovery by multiplication,
   whereas MLMVS is unshifted but legacy df-weighted rescaling does not
   generally preserve its mean/variance match. Explicit raw pooling is
-  unadjusted, not a robust alternative, and genuinely provenance-free
-  legacy objects keep backward-compatible pooling.
+  not robust-scaled; set `use_swain = FALSE` to use the uncorrected raw
+  statistic. Genuinely provenance-free legacy objects keep
+  backward-compatible pooling.
 - The no-fit configural omnibus now verifies the stored provenance’s
   robust test family instead of inferring it from the estimator alias.
   It rejects duplicate IDs, malformed test records,
@@ -61,12 +113,20 @@
   configural ML/MLMVS clusters. It sums raw discrepancies and their
   first/second trace moments, then uses the resulting global scale and
   fractional reference df. The default `pooling = "legacy"` is
-  unchanged. This experimental mode requires complete continuous data
-  and homogeneous unrounded MLMVS components;
-  constrained/reference-reuse, shifted, FIML, Swain, LRT, fit-index, and
-  provenance-free cases are unsupported. RMSEA is returned as
-  unavailable. The calculation is asymptotic and is not established as a
-  generally calibrated finite-sample procedure.
+  unchanged. This experimental mode requires admissible fits with
+  unbounded parameter spaces, complete continuous data, and homogeneous
+  unrounded ML/MLMVS components; constrained/reference-reuse, shifted,
+  FIML, Swain, LRT, fit-index, and provenance-free cases are
+  unsupported. RMSEA is returned as unavailable. The calculation is
+  asymptotic and is not established as a generally calibrated
+  finite-sample procedure.
+
+### Compatibility
+
+- The minimum required versions are now `R (>= 4.0.0)` and
+  `lavaan (>= 0.7-3)`, set from the compatibility matrix for the robust
+  (`"MLM"`/`"MLR"`/`"MLMV"`/`"MLMVS"`) estimators and the
+  `mean.var.adjusted` (MLMVS) test components.
 
 ### New features (separate-cluster invariance entry point)
 

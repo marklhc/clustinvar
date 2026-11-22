@@ -126,10 +126,11 @@ see <code><a href="cluster_metric.html">cluster_metric()</a></code>.</p></dd>
 
 <dt id="arg-clusters">clusters<a class="anchor" aria-label="anchor" href="#arg-clusters"></a></dt>
 <dd><p>Optional character or numeric vector of cluster IDs to
-select. Selection is applied to the configural result after the
-per-cluster fits, so it shapes everything returned, including the
-configural table. Unknown IDs error, and at least two selected clusters
-are required; see <code><a href="cluster_metric.html">cluster_metric()</a></code>.</p></dd>
+select. With raw data or covariance moments, only selected clusters
+are fitted and p-value adjustment uses that cohort. With an existing
+<code>cluster_fit</code>, selection subsets the stored results without refitting or
+recomputing their adjustments. Unknown IDs error, and at least two
+selected clusters are required; see <code><a href="cluster_metric.html">cluster_metric()</a></code>.</p></dd>
 
 
 <dt id="arg-max-steps">max_steps<a class="anchor" aria-label="anchor" href="#arg-max-steps"></a></dt>
@@ -152,8 +153,9 @@ conditional fits.</p></dd>
 <dd><p>Covariance-moment input in
 lavaan's style; see <code><a href="cluster_fit.html">cluster_fit()</a></code>. A named covariance matrix or list of
 matrices per cluster, optional means (required for scalar models), and
-<code>sample.nobs</code> (required with <code>sample.cov</code>): a named numeric vector of one
-sample size per covariance matrix.</p></dd>
+<code>sample.nobs</code> (required with <code>sample.cov</code>): a numeric vector with one
+sample size per covariance matrix, aligned by name when named and by
+position otherwise.</p></dd>
 
 
 <dt id="arg-sample-cov-rescale">sample.cov.rescale<a class="anchor" aria-label="anchor" href="#arg-sample-cov-rescale"></a></dt>
@@ -189,12 +191,14 @@ This release supports only <code>"wishart"</code> with <code>estimator = "ML"</c
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A list of class <code>cluster_invariance</code> with elements <code>level</code> (the
-requested model: <code>"configural"</code>, <code>"metric"</code>, or <code>"scalar"</code>), <code>method</code>,
-<code>configural</code> (the configural <code><a href="cluster_fit.html">cluster_fit()</a></code> object), and, for metric and
-scalar models, <code>result</code> (a <code>cluster_metric</code> or <code>cluster_scalar</code> object).
-Print methods summarize both stages; <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns the object
-unchanged.</p>
+    <p>A list of class <code>cluster_invariance</code> with elements <code>call</code> (the
+matched call), <code>level</code> (the requested model: <code>"configural"</code>, <code>"metric"</code>,
+or <code>"scalar"</code>), <code>method</code>, <code>configural</code> (the configural <code><a href="cluster_fit.html">cluster_fit()</a></code>
+object), <code>configural_test</code> (the exploratory robust configural test or
+its unavailability diagnostics; <code>NULL</code> for ordinary ML), and <code>result</code>
+(a <code>cluster_metric</code> or <code>cluster_scalar</code> object, or <code>NULL</code> for configural
+models). Print methods summarize both stages; <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns the
+object unchanged.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -204,7 +208,7 @@ same fits support metric and scalar models; no pooled reference model is
 estimated, and at least two clusters are required in every input mode.
 Covariance-moment input uses the <code><a href="cluster_fit.html">cluster_fit()</a></code> moment interface: supply
 <code>sample.cov</code> (unbiased covariance matrices), optionally <code>sample.mean</code>, and
-the required <code>sample.nobs</code> as named entries per cluster. Means are required
+the required <code>sample.nobs</code>, with one entry per cluster. Means are required
 for scalar models. A previously returned <code>configural</code> result from
 <code>cluster_invariance()</code> (or a compatible configural <code><a href="cluster_fit.html">cluster_fit()</a></code> object)
 may be passed as <code>data</code> to avoid refitting the configural stage.</p>
@@ -226,7 +230,11 @@ degrees of freedom are preserved. An all-saturated cohort has status
 <code>"not_testable"</code>, statistic and df zero, and <code>NA</code> p-value. Missing structural
 provenance in legacy no-fit objects makes this inference unavailable; MLMV
 additionally requires verifiable corrected-statistic and shift metadata or a
-retained fit. Raw/scaled columns alone without the shift are insufficient.</p>
+retained fit. Raw/scaled columns alone without the shift are insufficient.
+Fresh raw MLMVS fits also store the unrounded test components
+used by <code><a href="pool_cluster_chisq.html">pool_cluster_chisq()</a></code> with <code>pooling = "satterthwaite"</code>, even when
+<code>return_lavaan = FALSE</code>. That separate procedure requires verified complete
+input for all selected clusters, not just a listwise fit.</p>
 <p>Inference assumes independent clusters, regular locally identified models
 with interior parameters, and common observed units and origins. Retained
 <code>std.ov = TRUE</code> is unsupported: cluster-specific standardization/centering

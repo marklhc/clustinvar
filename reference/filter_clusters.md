@@ -39,16 +39,17 @@ filter_clusters(
 - rmsea_cutoff:
 
   Numeric. If supplied, also require RMSEA at or below this threshold.
-  Column priority: `rmsea.scaled.swain` \> `rmsea.robust.swain` \>
-  `rmsea.swain` \> `rmsea.scaled` \> `rmsea.robust` \> `rmsea` (first
-  found is used). Defaults to `NULL` (no filter).
+  Column priority: `rmsea.sb.fiml.swain` \> `rmsea.scaled.swain` \>
+  `rmsea.robust.swain` \> `rmsea.swain` \> `rmsea.sb.fiml` \>
+  `rmsea.scaled` \> `rmsea.robust` \> `rmsea` (first found is used).
+  Defaults to `NULL` (no filter).
 
 - p_cutoff:
 
   Numeric. If supplied, also require p-value at or above this threshold.
-  Column priority: `pvalue.scaled.swain` \> `pvalue.swain` \>
-  `pvalue.scaled` \> `pvalue` (first found is used). Defaults to `NULL`
-  (no filter).
+  Column priority: `pvalue.sb.fiml.swain` \> `pvalue.scaled.swain` \>
+  `pvalue.swain` \> `pvalue.sb.fiml` \> `pvalue.scaled` \> `pvalue`
+  (first found is used). Defaults to `NULL` (no filter).
 
 - verbose:
 

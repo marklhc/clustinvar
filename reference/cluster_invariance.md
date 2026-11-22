@@ -82,11 +82,12 @@ cluster_invariance(
 
 - clusters:
 
-  Optional character or numeric vector of cluster IDs to select.
-  Selection is applied to the configural result after the per-cluster
-  fits, so it shapes everything returned, including the configural
-  table. Unknown IDs error, and at least two selected clusters are
-  required; see
+  Optional character or numeric vector of cluster IDs to select. With
+  raw data or covariance moments, only selected clusters are fitted and
+  p-value adjustment uses that cohort. With an existing `cluster_fit`,
+  selection subsets the stored results without refitting or recomputing
+  their adjustments. Unknown IDs error, and at least two selected
+  clusters are required; see
   [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md).
 
 - max_steps:
@@ -111,8 +112,8 @@ cluster_invariance(
   [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md).
   A named covariance matrix or list of matrices per cluster, optional
   means (required for scalar models), and `sample.nobs` (required with
-  `sample.cov`): a named numeric vector of one sample size per
-  covariance matrix.
+  `sample.cov`): a numeric vector with one sample size per covariance
+  matrix, aligned by name when named and by position otherwise.
 
 - sample.cov.rescale:
 
@@ -149,12 +150,14 @@ cluster_invariance(
 
 ## Value
 
-A list of class `cluster_invariance` with elements `level` (the
-requested model: `"configural"`, `"metric"`, or `"scalar"`), `method`,
-`configural` (the configural
+A list of class `cluster_invariance` with elements `call` (the matched
+call), `level` (the requested model: `"configural"`, `"metric"`, or
+`"scalar"`), `method`, `configural` (the configural
 [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
-object), and, for metric and scalar models, `result` (a `cluster_metric`
-or `cluster_scalar` object). Print methods summarize both stages;
+object), `configural_test` (the exploratory robust configural test or
+its unavailability diagnostics; `NULL` for ordinary ML), and `result` (a
+`cluster_metric` or `cluster_scalar` object, or `NULL` for configural
+models). Print methods summarize both stages;
 [`summary()`](https://rdrr.io/r/base/summary.html) returns the object
 unchanged.
 
@@ -167,10 +170,10 @@ model is estimated, and at least two clusters are required in every
 input mode. Covariance-moment input uses the
 [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
 moment interface: supply `sample.cov` (unbiased covariance matrices),
-optionally `sample.mean`, and the required `sample.nobs` as named
-entries per cluster. Means are required for scalar models. A previously
-returned `configural` result from `cluster_invariance()` (or a
-compatible configural
+optionally `sample.mean`, and the required `sample.nobs`, with one entry
+per cluster. Means are required for scalar models. A previously returned
+`configural` result from `cluster_invariance()` (or a compatible
+configural
 [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
 object) may be passed as `data` to avoid refitting the configural stage.
 
@@ -195,7 +198,12 @@ all-saturated cohort has status `"not_testable"`, statistic and df zero,
 and `NA` p-value. Missing structural provenance in legacy no-fit objects
 makes this inference unavailable; MLMV additionally requires verifiable
 corrected-statistic and shift metadata or a retained fit. Raw/scaled
-columns alone without the shift are insufficient.
+columns alone without the shift are insufficient. Fresh raw MLMVS fits
+also store the unrounded test components used by
+[`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+with `pooling = "satterthwaite"`, even when `return_lavaan = FALSE`.
+That separate procedure requires verified complete input for all
+selected clusters, not just a listwise fit.
 
 Inference assumes independent clusters, regular locally identified
 models with interior parameters, and common observed units and origins.

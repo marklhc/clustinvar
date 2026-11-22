@@ -243,9 +243,9 @@ saveRDS(config_results, "westhoff_config_results.rds")
     #>        TRUE                                                   
     #>        TRUE                    FIML: Fallback to Expected Info
 
-You can check cluster 6, which has problem with the scaled chi-square
-statistic with observed information, but the scaled chi-square statistic
-with expected information is fine.
+In the archived MLR analysis, the sixth internal cluster (person
+`60256`) had an unavailable scaled chi-square with observed information
+but a finite statistic with expected information.
 
 ``` r
 
@@ -281,7 +281,7 @@ prove that the model fits any particular cluster.
 ``` r
 
 pool_cluster_chisq(config_results)
-#> Pooled chi-square(208) = 704, p = <0.001, RMSEA = 0.151
+#> Pooled chi-square(208) = 704, p = <0.001, RMSEA (scaled statistic) = 0.151
 #>  n_clusters chisq.scaled.swain  df scaling.factor p.value rmsea n_total
 #>         104                704 208           1.06  <0.001 0.151   10919
 ```
@@ -430,7 +430,117 @@ subset(
 As one can see, the one-factor model does not fit well for many
 clusters/participants.
 
+### Sensitivity Check with Person-Level Corrections
+
+All results so far come from the two-level MLR model. As a sensitivity
+check, we can also fit a separate single-level model to each person and
+correct each person’s chi-square for small samples. This does not
+replace the multilevel analysis; it asks whether the same substantive
+conclusion holds when each person is analyzed on their own.
+
+Each person contributes relatively few occasions, and the items are not
+perfectly normal, so the usual maximum-likelihood chi-square can be too
+large. The Satorra–Bentler correction rescales it to account for the
+non-normality of the item distributions, and the Swain correction adds a
+further small-sample adjustment. We compute both after fitting with
+FIML, following Savalei and Rosseel (2022, Equations 30, 35–37, and 39,
+[doi:10.1080/10705511.2021.1877548](https://doi.org/10.1080/10705511.2021.1877548)).
+The `test = "fiml.sb"` option uses structured expected information and a
+saturated-model covariance matrix. It is the expected-information
+Yuan–Bentler correction, which agrees with the usual Satorra–Bentler
+correction on complete data when the information options match. Lavaan
+can compute a FIML Yuan–Bentler correction with `test = "yuan.bentler"`
+and explicit information options, but its default FIML settings differ.
+One caveat from the authors’ Table 6 is that this expected-information
+version is derived for complete data or data missing completely at
+random, so it is an approximation under more general missingness. A
+small calibration study in `data-raw/sim_fiml_sb_missing.R` illustrates
+the distinction: under MCAR the corrected statistic rejects at close to
+the nominal rate while the uncorrected one over-rejects, and under MAR
+the corrected rate drifts upward. Combining the correction with Swain is
+an empirical extension, and neither correction accounts for serial
+dependence across occasions.
+
+Using the Westhoff data prepared above, we fit the same one-factor model
+separately for each participant, without requiring the loadings to be
+equal across participants. No multilevel refit is needed. The two
+pooling calls show how much difference the Swain adjustment makes on top
+of the Satorra–Bentler correction.
+
+``` r
+
+local_fits <- cluster_fit(
+  westhoff_dat,
+  cluster = "id",
+  model = "fw =~ depressed + anxious + stressed + angry",
+  test = "fiml.sb",
+  swain_correction = TRUE
+)
+pool_cluster_chisq(local_fits, chisq_col = "chisq.sb.fiml", use_swain = FALSE)
+pool_cluster_chisq(local_fits, chisq_col = "chisq.sb.fiml", use_swain = TRUE)
+```
+
+For participant `60256`, who had data on 104 occasions, the chi-square
+decreased from 5.95 before correction to 3.97 with Satorra–Bentler and
+3.89 with both corrections (all with $`df=2`$).
+
+``` r
+
+local_fits[
+  local_fits$cluster == 60256,
+  c("n_j", "df", "chisq", "chisq.sb.fiml", "chisq.sb.fiml.swain")
+]
+```
+
+In this dataset, whenever an item was missing on an occasion, all four
+items were missing. There were no partial responses for FIML to use.
+Within each participant, FIML therefore reduces to analyzing the
+occasions that were fully observed, and the correction is effectively
+the complete-data Satorra–Bentler correction applied to those occasions.
+Because the missingness never varies within an occasion, this dataset
+does not exercise the correction’s FIML-specific machinery; it is still
+a useful check on the non-normality adjustment and on the per-person
+sample sizes.
+
+With lavaan 0.7-3, we obtained a finite statistic after both corrections
+for 103 of the 113 participants. Only 88 of those 103 also had
+admissible fits: a finite chi-square does not mean the fitted model
+passed all its checks. Seven of the 110 fits that converged did not pass
+the additional optimizer or gradient checks needed to compute the
+correction.
+
+Summing the 103 finite person-level statistics (including fits flagged
+as inadmissible) gives $`\chi^2=510`$ without Swain and $`\chi^2=499`$
+with it, both with $`df=206`$ and $`N=9{,}961`$ retained observations.
+The pooled RMSEA is .124 without Swain and .121 with it; it uses the
+package’s usual pooled formula, which treats each contributing person as
+a group, and it is computed from the mean-scaled statistic, so it is a
+scaled-statistic RMSEA rather than lavaan’s robust RMSEA. Per-person
+RMSEA values, by contrast, are computed within each person using that
+person’s own sample size.
+
+Two cautions apply to these pooled numbers. First, the occasions within
+a participant are ordered over time and are not independent, whereas the
+pooled statistic treats the per-person statistics as independent. The
+nominal p-value and the RMSEA therefore describe the observed misfit
+rather than a calibrated test: serial dependence would make the
+effective information smaller than the nominal reference assumes.
+Second, the archived multilevel MLR pool is a different analysis. It
+used the two-level model, a different correction, and a different cohort
+(113 participants and $`N=10{,}919`$, giving $`\chi^2=704`$ with
+$`df=208`$ and RMSEA .151), whereas the SB-FIML pool uses the 103
+participants with a finite correction. The two pooled results are best
+read side by side as descriptive sensitivity checks, not as a formal
+comparison of corrections. Because the pooled SB-FIML statistic is a
+simple sum of person statistics, its p-value is a nominal reference tail
+area, not a calibrated test of joint configural fit or of invariance
+across people.
+
 ## Cluster Fit with Full Constraints
+
+This archived MLR example describes fit when reference covariance
+parameters are reused across persons. Its pooled result is descriptive,
+not a validated joint robust invariance test.
 
 ``` r
 
@@ -492,7 +602,7 @@ pool_cluster_chisq(
 ``` r
 
 pool_cluster_chisq(within_cluster_fit)
-#> Pooled chi-square(1102) = 7376, p = <0.001, RMSEA = 0.234
+#> Pooled chi-square(1102) = 7376, p = <0.001, RMSEA (scaled statistic) = 0.234
 #>  n_clusters chisq.scaled.swain   df scaling.factor p.value rmsea n_total
 #>         111               7376 1102           3.63  <0.001 0.234   11654
 ```
@@ -605,9 +715,9 @@ summary(alignment)
 #> Call:
 #> invariance.alignment(lambda = lambda_std, nu = nu, meth = 3)
 #> 
-#> Date of Analysis: 2026-11-20 14:07:51.022679 
-#> Time difference of 58.80953 secs
-#> Computation Time: 58.80953 
+#> Date of Analysis: 2026-11-22 14:48:47.649251 
+#> Time difference of 50.09787 secs
+#> Computation Time: 50.09787 
 #> 
 #> -----------------------------------------------------------------
 #> Optimization Function Value = 4.176 
@@ -640,16 +750,16 @@ summary(alignment)
 #> 12   1.130 0.773
 #> 13   0.406 0.775
 #> 31   0.965 0.593
-#> 32   1.483 1.068
+#> 32   1.483 1.067
 #> 34  -0.059 0.259
 #> 37   0.958 1.028
 #> 39  -0.108 0.674
-#> 41   2.563 1.201
-#> 42   0.845 1.635
+#> 41   2.563 1.200
+#> 42   0.845 1.636
 #> 49   0.450 0.902
 #> 50   0.068 0.795
 #> 51   1.158 1.863
-#> 53  -0.043 0.893
+#> 53  -0.042 0.893
 #> 54   1.732 1.283
 #> 57  -0.032 0.494
 #> 60   1.755 1.628
@@ -658,7 +768,7 @@ summary(alignment)
 #> 66  -0.135 0.390
 #> 68   1.428 1.213
 #> 71   3.033 1.221
-#> 76   0.880 0.489
+#> 76   0.880 0.490
 #> 80   0.805 1.248
 #> 83   0.685 0.541
 #> 86   1.467 1.037
@@ -667,7 +777,7 @@ summary(alignment)
 #> 97  -0.117 0.693
 #> 99   0.076 1.140
 #> 100  0.106 0.910
-#> 107  1.057 1.052
+#> 107  1.058 1.052
 #> 111  0.557 0.512
 #> 112  0.464 0.600
 #> -----------------------------------------------------------------
@@ -701,14 +811,14 @@ summary(alignment)
 #> 41      0.677   0.606    0.842  0.329
 #> 42      0.222   0.855    0.832  0.053
 #> 49      0.562   0.301    0.832  0.691
-#> 50      0.278   0.779    0.838  0.364
+#> 50      0.278   0.779    0.837  0.364
 #> 51      0.123   0.522    0.846  0.016
-#> 53      0.079   0.383    0.846  0.013
+#> 53      0.079   0.383    0.847  0.013
 #> 54      0.469   0.236    0.849  0.160
 #> 57      0.315   0.372    0.850  0.164
 #> 60      0.157   0.861    0.829  0.268
 #> 64      0.701   0.687    0.834  0.614
-#> 65      0.803   1.127    0.806  0.272
+#> 65      0.803   1.127    0.807  0.272
 #> 66      0.387   0.861    0.427  0.564
 #> 68      0.309   0.831    0.839  0.256
 #> 71      0.520   1.014    0.818  0.270
@@ -723,7 +833,7 @@ summary(alignment)
 #> 100     0.357   0.317    0.847  0.310
 #> 107     0.792   0.876    0.618  0.283
 #> 111     0.504   0.230    0.843  0.368
-#> 112     1.359   0.866    0.797  0.213
+#> 112     1.358   0.866    0.796  0.213
 #> -----------------------------------------------------------------
 #> Aligned Nu Parameters 
 #>     depressed anxious stressed  angry
@@ -737,7 +847,7 @@ summary(alignment)
 #> 32      1.085   0.062    0.980  0.056
 #> 34      0.275   0.117    0.686  0.077
 #> 37      0.068   0.141    0.926  0.269
-#> 39      0.273   0.147    0.432  0.118
+#> 39      0.273   0.146    0.431  0.118
 #> 41     -0.086  -0.135   -0.329 -0.044
 #> 42      0.146  -0.291    0.029 -0.013
 #> 49      0.452   0.178    0.738 -0.011
@@ -746,7 +856,7 @@ summary(alignment)
 #> 53      0.065   0.141    0.735  0.050
 #> 54     -0.140  -0.127    0.327  0.012
 #> 57      0.326   0.198    0.435  0.038
-#> 60      1.180  -0.784   -0.445  0.479
+#> 60      1.180  -0.784   -0.445  0.478
 #> 64      0.961   0.683    1.015  0.651
 #> 65      0.860   0.545    1.466  0.937
 #> 66      0.042   0.101    0.132  0.126
@@ -756,14 +866,14 @@ summary(alignment)
 #> 80     -0.097   0.074    1.389 -0.199
 #> 83      0.567   0.113    0.875  0.026
 #> 86      0.066   0.105    0.634  0.228
-#> 88      0.219   0.058    0.137 -0.252
+#> 88      0.219   0.058    0.136 -0.252
 #> 95      0.443   1.046    1.519  0.261
 #> 97      0.070   0.156    0.564  0.073
 #> 99      0.470   0.168    0.356  0.028
 #> 100     0.126   0.134    1.264  0.070
 #> 107     0.043   0.120    2.208  0.143
 #> 111     0.226   0.296    1.707  0.015
-#> 112     0.724   0.309    0.795  0.018
+#> 112     0.724   0.308    0.795  0.018
 #> -----------------------------------------------------------------
 #> Summary Absolute Residuals Loadings Lambda 
 #>    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
@@ -775,20 +885,20 @@ summary(alignment)
 
 # Aligned group-level factor variances (psi_g) and means (alpha_g)
 alignment$pars$psi0
-#>  [1] 1.0000000 0.4392777 1.7408403 0.9647656 0.7732680 0.7752045 0.5931354
-#>  [8] 1.0675186 0.2585397 1.0283750 0.6743758 1.2005214 1.6354706 0.9023042
-#> [15] 0.7951863 1.8631407 0.8926971 1.2833526 0.4938707 1.6283116 0.4543313
-#> [22] 0.7373963 0.3896965 1.2133065 1.2212107 0.4894656 1.2482150 0.5405809
-#> [29] 1.0372411 1.4006144 0.7210068 0.6931845 1.1404090 0.9100796 1.0517255
-#> [36] 0.5115617 0.6000297
+#>  [1] 1.0000000 0.4392837 1.7407834 0.9647836 0.7732460 0.7752467 0.5931524
+#>  [8] 1.0674639 0.2585499 1.0283734 0.6743765 1.2004987 1.6355199 0.9022791
+#> [15] 0.7952206 1.8632427 0.8926734 1.2833367 0.4938754 1.6283407 0.4543581
+#> [22] 0.7373557 0.3896990 1.2133400 1.2211918 0.4895140 1.2481961 0.5405707
+#> [29] 1.0372370 1.4005568 0.7209799 0.6931745 1.1404479 0.9100833 1.0518141
+#> [36] 0.5115683 0.6000579
 alignment$pars$alpha0
-#>  [1]  0.00000000  0.03194045  0.60881693  0.19295254  1.12968181  0.40611908
-#>  [7]  0.96480208  1.48314693 -0.05943897  0.95829546 -0.10801061  2.56293221
-#> [13]  0.84474248  0.44959545  0.06841310  1.15815627 -0.04253271  1.73212180
-#> [19] -0.03185903  1.75500311  1.40231681  1.34894703 -0.13510391  1.42757038
-#> [25]  3.03272608  0.88004744  0.80488806  0.68455798  1.46728375  0.98577515
-#> [31]  0.73200658 -0.11691479  0.07561832  0.10553352  1.05738660  0.55705634
-#> [37]  0.46351880
+#>  [1]  0.00000000  0.03206820  0.60885827  0.19299218  1.12964654  0.40615544
+#>  [7]  0.96484912  1.48309607 -0.05936031  0.95831528 -0.10793176  2.56291786
+#> [13]  0.84475366  0.44969702  0.06846670  1.15829730 -0.04243918  1.73216866
+#> [19] -0.03187250  1.75508238  1.40248047  1.34894963 -0.13504524  1.42765802
+#> [25]  3.03273694  0.88011469  0.80486748  0.68453250  1.46730293  0.98584636
+#> [31]  0.73198387 -0.11684899  0.07570051  0.10557619  1.05751094  0.55711379
+#> [37]  0.46358920
 ```
 
 The alignment output provides: - **`psi0`** — aligned group-specific

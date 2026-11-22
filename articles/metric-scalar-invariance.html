@@ -209,11 +209,23 @@ selection on fit, can change the target and the reference distribution.
 Legacy scaled pooling blocks both MLMV (multiplication by c ignores its
 shift) and MLMVS (unshifted, so multiplication recovers raw T, but
 df-weighted rescaling need not preserve the moment match). Explicit raw
-pooling is unadjusted and is not a robust alternative.</p>
+pooling is not a robust alternative. Use <code>use_swain = FALSE</code>
+to pool the uncorrected raw statistic.</p>
+<p>For eligible complete-data MLMVS fits, global Satterthwaite pooling
+is a separate experimental option. It requires every selected cluster to
+be admissible with an unbounded parameter space. It matches moments
+after summing the raw discrepancies, rather than summing the locally
+corrected statistics as <code>configural_test</code> does. The necessary
+components are stored even if the lavaan fits are not retained.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cfg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_invariance.html">cluster_invariance</a></span><span class="op">(</span><span class="va">dat</span>, cluster <span class="op">=</span> <span class="st">"country"</span>, model <span class="op">=</span> <span class="va">model</span>,</span>
 <span>  estimator <span class="op">=</span> <span class="st">"MLM"</span><span class="op">)</span></span>
 <span><span class="va">cfg</span><span class="op">$</span><span class="va">configural_test</span></span>
+<span></span>
+<span><span class="va">cfg_mlmvs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_invariance.html">cluster_invariance</a></span><span class="op">(</span><span class="va">dat</span>, cluster <span class="op">=</span> <span class="st">"country"</span>, model <span class="op">=</span> <span class="va">model</span>,</span>
+<span>  estimator <span class="op">=</span> <span class="st">"MLMVS"</span>, return_lavaan <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">cfg_mlmvs</span><span class="op">$</span><span class="va">configural</span>, pooling <span class="op">=</span> <span class="st">"satterthwaite"</span>,</span>
+<span>  use_swain <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">metric</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_invariance.html">cluster_invariance</a></span><span class="op">(</span><span class="va">dat</span>, cluster <span class="op">=</span> <span class="st">"country"</span>, model <span class="op">=</span> <span class="va">model</span>,</span>
 <span>  cluster.equal <span class="op">=</span> <span class="st">"loadings"</span>, marker <span class="op">=</span> <span class="st">"item1"</span>, method <span class="op">=</span> <span class="st">"md"</span>,</span>

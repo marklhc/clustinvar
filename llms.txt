@@ -211,6 +211,21 @@ approximate in finite samples. Use
 to exclude inadmissible fits explicitly; pooling otherwise uses all
 clusters with usable test statistics.
 
+[`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+chooses the chi-square family (`chisq_col`) and the Swain correction
+(`use_swain`) independently: each family carries its own Swain-corrected
+column, corrected with that family’s own degrees of freedom, so the raw
+(unscaled/Wishart) family can be pooled under the fitted likelihood
+convention. The raw family is not a robust-scaled test. The per-cluster
+multiple-testing adjustment (default Benjamini-Hochberg) is applied over
+the cohort present at fit time; selecting a subset of clusters for
+pooling recomputes the pooled omnibus p-value over that subset but does
+not re-run the per-cluster adjustment, which stays stored against the
+original cohort. An experimental `pooling = "satterthwaite"` mode offers
+an MLMVS moment-matched global omnibus for independently fitted
+configural clusters; it is approximate and requires admissible,
+unbounded fits with complete continuous data and `use_swain = FALSE`.
+
 ## Loading-ratio minimum distance
 
 [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
@@ -239,16 +254,35 @@ provides a single entry point covering the configural, metric, and
 scalar stages; see
 [`vignette("metric-scalar-invariance", "clustinvar")`](https://marklhc.github.io/clustinvar/articles/metric-scalar-invariance.md)
 for a 28-country example.
+[`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+accepts either raw data (`data`/`cluster`/`model`) or covariance-moment
+input (`sample.cov`/`sample.mean`/`sample.nobs`). With `clusters`, only
+selected clusters are fitted and included in the p-value adjustment.
+Selecting from stored configural fits does not refit them or recompute
+their adjustments. With a robust estimator the configural result also
+carries an exploratory `configural_test` — the sum of the independent
+per-cluster corrected (robust) chi-square statistics against the sum of
+their reported degrees of freedom. That is an approximate omnibus, not a
+joint multigroup test and not the legacy df-weighted scaled pooling in
+[`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md).
 
 ## Data
 
-The package includes two bundled datasets:
+The package includes four bundled datasets:
 
 - `sim_res` — Simulation results for pooled omnibus
   measurement-invariance tests, comparing the normal (N-based) and
   Wishart (N-1-based) likelihoods at the configural and metric
   invariance levels, with and without Swain correction, across 10 or 50
   clusters with balanced and unbalanced sizes.
+- `sim_res_mlr` — Monte Carlo evaluation of the scaled (MLR /
+  Yuan-Bentler Mplus) omnibus procedure, the robust analogue of
+  `sim_res`, pooled on `chisq.scaled`; reports null rejection rates and
+  configural robust-RMSEA means.
+- `sim_res_ordinal` — Ordinal-score robustness study (four- and
+  five-category thresholded responses) summarizing rejection rates for
+  ML/MLR fits across likelihood, constraint, Swain, cohort-policy, and
+  scope combinations.
 - `ess4_trust_moments` — Country-level means, unbiased sample covariance
   matrices, and sample sizes for five political trust items from 28
   European Social Survey Round 4 countries, used in the metric/scalar
@@ -297,6 +331,9 @@ The package includes two bundled datasets:
 
 - [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
   : Filter Clusters by Admissibility and Fit Thresholds
+
+- [`fiml_sb()`](https://marklhc.github.io/clustinvar/reference/fiml_sb.md)
+  : SB-type mean correction for a single FIML fit
 
 - [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
   : Pool Cluster-Level Chi-Square Statistics into an Omnibus Test

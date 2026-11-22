@@ -54,6 +54,7 @@ Data frame with the base columns unchanged and new columns added:
 
 - `c.swain`: the correction factor
 
-- When the family is `"scaled"` and an unscaled `"chisq"` column is also
-  present: `chisq.swain`, `pvalue.swain`, and `rmsea.swain` are
-  additionally stored (using the same `c.swain` factor).
+- When the family is `"scaled"` and the unscaled `"chisq"` and `"df"`
+  columns are also present, the unscaled statistics are corrected
+  separately using the unscaled degrees of freedom. `c.swain` continues
+  to record the active family's factor.

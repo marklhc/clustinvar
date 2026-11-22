@@ -67,12 +67,16 @@ and model-based uncertainty; `md` holds Q, degrees of freedom, tail
 probabilities, covariance, and descriptive cluster contributions.
 `profile` holds optimization status, the per-cluster discrepancy errors
 live in `diagnostics$cluster_profile`, and (only after regular score
-convergence) an LR test. `trace` records accepted states; `diagnostics`
-contains loading summaries, final cluster diagnostics, and rejected
-trial reasons. Optional `lavaan_fits` contains conditional fits. Profile
-statuses include `finite_step`, `score_converged`, `maximum_steps`,
-`objective_stalled`, `line_search_failed`, `nuisance_not_converged`,
-`initial_inadmissible`, and `initial_profile_failed`.
+convergence) an LR test. Negative LR differences within a small
+machine-precision tolerance scaled by the underlying sample size are
+treated as zero; a more negative difference gives a
+`likelihood_ratio_note` instead of a test. `trace` records accepted
+states; `diagnostics` contains loading summaries, final cluster
+diagnostics, and rejected trial reasons. Optional `lavaan_fits` contains
+conditional fits. Profile statuses include `finite_step`,
+`score_converged`, `maximum_steps`, `objective_stalled`,
+`line_search_failed`, `nuisance_not_converged`, `initial_inadmissible`,
+and `initial_profile_failed`.
 
 Underlying uncorrected ML fits are used even when `x` contains Swain
 columns. Poor configural fit makes the metric comparison a conditional

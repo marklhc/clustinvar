@@ -8,7 +8,13 @@ table.
 ## Usage
 
 ``` r
-.prepare_cluster_partable(fit, constraint, vars, lv_names = NULL)
+.prepare_cluster_partable(
+  fit,
+  constraint,
+  vars,
+  lv_names = NULL,
+  fiml_sb_test = FALSE
+)
 ```
 
 ## Arguments
@@ -32,6 +38,11 @@ table.
 - lv_names:
 
   Character vector of latent variable names, or `NULL`.
+
+- fiml_sb_test:
+
+  Whether the local fit requires a mean structure even if the reference
+  was fitted without one.
 
 ## Value
 

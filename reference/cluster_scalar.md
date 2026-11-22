@@ -63,7 +63,10 @@ An object of class `cluster_scalar`. `common` contains MD and final
 estimates and model-based uncertainty; `md` contains Q, degrees of
 freedom, tail probabilities, covariance, and descriptive contributions.
 `profile` contains optimization diagnostics and (at score convergence) a
-configural-versus-scalar likelihood-ratio test. `trace` records accepted
+configural-versus-scalar likelihood-ratio test. Negative LR differences
+within a small machine-precision tolerance scaled by the underlying
+sample size are treated as zero; a more negative difference gives a
+`likelihood_ratio_note` instead of a test. `trace` records accepted
 states. Optional `lavaan_fits` contains conditional fits. Profile
 statuses include `finite_step`, `score_converged`, `maximum_steps`,
 `objective_stalled`, `line_search_failed`, `nuisance_not_converged`,

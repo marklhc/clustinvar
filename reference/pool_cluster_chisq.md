@@ -67,22 +67,26 @@ pool_cluster_chisq(
 
 - use_swain:
 
-  Logical. If `TRUE` (default) and a Swain-corrected column
-  (`chisq.swain` / `chisq.scaled.swain`) is present, it is pooled
-  instead of the uncorrected base column. Degrees of freedom are
-  unaffected by the Swain correction and are always taken from the base
-  `df`/`df.scaled` column. If `FALSE`, or if no `.swain` column is
-  present, the uncorrected base column is pooled.
+  Logical. If `TRUE` (default), pool the corresponding `.swain` column
+  for the selected chi-square family when present. Degrees of freedom
+  are unaffected by the Swain correction and come from the base
+  `df`/`df.scaled` column. If `FALSE`, pool the uncorrected base column
+  when present. If `TRUE` but the selected `.swain` column is absent,
+  fall back to the uncorrected base column, with a warning for SB-FIML
+  results. If that Swain column is present but only partly usable,
+  clusters with usable base statistics but unavailable Swain corrections
+  are omitted with a warning and the omission is recorded (see Details).
+  If the selected `.swain` column is present but entirely unusable,
+  pooling errors rather than falling back.
 
 - chisq_col:
 
   Character. Name of the base chi-square column to pool from. One of
-  `"chisq"` (unscaled / ML) or `"chisq.scaled"` (robust / MLR). The
-  corresponding Swain-corrected column (`"chisq.swain"` or
-  `"chisq.scaled.swain"`) is used when `use_swain = TRUE`. Defaults to
-  `NULL`, which auto-detects the column from the `chisq_family`
-  attribute (backward compatible). Use `"chisq"` to pool the unscaled
-  (N-1) Wishart omnibus statistic.
+  `"chisq"` (unscaled ML), `"chisq.scaled"` (e.g., MLR), or
+  `"chisq.sb.fiml"` (custom SB-FIML). The corresponding `.swain` column
+  is used when available and `use_swain = TRUE`. Defaults to `NULL`,
+  which auto-detects the column from the `chisq_family` attribute
+  (backward compatible). Use `"chisq"` to pool the raw ML statistic.
 
 - fit_indices:
 
@@ -121,10 +125,13 @@ pool_cluster_chisq(
 - pooling:
 
   Pooling algorithm: `"legacy"` (default) or experimental
-  `"satterthwaite"`. The latter requires configural, independently
-  fitted ML/MLMVS clusters with complete data, unrounded trace
-  components, and `use_swain = FALSE`. Its global chi-square reference
-  is approximate.
+  `"satterthwaite"`. The latter is an MLMVS moment-matched global test
+  that sums the per-cluster trace moments and uses a Satterthwaite
+  fractional-df reference; it requires configural, independently fitted,
+  admissible ML/MLMVS clusters with verified complete continuous data
+  and unbounded parameter spaces, unrounded trace components,
+  `chisq_col = "chisq.scaled"`, and `use_swain = FALSE`. Its global
+  chi-square reference is approximate (see Details).
 
 ## Value
 
@@ -155,13 +162,43 @@ A one-row data frame containing:
   `srmr.rms`, and supported robust indices `rmsea.robust`, `cfi.robust`,
   `tli.robust` (unsupported robust cases are `NA` with diagnostics).
 
+- For `pooling = "satterthwaite"`, the chi-square column is
+  `chisq.scaled`, alongside `raw.chisq` (sum of per-cluster raw
+  statistics), `df` (global `M1^2 / M2` fractional df), `structural.df`
+  (sum of per-cluster model df), `local.effective.df` (sum of
+  per-cluster local Satterthwaite df), `scaling.factor` (global
+  `M2 / M1` scale), and `M1` / `M2` (the summed trace moments). `rmsea`
+  is always `NA` in this mode, and the result carries
+  `pooling = "satterthwaite"`, `included_clusters`, and a `pooling_note`
+  attribute.
+
 When called on a `cluster_fit` or `cluster_lrt` object, the result has
 class `"cluster_fit_pooled"` and metadata attributes. When `fit_indices`
 are requested, the result also carries `fit_index_methods` (how each
 index was computed) and `fit_index_notes` (why an unavailable index is
-`NA`) named attributes.
+`NA`) named attributes. If a Swain-corrected column is selected but some
+clusters have an unavailable Swain factor, those clusters are omitted
+from the pooled cohort and the result carries a `swain_omitted`
+attribute (the omitted count, their IDs when available, the remaining
+count, and the printed message); a warning names the omitted clusters.
 
 ## Details
+
+For `chisq_col = "chisq.sb.fiml"`, pooling sums the available corrected
+statistics directly (no scaling-factor reweighting) and uses the sum of
+their degrees of freedom. It is supported only for configural
+(`constraint = "none"`) results, or for constraint levels that reuse no
+estimated parameters (`n_constrained = 0`): the reused reference
+estimates of a constrained fit are not a joint maximum, so subtracting
+`n_constrained` would not give a valid reference distribution. The same
+restriction applies to data frames that retain the reused parameter
+count. RMSEA uses the same multigroup convention as the other test
+families: one group per contributing cluster and retained `N` under the
+normal likelihood. Pooling is descriptive. The `p.value` and any
+Swain-adjusted p-value are nominal reference tail areas, not calibrated
+joint tests of configural fit or invariance; the result carries a
+`p_value_note` attribute recording this. RMSEA confidence intervals and
+matching baseline/robust indices are not available for this family.
 
 When per-cluster fits use the Wishart likelihood
 (`likelihood = "wishart"` in
@@ -178,6 +215,23 @@ smaller than the corresponding uncorrected statistic. Both versions use
 an approximate chi-square reference distribution; disabling Swain
 correction does not make the test exact in finite samples.
 
+The chi-square family and the Swain correction are two independent
+choices. `chisq_col` selects the base family: `"chisq"` (unscaled/ML,
+the (N-1) Wishart statistic under the default likelihood) or
+`"chisq.scaled"` (robust, e.g. MLR). `use_swain` then selects, *within
+the chosen family*, whether to pool the Swain-corrected column
+(`"chisq.swain"` or `"chisq.scaled.swain"`) or the uncorrected base
+column. Each family's Swain-corrected column is corrected using that
+family's own degrees of freedom (the raw family's `chisq.swain` is
+computed from the raw `df`, not the scaled family's scaled-df `c.swain`
+factor), so `chisq_col = "chisq"` can pool the raw family under the
+fitted likelihood convention even when the active family is scaled. The
+raw family is not robust-scaled; it is an ordinary chi-square omnibus
+and not a substitute for a robust test. With `use_swain = FALSE` it
+pools the uncorrected raw statistics, and with `use_swain = TRUE` the
+per-cluster raw-df Swain-corrected `chisq.swain` column. Toggling
+`use_swain` does not change the family.
+
 Pooling requires finite, nonnegative chi-square and df values. Scaled
 pooling also requires finite, positive `chisq.scaling.factor` values,
 except for saturated clusters with zero chi-square and df. Scaled
@@ -187,14 +241,56 @@ provenance, robust-test metadata, or retained lavaan fits. For MLMV,
 multiplication by the scaling factor does not recover raw T because of
 the shift. MLMVS is unshifted and multiplication does recover raw T, but
 legacy df-weighted rescaling does not generally preserve its
-mean/variance match. See the exploratory `configural_test` returned by
-[`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md).
-Explicit raw `chisq` pooling is unadjusted, not a robust alternative.
-Admissibility diagnostics do not otherwise exclude clusters; use
+mean/variance match. For a robust configural cohort, the exploratory
+`configural_test` returned by
+[`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+is a different, approximate omnibus: it sums the *independent
+per-cluster* corrected (robust) chi-square statistics and evaluates them
+against a chi-square reference with the *sum of the per-cluster
+reported* degrees of freedom. It is not the legacy df-weighted scaled
+pooling performed here (which is unavailable for MLMV/MLMVS) and not a
+joint multigroup test. Explicit raw `chisq` pooling is not
+robust-scaled. Admissibility diagnostics do not otherwise exclude
+clusters; use
 [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
 to apply that filter. `clusters` optionally restricts which input
 cluster IDs are considered before these statistic-validity checks, so
 the final contributing cohort may be smaller than the requested set.
+
+With `pooling = "satterthwaite"` the per-cluster MLMVS trace moments
+(`trace.UGamma` and `trace.UGamma2`) are summed into global moments `M1`
+and `M2`; the global scale is `M2 / M1`, the global reference df is
+`M1^2 / M2` (Satterthwaite's approximation), and the global statistic is
+`sum(raw_statistic) / (M2 / M1)` evaluated against a chi-square
+distribution with `M1^2 / M2` fractional df. This is a moment-matched
+global test over the independently fitted clusters; it is approximate
+and is not a validated finite-sample or joint multigroup procedure. This
+mode requires a configural (`constraint = "none"`, `n_constrained = 0`),
+independently fitted, admissible ML/MLMVS `cluster_fit` with verified
+complete continuous data and unbounded parameter spaces,
+`chisq_col = "chisq.scaled"`, `use_swain = FALSE`, and
+`rmsea_ci = FALSE`; fit indices, constrained or shifted (MLMV) families,
+and LRT inputs are rejected. The unrounded MLMVS components are
+extracted at fit time and carried in the `test_components` attribute
+even when `return_lavaan = FALSE`, so this mode runs from a stored
+object without the retained lavaan fits; every included cluster's
+component must have `component_status = "available"` and
+`complete_data = TRUE`, or an explicit usable cohort must be selected
+with `clusters`.
+
+Multiple-testing adjustment (legacy mode): in `pooling = "legacy"` mode
+the `adjust` attribute on the result is forwarded from the input
+`cluster_fit` object and records the method (e.g. `"BH"`) used to
+produce the per-cluster `.adj` p-value columns at fit time. Those
+per-cluster adjusted p-values are computed over the full cohort present
+when
+[`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+was called; selecting a subset with `clusters` changes the pooled
+omnibus statistic and its p-value (computed fresh over the selected
+cohort) but does not re-run the per-cluster multiple-testing adjustment,
+which remains stored against the original cohort. The pooled omnibus
+p-value itself is never multiple-testing-adjusted. Satterthwaite mode
+does not forward or carry an `adjust` attribute.
 
 Pooled CFI/TLI are computed from pooled target and baseline totals over
 the same included cluster IDs (not by averaging per-cluster CFI/TLI
@@ -253,7 +349,8 @@ average of cluster RMSEA values, and accounts for the number of clusters
 following the multigroup RMSEA convention. For constrained fits,
 interpret it as a descriptive fit index based on estimates from the
 reference model. Selecting a scaled chi-square gives scaled RMSEA, which
-differs from lavaan's robust RMSEA.
+differs from lavaan's robust RMSEA. The printed summary labels it "RMSEA
+(scaled statistic)" so it is not read as the robust index.
 
 The effective sample size is `N - J` under Wishart and `N` under normal
 likelihood, where `N` is the total sample size and `J` the number of
