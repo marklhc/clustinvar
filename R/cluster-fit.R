@@ -328,10 +328,12 @@
     fm <- stats::setNames(as.numeric(fm[lav_measures]), lav_measures)
 
     sb_note <- ""
+    sb_failed <- FALSE
     if (fiml_sb_test) {
         swain <- "chisq.sb.fiml.swain" %in% fit_measures
         sb <- tryCatch(fiml_sb(cluster_result, swain_correction = swain), error = identity)
         if (inherits(sb, "error")) {
+            sb_failed <- TRUE
             sb_note <- paste0("SB-FIML: ", conditionMessage(sb))
         } else {
             sb$rmsea.sb.fiml <- .pooled_rmsea(sb$chisq.sb.fiml, sb$df, sb$n)
@@ -353,7 +355,10 @@
     )
 
     note <- sb_note
-    if (nzchar(sb_note)) adm <- list(admissible = FALSE, reason = sb_note)
+    # A missing optional Swain factor leaves the SB statistic and the fit
+    # structurally admissible; only the note records the omission. A failure of
+    # the SB computation itself leaves no usable statistic for the family.
+    if (sb_failed) adm <- list(admissible = FALSE, reason = sb_note)
     if (fallback_triggered) {
         note <- "Fallback to expected information"
     }

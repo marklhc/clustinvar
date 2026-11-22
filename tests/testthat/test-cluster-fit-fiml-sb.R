@@ -167,12 +167,31 @@ test_that("SB-FIML local failures and Swain scope are reported in rows", {
                          test = "fiml.sb")
     expect_true(all(is.finite(means$chisq.sb.fiml)))
     expect_true(all(is.na(means$c.swain) & is.na(means$chisq.sb.fiml.swain)))
-    expect_true(all(!means$admissible & grepl("covariance-only", means$note)))
+    # A missing Swain factor is informational: the SB statistic is valid and
+    # the fit stays structurally admissible. Only the note records the omission.
+    expect_true(all(means$admissible))
+    expect_true(all(grepl("covariance-only", means$note)))
+    expect_true(all(!nzchar(means$admissibility_note)))
+    expect_error(pool_cluster_chisq(means), "No clusters have an available Swain factor")
+    expect_error(pool_cluster_chisq(means), "Grant-White")
     expect_equal(pool_cluster_chisq(means, use_swain = FALSE)$n_clusters, 2)
     means_ref <- lavaan::sem("x1 ~~ x2; x1 ~ 0*1; x2 ~ 1", z$data,
                              missing = "ml", se = "none")
     expect_equal(cluster_fit(z$data, "school", means_ref, test = "fiml.sb")$chisq.sb.fiml,
                  means$chisq.sb.fiml, tolerance = 1e-6)
+})
+
+test_that("finite but Swain-unavailable fits survive admissibility filtering", {
+    z <- sb_cluster_fixture()
+    means <- cluster_fit(z$data, "school", "x1 ~~ x2; x1 ~ 0*1; x2 ~ 1",
+                         test = "fiml.sb")
+    expect_equal(filter_clusters(means, verbose = FALSE)$cluster, means$cluster)
+    expect_equal(filter_clusters(means, admissible = FALSE, verbose = FALSE)$cluster,
+                 means$cluster)
+    # Fit-quality cutoffs use the selected Swain measure, which is NA here, so
+    # the rows are excluded by the cutoff rather than by admissibility.
+    expect_equal(nrow(filter_clusters(means, rmsea_cutoff = .05, verbose = FALSE)), 0L)
+    expect_equal(nrow(filter_clusters(means, p_cutoff = .05, verbose = FALSE)), 0L)
 })
 
 test_that("filtering prioritizes the SB-FIML Swain columns over the base columns", {
@@ -190,17 +209,28 @@ test_that("a requested Swain correction is not silently dropped for SB-FIML", {
     got <- cluster_fit(z$data, "school", z$model, test = "fiml.sb",
                        swain_correction = FALSE, warn = FALSE)
     expect_false("chisq.sb.fiml.swain" %in% names(got))
-    expect_warning(
-        pool_cluster_chisq(got, chisq_col = "chisq.sb.fiml", use_swain = TRUE),
-        "uncorrected"
-    )
+
+    # Exactly one warning, and the returned statistic must be the uncorrected one.
+    for (col in c("chisq.sb.fiml", "chisq")) {
+        warned <- capture_warnings(
+            pooled <- pool_cluster_chisq(got, chisq_col = col, use_swain = TRUE)
+        )
+        expect_length(warned, 1L)
+        expect_match(warned, "uncorrected")
+        plain <- pool_cluster_chisq(got, chisq_col = col, use_swain = FALSE)
+        expect_equal(pooled$chisq_col, plain$chisq_col)
+        expect_equal(pooled[[col]], plain[[col]])
+        expect_equal(pooled$df, plain$df)
+        expect_equal(pooled$n_total, plain$n_total)
+    }
+    # The no-argument default follows the auto-detected SB-FIML column.
+    warned <- capture_warnings(pooled <- pool_cluster_chisq(got))
+    expect_length(warned, 1L)
+    expect_match(warned, "chisq.sb.fiml")
+    expect_equal(pooled[[.identify_chisq_col(pooled)]],
+                 pool_cluster_chisq(got, use_swain = FALSE)[[.identify_chisq_col(pooled)]])
     expect_silent(
         pool_cluster_chisq(got, chisq_col = "chisq.sb.fiml", use_swain = FALSE)
-    )
-    # The raw ML family never carries a Swain column in an SB-FIML result.
-    expect_warning(
-        pool_cluster_chisq(got, chisq_col = "chisq", use_swain = TRUE),
-        "uncorrected"
     )
 })
 
@@ -244,21 +274,118 @@ test_that("the supported lavaan information-matrix interface is pinned", {
 test_that("partially observed SB-FIML uses retained sample sizes and drops empty rows", {
     z <- sb_cluster_fixture()
     dat <- z$data
-    school <- dat$school[1]
-    rows <- which(dat$school == school)
-    dat$x2[rows[seq(1, length(rows), by = 2)]] <- NA_real_
+    schools <- unique(dat$school)
+    items <- paste0("x", 1:5)
+    dat$x2[seq(1, nrow(dat), by = 2)] <- NA_real_
+    # Interleave all-empty rows in both schools with partial and complete rows,
+    # so a surviving cluster's retained N differs from both its input N and its
+    # complete-case N.
+    empty <- dat[c(1, 2), ]
+    empty[, items] <- NA_real_
+    empty$school <- schools
+    dat <- rbind(dat, empty)
     got <- cluster_fit(dat, "school", z$model, test = "fiml.sb", warn = FALSE)
-    kept <- got[got$cluster == school, ]
-    retained <- sum(rowSums(!is.na(dat[dat$school == school, paste0("x", 1:5)])) > 0)
-    expect_equal(kept$n_j, retained)
-    expect_true(is.finite(kept$chisq.sb.fiml))
-    expect_equal(kept$rmsea.sb.fiml,
-                 sqrt(pmax(kept$chisq.sb.fiml - kept$df, 0) / (kept$df * kept$n_j)))
+    for (school in schools) {
+        rows <- dat$school == school
+        retained <- sum(rowSums(!is.na(dat[rows, items])) > 0)
+        complete <- sum(stats::complete.cases(dat[rows, items]))
+        kept <- got[got$cluster == school, ]
+        expect_equal(kept$n_j, retained)
+        expect_lt(retained, sum(rows))
+        expect_lt(complete, retained)
+        expect_true(is.finite(kept$chisq.sb.fiml))
+        expect_equal(kept$rmsea.sb.fiml,
+                     sqrt(pmax(kept$chisq.sb.fiml - kept$df, 0) /
+                              (kept$df * kept$n_j)))
+    }
+    expect_equal(pool_cluster_chisq(got, use_swain = FALSE)$n_total, sum(got$n_j))
 
-    dat[dat$school == school, paste0("x", 1:5)] <- NA_real_
+    # Removing an entire school still drops it, independently of retained sizes.
+    dat[dat$school == schools[1], items] <- NA_real_
     dropped <- cluster_fit(dat, "school", z$model, test = "fiml.sb", warn = FALSE)
-    expect_false(school %in% dropped$cluster)
+    expect_false(schools[1] %in% dropped$cluster)
     expect_equal(nrow(dropped), 1L)
     expect_true(is.finite(dropped$chisq.sb.fiml))
 })
 
+
+test_that("a constraint level that fixes no estimated parameter reuses nothing", {
+    z <- sb_cluster_fixture()
+    fixed <- "f =~ 1*x1 + 1*x2 + 1*x3 + 1*x4 + 1*x5"
+    got <- cluster_fit(z$data, "school", fixed, test = "fiml.sb",
+                      constraint = "loadings", warn = FALSE)
+    expect_identical(attr(got, "n_constrained"), 0L)
+    pooled <- pool_cluster_chisq(got)
+    expect_equal(pooled$df, sum(got$df))
+    expect_equal(pooled[[.identify_chisq_col(pooled)]],
+                 sum(got$chisq.sb.fiml.swain))
+})
+
+test_that("constrained SB-FIML pooling rejects every family selection", {
+    z <- sb_cluster_fixture()
+    for (constraint in c("loadings", "lv.variances", "residuals")) {
+        restricted <- cluster_fit(z$data, "school", z$model, test = "fiml.sb",
+                                constraint = constraint, warn = FALSE)
+        expect_gt(attr(restricted, "n_constrained"), 0L)
+        for (family in list(NULL, "chisq.sb.fiml", "chisq")) {
+            for (swain in c(TRUE, FALSE)) {
+                expect_error(
+                    pool_cluster_chisq(restricted, chisq_col = family,
+                                       use_swain = swain),
+                    "constrained clusters is unsupported"
+                )
+            }
+        }
+        # The same rows are only descriptive as an ordinary data frame.
+        plain <- as.data.frame(restricted)
+        expect_equal(pool_cluster_chisq(plain, use_swain = FALSE)$n_clusters,
+                     nrow(restricted))
+    }
+})
+
+test_that("a partially available Swain column pools the contributing rows", {
+    z <- sb_cluster_fixture()
+    got <- cluster_fit(z$data, "school", z$model, test = "fiml.sb", warn = FALSE)
+    got$chisq.sb.fiml.swain[2] <- NA_real_
+    warned <- capture_warnings(
+        pooled <- pool_cluster_chisq(got, use_swain = TRUE)
+    )
+    expect_length(warned, 1L)
+    expect_match(warned, "omitted 1 cluster")
+    expect_match(warned, as.character(got$cluster[2]))
+    expect_equal(pooled$n_clusters, 1L)
+    expect_equal(pooled$df, got$df[1])
+    expect_equal(pooled$n_total, got$n_j[1])
+    expect_equal(pooled$chisq.sb.fiml.swain, got$chisq.sb.fiml.swain[1])
+    expect_equal(attr(pooled, "swain_omitted")$n, 1L)
+    expect_output(print(pooled), "omitted 1 cluster")
+})
+
+test_that("SB-FIML pooling labels the nominal p-value in every corrected mode", {
+    z <- sb_cluster_fixture()
+    got <- cluster_fit(z$data, "school", z$model, test = "fiml.sb", warn = FALSE)
+    for (swain in c(TRUE, FALSE)) {
+        pooled <- pool_cluster_chisq(got, use_swain = swain)
+        expect_identical(attr(pooled, "p_value_note"),
+                         "nominal p-value, not a calibrated joint test")
+        expect_output(print(pooled), "nominal p-value")
+    }
+    # Explicit raw ML pooling is a different statistic, not the SB-FIML family.
+    raw <- pool_cluster_chisq(got, chisq_col = "chisq", use_swain = FALSE)
+    expect_null(attr(raw, "p_value_note"))
+})
+
+test_that("an incompatible lavaan information interface is rejected", {
+    expect_error(.fiml_sb_internals(functions = list(function(x) x)),
+                 "Incompatible lavaan information-matrix interface")
+    expect_error(
+        .fiml_sb_internals(functions = list(
+            function(lavobject) lavobject, function(lavobject) lavobject,
+            function(x) x,
+            function(y, aux, mp, yp, nobs, max_iter, tol, non_pd_action,
+                     non_pd_tol, acceleration) y,
+            function(x) x
+        )),
+        "Incompatible lavaan information-matrix interface"
+    )
+})

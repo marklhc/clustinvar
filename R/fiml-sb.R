@@ -142,16 +142,21 @@ fiml_sb <- function(fit, swain_correction = TRUE) {
 }
 
 # Keep the private lavaan interface in one place, so a changed/missing
-# interface does not alter any of clustinvar's ordinary fit paths.
-.fiml_sb_internals <- function(version = utils::packageVersion("lavaan")) {
+# interface does not alter any of clustinvar's ordinary fit paths. `functions`
+# is an internal testing seam for the interface guard.
+.fiml_sb_internals <- function(version = utils::packageVersion("lavaan"),
+                               functions = NULL) {
     if (version < "0.7-3") {
         stop("The FIML SB-type correction needs lavaan >= 0.7-3. Update lavaan and refit.",
              call. = FALSE)
     }
     required <- c("lav_model_h1_info", "lav_model_h1_info_firstorder", "lav_model_delta",
                   "lav_samp_mi_aux_moments", "lav_warn")
-    ns <- asNamespace("lavaan")
-    functions <- lapply(required, get0, envir = ns, inherits = FALSE, mode = "function")
+    if (is.null(functions)) {
+        ns <- asNamespace("lavaan")
+        functions <- lapply(required, get0, envir = ns, inherits = FALSE,
+                            mode = "function")
+    }
     args <- list("lavobject", "lavobject", "lavmodel",
                  c("y", "aux", "mp", "yp", "nobs", "max_iter", "tol",
                    "non_pd_action", "non_pd_tol", "acceleration"), "x")

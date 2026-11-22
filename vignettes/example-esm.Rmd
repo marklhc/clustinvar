@@ -157,9 +157,12 @@ compute a FIML Yuan–Bentler correction with `test = "yuan.bentler"` and
 explicit information options, but its default FIML settings differ. One
 caveat from the authors' Table 6 is that this expected-information version
 is derived for complete data or data missing completely at random, so it is an
-approximation under more general missingness. Combining it with Swain is an
-empirical extension, and neither correction accounts for serial dependence
-across occasions.
+approximation under more general missingness. A small calibration study in
+`data-raw/sim_fiml_sb_missing.R` illustrates the distinction: under MCAR the
+corrected statistic rejects at close to the nominal rate while the uncorrected
+one over-rejects, and under MAR the corrected rate drifts upward. Combining the
+correction with Swain is an empirical extension, and neither correction accounts
+for serial dependence across occasions.
 
 Using the Westhoff data prepared above, we fit the same one-factor model
 separately for each participant, without requiring the loadings to be equal
@@ -191,7 +194,13 @@ local_fits[
 ```
 
 In this dataset, whenever an item was missing on an occasion, all four
-items were missing. There were no partial responses for FIML to use.
+items were missing. There were no partial responses for FIML to use. Within
+each participant, FIML therefore reduces to analyzing the occasions that were
+fully observed, and the correction is effectively the complete-data
+Satorra–Bentler correction applied to those occasions. Because the missingness
+never varies within an occasion, this dataset does not exercise the correction's
+FIML-specific machinery; it is still a useful check on the non-normality
+adjustment and on the per-person sample sizes.
 
 With lavaan 0.7-3, we obtained a finite statistic after both corrections
 for 103 of the 113 participants. Only 88 of those 103 also had admissible
@@ -203,13 +212,26 @@ Summing the 103 finite person-level statistics (including fits flagged
 as inadmissible) gives \(\chi^2=510\) without Swain and \(\chi^2=499\) with it,
 both with \(df=206\) and \(N=9{,}961\) retained observations. The pooled
 RMSEA is .124 without Swain and .121 with it; it uses the package's usual
-pooled formula, which treats each contributing person as a group. The
-archived MLR pool uses the same RMSEA convention but a different correction
-and cohort (\(\chi^2=704\), \(df=208\), RMSEA .151). Per-person RMSEA
-values, by contrast, are computed within each person using that person's own
-sample size. Because the pooled SB-FIML statistic is a simple sum of person
-statistics, its p-value is a nominal reference tail area, not a calibrated
-test of joint configural fit or of invariance across people.
+pooled formula, which treats each contributing person as a group, and it is
+computed from the mean-scaled statistic, so it is a scaled-statistic RMSEA
+rather than lavaan's robust RMSEA. Per-person RMSEA values, by contrast, are
+computed within each person using that person's own sample size.
+
+Two cautions apply to these pooled numbers. First, the occasions within a
+participant are ordered over time and are not independent, whereas the pooled
+statistic treats the per-person statistics as independent. The nominal p-value
+and the RMSEA therefore describe the observed misfit rather than a calibrated
+test: serial dependence would make the effective information smaller than the
+nominal reference assumes. Second, the archived multilevel MLR pool is a different
+analysis. It used the two-level model, a different correction, and a different
+cohort (113 participants and \(N=10{,}919\), giving \(\chi^2=704\) with
+\(df=208\) and RMSEA .151), whereas the SB-FIML pool uses the 103 participants
+with a finite correction. The two pooled results are best read side by side as
+descriptive sensitivity checks, not as a formal comparison of corrections.
+Because the pooled SB-FIML statistic is
+a simple sum of person statistics, its p-value is a nominal reference tail
+area, not a calibrated test of joint configural fit or of invariance across
+people.
 
 ## Cluster Fit with Full Constraints
 

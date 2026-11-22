@@ -57,6 +57,7 @@
     orig_free <- pta$free
     count_parameters <- function(indices) {
         indices <- indices[orig_free[indices] > 0L]
+        if (length(indices) == 0L) return(0L)
         keys <- paste0("free:", orig_free[indices])
         labeled <- nzchar(pta$label[indices])
         keys[labeled] <- paste0("label:", pta$label[indices][labeled])

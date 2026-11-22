@@ -119,7 +119,41 @@ test_that("mean restrictions suppress only Swain", {
     expect_equal(sb$df, 1)
     expect_true(is.finite(sb$chisq.sb.fiml))
     expect_equal(both[names(sb)], sb)
-    expect_true(all(is.na(both[setdiff(names(both), names(sb))])))
+    expect_setequal(setdiff(names(both), names(sb)),
+                    c("c.swain", "chisq.sb.fiml.swain", "pvalue.sb.fiml.swain"))
+    expect_true(all(is.na(both[c("c.swain", "chisq.sb.fiml.swain",
+                               "pvalue.sb.fiml.swain")])))
+})
+
+test_that("coupled mean and covariance restrictions keep Swain unavailable", {
+    dat <- lavaan::HolzingerSwineford1939[, c("school", paste0("x", 1:5))]
+    coupled <- paste0(
+        "f =~ x1 + x2 + x3 + x4 + x5\n",
+        "x1 ~ 0*1\nx2 ~ 0*1\nf ~ 1"
+    )
+    # Total df 6 is split into 5 covariance df and 1 mean df, so the
+    # covariance-only Swain factor is unavailable even though the marginal
+    # mean Jacobian has full rank.
+    got <- cluster_fit(dat, "school", coupled, test = "fiml.sb", warn = FALSE)
+    expect_true(all(got$df == 6))
+    expect_true(all(is.na(got$c.swain) & is.na(got$chisq.sb.fiml.swain)))
+    expect_true(all(is.finite(got$chisq.sb.fiml) & got$admissible))
+    scaled <- dat
+    scaled$x2 <- scaled$x2 * .1
+    got_scaled <- cluster_fit(scaled, "school", coupled, test = "fiml.sb",
+                              warn = FALSE)
+    expect_true(all(got_scaled$df == 6))
+    expect_true(all(is.na(got_scaled$c.swain)))
+
+    # A covariance-only control with saturated means has a finite Swain factor
+    # that does not depend on the scale of an indicator.
+    control <- "f =~ x1 + x2 + x3 + x4 + x5\nf ~~ 1*f"
+    plain <- cluster_fit(dat, "school", control, test = "fiml.sb", warn = FALSE)
+    scaled_control <- cluster_fit(scaled, "school", control, test = "fiml.sb",
+                                  warn = FALSE)
+    expect_true(all(is.finite(plain$c.swain)))
+    expect_equal(scaled_control$c.swain, plain$c.swain)
+    expect_equal(scaled_control$df, plain$df)
 })
 
 test_that("two-pattern normal likelihood gives an independent matrix and Swain oracle", {
@@ -195,4 +229,32 @@ test_that("two-pattern normal likelihood gives an independent matrix and Swain o
     expect_equal(got$chisq.sb.fiml, stat, tolerance = 1e-6)
     expect_equal(got$c.swain, swain, tolerance = 1e-12)
     expect_equal(got$chisq.sb.fiml.swain, stat * swain, tolerance = 1e-6)
+})
+
+test_that("the missing-data calibration study varies replicates and applies 2 MCSE", {
+    runner_path <- test_path("..", "..", "data-raw", "sim_fiml_sb_missing.R")
+    skip_if_not(file.exists(runner_path),
+                "Research runner is excluded from source-package builds")
+    old <- Sys.getenv("FIML_SB_DEFINE_ONLY", unset = NA_character_)
+    Sys.setenv(FIML_SB_DEFINE_ONLY = "true")
+    on.exit(if (is.na(old)) {
+        Sys.unsetenv("FIML_SB_DEFINE_ONLY")
+    } else {
+        Sys.setenv(FIML_SB_DEFINE_ONLY = old)
+    }, add = TRUE)
+    runner <- new.env(parent = globalenv())
+    sys.source(runner_path, envir = runner)
+
+    # lavaan restores the RNG state around a fit, so a shared seed would
+    # generate the same dataset for every replicate. The study must use one
+    # seed per replicate.
+    cell <- runner$fiml_sb_cell(100, "complete", 4)
+    expect_equal(cell$reps, 4)
+    expect_gt(cell$mcse_mean_sb, 0)
+    expect_true(cell$mean_raw > 0 && cell$mean_sb > 0)
+
+    # The calibration rule is two Monte Carlo standard errors around .05.
+    expect_true(runner$fiml_sb_calibrated(.05, .001))
+    expect_true(runner$fiml_sb_calibrated(.049, .001))
+    expect_false(runner$fiml_sb_calibrated(.09, .01))
 })

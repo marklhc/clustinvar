@@ -64,7 +64,10 @@ containing per-cluster chi-square and degrees-of-freedom columns.}
 of the uncorrected base column. Degrees of freedom are unaffected by the
 Swain correction and are always taken from the base \code{df}/\code{df.scaled}
 column. If \code{FALSE}, or if no \code{.swain} column is present, the uncorrected
-base column is pooled.}
+base column is pooled. For SB-FIML results the Swain column is present but
+can be \code{NA} for clusters whose Swain factor is unavailable (for example,
+a model with mean restrictions); those clusters are omitted from the pooled
+cohort, and the omission is warned and recorded (see Details).}
 
 \item{chisq_col}{Character. Name of the base chi-square column to pool
 from. One of \code{"chisq"} (unscaled ML), \code{"chisq.scaled"} (e.g., MLR),
@@ -138,7 +141,11 @@ When called on a \code{cluster_fit} or \code{cluster_lrt} object, the result has
 \code{"cluster_fit_pooled"} and metadata attributes. When \code{fit_indices} are
 requested, the result also carries \code{fit_index_methods} (how each index was
 computed) and \code{fit_index_notes} (why an unavailable index is \code{NA}) named
-attributes.
+attributes. If a Swain-corrected column is selected but some clusters have an
+unavailable Swain factor, those clusters are omitted from the pooled cohort and
+the result carries a \code{swain_omitted} attribute (the omitted count, their IDs
+when available, the remaining count, and the printed message); a warning names
+the omitted clusters.
 }
 \description{
 Combines cluster-specific chi-square test statistics into a single omnibus
@@ -148,7 +155,8 @@ test, handling both scaled (robust) and unscaled estimators.
 For \code{chisq_col = "chisq.sb.fiml"}, pooling sums the available
 corrected statistics directly (no scaling-factor reweighting) and
 uses the sum of their degrees of freedom. It is supported only for
-configural (\code{constraint = "none"}) results: the reused reference
+configural (\code{constraint = "none"}) results, or for constraint levels that
+reuse no estimated parameters (\code{n_constrained = 0}): the reused reference
 estimates of a constrained fit are not a joint maximum, so subtracting
 \code{n_constrained} would not give a valid reference distribution.
 RMSEA uses the same
@@ -293,7 +301,8 @@ average of cluster RMSEA values, and accounts for the number of clusters
 following the multigroup RMSEA convention. For constrained fits, interpret
 it as a descriptive fit index based on estimates from the reference model.
 Selecting a scaled chi-square gives scaled RMSEA, which differs from
-lavaan's robust RMSEA.
+lavaan's robust RMSEA. The printed summary labels it
+"RMSEA (scaled statistic)" so it is not read as the robust index.
 
 The effective sample size is \code{N - J} under Wishart and \code{N} under normal
 likelihood, where \code{N} is the total sample size and \code{J} the number of included

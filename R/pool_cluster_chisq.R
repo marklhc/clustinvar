@@ -10,7 +10,10 @@
 #'   of the uncorrected base column. Degrees of freedom are unaffected by the
 #'   Swain correction and are always taken from the base `df`/`df.scaled`
 #'   column. If `FALSE`, or if no `.swain` column is present, the uncorrected
-#'   base column is pooled.
+#'   base column is pooled. For SB-FIML results the Swain column is present but
+#'   can be `NA` for clusters whose Swain factor is unavailable (for example,
+#'   a model with mean restrictions); those clusters are omitted from the pooled
+#'   cohort, and the omission is warned and recorded (see Details).
 #' @param chisq_col Character. Name of the base chi-square column to pool
 #'   from. One of `"chisq"` (unscaled ML), `"chisq.scaled"` (e.g., MLR),
 #'   or `"chisq.sb.fiml"` (custom SB-FIML). The corresponding `.swain`
@@ -21,7 +24,8 @@
 #' @details For `chisq_col = "chisq.sb.fiml"`, pooling sums the available
 #'   corrected statistics directly (no scaling-factor reweighting) and
 #'   uses the sum of their degrees of freedom. It is supported only for
-#'   configural (`constraint = "none"`) results: the reused reference
+#'   configural (`constraint = "none"`) results, or for constraint levels that
+#'   reuse no estimated parameters (`n_constrained = 0`): the reused reference
 #'   estimates of a constrained fit are not a joint maximum, so subtracting
 #'   `n_constrained` would not give a valid reference distribution.
 #'   RMSEA uses the same
@@ -197,7 +201,8 @@
 #' following the multigroup RMSEA convention. For constrained fits, interpret
 #' it as a descriptive fit index based on estimates from the reference model.
 #' Selecting a scaled chi-square gives scaled RMSEA, which differs from
-#' lavaan's robust RMSEA.
+#' lavaan's robust RMSEA. The printed summary labels it
+#' "RMSEA (scaled statistic)" so it is not read as the robust index.
 #'
 #' The effective sample size is `N - J` under Wishart and `N` under normal
 #' likelihood, where `N` is the total sample size and `J` the number of included
@@ -248,7 +253,11 @@
 #' `"cluster_fit_pooled"` and metadata attributes. When `fit_indices` are
 #' requested, the result also carries `fit_index_methods` (how each index was
 #' computed) and `fit_index_notes` (why an unavailable index is `NA`) named
-#' attributes.
+#' attributes. If a Swain-corrected column is selected but some clusters have an
+#' unavailable Swain factor, those clusters are omitted from the pooled cohort and
+#' the result carries a `swain_omitted` attribute (the omitted count, their IDs
+#' when available, the remaining count, and the printed message); a warning names
+#' the omitted clusters.
 #'
 #' @export
 pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, chisq_col = NULL,
@@ -310,6 +319,17 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     J <- nrow(valid_results)
 
     if (J == 0) {
+        omitted <- .swain_omitted(cluster_results, pool_col, df_col)
+        if (!is.null(omitted)) {
+            stop(sprintf(
+                paste0(
+                    "No clusters have an available Swain factor for the selected ",
+                    "column%s. Pool the uncorrected statistic with ",
+                    "`use_swain = FALSE`."
+                ),
+                omitted$id_text
+            ), call. = FALSE)
+        }
         stop("No valid clusters with non-missing chi-square and df values.")
     }
 
@@ -394,6 +414,9 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         cluster_results, result_df, fit_indices, columns, use_swain
     )
 
+    omitted <- .swain_omitted(cluster_results, pool_col, df_col)
+    if (!is.null(omitted)) result_df <- .report_swain_omitted(result_df, omitted)
+
     result_df
 }
 
@@ -418,6 +441,60 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 .pool_n_valid <- function(n_j_vec) {
     if (is.null(n_j_vec)) return(FALSE)
     length(n_j_vec) > 0 && all(is.finite(n_j_vec) & n_j_vec > 0)
+}
+
+# A selected Swain column can be missing for some clusters even when the
+# uncorrected statistic is available (for example, a model with mean restrictions
+# has no covariance-only Swain df). Pooling silently drops those rows, so report
+# which clusters left the cohort and how many remain.
+.swain_omitted <- function(results, chisq_col, df_col) {
+    if (!grepl("\\.swain$", chisq_col)) return(NULL)
+    base_col <- sub("\\.swain$", "", chisq_col)
+    if (!base_col %in% names(results) || !df_col %in% names(results)) {
+        return(NULL)
+    }
+    base_ok <- is.finite(results[[base_col]]) & results[[base_col]] >= 0 &
+        is.finite(results[[df_col]]) & results[[df_col]] >= 0
+    omitted <- base_ok & !is.finite(results[[chisq_col]])
+    n <- sum(omitted)
+    if (n == 0L) return(NULL)
+    ids <- if ("cluster" %in% names(results)) {
+        as.character(results$cluster[omitted])
+    } else {
+        NULL
+    }
+    included <- sum(base_ok) - n
+    id_text <- if (!is.null(ids) && length(ids)) {
+        shown <- utils::head(ids, 5L)
+        more <- if (length(ids) > length(shown)) {
+            paste0(", ...; ", length(ids), " total")
+        } else {
+            ""
+        }
+        paste0(" (cluster IDs: ", paste(shown, collapse = ", "), more, ")")
+    } else {
+        ""
+    }
+    list(
+        n = n,
+        ids = ids,
+        included = included,
+        id_text = id_text,
+        text = sprintf(
+            paste0(
+                "Swain-corrected pooling omitted %d cluster(s) whose Swain ",
+                "factor is unavailable%s; the pooled statistic uses the ",
+                "remaining %d cluster(s)."
+            ),
+            n, id_text, included
+        )
+    )
+}
+
+.report_swain_omitted <- function(pooled, omitted) {
+    attr(pooled, "swain_omitted") <- omitted
+    warning(omitted$text, call. = FALSE)
+    pooled
 }
 
 .pool_chisq_columns <- function(results, use_swain, chisq_col, warn_swain = TRUE) {
@@ -1898,6 +1975,9 @@ pool_cluster_chisq.cluster_lrt <- function(cluster_results, use_swain = TRUE,
         result_df$n_total <- total_n
     }
 
+    omitted <- .swain_omitted(cluster_results, chisq_col, df_col)
+    if (!is.null(omitted)) result_df <- .report_swain_omitted(result_df, omitted)
+
     structure(
         result_df,
         class = c("cluster_fit_pooled", "data.frame"),
@@ -1935,7 +2015,17 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
     }
 
     if (!is.na(x$rmsea)) {
-        header_parts <- paste0(header_parts, ", RMSEA = ", format(x$rmsea, digits = digits, scientific = FALSE))
+        # The pooled RMSEA is computed from the selected statistic. Label the
+        # scaled/SB families explicitly so it is not read as lavaan's robust
+        # RMSEA, which uses a different (raw-excess) construction.
+        rmsea_label <- if (grepl("scaled", chisq_col) ||
+                           grepl("sb\\.fiml", chisq_col)) {
+            "RMSEA (scaled statistic)"
+        } else {
+            "RMSEA"
+        }
+        header_parts <- paste0(header_parts, ", ", rmsea_label, " = ",
+                               format(x$rmsea, digits = digits, scientific = FALSE))
     }
     if ("rmsea.ci.lower" %in% names(x) && "rmsea.ci.upper" %in% names(x)) {
         level <- attr(x, "rmsea_ci_conf_level") %||% NA_real_
@@ -1992,6 +2082,10 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
         for (i in seq_along(notes)) {
             cat(sprintf("  - %s: %s\n", names(notes)[i], notes[i]))
         }
+    }
+    swain_omitted <- attr(x, "swain_omitted")
+    if (!is.null(swain_omitted)) {
+        cat("\n", swain_omitted$text, "\n", sep = "")
     }
     pooling_note <- attr(x, "pooling_note")
     if (!is.null(pooling_note)) cat("\nPooling note: ", pooling_note, "\n", sep = "")

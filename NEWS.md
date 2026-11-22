@@ -7,11 +7,18 @@
   `pool_cluster_chisq()` can sum the custom statistics descriptively;
   nested LRTs and distributed invariance remain unsupported for this test.
   A requested Swain correction that is unavailable for the selected column
-  warns instead of silently pooling the uncorrected statistic. Pooling
-  constrained (`n_constrained > 0`) SB-FIML results is rejected because
-  reusing reference estimates does not give a valid pooled reference df.
-  The pooled SB-FIML p-value is labeled as a nominal reference tail area,
-  not a calibrated joint test.
+  warns instead of silently pooling the uncorrected statistic, and a
+  partially available Swain column reports which clusters leave the cohort.
+  An unavailable Swain factor is informational: the SB statistic stays valid
+  and the fit stays admissible. Pooling constrained (`n_constrained > 0`)
+  SB-FIML results is rejected because reusing reference estimates does not
+  give a valid pooled reference df; constraint levels that fix no estimated
+  parameter remain poolable. The pooled SB-FIML p-value is labeled as a
+  nominal reference tail area, not a calibrated joint test, and a scaled or
+  SB-FIML pooled RMSEA is labeled as a scaled-statistic RMSEA.
+  `data-raw/sim_fiml_sb_missing.R` reports a targeted MCAR/MAR calibration
+  study showing that the correction restores nominal rejection under MCAR but
+  drifts under MAR.
 
 * `fiml_sb()` provides a person-level SB-type mean correction from
   expected/structured information for normal ML FIML fits, with an optional
