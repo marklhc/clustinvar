@@ -565,6 +565,21 @@ ordinal_contains_model <- function(x) {
   !is.null(attrs) && any(vapply(attrs, ordinal_contains_model, logical(1)))
 }
 
+# The generator verifies estimator/test/likelihood provenance before pooling.
+# For schema 2, a usable row must retain that verification and report no error.
+ordinal_checkpoint_evidence_issue <- function(r, usable) {
+  if (!any(usable)) return(NULL)
+  provenance <- r[["provenance_ok"]]
+  error <- r[["error"]]
+  if (!is.vector(provenance, mode = "logical") || !all(provenance[usable] %in% TRUE)) {
+    return("usable rows require verified provenance (provenance_ok = TRUE)")
+  }
+  if (!is.vector(error, mode = "character") || !all(error[usable] %in% "")) {
+    return("usable rows require a blank error")
+  }
+  NULL
+}
+
 ordinal_validate_checkpoint <- function(raw, manifest, cell, ids, states, label = "checkpoint") {
   fail <- function(message) stop(label, ": ", message, call. = FALSE)
   if (!is.list(raw) || length(raw) != length(ids)) fail("wrong replication count")
@@ -575,7 +590,8 @@ ordinal_validate_checkpoint <- function(raw, manifest, cell, ids, states, label 
   keys <- paste(expected$response, expected$method, sep = "/")
   for (i in seq_along(ids)) {
     entry <- raw[[i]]
-    if (identical(manifest$checkpoint_schema, 2L) && !identical(entry$checkpoint_schema, 2L)) fail("checkpoint schema mismatch")
+    schema2 <- identical(entry$checkpoint_schema, 2L)
+    if (identical(manifest$checkpoint_schema, 2L) && !schema2) fail("checkpoint schema mismatch")
     if (!identical(as.integer(entry$cell_id), as.integer(cell)) ||
         !identical(as.integer(entry$replication), as.integer(ids[i]))) fail("cell/replication key mismatch")
     if (!identical(entry$rng, states[[i]])) fail("RNG state mismatch")
@@ -593,6 +609,10 @@ ordinal_validate_checkpoint <- function(raw, manifest, cell, ids, states, label 
     if (anyNA(r$status) || !all(r$status %in% c("full", "partial", "unavailable"))) fail("invalid result status")
     if (anyNA(r$full_cluster) || anyNA(r$cluster_ids)) fail("unknown cohort")
     usable <- r$status != "unavailable"
+    if (schema2) {
+      issue <- ordinal_checkpoint_evidence_issue(r, usable)
+      if (!is.null(issue)) fail(issue)
+    }
     if (any(!is.finite(r$T[usable]) | r$T[usable] < 0 | !is.finite(r$df[usable]) | r$df[usable] <= 0 |
             !is.finite(r$p[usable]) | r$p[usable] < 0 | r$p[usable] > 1 |
             !is.finite(r$reject[usable]) | r$reject[usable] != as.numeric(r$p[usable] < .05))) fail("invalid usable statistic")
@@ -609,7 +629,7 @@ ordinal_validate_checkpoint <- function(raw, manifest, cell, ids, states, label 
     d <- entry$diagnostics
     if (!is.data.frame(d) || anyDuplicated(d$cluster) ||
         !setequal(as.character(d$cluster), as.character(seq_len(condition$J)))) fail("diagnostic cluster IDs differ")
-    if (identical(entry$checkpoint_schema, 2L) && ordinal_contains_model(entry)) fail("heavyweight model in lightweight checkpoint")
+    if (schema2 && ordinal_contains_model(entry)) fail("heavyweight model in lightweight checkpoint")
   }
   invisible(TRUE)
 }
@@ -657,7 +677,9 @@ ordinal_summarize_archive <- function(output, cells = NULL) {
   )
   processing <- list(
     processed = format(Sys.time(), tz = "UTC", usetz = TRUE),
-    code_md5 = tools::md5sum("data-raw/sim_res_ordinal.R"), checkpoint_validation = "keys, methods, cohorts, RNG, thresholds",
+    code_md5 = tools::md5sum("data-raw/sim_res_ordinal.R"),
+    checkpoint_validation = paste("keys, methods, cohorts, RNG, thresholds, pooled statistics;",
+                                  "schema-2 usable rows also require verified provenance and blank errors"),
     interpretation = "Contrasts are conditional on the stated cohort policy; intervals are exploratory and unadjusted."
   )
   summary <- do.call(rbind, summaries)

@@ -1,28 +1,5 @@
 test_that("cluster_fit returns data frame with correct structure", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    # Use a subset of Demo.twolevel with very few clusters for speed
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-
-    # Fit a simple two-level CFA using subset data
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-
-    fit <- cfa(
-        model,
-        data = demo_subset,
-        cluster = "cluster",
-    )
-
-    # Test configural invariance (no constraints)
-    result <- cluster_fit(fit, constraint = "none", warn = FALSE)
+    result <- test_demo_fit()
 
     expect_s3_class(result, "data.frame")
     expect_gt(nrow(result), 0)
@@ -30,103 +7,27 @@ test_that("cluster_fit returns data frame with correct structure", {
     expect_true("n_j" %in% names(result))
 
     # Check that one row per cluster
-    unique_clusters <- unique(demo_subset$cluster)
+    unique_clusters <- unique(test_demo_data()$cluster)
     expect_equal(nrow(result), length(unique_clusters))
 })
 
 test_that("cluster_fit works with metric constraints", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    # Use a subset of Demo.twolevel with very few clusters for speed
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-
-    fit <- cfa(
-        model,
-        data = demo_subset,
-        cluster = "cluster",
-    )
-
-    # Test metric invariance (loadings fixed)
-    result <- cluster_fit(fit, constraint = "loadings", warn = FALSE)
+    result <- test_demo_fit(constraint = "loadings")
 
     expect_s3_class(result, "data.frame")
     expect_gt(nrow(result), 0)
 })
 
 test_that("cluster_fit returns note for small clusters", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    # Create a tiny dataset with some clusters having n <= P (P = 4 here)
-    set.seed(123)
-    tiny_dat <- data.frame(
-        cluster = rep(1:5, times = c(3, 10, 8, 6, 9)),
-        y1 = rnorm(36),
-        y2 = rnorm(36),
-        y3 = rnorm(36),
-        y4 = rnorm(36)
-    )
-
-    # Must specify both levels when data is clustered
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-    '
-
-    fit <- cfa(
-        model,
-        data = tiny_dat,
-        cluster = "cluster"
-    )
-
-    result <- cluster_fit(fit, constraint = "none", warn = FALSE)
+    result <- test_tiny_cluster_fit()
 
     # At least one row should have a note about small n (cluster 1 has n=3 < P=4)
     expect_true(any(grepl("n_j <= P", result$note, ignore.case = TRUE)))
 })
 
 test_that("cluster_fit works with custom fit measures", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    # Use a subset of Demo.twolevel with very few clusters for speed
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-
-    fit <- cfa(
-        model,
-        data = demo_subset,
-        cluster = "cluster",
-    )
-
     custom_measures <- c("chisq", "df", "pvalue", "rmsea", "cfi")
-
-    result <- cluster_fit(
-        fit,
-        fit_measures = custom_measures,
-        constraint = "none",
-        warn = FALSE
-    )
+    result <- test_demo_fit(fit_measures = custom_measures)
 
     # Correction columns are added; df and CFI retain their original values.
     expect_true("cfi" %in% names(result))
@@ -312,196 +213,49 @@ test_that("cluster_fit.data.frame accepts pre-fitted lavaan model", {
 })
 
 test_that("adjust = 'BH' produces .adj columns matching stats::p.adjust()", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-
-    fit <- cfa(model, data = demo_subset, cluster = "cluster")
-
-    result <- cluster_fit(fit, constraint = "none", warn = FALSE)
-
-    if ("pvalue.adj" %in% names(result)) {
-        expected <- stats::p.adjust(result$pvalue, method = "BH")
-        expect_equal(result$pvalue.adj, expected, tolerance = 1e-10)
-    } else if ("pvalue.swain.adj" %in% names(result)) {
-        expected <- stats::p.adjust(result$pvalue.swain, method = "BH")
-        expect_equal(result$pvalue.swain.adj, expected, tolerance = 1e-10)
+    result <- test_demo_fit()
+    for (col in c("pvalue", "pvalue.swain")) {
+        expected <- stats::p.adjust(result[[col]], method = "BH")
+        expect_equal(result[[paste0(col, ".adj")]], expected, tolerance = 1e-10)
     }
 })
 
 test_that("adjust = 'none' adds no .adj columns", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-
-    fit <- cfa(model, data = demo_subset, cluster = "cluster")
-
-    result <- cluster_fit(fit, constraint = "none", warn = FALSE, adjust = "none")
+    result <- test_demo_fit(adjust = "none")
 
     adj_cols <- grep("\\.adj$", names(result), value = TRUE)
     expect_equal(length(adj_cols), 0)
 })
 
-test_that("print.cluster_fit runs without error", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-
-    fit <- cfa(model, data = demo_subset, cluster = "cluster")
-
-    result <- cluster_fit(fit, constraint = "none", warn = FALSE)
-
-    expect_output(print(result))
-})
-
 test_that("summary.cluster_fit returns pooled chi-square matching pool_cluster_chisq()", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-
-    fit <- cfa(model, data = demo_subset, cluster = "cluster")
-
-    result <- cluster_fit(fit, constraint = "none", warn = FALSE)
+    result <- test_demo_fit()
 
     summary_result <- summary(result)
     direct_result <- pool_cluster_chisq(result)
 
     expect_s3_class(summary_result, "cluster_fit_pooled")
-    expect_s3_class(direct_result, "cluster_fit_pooled")
 
     # Both should give the same chi-square and p-value
-    chisq_col <- names(summary_result)[names(summary_result) != "n_clusters" &
-                                      names(summary_result) != "df" &
-                                      names(summary_result) != "scaling.factor" &
-                                      names(summary_result) != "p.value" &
-                                      names(summary_result) != "rmsea" &
-                                      names(summary_result) != "n_total"]
+    chisq_col <- attr(direct_result, "chisq_col")
     expect_equal(summary_result[[chisq_col]], direct_result[[chisq_col]])
     expect_equal(summary_result$p.value, direct_result$p.value)
 })
 
-test_that("pool_cluster_chisq on cluster_fit object has correct class", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-
-    fit <- cfa(model, data = demo_subset, cluster = "cluster")
-    result <- cluster_fit(fit, constraint = "none", warn = FALSE)
-
-    pooled <- pool_cluster_chisq(result)
-
+test_that("a pooled cluster_fit has the expected class and prints", {
+    pooled <- pool_cluster_chisq(test_demo_fit())
     expect_s3_class(pooled, "cluster_fit_pooled")
     expect_s3_class(pooled, "data.frame")
-})
-
-test_that("print.cluster_fit_pooled runs without error", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-
-    fit <- cfa(model, data = demo_subset, cluster = "cluster")
-    result <- cluster_fit(fit, constraint = "none", warn = FALSE)
-    pooled <- pool_cluster_chisq(result)
-
     expect_output(print(pooled))
 })
 
-test_that("pool_cluster_chisq on plain data.frame still works (backward compat)", {
-    plain_df <- data.frame(
-        cluster = c(1, 2, 3),
-        chisq = c(10.5, 12.3, 8.7),
-        df = c(5, 5, 5)
-    )
-
-    result <- pool_cluster_chisq(plain_df)
-
-    expect_s3_class(result, "data.frame")
-    expect_equal(result$chisq, 31.5)
-})
-
 test_that("return_lavaan = TRUE stores lavaan objects as attribute", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-
-    fit <- cfa(model, data = demo_subset, cluster = "cluster")
-    result <- cluster_fit(fit, constraint = "none", warn = FALSE, return_lavaan = TRUE)
+    result <- test_demo_fit(return_lavaan = TRUE)
 
     fits <- attr(result, "lavaan_fits")
     expect_false(is.null(fits))
     expect_true(is.list(fits))
     # Names should match cluster IDs
-    expect_equal(sort(names(fits)), as.character(sort(unique(demo_subset$cluster))))
+    expect_equal(sort(names(fits)), as.character(sort(unique(test_demo_data()$cluster))))
     # Each element should be a lavaan object (or NULL for failed fits)
     for (f in fits) {
         expect_true(inherits(f, "lavaan") || is.null(f))
@@ -509,22 +263,7 @@ test_that("return_lavaan = TRUE stores lavaan objects as attribute", {
 })
 
 test_that("return_lavaan = FALSE stores no attribute", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-
-    fit <- cfa(model, data = demo_subset, cluster = "cluster")
-    result <- cluster_fit(fit, constraint = "none", warn = FALSE, return_lavaan = FALSE)
+    result <- test_demo_fit(return_lavaan = FALSE)
 
     expect_null(attr(result, "lavaan_fits"))
 })
@@ -563,23 +302,8 @@ test_that("return_lavaan works with data.frame method", {
 })
 
 test_that("cluster_lavaan_fits accessor works and errors on missing attribute", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-
-    fit <- cfa(model, data = demo_subset, cluster = "cluster")
-    result_with_fits <- cluster_fit(fit, constraint = "none", warn = FALSE, return_lavaan = TRUE)
-    result_without_fits <- cluster_fit(fit, constraint = "none", warn = FALSE, return_lavaan = FALSE)
+    result_with_fits <- test_demo_fit(return_lavaan = TRUE)
+    result_without_fits <- test_demo_fit(return_lavaan = FALSE)
 
     # Accessor should succeed when fits are stored
     fits <- cluster_lavaan_fits(result_with_fits)
@@ -593,24 +317,8 @@ test_that("cluster_lavaan_fits accessor works and errors on missing attribute", 
 })
 
 test_that("cluster_fit works with lv.variances constraint", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-
-    fit <- cfa(model, data = demo_subset, cluster = "cluster")
-
-    result_lvvar <- cluster_fit(fit, constraint = "lv.variances", warn = FALSE)
-    result_loadings <- cluster_fit(fit, constraint = "loadings", warn = FALSE)
+    result_lvvar <- test_demo_fit(constraint = "lv.variances")
+    result_loadings <- test_demo_fit(constraint = "loadings")
 
     expect_s3_class(result_lvvar, "cluster_fit")
     expect_equal(nrow(result_lvvar), nrow(result_loadings))
@@ -619,24 +327,8 @@ test_that("cluster_fit works with lv.variances constraint", {
 })
 
 test_that("cluster_fit works with residuals constraint", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-
-    fit <- cfa(model, data = demo_subset, cluster = "cluster")
-
-    result_resid <- cluster_fit(fit, constraint = "residuals", warn = FALSE)
-    result_loadings <- cluster_fit(fit, constraint = "loadings", warn = FALSE)
+    result_resid <- test_demo_fit(constraint = "residuals")
+    result_loadings <- test_demo_fit(constraint = "loadings")
 
     expect_s3_class(result_resid, "cluster_fit")
     expect_equal(nrow(result_resid), nrow(result_loadings))

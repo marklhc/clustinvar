@@ -30,24 +30,31 @@ test_that("cluster_invariance configural matches per-cluster lavaan fits", {
     }
 })
 
-test_that("cluster_invariance metric and scalar match multigroup lavaan", {
-    skip_if_not_installed("lavaan")
+invariance_profile_data <- function() {
     set.seed(42)
     n_j <- c(60, 80, 100)
-    dat <- do.call(rbind, lapply(seq_along(n_j), function(j) {
+    do.call(rbind, lapply(seq_along(n_j), function(j) {
         eta <- rnorm(n_j[j])
         data.frame(country = paste0("c", j),
             y1 = 0.8 * eta + rnorm(n_j[j]),
             y2 = 0.9 * eta + 1 + rnorm(n_j[j]),
             y3 = 1.0 * eta + 2 + rnorm(n_j[j]))
     }))
+}
+
+invariance_raw_profile <- function(dat, model, equal) {
+    args <- list(data = dat, cluster = "country", model = model,
+                 cluster.equal = equal, marker = "y1", max_steps = 10)
+    test_fixture("raw-invariance-profile", args,
+                 function() do.call(cluster_invariance, args))
+}
+
+test_that("cluster_invariance metric and scalar match multigroup lavaan", {
+    dat <- invariance_profile_data()
     model <- "f =~ y1 + y2 + y3"
 
-    metric <- cluster_invariance(dat, cluster = "country", model = model,
-        cluster.equal = "loadings", marker = "y1", max_steps = 10)
-    scalar <- cluster_invariance(dat, cluster = "country", model = model,
-        cluster.equal = c("loadings", "intercepts"), marker = "y1",
-        max_steps = 10)
+    metric <- invariance_raw_profile(dat, model, "loadings")
+    scalar <- invariance_raw_profile(dat, model, c("loadings", "intercepts"))
     expect_s3_class(metric$result, "cluster_metric")
     expect_s3_class(scalar$result, "cluster_scalar")
     expect_identical(metric$level, "metric")
@@ -88,16 +95,7 @@ test_that("cluster_invariance metric and scalar match multigroup lavaan", {
 })
 
 test_that("cluster_invariance moment input matches raw-data results", {
-    skip_if_not_installed("lavaan")
-    set.seed(42)
-    n_j <- c(60, 80, 100)
-    dat <- do.call(rbind, lapply(seq_along(n_j), function(j) {
-        eta <- rnorm(n_j[j])
-        data.frame(country = paste0("c", j),
-            y1 = 0.8 * eta + rnorm(n_j[j]),
-            y2 = 0.9 * eta + 1 + rnorm(n_j[j]),
-            y3 = 1.0 * eta + 2 + rnorm(n_j[j]))
-    }))
+    dat <- invariance_profile_data()
     model <- "f =~ y1 + y2 + y3"
     split_dat <- split(dat, dat$country)
     # Unbiased covariances, as required by the moment interface.
@@ -108,11 +106,8 @@ test_that("cluster_invariance moment input matches raw-data results", {
     moment_metric <- cluster_invariance(model = model, sample.cov = covs,
         sample.mean = means, sample.nobs = sizes,
         cluster.equal = "loadings", marker = "y1", max_steps = 10)
-    raw_metric <- cluster_invariance(dat, cluster = "country", model = model,
-        cluster.equal = "loadings", marker = "y1", max_steps = 10)
-    raw_scalar <- cluster_invariance(dat, cluster = "country", model = model,
-        cluster.equal = c("loadings", "intercepts"), marker = "y1",
-        max_steps = 10)
+    raw_metric <- invariance_raw_profile(dat, model, "loadings")
+    raw_scalar <- invariance_raw_profile(dat, model, c("loadings", "intercepts"))
     expect_equal(moment_metric$result$profile$likelihood_ratio$statistic,
         raw_metric$result$profile$likelihood_ratio$statistic, tolerance = 1e-6)
     expect_equal(moment_metric$configural$chisq, raw_metric$configural$chisq,
@@ -252,16 +247,7 @@ test_that("cluster_invariance positive-df configural matches per-cluster fits", 
 })
 
 test_that("cluster_invariance MD method invariants", {
-    skip_if_not_installed("lavaan")
-    set.seed(42)
-    n_j <- c(60, 80, 100)
-    dat <- do.call(rbind, lapply(seq_along(n_j), function(j) {
-        eta <- rnorm(n_j[j])
-        data.frame(country = paste0("c", j),
-            y1 = 0.8 * eta + rnorm(n_j[j]),
-            y2 = 0.9 * eta + 1 + rnorm(n_j[j]),
-            y3 = 1.0 * eta + 2 + rnorm(n_j[j]))
-    }))
+    dat <- invariance_profile_data()
     model <- "f =~ y1 + y2 + y3"
     metric_md <- cluster_invariance(dat, cluster = "country", model = model,
         cluster.equal = "loadings", marker = "y1", method = "md")
@@ -357,6 +343,78 @@ test_that("cluster_invariance applies cluster selection to configural", {
         clusters = "nope"), "Unknown cluster ID")
 })
 
+test_that("new raw and moment fits select before fitting and adjusting p-values", {
+    set.seed(731)
+    n_j <- c(c1 = 100L, c2 = 70L, c3 = 55L)
+    dat <- do.call(rbind, lapply(names(n_j), function(id) {
+        eta <- rnorm(n_j[[id]])
+        shift <- if (id == "c3") 1 else 0
+        data.frame(country = id,
+            y1 = eta + rnorm(n_j[[id]], sd = .55) + shift,
+            y2 = .8 * eta + rnorm(n_j[[id]], sd = .55),
+            y3 = .7 * eta + rnorm(n_j[[id]], sd = .55),
+            y4 = .9 * eta + rnorm(n_j[[id]], sd = .55))
+    }))
+    model <- "f =~ y1 + y2 + y3 + y4"
+    selected <- c("c3", "c1", "c3")
+    kept <- dat$country %in% selected
+    subset_fit <- cluster_invariance(dat[kept, ], cluster = "country", model = model)$configural
+    full_fit <- cluster_invariance(dat, cluster = "country", model = model)$configural
+    reused <- cluster_invariance(full_fit, clusters = selected)$configural
+    expect_equal(reused$pvalue.adj, full_fit$pvalue.adj[c(1, 3)])
+
+    broken <- dat
+    broken$y4[!kept] <- NA_real_
+    expect_error(cluster_invariance(broken, cluster = "country", model = model), "c2.*fit failed")
+    fit <- cluster_invariance(broken, cluster = "country", model = model,
+        clusters = selected)$configural
+    expect_identical(fit$cluster, c("c1", "c3"))
+    expect_equal(fit$n_j, unname(n_j[c("c1", "c3")]))
+    expect_equal(fit$pvalue.adj, subset_fit$pvalue.adj, tolerance = 1e-12)
+    expect_equal(fit$pvalue.swain.adj, subset_fit$pvalue.swain.adj, tolerance = 1e-12)
+    retained <- attr(fit, "lavaan_fits")
+    expect_equal(lavaan::lavInspect(retained[["c1"]], "sampstat")$mean,
+        colMeans(dat[dat$country == "c1", -1]))
+
+    groups <- split(dat[, -1], dat$country)
+    covs <- lapply(groups, stats::cov)
+    means <- lapply(groups, colMeans)[c("c3", "c1", "c2")]
+    sizes <- c(c2 = 1, c3 = n_j[["c3"]], c1 = n_j[["c1"]])
+    covs$c2[1, 1] <- -1
+    expect_error(cluster_invariance(model = model, sample.cov = covs,
+        sample.mean = means, sample.nobs = sizes), "c2.*covariance matrix")
+    moments <- cluster_invariance(model = model, sample.cov = covs,
+        sample.mean = means, sample.nobs = sizes, clusters = selected)$configural
+    expect_identical(moments$cluster, c("c1", "c3"))
+    expect_equal(moments$n_j, unname(n_j[c("c1", "c3")]))
+    expect_equal(moments$pvalue.adj, subset_fit$pvalue.adj, tolerance = 1e-9)
+    expect_error(cluster_invariance(model = model, sample.cov = covs,
+        sample.mean = means[c("c3", "c1")], sample.nobs = sizes, clusters = selected),
+        "one value for each covariance matrix")
+    unnamed <- cluster_invariance(model = model, sample.cov = unname(covs),
+        sample.nobs = c(n_j[["c1"]], 1, n_j[["c3"]]), clusters = c(3, 1))$configural
+    expect_identical(unnamed$cluster, c("1", "3"))
+    expect_equal(unnamed$n_j, unname(n_j[c("c1", "c3")]))
+})
+
+test_that("cluster_invariance validates shared controls before fitting", {
+    args <- list(data = data.frame(country = c("a", "b")),
+        cluster = "country", model = "f =~ y1 + y2 + y3")
+    for (control in c("return_lavaan", "swain_correction", "sample.cov.rescale")) {
+        expect_error(do.call(cluster_invariance, c(args, stats::setNames(list(NA), control))),
+            paste0(control, ".*TRUE or FALSE"))
+    }
+    expect_error(do.call(cluster_invariance, c(args, list(cluster.equal = NA_character_))),
+        "cluster.equal")
+    expect_error(do.call(cluster_invariance, c(args, list(adjust = "invalid"))), "adjust")
+    expect_error(do.call(cluster_invariance, c(args, list(clusters = matrix(c("a", "b"))))),
+        "character/numeric vector")
+    expect_error(do.call(cluster_invariance, c(args, list(clusters = "a"))),
+        "two selected clusters")
+    expect_error(do.call(cluster_invariance, c(args, list(cluster.equal = "loadings",
+        marker = "y1", return_lavaan = FALSE))), "retained")
+})
+
 test_that("cluster_invariance metric aligns with mean-structure refits", {
     skip_if_not_installed("lavaan")
     # Nonzero item and factor means: configural fits retain a mean structure,
@@ -378,11 +436,11 @@ test_that("cluster_invariance metric aligns with mean-structure refits", {
         group.equal = equal, likelihood = "wishart", meanstructure = TRUE,
         warn = FALSE)
     config_chisq <- unname(lavaan::fitMeasures(mg(NULL), "chisq"))
+    mg_metric <- mg("loadings")
     expect_equal(metric$result$profile$likelihood_ratio$statistic,
-        unname(lavaan::fitMeasures(mg("loadings"), "chisq")) - config_chisq,
+        unname(lavaan::fitMeasures(mg_metric, "chisq")) - config_chisq,
         tolerance = 1e-4)
     # Common loading SEs match the multigroup common-loading estimates.
-    mg_metric <- mg("loadings")
     vc <- lavaan::lavInspect(mg_metric, "vcov")
     pt <- lavaan::parTable(mg_metric)
     common_rows <- pt[pt$op == "=~" & pt$free > 0, ]

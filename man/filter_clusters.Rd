@@ -23,13 +23,15 @@ admissibility filter and only apply fit-quality thresholds. Defaults to
 \code{TRUE}.}
 
 \item{rmsea_cutoff}{Numeric. If supplied, also require RMSEA at or below this
-threshold. Column priority: \code{rmsea.scaled.swain} > \code{rmsea.robust.swain} >
-\code{rmsea.swain} > \code{rmsea.scaled} > \code{rmsea.robust} > \code{rmsea} (first found is used).
+threshold. Column priority: \code{rmsea.sb.fiml.swain} > \code{rmsea.scaled.swain} >
+\code{rmsea.robust.swain} > \code{rmsea.swain} > \code{rmsea.sb.fiml} >
+\code{rmsea.scaled} > \code{rmsea.robust} > \code{rmsea} (first found is used).
 Defaults to \code{NULL} (no filter).}
 
 \item{p_cutoff}{Numeric. If supplied, also require p-value at or above this
-threshold. Column priority: \code{pvalue.scaled.swain} > \code{pvalue.swain} >
-\code{pvalue.scaled} > \code{pvalue} (first found is used). Defaults to \code{NULL} (no filter).}
+threshold. Column priority: \code{pvalue.sb.fiml.swain} > \code{pvalue.scaled.swain} >
+\code{pvalue.swain} > \code{pvalue.sb.fiml} > \code{pvalue.scaled} > \code{pvalue}
+(first found is used). Defaults to \code{NULL} (no filter).}
 
 \item{verbose}{Logical. If \code{TRUE} (default), prints a brief summary of how
 many clusters were retained and dropped, broken down by reason.}

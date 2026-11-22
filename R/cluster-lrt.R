@@ -86,6 +86,8 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
         stop("`fit1` must be a cluster_fit object.")
     }
 
+    .reject_fiml_sb_inference(fit0)
+    .reject_fiml_sb_inference(fit1)
     fits0 <- attr(fit0, "lavaan_fits")
     fits1 <- attr(fit1, "lavaan_fits")
     if (is.null(fits0)) {

@@ -3,6 +3,41 @@
     2 * sum(log(diag(root)))
 }
 
+# The nested models' discrepancies are calculated separately. Allow roundoff
+# in their subtraction, but do not turn a materially negative LR into a test.
+.profile_lr_test <- function(constrained, configural, df, error_scale = NULL) {
+    difference <- constrained - configural
+    # Allow for cancellation at the scale of the discrepancies and for
+    # roundoff from forming them. The sample-size term is already an
+    # absolute allowance; multiplying it by the discrepancy scale again
+    # would make it grow quadratically when the discrepancies grow with N.
+    tolerance <- sqrt(.Machine$double.eps) *
+        max(1, abs(constrained), abs(configural))
+    if (!is.null(error_scale) && is.finite(error_scale) && error_scale > 0) {
+        tolerance <- max(tolerance, 100 * .Machine$double.eps * error_scale)
+    }
+    if (!is.finite(difference) || difference < -tolerance) {
+        return(list(test = NULL, note = paste0(
+            "Profile likelihood-ratio test unavailable: invalid discrepancy difference (",
+            format(difference, digits = 7), ")."
+        )))
+    }
+    statistic <- max(0, difference)
+    list(test = list(statistic = statistic, df = df,
+                    p_value = stats::pchisq(statistic, df, lower.tail = FALSE),
+                    log_p_value = stats::pchisq(statistic, df, lower.tail = FALSE,
+                                               log.p = TRUE)),
+         note = NULL)
+}
+
+.profile_cov_information <- function(precision, derivatives, d_sigma) {
+    # vec(K D K) = (K %x% K) vec(D) for symmetric precision K.
+    weighted <- vapply(derivatives, function(d) {
+        as.vector(precision %*% d %*% precision)
+    }, numeric(length(precision)))
+    crossprod(d_sigma, weighted)
+}
+
 .metric_score_components <- function(ratios, fit, moments, factor, indicators,
                                      residual_pairs) {
     # With a mean structure, each conditional fit freely estimates every
@@ -36,9 +71,7 @@
     m <- moments$n - 1
     kernel <- precision %*% moments$covariance %*% precision - precision
     score <- drop(m / 2 * crossprod(d_sigma, as.vector(kernel)))
-    information <- m / 2 * crossprod(
-        d_sigma, kronecker(precision, precision) %*% d_sigma
-    )
+    information <- m / 2 * .profile_cov_information(precision, derivatives, d_sigma)
     nuisance <- seq.int(q + 1L, length(score))
     i_eta <- information[nuisance, nuisance, drop = FALSE]
     i_eta_r <- information[nuisance, seq_len(q), drop = FALSE]
@@ -55,7 +88,7 @@
          psi = psi, theta = theta)
 }
 
-.metric_profile_once <- function(ratios, summaries, previous_fits = NULL) {
+.metric_profile_once <- function(ratios, summaries, previous_fits = NULL, baseline = TRUE) {
     ids <- names(summaries)
     factors <- summaries[[1]]$factor
     indicators <- summaries[[1]]$indicators
@@ -80,7 +113,8 @@
                      sample.nobs = summary$moments$n,
                      sample.cov.rescale = FALSE, estimator = "ML",
                      likelihood = "wishart", meanstructure = summary$mean_structure,
-                     auto.fix.first = FALSE, se = "none", warn = FALSE)
+                      auto.fix.first = FALSE, se = "none", warn = FALSE,
+                      baseline = baseline)
         if (summary$mean_structure) args$sample.mean <- summary$moments$mean
         if (!is.null(previous_fits)) args$start <- lavaan::coef(previous_fits[[id]])
         fit <- tryCatch(do.call(lavaan::cfa, args), error = function(e) e)
@@ -161,13 +195,14 @@
     out
 }
 
-.metric_run_profile <- function(initial_ratios, summaries, cfg, max_steps, control) {
+.metric_run_profile <- function(initial_ratios, summaries, cfg, max_steps, control,
+                                baseline = TRUE) {
     started <- proc.time()[["elapsed"]]
     configural_chisq <- sum(vapply(names(summaries), function(id) {
         unname(lavaan::fitMeasures(attr(cfg, "lavaan_fits")[[id]], "chisq"))
     }, numeric(1)))
     evaluations <- 1L
-    current <- .metric_profile_once(initial_ratios, summaries)
+    current <- .metric_profile_once(initial_ratios, summaries, baseline = baseline)
     trial_failures <- list()
     empty_trace <- data.frame()
     if (!isTRUE(current$ok)) {
@@ -229,7 +264,7 @@
                 alpha <- 2^(-backtrack)
                 candidate_ratios <- current$ratios + alpha * direction
                 candidate <- .metric_profile_once(candidate_ratios, summaries,
-                                                   previous_fits = current$fits)
+                    previous_fits = current$fits, baseline = baseline)
                 evaluations <- evaluations + 1L
                 armijo_bound <- current$chisq - 2 * control$armijo * alpha * predicted_ascent
                 good <- isTRUE(candidate$ok) && isTRUE(candidate$admissible) &&
@@ -269,7 +304,7 @@
     profile_covariance <- tryCatch(solve(current$information), error = function(e) NULL)
     profile_se <- if (is.null(profile_covariance)) NULL else sqrt(diag(profile_covariance))
     if (!is.null(profile_se)) names(profile_se) <- names(current$ratios)
-    lr <- NULL
+    lr <- lr_note <- NULL
     if (identical(status, "score_converged") && current$admissible &&
         current$max_nuisance_decrement <= control$nuisance_tolerance) {
         expected_df <- length(initial_ratios) * (length(summaries) - 1L)
@@ -279,10 +314,12 @@
         conditional_parameters <- sum(vapply(current$fits, function(fit) length(lavaan::coef(fit)), integer(1)))
         df <- configural_parameters - conditional_parameters - length(initial_ratios)
         if (df != expected_df) stop("Profile LR parameter counts do not match the supported equality-test degrees of freedom.", call. = FALSE)
-        statistic <- current$chisq - configural_chisq
-        if (statistic >= 0) lr <- list(statistic = statistic, df = df,
-                   p_value = stats::pchisq(statistic, df, lower.tail = FALSE),
-                   log_p_value = stats::pchisq(statistic, df, lower.tail = FALSE, log.p = TRUE))
+        error_scale <- sum(vapply(summaries, function(z) z$moments$n - 1,
+                                  numeric(1)))
+        checked <- .profile_lr_test(current$chisq, configural_chisq, df,
+                                   error_scale = error_scale)
+        lr <- checked$test
+        lr_note <- checked$note
     }
     cluster_diagnostics <- do.call(rbind, lapply(names(current$components), function(id) {
         component <- current$components[[id]]
@@ -304,5 +341,5 @@
             admissible = current$admissible),
         trace = trace, failures = trial_failures, initial_failure = NULL,
         cluster_diagnostics = cluster_diagnostics,
-        fits = current$fits, lr = lr)
+        fits = current$fits, lr = lr, lr_note = lr_note)
 }

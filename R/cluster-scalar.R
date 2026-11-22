@@ -49,7 +49,10 @@
 #'   estimates and model-based uncertainty; `md` contains Q, degrees of
 #'   freedom, tail probabilities, covariance, and descriptive contributions.
 #'   `profile` contains optimization diagnostics and (at score convergence) a
-#'   configural-versus-scalar likelihood-ratio test. `trace` records accepted
+#'   configural-versus-scalar likelihood-ratio test. Negative LR differences
+#'   within a small machine-precision tolerance scaled by the underlying sample
+#'   size are treated as zero; a more negative difference gives a
+#'   `likelihood_ratio_note` instead of a test. `trace` records accepted
 #'   states. Optional `lavaan_fits` contains conditional fits. Profile
 #'   statuses include `finite_step`, `score_converged`, `maximum_steps`,
 #'   `objective_stalled`, `line_search_failed`, `nuisance_not_converged`,
@@ -70,6 +73,7 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
     call <- match.call()
     method <- match.arg(method)
     if (!inherits(x, "cluster_fit")) stop("`x` must be a cluster_fit object.", call. = FALSE)
+    .reject_fiml_sb_inference(x)
     if (!identical(attr(x, "constraint"), "none")) stop("`x` must contain independent configural fits (`constraint = \"none\").", call. = FALSE)
     if (length(marker) != 1L || !is.character(marker) || is.na(marker) || !nzchar(marker)) stop("`marker` must be one observed-indicator name.", call. = FALSE)
     if (!is.numeric(max_steps) || length(max_steps) != 1L || is.na(max_steps) ||
@@ -191,7 +195,8 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
         diagnostics = list(loading_summaries = scalar_summaries,
                            covariance_mode = covariance_mode))
     if (method == "profile") {
-        profiling <- .scalar_run_profile(md, scalar_summaries, selected, max_steps, controls)
+        profiling <- .scalar_run_profile(md, scalar_summaries, selected, max_steps, controls,
+                                         baseline = isTRUE(return_lavaan))
         result$common$final <- profiling$coordinates %||% md
         result$common$final_se <- profiling$se
         result$common$profile_covariance <- profiling$covariance
@@ -204,6 +209,7 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
         result$diagnostics$cluster_profile <- profiling$cluster_diagnostics
         if (isTRUE(return_lavaan) && !is.null(profiling$fits)) result$lavaan_fits <- profiling$fits
         if (!is.null(profiling$lr)) result$profile$likelihood_ratio <- profiling$lr
+        if (!is.null(profiling$lr_note)) result$profile$likelihood_ratio_note <- profiling$lr_note
     }
     class(result) <- "cluster_scalar"
     result
@@ -224,6 +230,7 @@ print.cluster_scalar <- function(x, ...) {
         "df; p =", format.pval(x$md$p_value), "\n")
     if (x$method == "profile") cat("Profile status:", x$profile$status,
         "; accepted updates =", x$profile$accepted_updates, "\n")
+    if (!is.null(x$profile$likelihood_ratio_note)) cat(x$profile$likelihood_ratio_note, "\n")
     invisible(x)
 }
 

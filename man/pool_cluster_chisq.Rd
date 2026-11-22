@@ -59,20 +59,24 @@ pool_cluster_chisq(
 \item{cluster_results}{A \code{cluster_fit} or \code{cluster_lrt} object, or a data frame
 containing per-cluster chi-square and degrees-of-freedom columns.}
 
-\item{use_swain}{Logical. If \code{TRUE} (default) and a Swain-corrected column
-(\code{chisq.swain} / \code{chisq.scaled.swain}) is present, it is pooled instead
-of the uncorrected base column. Degrees of freedom are unaffected by the
-Swain correction and are always taken from the base \code{df}/\code{df.scaled}
-column. If \code{FALSE}, or if no \code{.swain} column is present, the uncorrected
-base column is pooled.}
+\item{use_swain}{Logical. If \code{TRUE} (default), pool the corresponding
+\code{.swain} column for the selected chi-square family when present.
+Degrees of freedom are unaffected by the Swain correction and come from
+the base \code{df}/\code{df.scaled} column. If \code{FALSE}, pool the uncorrected base
+column when present. If \code{TRUE} but the selected \code{.swain} column is absent,
+fall back to the uncorrected base column, with a warning for SB-FIML
+results. If that Swain column is present but only partly usable, clusters
+with usable base statistics but unavailable Swain corrections are omitted
+with a warning and the omission is recorded (see Details). If the selected
+\code{.swain} column is present but entirely unusable, pooling errors rather
+than falling back.}
 
 \item{chisq_col}{Character. Name of the base chi-square column to pool
-from. One of \code{"chisq"} (unscaled / ML) or \code{"chisq.scaled"} (robust /
-MLR). The corresponding Swain-corrected column (\code{"chisq.swain"} or
-\code{"chisq.scaled.swain"}) is used when \code{use_swain = TRUE}. Defaults to
+from. One of \code{"chisq"} (unscaled ML), \code{"chisq.scaled"} (e.g., MLR),
+or \code{"chisq.sb.fiml"} (custom SB-FIML). The corresponding \code{.swain}
+column is used when available and \code{use_swain = TRUE}. Defaults to
 \code{NULL}, which auto-detects the column from the \code{chisq_family} attribute
-(backward compatible). Use \code{"chisq"} to pool the unscaled (N-1) Wishart
-omnibus statistic.}
+(backward compatible). Use \code{"chisq"} to pool the raw ML statistic.}
 
 \item{fit_indices}{Character or NULL. Optional pooled fit indices to compute.
 Supported names: \code{"cfi"} and \code{"tli"} (computed from pooled target and
@@ -99,9 +103,13 @@ consider. IDs are matched exactly after character conversion; duplicates
 are ignored and input row order is retained. Unknown IDs are an error.}
 
 \item{pooling}{Pooling algorithm: \code{"legacy"} (default) or experimental
-\code{"satterthwaite"}. The latter requires configural, independently fitted
-ML/MLMVS clusters with complete data, unrounded trace components, and
-\code{use_swain = FALSE}. Its global chi-square reference is approximate.}
+\code{"satterthwaite"}. The latter is an MLMVS moment-matched global test that
+sums the per-cluster trace moments and uses a Satterthwaite fractional-df
+reference; it requires configural, independently fitted, admissible ML/MLMVS
+clusters with verified complete continuous data and unbounded parameter
+spaces, unrounded trace components, \code{chisq_col = "chisq.scaled"}, and
+\code{use_swain = FALSE}. Its global
+chi-square reference is approximate (see Details).}
 }
 \value{
 A one-row data frame containing:
@@ -121,19 +129,48 @@ estimator, otherwise \code{NA}
 \item Optional columns requested via \code{fit_indices}: \code{cfi}, \code{tli}, \code{srmr.rms},
 and supported robust indices \code{rmsea.robust}, \code{cfi.robust}, \code{tli.robust}
 (unsupported robust cases are \code{NA} with diagnostics).
+\item For \code{pooling = "satterthwaite"}, the chi-square column is
+\code{chisq.scaled}, alongside \code{raw.chisq} (sum of per-cluster raw
+statistics), \code{df} (global \code{M1^2 / M2} fractional df), \code{structural.df}
+(sum of per-cluster model df), \code{local.effective.df} (sum of per-cluster
+local Satterthwaite df), \code{scaling.factor} (global \code{M2 / M1} scale), and
+\code{M1} / \code{M2} (the summed trace moments). \code{rmsea} is always \code{NA} in this
+mode, and the result carries \code{pooling = "satterthwaite"},
+\code{included_clusters}, and a \code{pooling_note} attribute.
 }
 
 When called on a \code{cluster_fit} or \code{cluster_lrt} object, the result has class
 \code{"cluster_fit_pooled"} and metadata attributes. When \code{fit_indices} are
 requested, the result also carries \code{fit_index_methods} (how each index was
 computed) and \code{fit_index_notes} (why an unavailable index is \code{NA}) named
-attributes.
+attributes. If a Swain-corrected column is selected but some clusters have an
+unavailable Swain factor, those clusters are omitted from the pooled cohort and
+the result carries a \code{swain_omitted} attribute (the omitted count, their IDs
+when available, the remaining count, and the printed message); a warning names
+the omitted clusters.
 }
 \description{
 Combines cluster-specific chi-square test statistics into a single omnibus
 test, handling both scaled (robust) and unscaled estimators.
 }
 \details{
+For \code{chisq_col = "chisq.sb.fiml"}, pooling sums the available
+corrected statistics directly (no scaling-factor reweighting) and
+uses the sum of their degrees of freedom. It is supported only for
+configural (\code{constraint = "none"}) results, or for constraint levels that
+reuse no estimated parameters (\code{n_constrained = 0}): the reused reference
+estimates of a constrained fit are not a joint maximum, so subtracting
+\code{n_constrained} would not give a valid reference distribution. The same
+restriction applies to data frames that retain the reused parameter count.
+RMSEA uses the same
+multigroup convention as the other test families: one group per
+contributing cluster and retained \code{N} under the normal likelihood.
+Pooling is descriptive. The \code{p.value} and any Swain-adjusted p-value
+are nominal reference tail areas, not calibrated joint tests of
+configural fit or invariance; the result carries a \code{p_value_note}
+attribute recording this. RMSEA confidence intervals and matching
+baseline/robust indices are not available for this family.
+
 When per-cluster fits use the Wishart likelihood (\code{likelihood = "wishart"}
 in \code{\link[=cluster_fit]{cluster_fit()}}), the unscaled \code{chisq} column holds the (N-1)-based
 chi-square, which is the correct reference for testing a single cluster's
@@ -147,6 +184,22 @@ smaller than the corresponding uncorrected statistic. Both versions use an
 approximate chi-square reference distribution; disabling Swain correction
 does not make the test exact in finite samples.
 
+The chi-square family and the Swain correction are two independent choices.
+\code{chisq_col} selects the base family: \code{"chisq"} (unscaled/ML, the (N-1)
+Wishart statistic under the default likelihood) or \code{"chisq.scaled"} (robust,
+e.g. MLR). \code{use_swain} then selects, \emph{within the chosen family}, whether to
+pool the Swain-corrected column (\code{"chisq.swain"} or \code{"chisq.scaled.swain"})
+or the uncorrected base column. Each family's Swain-corrected column is
+corrected using that family's own degrees of freedom (the raw family's
+\code{chisq.swain} is computed from the raw \code{df}, not the scaled family's
+scaled-df \code{c.swain} factor), so \code{chisq_col = "chisq"} can pool the raw family
+under the fitted likelihood convention even when the active family is
+scaled. The raw family is not robust-scaled; it is an ordinary chi-square
+omnibus and not a substitute for a robust test. With \code{use_swain = FALSE} it
+pools the uncorrected raw statistics, and with \code{use_swain = TRUE} the
+per-cluster raw-df Swain-corrected \code{chisq.swain} column. Toggling
+\code{use_swain} does not change the family.
+
 Pooling requires finite, nonnegative chi-square and df values. Scaled pooling
 also requires finite, positive \code{chisq.scaling.factor} values, except for
 saturated clusters with zero chi-square and df. Scaled pooling is unavailable
@@ -155,14 +208,49 @@ tests when identified by stored provenance, robust-test metadata, or retained
 lavaan fits. For MLMV, multiplication by the scaling factor does not recover
 raw T because of the shift. MLMVS is unshifted and multiplication does recover
 raw T, but legacy df-weighted rescaling does not generally preserve its
-mean/variance match. See the exploratory \code{configural_test} returned by
-\code{\link[=cluster_invariance]{cluster_invariance()}}. Explicit raw \code{chisq} pooling is unadjusted, not a
-robust alternative.
+mean/variance match. For a robust configural cohort, the exploratory
+\code{configural_test} returned by \code{\link[=cluster_invariance]{cluster_invariance()}} is a different,
+approximate omnibus: it sums the \emph{independent per-cluster} corrected
+(robust) chi-square statistics and evaluates them against a chi-square
+reference with the \emph{sum of the per-cluster reported} degrees of freedom. It
+is not the legacy df-weighted scaled pooling performed here (which is
+unavailable for MLMV/MLMVS) and not a joint multigroup test. Explicit raw
+\code{chisq} pooling is not robust-scaled.
 Admissibility diagnostics do
 not otherwise exclude clusters; use \code{\link[=filter_clusters]{filter_clusters()}} to apply that filter.
 \code{clusters} optionally restricts which input cluster IDs are considered before
 these statistic-validity checks, so the final contributing cohort may be
 smaller than the requested set.
+
+With \code{pooling = "satterthwaite"} the per-cluster MLMVS trace moments
+(\code{trace.UGamma} and \code{trace.UGamma2}) are summed into global moments \code{M1} and
+\code{M2}; the global scale is \code{M2 / M1}, the global reference df is
+\code{M1^2 / M2} (Satterthwaite's approximation), and the global statistic is
+\code{sum(raw_statistic) / (M2 / M1)} evaluated against a chi-square distribution
+with \code{M1^2 / M2} fractional df. This is a moment-matched global test over the
+independently fitted clusters; it is approximate and is not a validated
+finite-sample or joint multigroup procedure. This mode requires a configural
+(\code{constraint = "none"}, \code{n_constrained = 0}), independently fitted,
+admissible ML/MLMVS \code{cluster_fit} with verified complete continuous data and
+unbounded parameter spaces, \code{chisq_col = "chisq.scaled"},
+\code{use_swain = FALSE}, and \code{rmsea_ci = FALSE};
+fit indices, constrained or shifted (MLMV) families, and LRT inputs are
+rejected. The unrounded MLMVS components are extracted at fit time and
+carried in the \code{test_components} attribute even when \code{return_lavaan = FALSE}, so this mode runs from a stored object without the retained lavaan
+fits; every included cluster's component must have \code{component_status = "available"} and \code{complete_data = TRUE}, or an explicit usable cohort must be
+selected with \code{clusters}.
+
+Multiple-testing adjustment (legacy mode): in \code{pooling = "legacy"} mode the
+\code{adjust} attribute on the result is forwarded from the input \code{cluster_fit}
+object and records the method (e.g. \code{"BH"}) used to produce the per-cluster
+\code{.adj} p-value columns at fit time. Those per-cluster adjusted p-values are
+computed over the full cohort present when \code{cluster_fit()} was called;
+selecting a subset with \code{clusters} changes the pooled omnibus statistic and
+its p-value (computed fresh over the selected cohort) but does not re-run the
+per-cluster multiple-testing adjustment, which remains stored against the
+original cohort. The pooled omnibus p-value itself is never
+multiple-testing-adjusted. Satterthwaite mode does not forward or carry an
+\code{adjust} attribute.
 
 Pooled CFI/TLI are computed from pooled target and baseline totals over the
 same included cluster IDs (not by averaging per-cluster CFI/TLI values):
@@ -216,7 +304,8 @@ average of cluster RMSEA values, and accounts for the number of clusters
 following the multigroup RMSEA convention. For constrained fits, interpret
 it as a descriptive fit index based on estimates from the reference model.
 Selecting a scaled chi-square gives scaled RMSEA, which differs from
-lavaan's robust RMSEA.
+lavaan's robust RMSEA. The printed summary labels it
+"RMSEA (scaled statistic)" so it is not read as the robust index.
 
 The effective sample size is \code{N - J} under Wishart and \code{N} under normal
 likelihood, where \code{N} is the total sample size and \code{J} the number of included

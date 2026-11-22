@@ -9,21 +9,7 @@
 # - Robust eligibility guard rejects mixed/unsupported provenance
 
 test_that("default fit-measure resolution does not add baseline fitting", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-    ref <- cfa(model, demo_subset, cluster = "cluster", warn = FALSE)
-
-    result <- cluster_fit(ref, constraint = "none", warn = FALSE)
+    result <- test_demo_fit()
 
     # No baseline-relative measures requested -> no baseline columns
     expect_false(any(grepl("^baseline", names(result))))
@@ -70,6 +56,7 @@ test_that("lavaan method collects baseline target/baseline statistics when CFI/T
     # the stored column for that cluster.
     fits <- cluster_lavaan_fits(result)
     j <- as.character(result$cluster[1])
+    expect_true(isTRUE(lavaan::lavInspect(fits[[j]], "options")$baseline))
     expect_equal(
         unname(lavaan::fitMeasures(fits[[j]], "baseline.chisq")),
         result$baseline.chisq[1],
@@ -80,26 +67,10 @@ test_that("lavaan method collects baseline target/baseline statistics when CFI/T
 })
 
 test_that("data.frame method collects baseline statistics when CFI/TLI requested", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-    ref <- cfa(model, demo_subset, cluster = "cluster", warn = FALSE)
-
-    result <- cluster_fit(
-        demo_subset,
-        cluster = "cluster",
-        model = ref,
+    result <- test_demo_fit(
+        data_frame = TRUE,
         fit_measures = c("chisq", "df", "pvalue", "rmsea", "cfi"),
-        warn = FALSE
+        control = test_demo_control, reference_options = list(warn = FALSE)
     )
 
     expect_true(all(c("baseline.chisq", "baseline.df") %in% names(result)))
@@ -109,24 +80,10 @@ test_that("data.frame method collects baseline statistics when CFI/TLI requested
 })
 
 test_that("scaled requests collect baseline scaled statistics and baseline scaling factor", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-    ref <- cfa(model, demo_subset, cluster = "cluster", estimator = "MLR", warn = FALSE)
-
-    result <- cluster_fit(
-        ref,
+    result <- test_demo_fit(
         fit_measures = c("chisq.scaled", "df.scaled", "pvalue.scaled", "cfi.scaled"),
-        warn = FALSE
+        control = test_demo_control,
+        reference_options = list(estimator = "MLR", warn = FALSE)
     )
 
     expect_true(all(c(
@@ -142,22 +99,8 @@ test_that("scaled requests collect baseline scaled statistics and baseline scali
 })
 
 test_that("provenance captures estimator, test, likelihood, missing, categorical", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-
     # (a) ML default
-    ref <- cfa(model, demo_subset, cluster = "cluster", warn = FALSE)
-    result <- cluster_fit(ref, warn = FALSE)
+    result <- test_demo_fit(return_lavaan = FALSE)
     prov <- attr(result, "provenance")
     expect_false(is.null(prov))
     expect_equal(length(prov), nrow(result))
@@ -168,66 +111,36 @@ test_that("provenance captures estimator, test, likelihood, missing, categorical
     expect_identical(prov[[1]]$categorical, "FALSE")
 
     # (b) MLR: original estimator retained, robust test family recorded
-    ref_mlr <- cfa(model, demo_subset, cluster = "cluster", estimator = "MLR",
-                   warn = FALSE)
-    result_mlr <- cluster_fit(ref_mlr, warn = FALSE)
+    result_mlr <- test_demo_fit(reference_options = list(estimator = "MLR"))
     prov_mlr <- attr(result_mlr, "provenance")
     expect_identical(prov_mlr[[1]]$estimator, "MLR")
     expect_true(grepl("yuan.bentler.mplus", prov_mlr[[1]]$test))
 
     # (c) normal likelihood is reflected
-    result_normal <- cluster_fit(ref, likelihood = "normal", warn = FALSE)
+    result_normal <- test_demo_fit(likelihood = "normal")
     expect_identical(attr(result_normal, "provenance")[[1]]$likelihood, "normal")
 
     # (d) FIML missing mode is reflected
-    d <- demo_subset
+    d <- test_demo_data()
     d$y1[1:3] <- NA
-    ref_fiml <- cfa(model, d, cluster = "cluster", missing = "fiml", warn = FALSE)
-    result_fiml <- cluster_fit(ref_fiml, missing = "fiml", warn = FALSE)
+    ref_fiml <- test_demo_reference(data = d, missing = "fiml", warn = FALSE)
+    result_fiml <- cluster_fit(ref_fiml, missing = "fiml", warn = FALSE,
+                               control = test_demo_control)
     expect_identical(attr(result_fiml, "provenance")[[1]]$missing, "ml")
 })
 
 test_that("provenance is stored even with return_lavaan = FALSE", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-    ref <- cfa(model, demo_subset, cluster = "cluster", warn = FALSE)
-
-    result <- cluster_fit(ref, warn = FALSE, return_lavaan = FALSE)
-    prov <- attr(result, "provenance")
-    expect_false(is.null(prov))
-    expect_equal(length(prov), nrow(result))
+    result <- test_demo_fit(return_lavaan = FALSE)
+    expect_null(attr(result, "lavaan_fits"))
     expect_false(is.null(attr(result, "likelihood")))
     expect_false(is.null(attr(result, "chisq_family")))
 })
 
 test_that("recognized likelihood values are normalized for pooling metadata", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-    ref <- cfa(model, demo_subset, cluster = "cluster", warn = FALSE)
-    result <- cluster_fit(
-        ref, likelihood = "Normal",
+    result <- test_demo_fit(
+        likelihood = "Normal",
         fit_measures = c("chisq", "df", "pvalue", "rmsea", "cfi", "srmr"),
-        warn = FALSE
+        control = test_demo_control, reference_options = list(warn = FALSE)
     )
 
     expect_identical(attr(result, "likelihood"), "normal")
@@ -400,71 +313,28 @@ test_that(".inject_baseline_measures adds target and baseline columns", {
     expect_identical(inj(once, FALSE), once)
 })
 
-test_that("baseline collection rides on the same per-cluster fits (no extra fits)", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-    ref <- cfa(model, demo_subset, cluster = "cluster", warn = FALSE)
-
-    # The per-cluster fit objects must show baseline = TRUE in their options
-    # (single fit produces both target and baseline statistics).
-    result <- cluster_fit(
-        ref,
-        fit_measures = c("chisq", "df", "pvalue", "rmsea", "cfi"),
-        return_lavaan = TRUE,
-        warn = FALSE
-    )
-    fits <- cluster_lavaan_fits(result)
-    j <- as.character(result$cluster[1])
-    if (!is.null(fits[[j]])) {
-        opts <- lavaan::lavInspect(fits[[j]], "options")
-        expect_true(isTRUE(opts$baseline))
-    }
-})
-
 test_that("CFI-only requests collect target chisq/df through both public methods", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-
     # (a) lavaan method, ML, CFI only
-    ref <- cfa(model, demo_subset, cluster = "cluster", warn = FALSE)
-    result <- cluster_fit(ref, fit_measures = "cfi", warn = FALSE)
+    result <- test_demo_fit(fit_measures = "cfi", control = test_demo_control,
+                            reference_options = list(warn = FALSE))
     expect_true(all(c("chisq", "df", "baseline.chisq", "baseline.df", "cfi")
                     %in% names(result)))
     valid <- !is.na(result$chisq)
-    expect_false(anyNA(result$chisq[valid]))
+    expect_true(any(valid))
     expect_false(anyNA(result$baseline.chisq[valid]))
 
     # (b) data.frame method, TLI only
-    result_df <- cluster_fit(demo_subset, cluster = "cluster", model = ref,
-                             fit_measures = "tli", warn = FALSE)
+    result_df <- test_demo_fit(fit_measures = "tli", data_frame = TRUE,
+                               control = test_demo_control,
+                               reference_options = list(warn = FALSE))
     expect_true(all(c("chisq", "df", "baseline.chisq", "baseline.df", "tli")
                     %in% names(result_df)))
     expect_false(anyNA(result_df$baseline.chisq[!is.na(result_df$chisq)]))
 
     # (c) MLR with cfi.robust: raw target statistics + scaled baseline collected
-    ref_mlr <- cfa(model, demo_subset, cluster = "cluster", estimator = "MLR",
-                   warn = FALSE)
-    result_mlr <- cluster_fit(ref_mlr, fit_measures = "cfi.robust", warn = FALSE)
+    result_mlr <- test_demo_fit(fit_measures = "cfi.robust",
+                                control = test_demo_control,
+                                reference_options = list(estimator = "MLR", warn = FALSE))
     expect_true(all(c(
         "chisq", "df", "chisq.scaled", "df.scaled", "chisq.scaling.factor",
         "baseline.chisq", "baseline.df",
@@ -505,10 +375,7 @@ test_that("baseline = FALSE with baseline-relative measures is rejected with gui
         "baseline fitting is disabled"
     )
 
-    # baseline = FALSE WITHOUT baseline-relative measures remains allowed
-    result <- cluster_fit(ref, fit_measures = c("chisq", "df", "pvalue"),
-                          baseline = FALSE, warn = FALSE)
-    expect_false(any(grepl("^baseline|^cfi$|^tli$", names(result))))
+    # The successful target-only path is exercised under the mock below.
 })
 
 test_that("no independence-model fit occurs when baseline fitting is disabled", {
@@ -578,9 +445,6 @@ test_that("fit_indices validation: unknown names, missing baseline, LRT rejectio
 })
 
 test_that("pool_cluster_chisq(fit_indices) readiness: baseline missing errors, present passes through", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
     # Plain data frame without baseline columns -> actionable error
     plain <- data.frame(cluster = c(1, 2), n_j = c(50, 60),
                         chisq = c(10, 12), df = c(5, 5))
@@ -607,21 +471,11 @@ test_that("pool_cluster_chisq(fit_indices) readiness: baseline missing errors, p
     expect_equal(result_b$cfi, 1 - 12 / 42, tolerance = 1e-12)
 
     # cluster_lrt objects reject fit_indices with an informative error
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
-    m1 <- "f1 =~ y1 + y2"
-    m2 <- "f1 =~ y1 + y2\nf2 =~ y3 + y4"
-    ref <- cfa(model, demo_subset, cluster = "cluster", warn = FALSE)
-    restricted <- cluster_fit(ref, model = m1, return_lavaan = TRUE, warn = FALSE)
-    unrestricted <- cluster_fit(ref, model = m2, return_lavaan = TRUE, warn = FALSE)
-    lrt <- cluster_lrt(restricted, unrestricted, swain_correction = FALSE)
+    lrt <- clustinvar:::new_cluster_lrt(
+        data.frame(cluster = 1:2, n_j = c(50, 60),
+                   chisq.diff = c(4, 6), df.diff = c(2, 2)),
+        swain_correction = FALSE, adjust = NULL
+    )
     expect_error(
         pool_cluster_chisq(lrt, fit_indices = "cfi"),
         "not supported for cluster_lrt"
@@ -652,35 +506,18 @@ test_that("saturated robust clusters retain baseline statistics", {
 })
 
 test_that("case-insensitive likelihood normalization produces consistent provenance", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-        y2 ~~ y3 + y4
-        y3 ~~ y4
-    '
     # The data-frame method needs a reference fit (model strings cannot carry
     # the multilevel cluster argument); pass likelihood through ...
-    ref <- cfa(model, demo_subset, cluster = "cluster", warn = FALSE)
-    result <- cluster_fit(demo_subset, cluster = "cluster", model = ref,
-                          likelihood = "Wishart", warn = FALSE)
+    result <- test_demo_fit(data_frame = TRUE, likelihood = "Wishart",
+                            return_lavaan = TRUE, control = test_demo_control,
+                            reference_options = list(warn = FALSE))
     expect_identical(attr(result, "likelihood"), "wishart")
     expect_identical(attr(result, "provenance")[[1]]$likelihood, "wishart")
 
     # Effective fit (when stored) also agrees
-    result_l <- cluster_fit(demo_subset, cluster = "cluster", model = ref,
-                            likelihood = "Wishart", return_lavaan = TRUE,
-                            warn = FALSE)
-    fits <- cluster_lavaan_fits(result_l)
-    j <- as.character(result_l$cluster[1])
-    if (!is.null(fits[[j]])) {
-        eff <- tolower(as.character(lavaan::lavInspect(fits[[j]], "options")$likelihood))
-        expect_identical(eff, "wishart")
-        expect_identical(attr(result_l, "provenance")[[1]]$likelihood, eff)
-    }
+    fits <- cluster_lavaan_fits(result)
+    j <- as.character(result$cluster[1])
+    eff <- tolower(as.character(lavaan::lavInspect(fits[[j]], "options")$likelihood))
+    expect_identical(eff, "wishart")
+    expect_identical(attr(result, "provenance")[[1]]$likelihood, eff)
 })

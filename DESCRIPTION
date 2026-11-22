@@ -4,14 +4,15 @@ Version: 0.0.0.9000
 Authors@R: 
     person("Hok Chio (Mark)", "Lai", , "marklhc@gmail.com", role = c("aut", "cre"))
 Description: Evaluates cluster-specific model fit and measurement invariance
-    using confirmatory or exploratory factor analysis. Fits models at several
-    constraint levels, compares nested models, and pools standard or robust
-    chi-square statistics, with optional small-sample and multiple-testing
-    corrections.
+    using confirmatory or exploratory factor analysis. Compares nested models,
+    pools standard or robust chi-square statistics, and estimates metric and
+    scalar invariance from independent configural fits. Supports raw data,
+    covariance moments, and pre-fitted models, with optional small-sample
+    and multiple-testing corrections.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Imports:
-    lavaan,
+    lavaan (>= 0.7-3),
     stats,
     utils
 Suggests:
@@ -26,6 +27,6 @@ BugReports: https://github.com/marklhc/clustinvar/issues
 Roxygen: list(markdown = TRUE)
 Config/testthat/edition: 3
 Depends: 
-    R (>= 3.5)
+    R (>= 4.0.0)
 LazyData: true
 Config/roxygen2/version: 8.1.1

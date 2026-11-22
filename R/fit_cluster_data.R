@@ -92,6 +92,12 @@ cluster_fit.data.frame <- function(
         stop("No observations with non-missing cluster IDs.")
     }
 
+    fiml_sb_test <- .requests_fiml_sb(dots) || .requests_fiml_sb(fit_function_args)
+    explicit <- if (fiml_sb_test) {
+        .fiml_sb_options(dots, constraint, fit_function_args)
+    } else {
+        utils::modifyList(fit_function_args, dots, keep.null = TRUE)
+    }
     if (inherits(model, "lavaan")) {
         ref_fit <- model
     } else {
@@ -99,9 +105,7 @@ cluster_fit.data.frame <- function(
         if (!is.null(model)) {
             fit_args$model <- model
         }
-        fit_args <- utils::modifyList(fit_args,
-            utils::modifyList(fit_function_args, dots, keep.null = TRUE),
-            keep.null = TRUE)
+        fit_args <- utils::modifyList(fit_args, explicit, keep.null = TRUE)
         ref_fit <- .unwrap_efa_fit(do.call(fit_function, fit_args))
 
         if (!inherits(ref_fit, "lavaan")) {
@@ -132,7 +136,8 @@ cluster_fit.data.frame <- function(
         fit_measures = fit_measures,
         lav_opts = lav_opts,
         swain_correction = swain_correction,
-        dots = utils::modifyList(fit_function_args, dots, keep.null = TRUE)
+        dots = explicit,
+        fiml_sb_test = fiml_sb_test
     )
     fit_measures <- resolved$fit_measures
     lav_opts <- resolved$lav_opts
@@ -158,7 +163,8 @@ cluster_fit.data.frame <- function(
         run_do_fit <- TRUE
         int_idx <- integer(0)
     } else {
-        partable_result <- .prepare_cluster_partable(ref_fit, constraint, vars, lv_names)
+        partable_result <- .prepare_cluster_partable(ref_fit, constraint, vars, lv_names,
+                                                    fiml_sb_test = fiml_sb_test)
         pta_within <- partable_result$pta
         run_do_fit <- partable_result$run_do_fit
         int_idx <- partable_result$int_idx

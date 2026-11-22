@@ -41,7 +41,9 @@
 #'   `chisq.scaled.swain`, `pvalue.scaled.swain`, and `c.swain`. If RMSEA
 #'   (`rmsea`/`rmsea.scaled`) or robust RMSEA (`rmsea.robust`) is requested,
 #'   Swain-corrected versions (`rmsea.swain`, `rmsea.scaled.swain`,
-#'   `rmsea.robust.swain`) are added too. The base columns (`chisq`,
+#'   `rmsea.robust.swain`) are added too. If both raw and scaled families
+#'   are present, each uses its own degrees of freedom; `c.swain` records
+#'   the active (scaled) family's factor. The base columns (`chisq`,
 #'   `chisq.scaled`, etc.) are never overwritten. If `FALSE`, no correction
 #'   columns are added.
 #' @param adjust P-value adjustment method passed to [stats::p.adjust()].
@@ -60,6 +62,8 @@
 #'   standard errors, and information settings required by the invariance
 #'   estimators. `return_lavaan = TRUE` is needed to retain fits for subsequent
 #'   calls to [cluster_metric()], [cluster_scalar()], or [cluster_invariance()].
+#'   `test = "fiml.sb"` selects the custom SB-FIML correction for raw
+#'   observations (see Details).
 #'
 #' @return A data frame with class `"cluster_fit"` (inherits `"data.frame"`)
 #'   with one row per cluster containing:
@@ -92,6 +96,30 @@
 #' The function extracts the within-level parameter table from the MCFA model,
 #' applies the requested constraint level, and then fits the local model to each
 #' cluster separately.
+#'
+#' With `test = "fiml.sb"`, clusters are fitted with the standard ML test,
+#' normal likelihood, FIML (`missing = "ml"`), a mean structure and a
+#' saturated H1. Conflicting explicit settings are rejected. The raw ML
+#' `chisq`, `df`, and `pvalue` are preserved; the custom test adds
+#' `chisq.sb.fiml`, `c.sb.fiml`, `pvalue.sb.fiml`, and `rmsea.sb.fiml`.
+#' Per-cluster SB-FIML RMSEA is `sqrt(max(T - df, 0) / (df * n_j))`,
+#' where `T` is the corrected statistic and `n_j` is that cluster's
+#' retained sample size; the Swain variant substitutes the Swain statistic.
+#' When Swain is requested, [fiml_sb()] computes the empirical adjustment
+#' once, using retained `N`; results are reported as `c.swain` and the
+#' `.swain` variants of the custom chi-square, p-value, and RMSEA.
+#' A failed SB-FIML correction is marked inadmissible with a per-cluster note.
+#' An unavailable optional Swain adjustment is noted without changing
+#' admissibility. The saturated H1 EM step is rerun
+#' for partially observed data, which adds computational cost. The correction
+#' is not calibrated for general MAR or serial dependence. The plug-in
+#' `constraint = "all"` and covariance-moment input are unsupported.
+#' With a fitted reference, only observations stored in that object are
+#' available. If the original fit used listwise deletion, refit the reference
+#' on the original raw data with `missing = "ml"`, or pass the original raw
+#' data directly to `cluster_fit()` via the data-frame method.
+#' Fixed reference parameters under other constraint levels can be used for
+#' descriptive fit diagnostics, not nested LRTs or distributed invariance.
 #'
 #' When `fit_measures` includes baseline-relative indices (e.g., `cfi`, `tli`),
 #' the per-cluster target chi-square/df and baseline chi-square/df statistics
@@ -215,6 +243,9 @@ cluster_fit.lavaan <- function(
     ...
 ) {
     constraint <- match.arg(constraint)
+    dots <- list(...)
+    fiml_sb_test <- .requests_fiml_sb(dots)
+    if (fiml_sb_test) dots <- .fiml_sb_options(dots, constraint)
 
     if (lavaan::lavInspect(x, "ngroups") != 1L) {
         stop("Multiple-group reference fits are not supported.")
@@ -231,7 +262,8 @@ cluster_fit.lavaan <- function(
         fit_measures = fit_measures,
         lav_opts = lav_opts,
         swain_correction = swain_correction,
-        dots = list(...)
+        dots = dots,
+        fiml_sb_test = fiml_sb_test
     )
     fit_measures <- resolved$fit_measures
     lav_opts <- resolved$lav_opts
@@ -240,7 +272,8 @@ cluster_fit.lavaan <- function(
     is_wishart <- resolved$is_wishart
     is_scaled <- resolved$is_scaled
 
-    partable_result <- .prepare_cluster_partable(x, constraint, vars, lv_names)
+    partable_result <- .prepare_cluster_partable(x, constraint, vars, lv_names,
+                                                fiml_sb_test = fiml_sb_test)
     pta_within <- partable_result$pta
     run_do_fit <- partable_result$run_do_fit
     int_idx <- partable_result$int_idx
@@ -356,6 +389,10 @@ cluster_fit.default <- function(x = NULL, model = NULL, sample.cov = NULL,
     if (is.null(sample.cov)) {
         stop("Supply a fitted lavaan object, a data.frame, or `sample.cov`, `sample.nobs`, and `model`.", call. = FALSE)
     }
+    if (.requests_fiml_sb(list(...))) {
+        stop('`test = "fiml.sb"` requires raw observations, not covariance moments.',
+             call. = FALSE)
+    }
     if (!identical(constraint, "none")) {
         stop("Covariance-moment input currently supports only `constraint = \"none\"`.", call. = FALSE)
     }
@@ -373,6 +410,17 @@ cluster_fit.default <- function(x = NULL, model = NULL, sample.cov = NULL,
         is.na(sample.cov.rescale)) {
         stop("`sample.cov.rescale` must be TRUE or FALSE.", call. = FALSE)
     }
+    moments <- .align_cluster_moments(sample.cov, sample.mean, sample.nobs)
+    .cluster_fit_moments(moments, model = model,
+        sample.cov.rescale = sample.cov.rescale,
+        fit_measures = fit_measures, swain_correction = swain_correction,
+        adjust = adjust, return_lavaan = return_lavaan,
+        call = match.call(), ...)
+}
+
+# Normalize the input IDs and align ancillary moments before fitting or
+# selecting clusters. The fit pipeline validates the numerical moments.
+.align_cluster_moments <- function(sample.cov, sample.mean, sample.nobs) {
     covariances <- if (is.matrix(sample.cov)) list(sample.cov) else sample.cov
     if (!is.list(covariances) || !length(covariances) ||
         !all(vapply(covariances, is.matrix, logical(1)))) {
@@ -395,7 +443,8 @@ cluster_fit.default <- function(x = NULL, model = NULL, sample.cov = NULL,
             stop("`", what, "` must provide one value for each covariance matrix.", call. = FALSE)
         }
         value_names <- names(value)
-        if (!is.null(value_names) && any(nzchar(value_names))) {
+        if (!is.null(value_names) &&
+            (anyNA(value_names) || any(nzchar(value_names)))) {
             if (anyNA(value_names) || any(!nzchar(value_names)) || anyDuplicated(value_names) ||
                 !setequal(value_names, ids)) {
                 stop("Names of `", what, "` must match the names of `sample.cov`.", call. = FALSE)
@@ -410,7 +459,8 @@ cluster_fit.default <- function(x = NULL, model = NULL, sample.cov = NULL,
             sizes <- as.list(sample.nobs)
         } else if (is.numeric(sample.nobs) && length(sample.nobs) == j) {
             size_names <- names(sample.nobs)
-            if (!is.null(size_names) && any(nzchar(size_names))) {
+            if (!is.null(size_names) &&
+                (anyNA(size_names) || any(nzchar(size_names)))) {
                 if (anyNA(size_names) || any(!nzchar(size_names)) || anyDuplicated(size_names) ||
                     !setequal(size_names, ids)) {
                     stop("Names of `sample.nobs` must match the names of `sample.cov`.", call. = FALSE)
@@ -427,14 +477,9 @@ cluster_fit.default <- function(x = NULL, model = NULL, sample.cov = NULL,
     if (!is.null(means) && length(means) != j) {
         stop("`sample.mean` must provide one mean vector for each covariance matrix.", call. = FALSE)
     }
-    moments <- stats::setNames(lapply(seq_len(j), function(i) {
+    stats::setNames(lapply(seq_len(j), function(i) {
         entry <- list(covariance = covariances[[i]], n = sizes[[i]])
         if (!is.null(means)) entry$mean <- means[[i]]
         entry
     }), ids)
-    .cluster_fit_moments(moments, model = model,
-        sample.cov.rescale = sample.cov.rescale,
-        fit_measures = fit_measures, swain_correction = swain_correction,
-        adjust = adjust, return_lavaan = return_lavaan,
-        call = match.call(), ...)
 }

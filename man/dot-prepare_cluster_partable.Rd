@@ -4,7 +4,13 @@
 \alias{.prepare_cluster_partable}
 \title{Prepare cluster-level parameter table for per-cluster fitting}
 \usage{
-.prepare_cluster_partable(fit, constraint, vars, lv_names = NULL)
+.prepare_cluster_partable(
+  fit,
+  constraint,
+  vars,
+  lv_names = NULL,
+  fiml_sb_test = FALSE
+)
 }
 \arguments{
 \item{fit}{A fitted lavaan object.}
@@ -17,6 +23,9 @@ perform argument matching itself.}
 \item{vars}{Character vector of observed variable names.}
 
 \item{lv_names}{Character vector of latent variable names, or \code{NULL}.}
+
+\item{fiml_sb_test}{Whether the local fit requires a mean structure even
+if the reference was fitted without one.}
 }
 \value{
 A list with:

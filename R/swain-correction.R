@@ -158,9 +158,10 @@
 #'     scaling factor as `c_hat`), when robust RMSEA and the scaling factor
 #'     are available
 #'   * `c.swain`: the correction factor
-#'   * When the family is `"scaled"` and an unscaled `"chisq"` column is also
-#'     present: `chisq.swain`, `pvalue.swain`, and `rmsea.swain` are
-#'     additionally stored (using the same `c.swain` factor).
+#'   * When the family is `"scaled"` and the unscaled `"chisq"` and `"df"`
+#'     columns are also present, the unscaled statistics are corrected
+#'     separately using the unscaled degrees of freedom. `c.swain` continues
+#'     to record the active family's factor.
 #' @keywords internal
 #' @importFrom stats pchisq
 .apply_swain_correction <- function(results, chisq_family, P, n_minus = FALSE) {
@@ -223,18 +224,14 @@
     # Keep corrected unscaled statistics available when both families are requested.
     if (
         "chisq" %in% names(results) &&
+        "df" %in% names(results) &&
         chisq_raw != "chisq" &&
         !"chisq.swain" %in% names(results)
     ) {
         chisq_unscaled_vec <- results[["chisq"]]
-        chisq_unscaled_swain <- chisq_unscaled_vec * c_swain_vec
-
-        if (!"df" %in% names(results)) {
-            results[["chisq.swain"]] <- chisq_unscaled_swain
-            return(results)
-        }
-
         df_unscaled_vec <- results[["df"]]
+        c_unscaled <- .swain_correction_factor(df_unscaled_vec, n_vec, P, n_minus = n_minus)
+        chisq_unscaled_swain <- chisq_unscaled_vec * c_unscaled
         results[["chisq.swain"]] <- chisq_unscaled_swain
 
         if ("pvalue" %in% names(results)) {

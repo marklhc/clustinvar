@@ -57,10 +57,11 @@ normalizes the common loading (and intercept) pattern.}
 see \code{\link[=cluster_metric]{cluster_metric()}}.}
 
 \item{clusters}{Optional character or numeric vector of cluster IDs to
-select. Selection is applied to the configural result after the
-per-cluster fits, so it shapes everything returned, including the
-configural table. Unknown IDs error, and at least two selected clusters
-are required; see \code{\link[=cluster_metric]{cluster_metric()}}.}
+select. With raw data or covariance moments, only selected clusters
+are fitted and p-value adjustment uses that cohort. With an existing
+\code{cluster_fit}, selection subsets the stored results without refitting or
+recomputing their adjustments. Unknown IDs error, and at least two
+selected clusters are required; see \code{\link[=cluster_metric]{cluster_metric()}}.}
 
 \item{max_steps}{For metric and scalar profile models, maximum scoring
 updates; see \code{\link[=cluster_scalar]{cluster_scalar()}}.}
@@ -75,8 +76,9 @@ conditional fits.}
 \item{sample.cov, sample.mean, sample.nobs}{Covariance-moment input in
 lavaan's style; see \code{\link[=cluster_fit]{cluster_fit()}}. A named covariance matrix or list of
 matrices per cluster, optional means (required for scalar models), and
-\code{sample.nobs} (required with \code{sample.cov}): a named numeric vector of one
-sample size per covariance matrix.}
+\code{sample.nobs} (required with \code{sample.cov}): a numeric vector with one
+sample size per covariance matrix, aligned by name when named and by
+position otherwise.}
 
 \item{sample.cov.rescale}{Logical passed with lavaan-style moment input;
 see \code{\link[=cluster_fit]{cluster_fit()}}.}
@@ -100,12 +102,14 @@ resolves to \code{"wishart"} for ordinary ML and \code{"normal"} for robust alia
 This release supports only \code{"wishart"} with \code{estimator = "ML"}.}
 }
 \value{
-A list of class \code{cluster_invariance} with elements \code{level} (the
-requested model: \code{"configural"}, \code{"metric"}, or \code{"scalar"}), \code{method},
-\code{configural} (the configural \code{\link[=cluster_fit]{cluster_fit()}} object), and, for metric and
-scalar models, \code{result} (a \code{cluster_metric} or \code{cluster_scalar} object).
-Print methods summarize both stages; \code{summary()} returns the object
-unchanged.
+A list of class \code{cluster_invariance} with elements \code{call} (the
+matched call), \code{level} (the requested model: \code{"configural"}, \code{"metric"},
+or \code{"scalar"}), \code{method}, \code{configural} (the configural \code{\link[=cluster_fit]{cluster_fit()}}
+object), \code{configural_test} (the exploratory robust configural test or
+its unavailability diagnostics; \code{NULL} for ordinary ML), and \code{result}
+(a \code{cluster_metric} or \code{cluster_scalar} object, or \code{NULL} for configural
+models). Print methods summarize both stages; \code{summary()} returns the
+object unchanged.
 }
 \description{
 Fits measurement-invariance models separately within each cluster, as an
@@ -122,7 +126,7 @@ same fits support metric and scalar models; no pooled reference model is
 estimated, and at least two clusters are required in every input mode.
 Covariance-moment input uses the \code{\link[=cluster_fit]{cluster_fit()}} moment interface: supply
 \code{sample.cov} (unbiased covariance matrices), optionally \code{sample.mean}, and
-the required \code{sample.nobs} as named entries per cluster. Means are required
+the required \code{sample.nobs}, with one entry per cluster. Means are required
 for scalar models. A previously returned \code{configural} result from
 \code{\link[=cluster_invariance]{cluster_invariance()}} (or a compatible configural \code{\link[=cluster_fit]{cluster_fit()}} object)
 may be passed as \code{data} to avoid refitting the configural stage.
@@ -146,6 +150,10 @@ degrees of freedom are preserved. An all-saturated cohort has status
 provenance in legacy no-fit objects makes this inference unavailable; MLMV
 additionally requires verifiable corrected-statistic and shift metadata or a
 retained fit. Raw/scaled columns alone without the shift are insufficient.
+Fresh raw MLMVS fits also store the unrounded test components
+used by \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}} with \code{pooling = "satterthwaite"}, even when
+\code{return_lavaan = FALSE}. That separate procedure requires verified complete
+input for all selected clusters, not just a listwise fit.
 
 Inference assumes independent clusters, regular locally identified models
 with interior parameters, and common observed units and origins. Retained

@@ -34,7 +34,10 @@ compact_ordinal_replication <- function(entry) {
     entry$analysis[[response]]$local_fits <- locals
   }
   if (!"n_converged_contributing" %in% names(entry$results)) entry$results$n_converged_contributing <- NA_real_
-  entry$checkpoint_schema <- 2L
+  # Removing models does not supply missing verification in a legacy record.
+  if (is.null(ordinal_checkpoint_evidence_issue(entry$results, entry$results$status != "unavailable"))) {
+    entry$checkpoint_schema <- 2L
+  }
   if (ordinal_contains_model(entry)) stop("Model object remains after compaction.")
   entry
 }

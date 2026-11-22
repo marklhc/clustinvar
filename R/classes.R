@@ -113,19 +113,18 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
     df
 }
 
-# Select cluster rows while keeping cluster-keyed metadata aligned.
-.select_cluster_rows <- function(x, clusters = NULL) {
-    if (is.null(clusters)) return(x)
+# Shared selection rules for input clusters and fitted rows. Keep the
+# input order, not the order of the requested IDs.
+.cluster_selection <- function(ids, clusters) {
+    if (is.null(clusters)) return(rep(TRUE, length(ids)))
     if (!(is.character(clusters) || is.numeric(clusters)) ||
+        !is.null(dim(clusters)) ||
         anyNA(clusters) || (is.numeric(clusters) && any(!is.finite(clusters))) ||
         (is.character(clusters) && any(!nzchar(trimws(clusters))))) {
         stop("`clusters` must be NULL or a character/numeric vector of cluster IDs.",
              call. = FALSE)
     }
-    if (!"cluster" %in% names(x)) {
-        stop("Cannot select clusters: input has no 'cluster' column.", call. = FALSE)
-    }
-    ids <- as.character(x$cluster)
+    ids <- as.character(ids)
     if (anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids)) {
         stop("Cluster selection requires unique, non-missing cluster IDs in the input.",
              call. = FALSE)
@@ -135,7 +134,17 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
     if (length(unknown)) {
         stop("Unknown cluster ID(s): ", paste(unknown, collapse = ", "), call. = FALSE)
     }
-    keep <- ids %in% requested
+    ids %in% requested
+}
+
+# Select cluster rows while keeping cluster-keyed metadata aligned.
+.select_cluster_rows <- function(x, clusters = NULL) {
+    if (is.null(clusters)) return(x)
+    if (!"cluster" %in% names(x)) {
+        stop("Cannot select clusters: input has no 'cluster' column.", call. = FALSE)
+    }
+    ids <- as.character(x$cluster)
+    keep <- .cluster_selection(ids, clusters)
     out <- x[keep, , drop = FALSE]
     rownames(out) <- NULL
 

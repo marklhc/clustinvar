@@ -235,17 +235,7 @@ test_that("zero-row input returns one row per measure with zero counts", {
 })
 
 test_that("summary.cluster_fit() remains unchanged", {
-    skip_if_not_installed("lavaan")
-    library(lavaan)
-    demo_subset <- Demo.twolevel[Demo.twolevel$cluster <= 5, ]
-    model <- '
-      level: 1
-        fw =~ y1 + y2 + y3 + y4
-      level: 2
-        y1 ~~ y2 + y3 + y4
-    '
-    fit <- cfa(model, data = demo_subset, cluster = "cluster")
-    res <- cluster_fit(fit, constraint = "none", warn = FALSE)
+    res <- test_demo_fit()
 
     pooled <- summary(res)
     expect_s3_class(pooled, "cluster_fit_pooled")

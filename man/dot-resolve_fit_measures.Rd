@@ -8,7 +8,8 @@
   fit_measures,
   lav_opts,
   swain_correction = TRUE,
-  dots = list()
+  dots = list(),
+  fiml_sb_test = FALSE
 )
 }
 \arguments{
@@ -22,6 +23,9 @@ requested (see \code{\link[=cluster_fit]{cluster_fit()}}).}
 
 \item{dots}{Named list of user-supplied additional arguments (from \code{...})
 that override the fast-fit options.}
+
+\item{fiml_sb_test}{Logical. If \code{TRUE}, append the custom SB-FIML family
+after resolving ordinary lavaan measures.}
 }
 \value{
 A list with:

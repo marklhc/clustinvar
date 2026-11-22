@@ -556,7 +556,7 @@ Clusters skipped due to small sample size ($n_j \leq P$) or that fail entirely r
 
 ### How pooling handles admissibility
 
-Pooling requires finite, nonnegative chi-square and df values; scaled pooling also requires a finite positive scaling factor, except for saturated clusters with zero chi-square and df. It does not otherwise filter by `admissible`. Use `filter_clusters()` to exclude post-check failures explicitly.
+Legacy pooling requires finite, nonnegative chi-square and df values; scaled pooling also requires a finite positive scaling factor, except for saturated clusters with zero chi-square and df. It does not otherwise filter by `admissible`. Use `filter_clusters()` to exclude post-check failures explicitly. Experimental Satterthwaite pooling is stricter: it requires every selected cluster to be admissible with an unbounded parameter space.
 
 ### Experimental global Satterthwaite pooling for MLMVS
 

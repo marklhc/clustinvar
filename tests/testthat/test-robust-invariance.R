@@ -12,6 +12,15 @@ robust_invariance_data <- function(seed = 42, n_j = c(80, 90, 100)) {
     }))
 }
 
+robust_configural_fixture <- function(estimator, data = robust_invariance_data(),
+                                      model = "f =~ y1 + y2 + y3 + y4",
+                                      return_lavaan = TRUE, ...) {
+    args <- list(data = data, cluster = "cluster", model = model,
+                 estimator = estimator, return_lavaan = return_lavaan, ...)
+    test_fixture("robust-invariance-configural", args,
+                 function() do.call(cluster_invariance, args))
+}
+
 robust_family <- function(estimator) {
     switch(estimator,
         MLM = "satorra.bentler",
@@ -127,8 +136,7 @@ test_that("robust configural fits and omnibus match direct lavaan", {
     dat <- robust_invariance_data()
     model <- "f =~ y1 + y2 + y3 + y4"
     for (est in c("MLM", "MLR", "MLMV", "MLMVS")) {
-        cfg <- cluster_invariance(dat, cluster = "cluster", model = model,
-            estimator = est, return_lavaan = TRUE)
+        cfg <- robust_configural_fixture(est, data = dat, model = model)
         expect_identical(attr(cfg$configural, "likelihood"), "normal")
         expect_true(isTRUE(attr(cfg$configural, "is_scaled")))
         expect_true(all(c("chisq.scaled", "df.scaled", "pvalue.scaled",
@@ -163,10 +171,7 @@ test_that("robust configural fits and omnibus match direct lavaan", {
 })
 
 test_that("robust configural omnibus honors selection and retained fits", {
-    dat <- robust_invariance_data()
-    model <- "f =~ y1 + y2 + y3 + y4"
-    cfg <- cluster_invariance(dat, cluster = "cluster", model = model,
-        estimator = "MLM", return_lavaan = TRUE)
+    cfg <- robust_configural_fixture("MLM")
     selected <- cluster_invariance(cfg$configural, clusters = c("c1", "c3"))
     expect_identical(selected$configural_test$clusters, c("c1", "c3"))
     per_cluster <- attr(cfg$configural, "robust_test")
@@ -179,8 +184,7 @@ test_that("robust configural omnibus honors selection and retained fits", {
         "not 'MLR'"
     )
 
-    no_fits <- cluster_invariance(dat, cluster = "cluster", model = model,
-        estimator = "MLM", return_lavaan = FALSE)
+    no_fits <- robust_configural_fixture("MLM", return_lavaan = FALSE)
     expect_identical(no_fits$configural_test$status, "ok")
     expect_null(attr(no_fits$configural, "lavaan_fits"))
 })
@@ -208,34 +212,25 @@ test_that("robust configural rejects profile and moment input", {
 })
 
 test_that("robust metric MD matches an independent Wald reconstruction", {
-    dat <- robust_invariance_data()
-    model <- "f =~ y1 + y2 + y3 + y4"
     for (est in c("MLM", "MLR", "MLMV", "MLMVS")) {
-        cfg <- cluster_invariance(dat, cluster = "cluster", model = model,
-            estimator = est, return_lavaan = TRUE)
-        md <- cluster_invariance(dat, cluster = "cluster", model = model,
-            cluster.equal = "loadings", marker = "y1", method = "md",
-            estimator = est)
-        ref <- independent_metric_md(cfg$configural, "y1")
-        expect_equal(md$result$md$Q, ref$statistic, tolerance = 1e-8)
-        expect_identical(md$result$md$df, ref$df)
-        expect_identical(md$result$diagnostics$covariance_mode, "robust")
-        expect_match(md$result$md$covariance_source, "robust parameter covariance")
+        cfg <- robust_configural_fixture(est)$configural
+        md <- cluster_metric(cfg, marker = "y1", method = "md")
+        ref <- independent_metric_md(cfg, "y1")
+        expect_equal(md$md$Q, ref$statistic, tolerance = 1e-8)
+        expect_identical(md$md$df, ref$df)
+        expect_identical(md$diagnostics$covariance_mode, "robust")
+        expect_match(md$md$covariance_source, "robust parameter covariance")
     }
 })
 
 test_that("robust scalar MD uses the full joint covariance", {
     dat <- robust_invariance_data(seed = 99)
-    model <- "f =~ y1 + y2 + y3 + y4"
-    cfg <- cluster_invariance(dat, cluster = "cluster", model = model,
-        estimator = "MLR", return_lavaan = TRUE)
-    scalar <- cluster_invariance(dat, cluster = "cluster", model = model,
-        cluster.equal = c("loadings", "intercepts"), marker = "y1",
-        method = "md", estimator = "MLR")
-    full <- independent_scalar_md(cfg$configural, "y1", keep_cross = TRUE)
-    drop <- independent_scalar_md(cfg$configural, "y1", keep_cross = FALSE)
-    expect_equal(scalar$result$md$Q, full$statistic, tolerance = 1e-8)
-    expect_identical(scalar$result$md$df, full$df)
+    cfg <- robust_configural_fixture("MLR", data = dat)$configural
+    scalar <- cluster_scalar(cfg, marker = "y1", method = "md")
+    full <- independent_scalar_md(cfg, "y1", keep_cross = TRUE)
+    drop <- independent_scalar_md(cfg, "y1", keep_cross = FALSE)
+    expect_equal(scalar$md$Q, full$statistic, tolerance = 1e-8)
+    expect_identical(scalar$md$df, full$df)
     expect_false(isTRUE(all.equal(full$statistic, drop$statistic)))
 })
 
@@ -384,11 +379,8 @@ test_that("mixed robust families are unavailable but a homogeneous subset works"
 })
 
 test_that("scaled pooling guard uses real shifted fits and raw pooling", {
-    dat <- robust_invariance_data()
-    model <- "f =~ y1 + y2 + y3 + y4"
     for (est in c("MLMV", "MLMVS")) {
-        cfg <- cluster_invariance(dat, cluster = "cluster", model = model,
-            estimator = est, return_lavaan = FALSE)
+        cfg <- robust_configural_fixture(est, return_lavaan = FALSE)
         expect_error(pool_cluster_chisq(cfg$configural, use_swain = FALSE),
             "Scaled pooling is not supported")
         expect_error(pool_cluster_chisq(cfg$configural, chisq_col = "chisq.scaled",
@@ -398,15 +390,13 @@ test_that("scaled pooling guard uses real shifted fits and raw pooling", {
         expect_equal(raw$chisq, sum(cfg$configural$chisq), tolerance = 1e-10)
         expect_equal(raw$df, sum(cfg$configural$df), tolerance = 1e-10)
     }
-    shifted_with_fits <- cluster_invariance(dat, cluster = "cluster",
-        model = model, estimator = "MLMV", return_lavaan = TRUE)$configural
+    shifted_with_fits <- robust_configural_fixture("MLMV")$configural
     attr(shifted_with_fits, "provenance") <- NULL
     attr(shifted_with_fits, "robust_test") <- NULL
     expect_error(pool_cluster_chisq(shifted_with_fits, use_swain = FALSE),
         "Scaled pooling is not supported")
 
-    mlm <- cluster_invariance(dat, cluster = "cluster", model = model,
-        estimator = "MLM", return_lavaan = FALSE)
+    mlm <- robust_configural_fixture("MLM", return_lavaan = FALSE)
     components_only <- mlm$configural
     attr(components_only, "provenance") <- NULL
     attr(components_only, "robust_test") <- NULL
@@ -448,27 +438,20 @@ test_that("scaled pooling guard uses real shifted fits and raw pooling", {
 
 test_that("shifted scalar MD matches an independent joint reconstruction", {
     dat <- robust_invariance_data(seed = 99)
-    model <- "f =~ y1 + y2 + y3 + y4"
-    cfg <- cluster_invariance(dat, cluster = "cluster", model = model,
-        estimator = "MLMV", return_lavaan = TRUE)
-    scalar <- cluster_invariance(dat, cluster = "cluster", model = model,
-        cluster.equal = c("loadings", "intercepts"), marker = "y1",
-        method = "md", estimator = "MLMV")
-    full <- independent_scalar_md(cfg$configural, "y1", keep_cross = TRUE)
-    expect_equal(scalar$result$md$Q, full$statistic, tolerance = 1e-8)
-    expect_equal(scalar$result$md$p_value,
-        pchisq(scalar$result$md$Q, scalar$result$md$df, lower.tail = FALSE),
+    cfg <- robust_configural_fixture("MLMV", data = dat)$configural
+    scalar <- cluster_scalar(cfg, marker = "y1", method = "md")
+    full <- independent_scalar_md(cfg, "y1", keep_cross = TRUE)
+    expect_equal(scalar$md$Q, full$statistic, tolerance = 1e-8)
+    expect_equal(scalar$md$p_value,
+        pchisq(scalar$md$Q, scalar$md$df, lower.tail = FALSE),
         tolerance = 1e-10)
-    expect_equal(scalar$result$md$log_p_value,
-        pchisq(scalar$result$md$Q, scalar$result$md$df, lower.tail = FALSE, log.p = TRUE),
+    expect_equal(scalar$md$log_p_value,
+        pchisq(scalar$md$Q, scalar$md$df, lower.tail = FALSE, log.p = TRUE),
         tolerance = 1e-10)
 })
 
 test_that("MD Q is independent of configural correction metadata", {
-    dat <- robust_invariance_data()
-    model <- "f =~ y1 + y2 + y3 + y4"
-    cfg <- cluster_invariance(dat, cluster = "cluster", model = model,
-        estimator = "MLM", return_lavaan = TRUE)
+    cfg <- robust_configural_fixture("MLM")
     expect_gt(stats::sd(cfg$configural$chisq.scaling.factor), 0)
     expect_true(any(abs(cfg$configural$chisq.scaled - cfg$configural$chisq) > 1e-6))
     expect_true(any(cfg$configural$pvalue.adj != cfg$configural$pvalue))
@@ -669,26 +652,32 @@ test_that("robust Wishart configural matches direct lavaan", {
 test_that("MD df formulas follow (P-1)(J-1) and 2(P-1)(J-1)", {
     dat <- robust_invariance_data(seed = 5, n_j = c(80, 90))[, c("cluster", "y1", "y2", "y3")]
     model <- "f =~ y1 + y2 + y3"
-    met <- cluster_invariance(dat, cluster = "cluster", model = model,
-        cluster.equal = "loadings", marker = "y1", method = "md",
-        estimator = "MLM")
-    sca <- cluster_invariance(dat, cluster = "cluster", model = model,
-        cluster.equal = c("loadings", "intercepts"), marker = "y1",
-        method = "md", estimator = "MLM")
-    expect_identical(met$result$md$df, (3L - 1L) * (2L - 1L))
-    expect_identical(sca$result$md$df, 2L * (3L - 1L) * (2L - 1L))
+    cfg <- robust_configural_fixture("MLM", data = dat, model = model)$configural
+    met <- cluster_metric(cfg, marker = "y1", method = "md")
+    sca <- cluster_scalar(cfg, marker = "y1", method = "md")
+    expect_identical(met$md$df, (3L - 1L) * (2L - 1L))
+    expect_identical(sca$md$df, 2L * (3L - 1L) * (2L - 1L))
 })
 
 test_that("reused robust MD matches direct metric MD", {
     dat <- robust_invariance_data()
     model <- "f =~ y1 + y2 + y3 + y4"
-    cfg <- cluster_invariance(dat, cluster = "cluster", model = model,
-        estimator = "MLM", return_lavaan = TRUE)
+    cfg <- robust_configural_fixture("MLM")
     direct <- cluster_metric(cfg$configural, marker = "y1", method = "md")
     out <- cluster_invariance(cfg$configural, cluster.equal = "loadings",
         marker = "y1", method = "md")
     expect_equal(out$result$md$Q, direct$md$Q, tolerance = 1e-10)
     expect_equal(out$result$common$md, direct$common$md, tolerance = 1e-10)
+    # Keep one raw wrapper dispatch check per level; Wald oracles above
+    # deliberately use the retained configural fit instead of refitting.
+    raw_metric <- cluster_invariance(dat, cluster = "cluster", model = model,
+        cluster.equal = "loadings", marker = "y1", method = "md", estimator = "MLM")
+    expect_equal(raw_metric$result$md$Q, direct$md$Q, tolerance = 1e-10)
+    raw_scalar <- cluster_invariance(dat, cluster = "cluster", model = model,
+        cluster.equal = c("loadings", "intercepts"), marker = "y1",
+        method = "md", estimator = "MLM")
+    direct_scalar <- cluster_scalar(cfg$configural, marker = "y1", method = "md")
+    expect_equal(raw_scalar$result$md$Q, direct_scalar$md$Q, tolerance = 1e-10)
 })
 
 test_that("robust MD requires retained lavaan fits", {

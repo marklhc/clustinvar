@@ -9,6 +9,7 @@ test_that("pool_cluster_chisq handles unscaled chi-square correctly", {
     )
 
     result <- pool_cluster_chisq(cluster_results)
+    expect_s3_class(result, "data.frame")
 
     # Expected: chi-square = 10.5 + 12.3 + 8.7 = 31.5
     # df = 5 + 5 + 5 = 15
@@ -529,4 +530,16 @@ test_that("invalid chisq_col produces informative error", {
         pool_cluster_chisq(df, chisq_col = "chisq.bogus"),
         "Invalid chisq_col"
     )
+})
+test_that("Swain omission notes use the actual scaled pooling cohorts", {
+    rows <- data.frame(
+        cluster = letters[1:5], chisq.scaled = rep(5, 5), df.scaled = rep(2, 5),
+        chisq.scaled.swain = c(4, NA, 4, 4, NA),
+        chisq.scaling.factor = c(1, 1, NA, 1, NA)
+    )
+    expect_warning(pooled <- pool_cluster_chisq(rows), "remaining 2 cluster")
+    expect_equal(pooled$n_clusters, 2)
+    expect_equal(pooled$chisq.scaled.swain, 8)
+    expect_equal(attr(pooled, "swain_omitted")$included, pooled$n_clusters)
+    expect_identical(attr(pooled, "swain_omitted")$ids, "b")
 })

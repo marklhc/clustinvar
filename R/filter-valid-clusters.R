@@ -19,12 +19,14 @@
 #'   admissibility filter and only apply fit-quality thresholds. Defaults to
 #'   `TRUE`.
 #' @param rmsea_cutoff Numeric. If supplied, also require RMSEA at or below this
-#'   threshold. Column priority: `rmsea.scaled.swain` > `rmsea.robust.swain` >
-#'   `rmsea.swain` > `rmsea.scaled` > `rmsea.robust` > `rmsea` (first found is used).
+#'   threshold. Column priority: `rmsea.sb.fiml.swain` > `rmsea.scaled.swain` >
+#'   `rmsea.robust.swain` > `rmsea.swain` > `rmsea.sb.fiml` >
+#'   `rmsea.scaled` > `rmsea.robust` > `rmsea` (first found is used).
 #'   Defaults to `NULL` (no filter).
 #' @param p_cutoff Numeric. If supplied, also require p-value at or above this
-#'   threshold. Column priority: `pvalue.scaled.swain` > `pvalue.swain` >
-#'   `pvalue.scaled` > `pvalue` (first found is used). Defaults to `NULL` (no filter).
+#'   threshold. Column priority: `pvalue.sb.fiml.swain` > `pvalue.scaled.swain` >
+#'   `pvalue.swain` > `pvalue.sb.fiml` > `pvalue.scaled` > `pvalue`
+#'   (first found is used). Defaults to `NULL` (no filter).
 #' @param verbose Logical. If `TRUE` (default), prints a brief summary of how
 #'   many clusters were retained and dropped, broken down by reason.
 #' @param clusters Optional character or numeric vector of cluster IDs to retain
@@ -91,7 +93,8 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
     keep_rmsea <- rep_len(TRUE, n_original)
     rmsea_col <- NULL
     if (!is.null(rmsea_cutoff)) {
-        rmsea_cols <- c("rmsea.scaled.swain", "rmsea.robust.swain", "rmsea.swain", "rmsea.scaled", "rmsea.robust", "rmsea")
+        rmsea_cols <- c("rmsea.sb.fiml.swain", "rmsea.scaled.swain", "rmsea.robust.swain",
+                        "rmsea.swain", "rmsea.sb.fiml", "rmsea.scaled", "rmsea.robust", "rmsea")
         rmsea_cols <- rmsea_cols[rmsea_cols %in% names(x)]
 
         if (length(rmsea_cols) == 0) {
@@ -108,7 +111,8 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
     keep_p <- rep_len(TRUE, n_original)
     p_col <- NULL
     if (!is.null(p_cutoff)) {
-        p_cols <- c("pvalue.scaled.swain", "pvalue.swain", "pvalue.scaled", "pvalue")
+        p_cols <- c("pvalue.sb.fiml.swain", "pvalue.scaled.swain", "pvalue.swain",
+                    "pvalue.sb.fiml", "pvalue.scaled", "pvalue")
         p_cols <- p_cols[p_cols %in% names(x)]
 
         if (length(p_cols) == 0) {

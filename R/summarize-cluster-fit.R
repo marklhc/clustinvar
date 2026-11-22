@@ -15,7 +15,7 @@
 #' @param x A `cluster_fit` object produced by [cluster_fit()].
 #' @param measures Character or NULL. Measure (column) names to summarize.
 #'   `NULL` (default) selects every RMSEA variant column present in `x`
-#'   (`rmsea.scaled.swain`, `rmsea.robust.swain`, `rmsea.swain`,
+#'   (`rmsea.sb.fiml.swain`, `rmsea.sb.fiml`, `rmsea.scaled.swain`, `rmsea.robust.swain`, `rmsea.swain`,
 #'   `rmsea.scaled`, `rmsea.robust`, `rmsea`), plus `srmr` when present. Each
 #'   requested name must be an actual column of `x`; explicit names select
 #'   exactly those columns and never silently fall back to another variant.
@@ -79,6 +79,7 @@ summarize_cluster_fit <- function(x, measures = NULL, admissible = TRUE,
 
     # --- resolve measures -------------------------------------------------
     rmsea_variants <- c(
+        "rmsea.sb.fiml.swain", "rmsea.sb.fiml",
         "rmsea.scaled.swain", "rmsea.robust.swain", "rmsea.swain",
         "rmsea.scaled", "rmsea.robust", "rmsea"
     )
