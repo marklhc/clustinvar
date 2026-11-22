@@ -92,10 +92,11 @@ cluster_fit.data.frame <- function(
         stop("No observations with non-missing cluster IDs.")
     }
 
-    explicit <- utils::modifyList(fit_function_args, dots, keep.null = TRUE)
-    fiml_sb_test <- .requests_fiml_sb(dots$test) || .requests_fiml_sb(fit_function_args$test)
-    if (fiml_sb_test) {
-        explicit <- .fiml_sb_options(explicit, constraint, fit_function_args)
+    fiml_sb_test <- .requests_fiml_sb(dots) || .requests_fiml_sb(fit_function_args)
+    explicit <- if (fiml_sb_test) {
+        .fiml_sb_options(dots, constraint, fit_function_args)
+    } else {
+        utils::modifyList(fit_function_args, dots, keep.null = TRUE)
     }
     if (inherits(model, "lavaan")) {
         ref_fit <- model

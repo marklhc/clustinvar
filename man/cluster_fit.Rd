@@ -189,8 +189,9 @@ retained sample size; the Swain variant substitutes the Swain statistic.
 When Swain is requested, \code{\link[=fiml_sb]{fiml_sb()}} computes the empirical adjustment
 once, using retained \code{N}; results are reported as \code{c.swain} and the
 \code{.swain} variants of the custom chi-square, p-value, and RMSEA.
-A failed correction or unavailable requested Swain adjustment is marked
-inadmissible with a per-cluster note. The saturated H1 EM step is rerun
+A failed SB-FIML correction is marked inadmissible with a per-cluster note.
+An unavailable optional Swain adjustment is noted without changing
+admissibility. The saturated H1 EM step is rerun
 for partially observed data, which adds computational cost. The correction
 is not calibrated for general MAR or serial dependence. The plug-in
 \code{constraint = "all"} and covariance-moment input are unsupported.

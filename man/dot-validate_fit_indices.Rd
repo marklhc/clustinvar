@@ -4,7 +4,12 @@
 \alias{.validate_fit_indices}
 \title{Validate optional pooled fit-index requests}
 \usage{
-.validate_fit_indices(fit_indices, results, for_lrt = FALSE)
+.validate_fit_indices(
+  fit_indices,
+  results,
+  for_lrt = FALSE,
+  is_fiml_sb = FALSE
+)
 }
 \arguments{
 \item{fit_indices}{Character vector or NULL.}
@@ -12,6 +17,9 @@
 \item{results}{The cluster_results input (used to check column availability).}
 
 \item{for_lrt}{Logical. TRUE when called on a cluster_lrt object.}
+
+\item{is_fiml_sb}{Logical. TRUE when the selected statistic is SB-FIML;
+matching baseline indices are unavailable regardless of stored columns.}
 }
 \value{
 NULL invisibly; errors on invalid requests.

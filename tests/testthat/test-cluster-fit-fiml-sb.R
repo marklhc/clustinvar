@@ -94,6 +94,8 @@ test_that("both raw interfaces use normal FIML and only refitted constraints", {
     expect_error(cluster_fit(sample.cov = diag(3), test = c("fiml.sb", "standard")),
                  "requires raw observations")
     covariance_ref <- lavaan::cfa(z$model, z$data, meanstructure = FALSE, se = "none")
+    expect_error(cluster_fit(covariance_ref, test = "standard", test = "fiml.sb"),
+                 "supply `test` only once")
     from_covariance_ref <- cluster_fit(z$data, "school", covariance_ref, test = "fiml.sb")
     expect_true(all(is.finite(from_covariance_ref$chisq.sb.fiml)))
 
@@ -210,25 +212,34 @@ test_that("a requested Swain correction is not silently dropped for SB-FIML", {
                        swain_correction = FALSE, warn = FALSE)
     expect_false("chisq.sb.fiml.swain" %in% names(got))
 
-    # Exactly one warning, and the returned statistic must be the uncorrected one.
-    for (col in c("chisq.sb.fiml", "chisq")) {
+    # NULL covers the no-argument default, which auto-detects the SB-FIML column.
+    for (col in list("chisq.sb.fiml", "chisq", NULL)) {
+        selected <- if (is.null(col)) "chisq.sb.fiml" else col
         warned <- capture_warnings(
-            pooled <- pool_cluster_chisq(got, chisq_col = col, use_swain = TRUE)
+            pooled <- if (is.null(col)) {
+                pool_cluster_chisq(got)
+            } else {
+                pool_cluster_chisq(got, chisq_col = col, use_swain = TRUE)
+            }
         )
         expect_length(warned, 1L)
-        expect_match(warned, "uncorrected")
+        expect_match(warned, paste0("pooling the uncorrected '", selected,
+                                    "' statistic."), fixed = TRUE)
         plain <- pool_cluster_chisq(got, chisq_col = col, use_swain = FALSE)
-        expect_equal(pooled$chisq_col, plain$chisq_col)
-        expect_equal(pooled[[col]], plain[[col]])
+        expect_identical(attr(pooled, "chisq_col"), selected)
+        expect_equal(pooled[[selected]], plain[[selected]])
         expect_equal(pooled$df, plain$df)
         expect_equal(pooled$n_total, plain$n_total)
+        if (selected == "chisq.sb.fiml") {
+            expect_identical(attr(pooled, "p_value_note"),
+                             "nominal p-value, not a calibrated joint test")
+            expect_output(print(pooled), "nominal p-value")
+        } else {
+            expect_null(attr(pooled, "p_value_note"))
+            expect_false(any(grepl("nominal p-value", capture.output(print(pooled)),
+                                   fixed = TRUE)))
+        }
     }
-    # The no-argument default follows the auto-detected SB-FIML column.
-    warned <- capture_warnings(pooled <- pool_cluster_chisq(got))
-    expect_length(warned, 1L)
-    expect_match(warned, "chisq.sb.fiml")
-    expect_equal(pooled[[.identify_chisq_col(pooled)]],
-                 pool_cluster_chisq(got, use_swain = FALSE)[[.identify_chisq_col(pooled)]])
     expect_silent(
         pool_cluster_chisq(got, chisq_col = "chisq.sb.fiml", use_swain = FALSE)
     )
@@ -255,6 +266,15 @@ test_that("SB-FIML accepts the explicit FIML alias and rejects conflicting optio
                  "estimator")
     expect_error(.fiml_sb_options(list(test = "fiml.sb", test = "standard"), "none"),
                  "only once")
+    expect_error(
+        cluster_fit(z$data, "school", z$model, test = "fiml.sb",
+                    missing = "ml", missing = "listwise"),
+        "supply `missing` only once"
+    )
+    expect_error(
+        cluster_fit(z$data, "school", z$model, test = "standard", test = "fiml.sb"),
+        "supply `test` only once"
+    )
 })
 
 test_that("the supported lavaan information-matrix interface is pinned", {
@@ -280,10 +300,10 @@ test_that("partially observed SB-FIML uses retained sample sizes and drops empty
     # Interleave all-empty rows in both schools with partial and complete rows,
     # so a surviving cluster's retained N differs from both its input N and its
     # complete-case N.
-    empty <- dat[c(1, 2), ]
-    empty[, items] <- NA_real_
-    empty$school <- schools
-    dat <- rbind(dat, empty)
+    for (school in schools) {
+        rows <- which(dat$school == school)
+        dat[rows[c(2L, 5L, 8L)], items] <- NA_real_
+    }
     got <- cluster_fit(dat, "school", z$model, test = "fiml.sb", warn = FALSE)
     for (school in schools) {
         rows <- dat$school == school
@@ -336,10 +356,13 @@ test_that("constrained SB-FIML pooling rejects every family selection", {
                 )
             }
         }
-        # The same rows are only descriptive as an ordinary data frame.
+        # Demoting the object does not discard retained constraint provenance.
         plain <- as.data.frame(restricted)
-        expect_equal(pool_cluster_chisq(plain, use_swain = FALSE)$n_clusters,
-                     nrow(restricted))
+        expect_identical(attr(plain, "n_constrained"), attr(restricted, "n_constrained"))
+        for (family in list(NULL, "chisq.sb.fiml", "chisq")) {
+            expect_error(pool_cluster_chisq(plain, chisq_col = family, use_swain = FALSE),
+                         "constrained clusters is unsupported")
+        }
     }
 })
 
@@ -373,6 +396,26 @@ test_that("SB-FIML pooling labels the nominal p-value in every corrected mode", 
     # Explicit raw ML pooling is a different statistic, not the SB-FIML family.
     raw <- pool_cluster_chisq(got, chisq_col = "chisq", use_swain = FALSE)
     expect_null(attr(raw, "p_value_note"))
+})
+
+test_that("plain SB-FIML frames retain nominal labeling and index safeguards", {
+    plain <- data.frame(n_j = c(100, 110), df = c(2, 2), chisq.sb.fiml = c(4, 5))
+    expect_warning(pooled <- pool_cluster_chisq(plain, fit_indices = c("cfi", "tli")),
+                   "pooling the uncorrected 'chisq.sb.fiml' statistic", fixed = TRUE)
+    expect_identical(attr(pooled, "p_value_note"),
+                     "nominal p-value, not a calibrated joint test")
+    expect_equal(pooled$chisq.sb.fiml, 9)
+    expect_named(pooled[c("cfi", "tli")], c("cfi", "tli"))
+    expect_true(all(is.na(pooled[c("cfi", "tli")])))
+    expect_match(attr(pooled, "fit_index_notes")[["cfi"]], "No matching baseline")
+
+    z <- sb_cluster_fixture()
+    got <- cluster_fit(z$data, "school", z$model, test = "fiml.sb", warn = FALSE)
+    typed <- pool_cluster_chisq(got, fit_indices = "cfi")
+    expect_identical(typed$cfi, NA_real_)
+    expect_match(attr(typed, "fit_index_notes")[["cfi"]], "No matching baseline")
+    expect_error(pool_cluster_chisq(got, chisq_col = "chisq", use_swain = FALSE,
+                                    fit_indices = "cfi"), "baseline statistics are missing")
 })
 
 test_that("an incompatible lavaan information interface is rejected", {

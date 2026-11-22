@@ -5,15 +5,17 @@
 #'
 #' @param cluster_results A `cluster_fit` or `cluster_lrt` object, or a data frame
 #'   containing per-cluster chi-square and degrees-of-freedom columns.
-#' @param use_swain Logical. If `TRUE` (default) and a Swain-corrected column
-#'   (`chisq.swain` / `chisq.scaled.swain`) is present, it is pooled instead
-#'   of the uncorrected base column. Degrees of freedom are unaffected by the
-#'   Swain correction and are always taken from the base `df`/`df.scaled`
-#'   column. If `FALSE`, or if no `.swain` column is present, the uncorrected
-#'   base column is pooled. For SB-FIML results the Swain column is present but
-#'   can be `NA` for clusters whose Swain factor is unavailable (for example,
-#'   a model with mean restrictions); those clusters are omitted from the pooled
-#'   cohort, and the omission is warned and recorded (see Details).
+#' @param use_swain Logical. If `TRUE` (default), pool the corresponding
+#'   `.swain` column for the selected chi-square family when present.
+#'   Degrees of freedom are unaffected by the Swain correction and come from
+#'   the base `df`/`df.scaled` column. If `FALSE`, pool the uncorrected base
+#'   column when present. If `TRUE` but the selected `.swain` column is absent,
+#'   fall back to the uncorrected base column, with a warning for SB-FIML
+#'   results. If that Swain column is present but only partly usable, clusters
+#'   with usable base statistics but unavailable Swain corrections are omitted
+#'   with a warning and the omission is recorded (see Details). If the selected
+#'   `.swain` column is present but entirely unusable, pooling errors rather
+#'   than falling back.
 #' @param chisq_col Character. Name of the base chi-square column to pool
 #'   from. One of `"chisq"` (unscaled ML), `"chisq.scaled"` (e.g., MLR),
 #'   or `"chisq.sb.fiml"` (custom SB-FIML). The corresponding `.swain`
@@ -27,7 +29,8 @@
 #'   configural (`constraint = "none"`) results, or for constraint levels that
 #'   reuse no estimated parameters (`n_constrained = 0`): the reused reference
 #'   estimates of a constrained fit are not a joint maximum, so subtracting
-#'   `n_constrained` would not give a valid reference distribution.
+#'   `n_constrained` would not give a valid reference distribution. The same
+#'   restriction applies to data frames that retain the reused parameter count.
 #'   RMSEA uses the same
 #'   multigroup convention as the other test families: one group per
 #'   contributing cluster and retained `N` under the normal likelihood.
@@ -283,7 +286,9 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         stop("cluster_results must be a data frame.")
     }
     cluster_results <- .select_cluster_rows(cluster_results, clusters)
-    .validate_fit_indices(fit_indices, cluster_results)
+    .reject_constrained_sb_pooling(cluster_results, chisq_col)
+    columns <- .pool_chisq_columns(cluster_results, use_swain, chisq_col)
+    .validate_fit_indices(fit_indices, cluster_results, is_fiml_sb = columns$is_fiml_sb)
     if (!is.logical(rmsea_ci) || length(rmsea_ci) != 1L || is.na(rmsea_ci)) {
         stop("`rmsea_ci` must be TRUE or FALSE.", call. = FALSE)
     }
@@ -293,7 +298,6 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         stop("`conf_level` must be a finite number strictly between 0 and 1.",
              call. = FALSE)
     }
-    columns <- .pool_chisq_columns(cluster_results, use_swain, chisq_col)
     pool_col <- columns$chisq
     df_col <- columns$df
     is_scaled_input <- columns$is_scaled
@@ -311,15 +315,15 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     if (is_scaled_input && !"chisq.scaling.factor" %in% names(cluster_results)) {
         stop("Scaled pooling requires 'chisq.scaling.factor'.")
     }
-    cohort <- .pool_chisq_cohort(cluster_results[[pool_col]], cluster_results[[df_col]],
-                                if (is_scaled_input) cluster_results[["chisq.scaling.factor"]])
+    scaling <- if (is_scaled_input) cluster_results[["chisq.scaling.factor"]]
+    cohort <- .pool_chisq_cohort(cluster_results[[pool_col]], cluster_results[[df_col]], scaling)
     valid_idx <- cohort$valid
 
     valid_results <- cluster_results[valid_idx, , drop = FALSE]
     J <- nrow(valid_results)
+    omitted <- .swain_omitted(cluster_results, pool_col, df_col, valid_idx, scaling)
 
     if (J == 0) {
-        omitted <- .swain_omitted(cluster_results, pool_col, df_col)
         if (!is.null(omitted)) {
             stop(sprintf(
                 paste0(
@@ -414,10 +418,27 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         cluster_results, result_df, fit_indices, columns, use_swain
     )
 
-    omitted <- .swain_omitted(cluster_results, pool_col, df_col)
     if (!is.null(omitted)) result_df <- .report_swain_omitted(result_df, omitted)
+    if (sb_fiml) {
+        attr(result_df, "p_value_note") <- "nominal p-value, not a calibrated joint test"
+    }
 
     result_df
+}
+
+.reject_constrained_sb_pooling <- function(results, chisq_col) {
+    if ((attr(results, "n_constrained") %||% 0L) > 0 &&
+        (.has_fiml_sb(results) || identical(chisq_col, "chisq.sb.fiml") ||
+         any(c("chisq.sb.fiml", "chisq.sb.fiml.swain") %in% names(results)))) {
+        stop(
+            "Pooling SB-FIML results across constrained clusters is unsupported. ",
+            "The reused reference estimates are not a joint maximum, so subtracting ",
+            "`n_constrained` from the summed df does not give a valid reference ",
+            "distribution. Pool configural (`constraint = \"none\"`) SB-FIML results, ",
+            "or summarize the local conditional statistics descriptively.",
+            call. = FALSE
+        )
+    }
 }
 
 .pool_effective_n <- function(total_n, J, likelihood = NULL) {
@@ -447,14 +468,14 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 # uncorrected statistic is available (for example, a model with mean restrictions
 # has no covariance-only Swain df). Pooling silently drops those rows, so report
 # which clusters left the cohort and how many remain.
-.swain_omitted <- function(results, chisq_col, df_col) {
+.swain_omitted <- function(results, chisq_col, df_col, valid, scaling = NULL) {
     if (!grepl("\\.swain$", chisq_col)) return(NULL)
     base_col <- sub("\\.swain$", "", chisq_col)
     if (!base_col %in% names(results) || !df_col %in% names(results)) {
         return(NULL)
     }
-    base_ok <- is.finite(results[[base_col]]) & results[[base_col]] >= 0 &
-        is.finite(results[[df_col]]) & results[[df_col]] >= 0
+    base_ok <- .pool_chisq_cohort(results[[base_col]], results[[df_col]], scaling)$valid
+    if (identical(df_col, "df.diff")) base_ok <- base_ok & results[[df_col]] > 0
     omitted <- base_ok & !is.finite(results[[chisq_col]])
     n <- sum(omitted)
     if (n == 0L) return(NULL)
@@ -463,7 +484,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     } else {
         NULL
     }
-    included <- sum(base_ok) - n
+    included <- sum(valid)
     id_text <- if (!is.null(ids) && length(ids)) {
         shown <- utils::head(ids, 5L)
         more <- if (length(ids) > length(shown)) {
@@ -534,7 +555,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     } else if (chisq_col %in% names(results)) {
         chisq_col
     } else {
-        if (!isTRUE(use_swain) && swain_col %in% names(results)) {
+        if (warn_swain && !isTRUE(use_swain) && swain_col %in% names(results)) {
             warning("Uncorrected column '", chisq_col, "' not found. Defaulting to '", swain_col, "'.")
         }
         swain_col
@@ -542,7 +563,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     # SB-FIML results have separate corrected and uncorrected columns.
     # Silently pooling the uncorrected one after a Swain request would
     # report a different statistic than the caller asked for.
-    if (warn_swain && .has_fiml_sb(results) && isTRUE(use_swain) &&
+    if (warn_swain && (sb_fiml || .has_fiml_sb(results)) && isTRUE(use_swain) &&
         !swain_col %in% names(results) &&
         chisq_col %in% c("chisq", "chisq.sb.fiml")) {
         warning("Swain correction requested but '", swain_col,
@@ -573,10 +594,13 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 #' @param fit_indices Character vector or NULL.
 #' @param results The cluster_results input (used to check column availability).
 #' @param for_lrt Logical. TRUE when called on a cluster_lrt object.
+#' @param is_fiml_sb Logical. TRUE when the selected statistic is SB-FIML;
+#'   matching baseline indices are unavailable regardless of stored columns.
 #'
 #' @return NULL invisibly; errors on invalid requests.
 #' @keywords internal
-.validate_fit_indices <- function(fit_indices, results, for_lrt = FALSE) {
+.validate_fit_indices <- function(fit_indices, results, for_lrt = FALSE,
+                                  is_fiml_sb = FALSE) {
     if (is.null(fit_indices)) {
         return(invisible(NULL))
     }
@@ -604,7 +628,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         )
     }
     baseline_required <- c("cfi", "tli")
-    if (any(baseline_required %in% fit_indices)) {
+    if (!is_fiml_sb && any(baseline_required %in% fit_indices)) {
         # Scaled-family frames may carry only the scaled baseline pair; the
         # raw pair is required otherwise. (Real cluster_fit() results always
         # inject both families.)
@@ -1812,26 +1836,15 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
         ))
     }
     .warn_subset_constrained(original_ids, cluster_results, clusters)
-    .validate_fit_indices(fit_indices, cluster_results)
-    n_constrained <- attr(cluster_results, "n_constrained") %||% 0L
-    if (n_constrained > 0 &&
-        (.has_fiml_sb(cluster_results) || identical(chisq_col, "chisq.sb.fiml"))) {
-        stop(
-            "Pooling SB-FIML results across constrained clusters is unsupported. ",
-            "The reused reference estimates are not a joint maximum, so subtracting ",
-            "`n_constrained` from the summed df does not give a valid reference ",
-            "distribution. Pool configural (`constraint = \"none\"`) SB-FIML results, ",
-            "or summarize the local conditional statistics descriptively.",
-            call. = FALSE
-        )
-    }
+    .reject_constrained_sb_pooling(cluster_results, chisq_col)
+    columns <- .pool_chisq_columns(cluster_results, use_swain, chisq_col,
+                                   warn_swain = FALSE)
+    .validate_fit_indices(fit_indices, cluster_results, is_fiml_sb = columns$is_fiml_sb)
     pooled <- pool_cluster_chisq.default(cluster_results, use_swain = use_swain,
                                          chisq_col = chisq_col, fit_indices = NULL,
                                          rmsea_ci = rmsea_ci, conf_level = conf_level)
 
     pooled_chisq_col <- .identify_chisq_col(pooled)
-    columns <- .pool_chisq_columns(cluster_results, use_swain, chisq_col,
-                                   warn_swain = FALSE)
 
     # Subtract df consumed by pooled parameters reused across clusters
     n_constrained <- attr(cluster_results, "n_constrained") %||% 0L
@@ -1886,10 +1899,7 @@ pool_cluster_chisq.cluster_fit <- function(cluster_results, use_swain = TRUE,
         df = pooled$df,
         constraint = attr(cluster_results, "constraint"),
         adjust = attr(cluster_results, "adjust"),
-        n_constrained = n_constrained,
-        p_value_note = if (columns$is_fiml_sb) {
-            "nominal p-value, not a calibrated joint test"
-        } else NULL
+        n_constrained = n_constrained
     )
     pooled
 }
@@ -1975,7 +1985,7 @@ pool_cluster_chisq.cluster_lrt <- function(cluster_results, use_swain = TRUE,
         result_df$n_total <- total_n
     }
 
-    omitted <- .swain_omitted(cluster_results, chisq_col, df_col)
+    omitted <- .swain_omitted(cluster_results, chisq_col, df_col, valid)
     if (!is.null(omitted)) result_df <- .report_swain_omitted(result_df, omitted)
 
     structure(

@@ -108,8 +108,9 @@
 #' When Swain is requested, [fiml_sb()] computes the empirical adjustment
 #' once, using retained `N`; results are reported as `c.swain` and the
 #' `.swain` variants of the custom chi-square, p-value, and RMSEA.
-#' A failed correction or unavailable requested Swain adjustment is marked
-#' inadmissible with a per-cluster note. The saturated H1 EM step is rerun
+#' A failed SB-FIML correction is marked inadmissible with a per-cluster note.
+#' An unavailable optional Swain adjustment is noted without changing
+#' admissibility. The saturated H1 EM step is rerun
 #' for partially observed data, which adds computational cost. The correction
 #' is not calibrated for general MAR or serial dependence. The plug-in
 #' `constraint = "all"` and covariance-moment input are unsupported.
@@ -242,7 +243,7 @@ cluster_fit.lavaan <- function(
 ) {
     constraint <- match.arg(constraint)
     dots <- list(...)
-    fiml_sb_test <- .requests_fiml_sb(dots$test)
+    fiml_sb_test <- .requests_fiml_sb(dots)
     if (fiml_sb_test) dots <- .fiml_sb_options(dots, constraint)
 
     if (lavaan::lavInspect(x, "ngroups") != 1L) {
@@ -387,7 +388,7 @@ cluster_fit.default <- function(x = NULL, model = NULL, sample.cov = NULL,
     if (is.null(sample.cov)) {
         stop("Supply a fitted lavaan object, a data.frame, or `sample.cov`, `sample.nobs`, and `model`.", call. = FALSE)
     }
-    if (.requests_fiml_sb(list(...)$test)) {
+    if (.requests_fiml_sb(list(...))) {
         stop('`test = "fiml.sb"` requires raw observations, not covariance moments.',
              call. = FALSE)
     }

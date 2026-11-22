@@ -59,15 +59,17 @@ pool_cluster_chisq(
 \item{cluster_results}{A \code{cluster_fit} or \code{cluster_lrt} object, or a data frame
 containing per-cluster chi-square and degrees-of-freedom columns.}
 
-\item{use_swain}{Logical. If \code{TRUE} (default) and a Swain-corrected column
-(\code{chisq.swain} / \code{chisq.scaled.swain}) is present, it is pooled instead
-of the uncorrected base column. Degrees of freedom are unaffected by the
-Swain correction and are always taken from the base \code{df}/\code{df.scaled}
-column. If \code{FALSE}, or if no \code{.swain} column is present, the uncorrected
-base column is pooled. For SB-FIML results the Swain column is present but
-can be \code{NA} for clusters whose Swain factor is unavailable (for example,
-a model with mean restrictions); those clusters are omitted from the pooled
-cohort, and the omission is warned and recorded (see Details).}
+\item{use_swain}{Logical. If \code{TRUE} (default), pool the corresponding
+\code{.swain} column for the selected chi-square family when present.
+Degrees of freedom are unaffected by the Swain correction and come from
+the base \code{df}/\code{df.scaled} column. If \code{FALSE}, pool the uncorrected base
+column when present. If \code{TRUE} but the selected \code{.swain} column is absent,
+fall back to the uncorrected base column, with a warning for SB-FIML
+results. If that Swain column is present but only partly usable, clusters
+with usable base statistics but unavailable Swain corrections are omitted
+with a warning and the omission is recorded (see Details). If the selected
+\code{.swain} column is present but entirely unusable, pooling errors rather
+than falling back.}
 
 \item{chisq_col}{Character. Name of the base chi-square column to pool
 from. One of \code{"chisq"} (unscaled ML), \code{"chisq.scaled"} (e.g., MLR),
@@ -158,7 +160,8 @@ uses the sum of their degrees of freedom. It is supported only for
 configural (\code{constraint = "none"}) results, or for constraint levels that
 reuse no estimated parameters (\code{n_constrained = 0}): the reused reference
 estimates of a constrained fit are not a joint maximum, so subtracting
-\code{n_constrained} would not give a valid reference distribution.
+\code{n_constrained} would not give a valid reference distribution. The same
+restriction applies to data frames that retain the reused parameter count.
 RMSEA uses the same
 multigroup convention as the other test families: one group per
 contributing cluster and retained \code{N} under the normal likelihood.

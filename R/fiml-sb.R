@@ -240,7 +240,10 @@ fiml_sb <- function(fit, swain_correction = TRUE) {
     sum(u * t(omega))
 }
 
-.requests_fiml_sb <- function(test) "fiml.sb" %in% tolower(test)
+.requests_fiml_sb <- function(args) {
+    tests <- unlist(args[names(args) %in% "test"], use.names = FALSE)
+    "fiml.sb" %in% tolower(tests)
+}
 
 # Resolve explicit options before any reference or local lavaan call.
 .fiml_sb_options <- function(dots, constraint, other = list()) {
@@ -271,7 +274,7 @@ fiml_sb <- function(fit, swain_correction = TRUE) {
         }
         dots[[nm]] <- required[[nm]]
     }
-    dots
+    utils::modifyList(other, dots, keep.null = TRUE)
 }
 
 .fiml_sb_columns <- function(swain = TRUE) {

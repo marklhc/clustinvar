@@ -531,3 +531,15 @@ test_that("invalid chisq_col produces informative error", {
         "Invalid chisq_col"
     )
 })
+test_that("Swain omission notes use the actual scaled pooling cohorts", {
+    rows <- data.frame(
+        cluster = letters[1:5], chisq.scaled = rep(5, 5), df.scaled = rep(2, 5),
+        chisq.scaled.swain = c(4, NA, 4, 4, NA),
+        chisq.scaling.factor = c(1, 1, NA, 1, NA)
+    )
+    expect_warning(pooled <- pool_cluster_chisq(rows), "remaining 2 cluster")
+    expect_equal(pooled$n_clusters, 2)
+    expect_equal(pooled$chisq.scaled.swain, 8)
+    expect_equal(attr(pooled, "swain_omitted")$included, pooled$n_clusters)
+    expect_identical(attr(pooled, "swain_omitted")$ids, "b")
+})
