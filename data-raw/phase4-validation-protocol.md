@@ -1,11 +1,13 @@
 # Phase 4: formal validation of the signed cohort tetrad screen
 
-**Status:** lead-approved freeze candidate; not yet run. The statistic and
-prototype are frozen. The lead approved the acceptance criteria, seed manifest, and
-run configuration on 2026-11-23. The protocol is not frozen for execution until
-the methodologist and tester sign-offs in §7 are recorded. Phase 3 was exploratory;
-its results motivate this design but do not count toward any Phase 4 gate. Do not tune
-the test on either grid.
+**Status:** lead-approved design, amendment required before execution. The
+methodologist reviewed this protocol and returned **PASS WITH CHANGES** on
+2026-11-23. Lead decisions recorded below retain the point-estimate gates,
+keep matched-audit results diagnostic, and treat the rank-one cell as
+structurally unavailable. The full cell manifest, formal driver, and tester
+preflight remain outstanding. No formal validation has been run. Phase 3 was
+exploratory; its results motivate this design but do not count toward any
+Phase 4 gate. Do not tune the test on either grid.
 
 ## 1. Frozen test and scope
 
@@ -109,13 +111,32 @@ alternative's grid. The primary size gates apply to rows marked primary.
 | Mixed signs | Reverse indicator 1 in alternating \(S_0\) clusters | Primary — calibration |
 | Near boundary | In \(S_0\), set \(\psi_{j1}=.01\) or .05 in every cluster, one cell per value | Primary — validity |
 | Exact boundary, positive definite | Set \(\psi_{j1}=0\) in every cluster; keep other residual variances at .36 | Primary — validity |
-| Exact boundary, singular | Set all entries of \(\psi_j\) to zero with the \(S_0\) loadings; generate directly from a single Gaussian factor without adding jitter | Diagnostic — degeneracy and availability |
+| Exact boundary, singular | Set all entries of \(\psi_j\) to zero with the \(S_0\) loadings; generate directly from a single Gaussian factor without adding jitter | Diagnostic — structurally unavailable; excluded from gates |
 | Matched true-null oracle | For every alternative cell, replace each affected covariance by a prespecified admissible one-factor KL projection; keep unaffected covariances, scales, means, and sizes matched | Diagnostic — calibration and size-adjusted power |
 
 Check covariance admissibility and positive definiteness before the run,
-except for the intentionally rank-one null. Verify and freeze the matched
-null covariances before generating formal cohorts. The matched reference
-uses the known simulation design, not a null fitted to the observed cohort.
+except for the intentionally rank-one null. Freeze the deterministic
+projection starts, optimizer settings, selected parameters, and admissibility
+checks. Accept each projection only as a **verified admissible approximate
+KL reference**, not a certified minimizer or least-favorable null. Project
+the unscaled covariance, then apply the same \(s_j^2\) to both arms.
+The matched reference uses the known simulation design, not a null fitted
+to the observed cohort.
+
+The crossing defines 440 cells: 28 primary null cells, 4 singular-null
+diagnostics, 136 alternative cells, and 272 matched-null cells (one
+calibration and one independent audit cell per alternative). Use exactly
+1,900 attempted cohorts per cell (836,000 total). The presampling
+`phase4-design-manifest.R` generates `phase4-cell-manifest.csv`: nulls in
+listed scenario order then ascending \(J\), singular diagnostics in ascending
+\(J\), alternatives in scenario/\(J\)/affected-count/scale order, then each
+alternative's calibration and audit arms. It records scenario, arm, \(J\),
+affected count, scale schedule and placement, matched covariance ID, attempt
+count, and per-cell seed. This manifest is authoritative if prose ordering is
+ambiguous. The separate formal driver and manifest generator must be committed
+and pass tester preflight before execution. Direct Gaussian contrast generation
+validates the specified contrast design, not raw-data preprocessing or use of
+the extra observations at \(n_j>5\).
 
 ### Alternative cells
 
@@ -138,40 +159,67 @@ Cross W/F50/D20/O20/O30 with all \(J\), affected counts \(\{J,\lfloor
 J/2\rfloor,1\}\) (affected clusters first; others \(S_0\)), and common
 scales \(s_j=1\) or the heterogeneous scale schedule above. The one-affected
 W/O30 rows identify cells already in that crossing, not extra replicates.
+Because affected clusters are first, the heterogeneous-scale schedule places
+departures in the smallest-scale clusters; this grid does not isolate affected
+fraction from placement.
 Cross H (all affected) and balanced cancellation with all \(J\) and both
-scale schedules. For cancellation, start at magnitudes .12, compare the
-sign groups' sums of \(s_j^4\), and reduce the magnitude in the group with
-the larger sum by the ratio of the smaller to the larger sum. This keeps
+scale schedules. For cancellation, assign positive signs to odd cluster
+indices and negative signs to even indices. Start at magnitudes .12; compare
+the sign groups' sums of \(s_j^4\), and reduce the magnitude in the group
+with the larger sum by the ratio of the smaller to the larger sum. This keeps
 the cohort mean tetrad exactly zero also at odd \(J\) and under unequal scales.
-Verify the population tetrad and positive-definiteness conditions before freezing.
+Before sampling, verify nonzero cluster tetrads and a scale-relative zero
+cohort sum. Positive definiteness follows from \(\lambda_{\min}(S_0)\ge .36\)
+and perturbation operator norm at most .12, before scaling; verify numerically
+for every frozen cell as well.
 
 ## 4. Reporting and failure rules
 
 - \(J<3\) is an input error; \(n_j<5\) is also outside the design. Audit
   these preconditions separately, not as cohort rejection outcomes.
+- Define \(N\) as attempted cohorts, \(A\) as cohorts with an available
+decision, and \(R\) as rejections, separately for each statistic. Report
+unrounded \(R/A\) conditional rates and \(R/N\) operational rates for
+every cell. If \(A=0\), the conditional rate and interval are unavailable,
+never zero.
 - A singular or ill-conditioned signed covariance that the frozen `solve()`
   cannot invert gives `NA` and counts as `failed_signed`. Do not regularize,
   retry with fewer clusters, or introduce an unapproved conditioning cutoff.
 - Zero product variance gives `NA` and counts as `failed_product`. Treat
   nonfinite/unavailable results as failures for the relevant statistic.
-  Report failures, including generation errors if any, without silently
-  dropping or replacing cohorts. Audit the rank-one stress cell for
-  numerical artifacts; a finite return alone does not establish validity.
-- For both statistics and every cell report attempted, available, failed,
-  and rejected counts. Give rejection rates among available cohorts and
-  operational rates (rejections divided by all attempted cohorts); an
-  unavailable result is not a scientific non-rejection. Report binomial
-  Monte Carlo intervals, plus signed max-share as a domination diagnostic,
-  not as an effective cohort size. Report elapsed time and hardware.
+  Report failures without silently dropping or replacing cohorts. A DGP or
+  driver defect invalidates the affected run; it is not absorbed into the
+  allowed test-failure fraction.
+- In the singular rank-one diagnostic, draw four independent standard-normal
+  latent contrasts per cluster and set each contrast row to \(z_r\lambda^\top\),
+  without jitter. Both statistics are structurally unavailable because their
+  tetrad contributions and studentizing variances are zero in real arithmetic.
+  Report any finite return from the unmodified routines separately as a
+  roundoff artifact, never as an available decision or rejection. Exclude
+  this diagnostic from availability and failure gates.
+- For null rates report two-sided 95% Clopper–Pearson intervals for both
+  denominators; for alternative rates report two-sided 95% Wilson intervals
+  for both denominators. Gates use unrounded point estimates, not interval
+  limits. Report signed max-share as a domination diagnostic, not as an
+  effective cohort size. Report elapsed time and hardware.
 - For alternatives report power at the frozen reference and, separately,
   diagnostic size-adjusted power. Use the lower .05 tail of available
   nominal p-values in an independent matched-null calibration arm to
-  estimate the cutoff for each statistic. Report the achieved rejection
-  rate on a separate matched-null audit arm and power on independent
-  alternative cohorts; report conditional and operational denominators.
-  Flag uncertainty from the estimated cutoff and report when the diagnostic
-  is unavailable. This diagnostic neither changes the public reference nor
-  rescues a failed size gate.
+  estimate the cutoff for each statistic. For \(M\) available calibration
+  p-values, use \(c=p_{(\lfloor .05(M+1)\rfloor)}\), reject at \(p<c\),
+  and do not randomize ties. Require \(M\ge1{,}800\); otherwise the
+diagnostic is unavailable. On the independent audit arm report rejection at
+both .05 and \(c\); on independent alternatives report power at both. For
+rates at \(c\), intervals are conditional on the realized cutoff. Also
+propagate a two-sided 95% null order-statistic interval for the .05 quantile
+into a power sensitivity range: with \(M\) calibration values, use
+\([p_{(\max(1,\mathrm{qbinom}(.025,M,.05)))}},
+p_{(\min(M,\mathrm{qbinom}(.975,M,.05)+1))}]\), with endpoint indices
+clipped to \([1,M]\). Report ties and do not randomize them. Do not retune
+from the audit. Matched-audit
+results remain diagnostic: unexpectedly liberal nominal audit rates restrict
+interpretation and are reported, but do not independently block promotion or
+override a primary size gate.
 
 ## 5. Acceptance criteria (lead-approved 2026-11-23)
 
@@ -184,9 +232,9 @@ unless separately prespecified and approved.
 | Size, core null cells | Core cells are homogeneous, heterogeneous loadings, and mixed signs. At \(J\in\{25,50,100\}\), the conditional rejection rate must lie in **\([.03,.07]\)**. Report the two-sided 95% Clopper–Pearson interval; the gate uses the point estimate. At \(J=10\), core cells are gated on validity only (conditional rate \(\le.07\)) and reported, because the finite-sample \(F\) approximation is known to be conservative there. Also report operational size. Gate cellwise; no averaging over \(J\) or scenarios. |
 | Size, stress null cells | Heterogeneous scales, near-boundary \(\psi_{j1}\in\{.01,.05\}\), and exact-boundary positive-definite cells are gated on validity only: conditional rate \(\le.07\) at every \(J\). Conservatism below .03 is reported and restricts the claim; it is not a validity failure. The exact-boundary singular cell is a diagnostic with no .05 target. |
 | Operational power | Coherent, all-affected, common-scale cells: O30 at \(J=25\) **\(\ge.65\)**; O20 at \(J=50\) **\(\ge.70\)**; D20 at \(J=100\) **\(\ge.60\)**; F50 at \(J=100\) **\(\ge.40\)**; O30 at \(J=50\) **\(\ge.90\)**. Pass if the operational point estimate reaches the threshold; report the two-sided 95% Wilson interval. W is reported, not gated: the frozen \(+.12\) alternative is tetrad-weak and needs about \(J=500\) for .42. |
-| Availability | **\(\ge.995\)** available for every non-singular primary and alternative cell, separately for the signed and product statistics. The exact-boundary singular cell is reported with no minimum. Report attempted, available, and failed counts for every cell. |
-| Failure rate | **\(\le.005\)** failed for every non-singular primary and alternative cell. Adjudicate generation errors separately from test failures; never count them as non-rejections. Report the singular stress cell and exclude it from the failure gate. |
-| Runtime | Benchmark on a 10% cell subset on the approved host (4 threads) and extrapolate. Budget the full grid at **\(\le2\) CPU-hours and \(\le60\) min wall-clock**, including generation, matched-oracle projections, and reporting. The drafting host measured 0.081 s per 1,900-cohort cell at \(J=10\) and 0.248 s at \(J=100\). No per-cohort model fits or resampling. |
+| Availability | **\(\ge.995\)** available for every non-singular primary and alternative cell, separately for signed and product statistics; equivalently, total unavailability \( (N-A)/N\le.005\). Product availability is a promotion gate even though product rejection performance is descriptive. The rank-one singular cell is structurally unavailable and excluded. |
+| Failure rate | **\(\le.005\)** test failures among attempted cohorts in every non-singular primary and alternative cell. DGP/driver defects invalidate the affected run. Report the singular diagnostic separately. |
+| Runtime | Benchmark on a separately seeded 10% cell subset, spanning \(J\) and driver paths, not on an inspected formal-run subset. Budget the full grid at **\(\le2\) summed CPU-hours and \(\le60\) min wall-clock**, including projections, generation, statistics, and reporting. Record actual elapsed time and extrapolation. No per-cohort model fits or resampling. |
 
 H and other zero-tetrad violations are scope limitations, not power failures.
 Exact cancellation of nonzero tetrads is a signed-screen limitation; the
@@ -195,15 +243,17 @@ single-affected endpoint is evidence for cluster-level detection.
 
 ## 6. Seeds, execution, and integration
 
-**Seed manifest (lead-approved 2026-11-23).** Master seed `20261124L`,
-deliberately different from the exploratory `20261123L`. In the frozen cell
-order, draw one seed per cell once with
-`set.seed(20261124L); sample.int(.Machine$integer.max, n_cells)` and record the
-resulting vector verbatim in the run manifest. The null, matched calibration,
-matched audit, and alternative arms are distinct cells in that fixed order, so their
-seeds are nonoverlapping. Use independent Gaussian draws for all clusters and
-cohorts. Matched means matched design, not reused observations. Record exact
-replicate counts, the full prototype hash
+**Seed plan (lead-approved 2026-11-23; vector in committed manifest).**
+Master seed `20261124L`, deliberately different from the exploratory
+`20261123L`. Set `RNGkind("Mersenne-Twister", "Inversion", "Rejection")`
+before drawing seeds. In the committed cell order, draw one seed per cell
+once with `set.seed(20261124L); sample.int(.Machine$integer.max, n_cells)`;
+the resulting vector is recorded in `phase4-cell-manifest.csv`. Reset to the
+assigned seed for each cell. Freeze within-cell draw order and batching.
+Distinct scalar seeds provide reproducibility but are not claimed to be
+mathematically nonoverlapping streams. Use independent Gaussian draws for all
+clusters and cohorts. Matched means matched design, not reused observations.
+Record exact replicate counts, the full prototype hash
 `957459fde598c988c48e23b37a4ecb762a8ba4f9`, and the formal driver and
 design manifest commit/hash. The formal driver must use the frozen statistic
 and keep formal output separate from the Phase 3 output. No changes to the
@@ -226,15 +276,18 @@ the formal run.
 - [x] Statistic, weights, references, alpha, and separate secondary reporting.
 - [x] Cohort grid, exact counts, nulls, alternatives, and matched-oracle design.
 - [x] Failure rules, reporting denominators, and acceptance criteria.
-- [x] Cell seed manifest, software environment, and statistic/driver commits.
-- [ ] Methodologist design approval: **[PENDING — protocol review required before the formal run]**.
-- [ ] Tester run and audit approval: **[PENDING — post-run audit]**.
-- [x] Lead approval: **Mark Lai / 2026-11-23**; protocol commit: **recorded at execution from the commit that first contains this approved protocol**.
+- [ ] Committed row-per-cell manifest, exact seed vector, and formal driver;
+      tester preflight passed before execution.
+- [x] Methodologist protocol review: **PASS WITH CHANGES / 2026-11-23**;
+      required amendments listed in this protocol.
+- [ ] Tester post-run audit: **PENDING — required after execution and before promotion**.
+- [x] Lead approval: **Mark Lai / 2026-11-23**; approved decisions and amendments are recorded in the research-branch commits.
 - [x] Before execution, attest: “This approved protocol was committed before
       any formal validation output was generated or seen.”
 
-The protocol is lead-approved and committed, but it is **not frozen for execution**
-until the methodologist design approval and the tester run/audit approval are
-recorded. Those sign-offs are attestations by the named reviewers, not edits to the
-approved design; if either review requires a design change, amend and re-freeze before
-running.
+The lead retained the point-estimate gates, diagnostic-only matched audit, and
+structural-unavailability convention for rank-one. The methodologist's review
+requires the manifest, driver, and tester preflight before execution; this review
+is not final sign-off. Post-run tester audit is required before promotion, not
+before running. Any design change requires an amended, re-frozen protocol before
+formal output is generated.
