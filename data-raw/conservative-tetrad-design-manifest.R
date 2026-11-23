@@ -10,9 +10,14 @@ n_benchmark_cells <- 44L
 
 p4 <- utils::read.csv(phase4_manifest, stringsAsFactors = FALSE)
 stopifnot(nrow(p4) == 440L, identical(p4$cell_index, seq_len(440L)))
+RNGkind("Mersenne-Twister", "Inversion", "Rejection")
 set.seed(benchmark_seed)
 benchmark_seeds <- sample.int(.Machine$integer.max, n_benchmark_cells)
-forbidden <- unique(c(p4$seed, benchmark_seeds,
+phase4_benchmark_seeds <- local({
+  set.seed(20261125L)
+  sample.int(.Machine$integer.max, n_benchmark_cells)
+})
+forbidden <- unique(c(p4$seed, benchmark_seeds, phase4_benchmark_seeds,
                       20261123L, 20261124L, 20261125L, master_seed, benchmark_seed))
 
 draw_disjoint_seeds <- function() {

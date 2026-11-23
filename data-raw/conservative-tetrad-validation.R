@@ -36,11 +36,15 @@ m <- utils::read.csv(manifest_path, colClasses = c(
   "integer"))
 RNGkind("Mersenne-Twister", "Inversion", "Rejection")
 phase4_seeds <- utils::read.csv(file.path(root, "phase4-cell-manifest.csv"))$seed
+phase4_benchmark_seeds <- local({
+  set.seed(20261125L)
+  sample.int(.Machine$integer.max, 44L)
+})
 benchmark_forbidden <- local({
   set.seed(20261127L)
   sample.int(.Machine$integer.max, 44L)
 })
-forbidden_seeds <- unique(c(phase4_seeds, benchmark_forbidden,
+forbidden_seeds <- unique(c(phase4_seeds, phase4_benchmark_seeds, benchmark_forbidden,
                             20261123L, 20261124L, 20261125L, 20261126L, 20261127L))
 draw_disjoint_seeds <- function() {
   set.seed(20261126L)
@@ -371,16 +375,8 @@ write_run <- function(dir, results, gates, samples, indices, seeds, benchmark) {
 }
 
 main <- function(args) {
-  if (identical(args, "prepare")) {
-    refs <- freeze_references()
-    verify_design(refs)
-    text <- capture.output(dput(refs, control = c("keepNA", "keepInteger", "niceNames",
-                                                "showAttributes", "hexNumeric")))
-    writeLines(sub("[[:blank:]]+$", "", text), reference_path)
-    return(invisible(NULL))
-  }
   if (!length(args) || !args[1] %in% c("verify", "benchmark", "formal"))
-    stop("Usage: Rscript data-raw/conservative-tetrad-validation.R prepare|verify|benchmark|formal")
+    stop("Usage: Rscript data-raw/conservative-tetrad-validation.R verify|benchmark|formal")
   refs <- dget(reference_path)
   verify_design(refs)
   if (identical(args, "verify")) {
@@ -403,7 +399,8 @@ main <- function(args) {
     stopifnot(length(indices) == 44L)
     set.seed(20261127L)
     seeds <- sample.int(.Machine$integer.max, length(indices))
-    stopifnot(!any(seeds %in% m$seed), !any(seeds %in% phase4_seeds))
+    stopifnot(!any(seeds %in% m$seed), !any(seeds %in% phase4_seeds),
+              !any(seeds %in% phase4_benchmark_seeds))
   } else {
     seeds <- m$seed
   }
