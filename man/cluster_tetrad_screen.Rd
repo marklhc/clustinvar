@@ -9,7 +9,8 @@ cluster_tetrad_screen(x, cluster = NULL)
 \arguments{
 \item{x}{A data frame with one column of cluster IDs and exactly four numeric
 indicator columns, or a list of per-cluster data frames or matrices with
-exactly four numeric columns each, in matching order. Data must be finite
+exactly four numeric columns each, in matching order. Where list entries
+have column names, their names and order must agree. Data must be finite
 and complete, with at least three clusters and five rows per cluster.
 Clusters are used in order of first appearance or list order.}
 
@@ -35,7 +36,8 @@ or lower.
 \item \code{covariance}: The \eqn{2 \times 2} covariance of the per-cluster
 tetrads.
 \item \code{cluster_tetrads}: A \eqn{J \times 2} matrix of per-cluster tetrads.
-\item \code{clusters}: Cluster IDs in the order used.
+\item \code{clusters}: Original cluster IDs in the order used. Display labels in
+\code{n} and \code{cluster_tetrads} are made unique if the IDs print identically.
 \item \code{call}: The matched call.
 }
 }
@@ -49,7 +51,8 @@ goodness-of-fit test.
 For each cluster with at least five complete observations on four
 indicators, the function forms four orthonormal Helmert contrasts, giving four
 independent contrast vectors with covariance equal to the within-cluster
-covariance matrix \eqn{\Sigma_j} under Gaussian sampling. Only the first
+covariance matrix \eqn{\Sigma_j} when rows are independent and identically
+distributed Gaussian observations within each cluster. Only the first
 five rows in input order enter these contrasts. Prespecify the cohort, row
 order, and indicator order; do not select observations based on fit.
 Each tetrad averages six estimates made from pairs of distinct contrast
@@ -58,12 +61,10 @@ are retained. The cohort statistic is the equally weighted mean
 two-vector across clusters, tested with a cluster-robust Hotelling \eqn{T^2}
 against an \eqn{F(2, J - 2)} reference.
 
-Under a Gaussian design with independent clusters and a full-rank aggregate
-tetrad covariance, the test is asymptotically \eqn{\chi^2_2}. The
-\eqn{F(2, J - 2)} reference is a finite-sample approximation, not an exact
-guarantee over the stated null. The test cancels when the population tetrads
-cancel across clusters, so it cannot detect balanced cancellation, and it has
-weak power when only one cluster is affected.
+The \eqn{F(2, J - 2)} reference is an approximation, not an exact test.
+The screen does not distinguish balanced cancellation of nonzero population
+tetrads from a zero cohort mean, and it has weak power when only one cluster
+is affected.
 
 In the validation simulations with common indicator scales and
 \eqn{J = 25, 50, 100}, the decision rule \code{p.value < .05} met a cellwise

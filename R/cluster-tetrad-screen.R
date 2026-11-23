@@ -9,7 +9,8 @@
 #' For each cluster with at least five complete observations on four
 #' indicators, the function forms four orthonormal Helmert contrasts, giving four
 #' independent contrast vectors with covariance equal to the within-cluster
-#' covariance matrix \eqn{\Sigma_j} under Gaussian sampling. Only the first
+#' covariance matrix \eqn{\Sigma_j} when rows are independent and identically
+#' distributed Gaussian observations within each cluster. Only the first
 #' five rows in input order enter these contrasts. Prespecify the cohort, row
 #' order, and indicator order; do not select observations based on fit.
 #' Each tetrad averages six estimates made from pairs of distinct contrast
@@ -18,12 +19,10 @@
 #' two-vector across clusters, tested with a cluster-robust Hotelling \eqn{T^2}
 #' against an \eqn{F(2, J - 2)} reference.
 #'
-#' Under a Gaussian design with independent clusters and a full-rank aggregate
-#' tetrad covariance, the test is asymptotically \eqn{\chi^2_2}. The
-#' \eqn{F(2, J - 2)} reference is a finite-sample approximation, not an exact
-#' guarantee over the stated null. The test cancels when the population tetrads
-#' cancel across clusters, so it cannot detect balanced cancellation, and it has
-#' weak power when only one cluster is affected.
+#' The \eqn{F(2, J - 2)} reference is an approximation, not an exact test.
+#' The screen does not distinguish balanced cancellation of nonzero population
+#' tetrads from a zero cohort mean, and it has weak power when only one cluster
+#' is affected.
 #'
 #' In the validation simulations with common indicator scales and
 #' \eqn{J = 25, 50, 100}, the decision rule \code{p.value < .05} met a cellwise
@@ -36,7 +35,8 @@
 #'
 #' @param x A data frame with one column of cluster IDs and exactly four numeric
 #'   indicator columns, or a list of per-cluster data frames or matrices with
-#'   exactly four numeric columns each, in matching order. Data must be finite
+#'   exactly four numeric columns each, in matching order. Where list entries
+#'   have column names, their names and order must agree. Data must be finite
 #'   and complete, with at least three clusters and five rows per cluster.
 #'   Clusters are used in order of first appearance or list order.
 #' @param cluster When `x` is a data frame, the name of the cluster ID column or
@@ -59,7 +59,8 @@
 #'   * `covariance`: The \eqn{2 \times 2} covariance of the per-cluster
 #'     tetrads.
 #'   * `cluster_tetrads`: A \eqn{J \times 2} matrix of per-cluster tetrads.
-#'   * `clusters`: Cluster IDs in the order used.
+#'   * `clusters`: Original cluster IDs in the order used. Display labels in
+#'     `n` and `cluster_tetrads` are made unique if the IDs print identically.
 #'   * `call`: The matched call.
 #'
 #' @references
@@ -89,9 +90,15 @@ cluster_tetrad_screen <- function(x, cluster = NULL) {
         stop("the cohort test requires at least three clusters.")
     }
     contrasts <- t(stats::contr.helmert(5L)) / sqrt((1:4) * (2:5))
-    Y <- lapply(clusters, function(mat) contrasts %*% mat[1:5, , drop = FALSE])
+    Y <- lapply(clusters, function(mat) {
+        rows <- mat[1:5, , drop = FALSE]
+        # Helmert contrasts annihilate constants. Remove the offset first
+        # so a large shared level does not dominate floating-point error.
+        contrasts %*% sweep(rows, 2L, rows[1L, ], "-")
+    })
     signed <- t(vapply(Y, .screen_tetrads, numeric(2L)))
-    dimnames(signed) <- list(as.character(ids), c("tau_1234", "tau_1243"))
+    labels <- make.unique(as.character(ids))
+    dimnames(signed) <- list(labels, c("tau_1234", "tau_1243"))
     tbar <- colMeans(signed)
     S <- stats::cov(signed)
     T2 <- F_value <- p <- NA_real_
@@ -124,7 +131,7 @@ cluster_tetrad_screen <- function(x, cluster = NULL) {
         reject = p < .05,
         note = note,
         J = J,
-        n = stats::setNames(vapply(clusters, nrow, integer(1)), as.character(ids)),
+        n = stats::setNames(vapply(clusters, nrow, integer(1)), labels),
         mean_tetrad = tbar,
         covariance = S,
         cluster_tetrads = signed,
@@ -190,6 +197,11 @@ cluster_tetrad_screen <- function(x, cluster = NULL) {
             stop("cluster must be NULL when x is a list of cluster data matrices.")
         }
         clusters <- lapply(x, .screen_indicator_matrix)
+        indicator_names <- Filter(Negate(is.null), lapply(clusters, colnames))
+        if (length(indicator_names) > 1L &&
+            !all(vapply(indicator_names, identical, logical(1L), indicator_names[[1L]]))) {
+            stop("named indicator columns must match in name and order across clusters.")
+        }
         if (is.null(names(x))) {
             uid <- seq_along(x)
         } else {

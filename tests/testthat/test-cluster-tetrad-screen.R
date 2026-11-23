@@ -83,6 +83,32 @@ test_that("cluster_tetrad_screen preserves names and appearance order", {
     expect_equal(rownames(res$cluster_tetrads), names(clusters))
 })
 
+test_that("interleaved clusters retain first-appearance and within-cluster order", {
+    clusters <- ref_cohort(3L, seed = 21L)
+    ids <- c(1 + .Machine$double.eps, 1, 0)
+    dat <- do.call(rbind, lapply(seq_along(clusters), function(j) {
+        data.frame(cluster = ids[j], clusters[[j]])
+    }))
+    dat <- dat[as.vector(t(matrix(seq_len(nrow(dat)), nrow = 5L))), ]
+    res <- cluster_tetrad_screen(dat, cluster = "cluster")
+
+    expect_identical(res$clusters, ids)
+    expect_identical(anyDuplicated(names(res$n)), 0L)
+    expect_identical(rownames(res$cluster_tetrads), names(res$n))
+    expect_equal(unname(res$cluster_tetrads),
+                 unname(cluster_tetrad_screen(clusters)$cluster_tetrads))
+})
+
+test_that("differing named indicator orders are rejected without reordering", {
+    clusters <- lapply(ref_cohort(3L, seed = 22L), function(m) {
+        colnames(m) <- letters[1:4]
+        m
+    })
+    expect_s3_class(cluster_tetrad_screen(clusters), "cluster_tetrad_screen")
+    clusters[[2L]] <- clusters[[2L]][, c(2, 1, 3, 4)]
+    expect_error(cluster_tetrad_screen(clusters), "name and order")
+})
+
 test_that("cluster_tetrad_screen is scale equivariant within a cluster", {
     clusters <- ref_cohort(25L, seed = 5L)
     base <- cluster_tetrad_screen(clusters)
@@ -128,6 +154,21 @@ test_that("rank-one cohorts do not get decisions from roundoff artifacts", {
     expect_true(is.na(res$p.value))
     expect_true(is.na(res$reject))
     expect_match(res$note, "rank one")
+})
+
+test_that("an exactly reversible large offset cannot make rank-one data reject", {
+    set.seed(8)
+    clusters <- lapply(seq_len(25L), function(j) {
+        outer(sample(-10:10, 6L, replace = TRUE), 2:5) * 1
+    })
+    shifted <- lapply(clusters, function(m) m + 1e10)
+    expect_identical(lapply(shifted, function(m) m - 1e10), clusters)
+    for (cohort in list(clusters, shifted)) {
+        res <- cluster_tetrad_screen(cohort)
+        expect_true(is.na(res$p.value))
+        expect_true(is.na(res$reject))
+        expect_match(res$note, "rank one")
+    }
 })
 
 test_that("cluster_tetrad_screen does not drop undersized clusters", {

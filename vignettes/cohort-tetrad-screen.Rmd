@@ -30,8 +30,9 @@ screen
 
 Select the cohort, within-cluster row order, and indicator order before
 examining fit. Use the same indicators, order, and units across clusters;
-do not standardize separately within clusters. Input must be complete and
-finite. No clusters are dropped. The first four normalized Helmert contrasts
+do not standardize separately within clusters. The Gaussian design assumes
+independent, identically distributed rows within each cluster. Input must be
+complete and finite. No clusters are dropped. The first four normalized Helmert contrasts
 use only the first five rows of each cluster, even when more rows are
 available. The signed tetrad estimates receive equal cluster weights.
 
