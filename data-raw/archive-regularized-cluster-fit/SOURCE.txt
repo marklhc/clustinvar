@@ -1,0 +1,45 @@
+Regularized cluster-fit (direct empirical Bayes) research study
+===========================================================
+
+Status: archived 2026-11-23. Frozen formal validation completed
+2026-11-22T02:33:12Z. This archive is closed to new analysis; it exists
+for provenance and reproduction only.
+
+Source repository
+-----------------
+  remote:        https://github.com/marklhc/clustinvar.git
+  worktree:      /home/marklai/scratch/clustinvar-regularized-cluster-fit
+  branch:        research/regularized-cluster-fit
+  commit:        2e303508e2e506d91207737faacccfe934477f80
+  commit date:   Sun Nov 8 14:06:53 2026 +0800
+  commit subject: Merge pull request #12 from marklhc/feature/pooled-rmsea-ci
+  ancestry:      42 commits behind master (e45f70b), 0 ahead at archive time
+
+What is archived
+----------------
+  git/regularized-cluster-fit.bundle   all branch refs reachable from the study
+                                       worktree (6.2 MB)
+  data-raw.tar.zst                    full untracked data-raw/ tree: 2,528 files,
+                                       5.4 GB uncompressed, 807 MB compressed
+  MANIFEST.csv                         path, bytes, SHA-256 for every archived file
+  RESTORE.md                           restore and verification instructions
+  reproduction/                        scripts that regenerate the headline tables
+                                       from the archived outputs without refitting
+
+Frozen design provenance
+------------------------
+  protocol:   data-raw/regularized-cluster-direct-eb-validation-protocol.md
+              (frozen 2026-11-19 03:17:16 UTC)
+  freeze:     data-raw/regularized-cluster-direct-eb-validation-source-freeze.txt
+              (R 4.6.2, Mersenne-Twister/Inversion/Rejection, 52 cores)
+  manifest:   data-raw/regularized-cluster-direct-eb-validation-manifest.csv
+  master seed: 11182026L, B = 399
+  fingerprint: 4b469d50b556802aa467e6e0480525f3 (fixed panel;
+                 combiner re-derived it on every .done marker)
+
+Headline results are recorded in
+  data-raw/regularized-cluster-results.md
+  section "Formal conditional size/power validation complete".
+
+Bulk outputs are intentionally outside ordinary Git. Do not commit data-raw/
+into the package repository.
