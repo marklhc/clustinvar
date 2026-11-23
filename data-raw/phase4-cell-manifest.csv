@@ -7,10 +7,10 @@
 6,"CELL-006","null","heterogeneous_loadings",25,,"none","none","primary_null",1900,"","",19619392
 7,"CELL-007","null","heterogeneous_loadings",50,,"none","none","primary_null",1900,"","",1802266547
 8,"CELL-008","null","heterogeneous_loadings",100,,"none","none","primary_null",1900,"","",1153222564
-9,"CELL-009","null","heterogeneous_scales",10,,"none","none","primary_null",1900,"","",2098560222
-10,"CELL-010","null","heterogeneous_scales",25,,"none","none","primary_null",1900,"","",1661811351
-11,"CELL-011","null","heterogeneous_scales",50,,"none","none","primary_null",1900,"","",477430592
-12,"CELL-012","null","heterogeneous_scales",100,,"none","none","primary_null",1900,"","",697741993
+9,"CELL-009","null","heterogeneous_scales",10,,"heterogeneous","none","primary_null",1900,"","",2098560222
+10,"CELL-010","null","heterogeneous_scales",25,,"heterogeneous","none","primary_null",1900,"","",1661811351
+11,"CELL-011","null","heterogeneous_scales",50,,"heterogeneous","none","primary_null",1900,"","",477430592
+12,"CELL-012","null","heterogeneous_scales",100,,"heterogeneous","none","primary_null",1900,"","",697741993
 13,"CELL-013","null","mixed_signs",10,,"none","none","primary_null",1900,"","",1078277915
 14,"CELL-014","null","mixed_signs",25,,"none","none","primary_null",1900,"","",690664903
 15,"CELL-015","null","mixed_signs",50,,"none","none","primary_null",1900,"","",1161664636

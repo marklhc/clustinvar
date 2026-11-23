@@ -277,16 +277,21 @@ definitions from the checksum-pinned prototype; it does not execute the
 exploratory runs. Generate each cell in one 1,900-cohort batch, in ascending
 cluster order, with the frozen simulator's draw order. Execute sequentially.
 `benchmark` selects 44 cells in advance and uses benchmark-only seeds from
-`20261125L`; it retains no rejection results. On the Intel Xeon w7-2595X,
-projection preparation took 1.58 s and the 44 cells took 6.13 s elapsed.
-Adding projection time once to ten times the benchmark gives 62.89 s
-elapsed and 62.88 summed CPU seconds, below both budgets.
+`20261125L`; it uses the formal output writer in a temporary directory
+that is removed afterward. On the Intel Xeon w7-2595X, projection
+preparation took 1.60 s, the 44-cell workload took 6.31 s elapsed,
+and the complete benchmark took 8.35 s. Adding nine times the 44-cell
+workload to the complete benchmark projects 65.12 s elapsed and 64.39
+summed CPU seconds, below both budgets. Formal timing includes input
+verification and metadata writes, excluding only the timing footer.
 
 Only after tester preflight and final methodologist sign-off, run
 `Rscript --vanilla data-raw/phase4-validation.R formal --reviewed-freeze`.
 The driver refuses an existing formal output directory and aborts on DGP
 or driver errors. It writes cell rates, gate decisions, cohort p-values,
 input snapshots, and run metadata separately from the exploratory outputs.
+Metadata includes the CPU model, frozen prototype commit, and hashes of
+the driver, protocol, manifest, manifest generator, and reference inputs.
 
 Promote the signed screen only if the approved size and power gates and
 operational criteria pass. If size passes in core cells at \(J\ge25\) but is
@@ -306,6 +311,9 @@ the formal run.
 - [x] Failure rules, reporting denominators, and acceptance criteria.
 - [x] Row-per-cell manifest, exact seed vector, driver, and matched references prepared.
 - [ ] Tester preflight passed before execution.
+  Initial verdict: **PASS WITH CHANGES** at `eedb229`; corrected the four
+  heterogeneous-scale labels without changing seeds or order, and updated
+  timing and provenance. Targeted recheck pending.
 - [x] Methodologist protocol review: **PASS WITH CHANGES / 2026-11-23**;
       required amendments listed in this protocol.
 - [ ] Final methodologist sign-off on the amended protocol and frozen inputs.

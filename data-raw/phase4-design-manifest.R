@@ -23,7 +23,10 @@ nulls <- c("homogeneous", "heterogeneous_loadings", "heterogeneous_scales",
            "mixed_signs", "near_boundary_psi001", "near_boundary_psi005",
            "exact_boundary_pd")
 for (scenario in nulls) {
-  for (J in J_grid) add_cell("null", scenario, J, role = "primary_null")
+  for (J in J_grid) {
+    add_cell("null", scenario, J, role = "primary_null",
+             scale = if (scenario == "heterogeneous_scales") "heterogeneous" else "none")
+  }
 }
 # Rank-one stress diagnostics; structurally unavailable and excluded from gates.
 for (J in J_grid) add_cell("singular_null", "exact_rank_one", J,

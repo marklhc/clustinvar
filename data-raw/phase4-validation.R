@@ -2,10 +2,13 @@
 # Run from repository root. Only the explicit formal mode uses formal seeds
 # for cohort generation; prepare and verify do not simulate cohorts.
 
+started <- proc.time()
 root <- "data-raw"
 manifest_path <- file.path(root, "phase4-cell-manifest.csv")
+generator_path <- file.path(root, "phase4-design-manifest.R")
 reference_path <- file.path(root, "phase4-null-references.txt")
 prototype <- file.path(root, "tetrad-aggregate-prototype.R")
+prototype_commit <- "957459fde598c988c48e23b37a4ecb762a8ba4f9"
 stopifnot(unname(tools::md5sum(prototype)) == "df69d3521d479817214ab4b60df39ee3")
 p3 <- new.env(parent = baseenv())
 defs <- as.list(parse(prototype))
@@ -35,6 +38,9 @@ set.seed(20261124L)
 stopifnot(nrow(m) == 440L, identical(m$cell_index, seq_len(440L)),
           identical(m$cell_id, sprintf("CELL-%03d", seq_len(440L))),
           all(m$attempted == 1900L),
+          identical(m$scale[m$arm == "null"],
+                    ifelse(m$scenario[m$arm == "null"] == "heterogeneous_scales",
+                           "heterogeneous", "none")),
           identical(m$seed, sample.int(.Machine$integer.max, 440L)))
 alt_rows <- which(m$arm == "alternative")
 alt_ids <- sprintf("ALT-%03d", seq_along(alt_rows))
@@ -270,7 +276,7 @@ summarize_run <- function(samples, indices) {
   }))
 }
 
-gate_results <- function(x) {
+gate_results <- function(x, full = TRUE) {
   y <- x[x$reference == "nominal" & x$arm %in% c("alternative", "null"), ]
   y$availability_pass <- y$available / y$attempted >= .995
   y$failure_pass <- y$test_failures / y$attempted <= .005
@@ -284,7 +290,7 @@ gate_results <- function(x) {
   t <- unname(thresholds[paste(y$scenario, y$J, sep = "_")])
   eligible <- which(y$test == "signed" & y$arm == "alternative" &
     y$scale == "common" & y$affected == y$J & !is.na(t))
-  stopifnot(length(eligible) == 5L, sum(null) == 28L)
+  if (full) stopifnot(length(eligible) == 5L, sum(null) == 28L)
   y$power_pass[eligible] <- y$operational[eligible] >= t[eligible]
   y
 }
@@ -318,6 +324,29 @@ benchmark_indices <- function() {
     c(a, which(m$matched_alt_id %in% ids),
       which(m$J == J & (m$scenario == "homogeneous" | m$arm == "singular_null")))
   })))
+}
+
+write_run <- function(dir, results, gates, samples, indices, seeds, benchmark) {
+  stopifnot(dir.create(dir))
+  csv <- function(x, name) utils::write.csv(x, file.path(dir, name), row.names = FALSE, na = "")
+  csv(results, "rates.csv")
+  csv(gates, "gates.csv")
+  saveRDS(stats::setNames(samples, m$cell_id[indices]),
+          file.path(dir, "cohort-p-values.rds"))
+  stopifnot(all(file.copy(c(manifest_path, reference_path), dir)))
+  cpu <- grep("^model name\\s*:", readLines("/proc/cpuinfo"), value = TRUE)
+  metadata <- file.path(dir, "run-metadata.txt")
+  inputs <- c(prototype, manifest_path, generator_path, reference_path,
+              file.path(root, "phase4-validation.R"),
+              file.path(root, "phase4-validation-protocol.md"))
+  writeLines(c(paste("Mode:", if (benchmark) "benchmark" else "formal"),
+               paste("CPU:", sub("^[^:]*:\\s*", "", cpu[1L])),
+               paste("Frozen prototype commit:", prototype_commit),
+               paste("Driver commit:", system2("git", c("rev-parse", "HEAD"), stdout = TRUE)),
+               capture.output(sessionInfo()), capture.output(print(RNGkind())),
+               capture.output(print(tools::md5sum(inputs))),
+               "Cell IDs and actual seeds:", paste(m$cell_id[indices], seeds)),
+             metadata)
 }
 
 main <- function(args) {
@@ -357,39 +386,28 @@ main <- function(args) {
   }
   out_dir <- file.path(root, "phase4-formal-output")
   if (!benchmark && file.exists(out_dir)) stop("Formal output directory already exists")
+  if (benchmark) {
+    out_dir <- tempfile("phase4-benchmark-")
+    on.exit(unlink(out_dir, recursive = TRUE))
+  }
   # Sequential execution; all 1,900 cohorts in a cell are generated in one batch.
   # A generation or driver error aborts the entire run before writing results.
   projection <- if (benchmark) system.time(invisible(freeze_references())) else NULL
-  elapsed <- system.time({
+  workload <- system.time({
     samples <- Map(function(i, seed) sample_cell(i, refs, seed), indices, seeds)
     results <- summarize_run(samples, indices)
-    if (!benchmark) gates <- gate_results(results)
-    # Include CSV serialization in the benchmark without retaining its results.
-    csv <- function(x, path) utils::write.csv(x, path, row.names = FALSE, na = "")
-    if (benchmark) {
-      tmp <- tempfile()
-      on.exit(unlink(tmp))
-      csv(results, tmp)
-    } else {
-      stopifnot(dir.create(out_dir))
-      csv(results, file.path(out_dir, "rates.csv"))
-      csv(gates, file.path(out_dir, "gates.csv"))
-      saveRDS(samples, file.path(out_dir, "cohort-p-values.rds"))
-      file.copy(c(manifest_path, reference_path), out_dir)
-    }
+    gates <- gate_results(results, full = !benchmark)
+    write_run(out_dir, results, gates, samples, indices, seeds, benchmark)
   })
+  total <- proc.time() - started
+  cat("\nTotal timing, including input verification and metadata writes",
+      "(excluding this timing footer):\n", file = file.path(out_dir, "run-metadata.txt"), append = TRUE)
+  cat(capture.output(print(total)), sep = "\n",
+      file = file.path(out_dir, "run-metadata.txt"), append = TRUE)
   if (benchmark) {
     print(sessionInfo())
-    print(rbind(projections = projection, benchmark_44_cells = elapsed,
-                projected_full = projection + 10 * elapsed))
-  } else {
-    writeLines(c(capture.output(sessionInfo()), capture.output(print(RNGkind())),
-                 capture.output(print(elapsed)),
-                 system2("git", c("rev-parse", "HEAD"), stdout = TRUE),
-                 capture.output(print(tools::md5sum(c(
-                   prototype, manifest_path, reference_path, file.path(root, "phase4-validation.R"),
-                   file.path(root, "phase4-validation-protocol.md")))))),
-               file.path(out_dir, "run-metadata.txt"))
+    print(rbind(projections = projection, benchmark_44_cells = workload,
+                benchmark_total = total, projected_full = total + 9 * workload))
   }
 }
 
