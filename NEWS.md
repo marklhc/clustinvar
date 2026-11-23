@@ -3,7 +3,9 @@
 * Added `cluster_tetrad_screen()` for a prespecified cohort with four complete
   numeric indicators and at least five observations per cluster. It reports
   an approximate signed mean-tetrad test, not an omnibus configural fit test.
-  See the cohort tetrad screen vignette for its validation scope and limitations.
+  See the cohort tetrad screen vignette for its validation scope and
+  limitations, and the applied comparison vignette for a side-by-side example
+  with per-cluster CFA.
 
 ## Post-review fixes and improvements
 

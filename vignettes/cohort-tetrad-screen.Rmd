@@ -13,6 +13,8 @@ independent clusters. An admissible one-factor covariance has vanishing
 tetrads, but the converse is not guaranteed. This screen does not fit CFA
 models or provide a comprehensive test of configural fit.
 
+See the [applied comparison](tetrad-versus-cfa.html) for a side-by-side example with per-cluster CFA.
+
 ## Example
 
 ```{r}
