@@ -1,12 +1,11 @@
 # Phase 4: formal validation of the signed cohort tetrad screen
 
-**Status:** lead-approved design, amendment required before execution. The
+**Status:** frozen for execution; no formal output existed at sign-off. The
 methodologist reviewed this protocol and returned **PASS WITH CHANGES** on
 2026-11-23. Lead decisions recorded below retain the point-estimate gates,
 keep matched-audit results diagnostic, and treat the rank-one cell as
-structurally unavailable. The cell manifest, driver, and matched references
-are prepared for tester preflight and final methodologist sign-off.
-No formal validation has been run. Phase 3 was
+structurally unavailable. The tester and methodologist approved the cell
+manifest, driver, and matched references at `0a29574`. Phase 3 was
 exploratory; its results motivate this design but do not count toward any
 Phase 4 gate. Do not tune the test on either grid.
 
@@ -310,21 +309,19 @@ the formal run.
 - [x] Cohort grid, exact counts, nulls, alternatives, and matched-oracle design.
 - [x] Failure rules, reporting denominators, and acceptance criteria.
 - [x] Row-per-cell manifest, exact seed vector, driver, and matched references prepared.
-- [ ] Tester preflight passed before execution.
+- [x] Tester preflight: **PASS** at `0a29574`.
   Initial verdict: **PASS WITH CHANGES** at `eedb229`; corrected the four
   heterogeneous-scale labels without changing seeds or order, and updated
-  timing and provenance. Targeted recheck pending.
+  timing and provenance. The targeted recheck passed.
 - [x] Methodologist protocol review: **PASS WITH CHANGES / 2026-11-23**;
       required amendments listed in this protocol.
-- [ ] Final methodologist sign-off on the amended protocol and frozen inputs.
+- [x] Final methodologist sign-off: **PASS for formal execution** at `0a29574`.
 - [ ] Tester post-run audit: **PENDING — required after execution and before promotion**.
 - [x] Lead approval: **Mark Lai / 2026-11-23**; approved decisions and amendments are recorded in the research-branch commits.
-- [ ] Before execution, attest: “This approved protocol was committed before
+- [x] Pre-execution attestation: “This approved protocol was committed before
       any formal validation output was generated or seen.”
 
-The lead retained the point-estimate gates, diagnostic-only matched audit, and
-structural-unavailability convention for rank-one. The methodologist's review
-requires the manifest, driver, and tester preflight before execution; this review
-is not final sign-off. Post-run tester audit is required before promotion, not
-before running. Any design change requires an amended, re-frozen protocol before
-formal output is generated.
+Both preflight approvals apply to the execution inputs at `0a29574`. Only
+this sign-off record changed afterward. Post-run tester audit is required
+before promotion. Any design change requires an amended, re-frozen protocol
+before formal output is generated.
