@@ -1,0 +1,64 @@
+---
+title: "Screening a cohort for a nonzero mean tetrad"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Screening a cohort for a nonzero mean tetrad}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+`cluster_tetrad_screen()` asks whether four continuous indicators show a
+coherent departure from vanishing tetrads across a prespecified cohort of
+independent clusters. An admissible one-factor covariance has vanishing
+tetrads, but the converse is not guaranteed. This screen does not fit CFA
+models or provide a comprehensive test of configural fit.
+
+## Example
+
+```{r}
+library(clustinvar)
+set.seed(42)
+loading <- c(.8, .7, .6, .5)
+sigma <- tcrossprod(loading) + diag(.36, 4)
+dat <- do.call(rbind, lapply(seq_len(25), function(j) {
+  x <- matrix(rnorm(24), ncol = 4) %*% chol(sigma)
+  data.frame(cluster = j, x)
+}))
+screen <- cluster_tetrad_screen(dat, cluster = "cluster")
+screen
+```
+
+Select the cohort, within-cluster row order, and indicator order before
+examining fit. Use the same indicators, order, and units across clusters;
+do not standardize separately within clusters. Input must be complete and
+finite. No clusters are dropped. The first four normalized Helmert contrasts
+use only the first five rows of each cluster, even when more rows are
+available. The signed tetrad estimates receive equal cluster weights.
+
+The reported p-value uses an approximate \(F(2,J-2)\) reference after
+rescaling Hotelling's \(T^2\), where \(J\) is the number of clusters.
+`screen$reject` uses the strict rule `screen$p.value < .05`; an unavailable
+decision is `NA`, not a non-rejection. A rejection is evidence of a nonzero
+mean tetrad, not evidence about which cluster is misfitting. Opposing departures can cancel,
+and a departure affecting only one cluster can be difficult to detect.
+Non-rejection is not evidence of good fit.
+
+## What the validation supports
+
+An independent Gaussian simulation used 1,900 cohorts per design. On the
+primary grid (\(J=25,50,100\), common indicator scales), all 18 primary null
+cells passed a cellwise one-sided 95% exact upper-bound gate of 7%. Observed
+rejection ranged from 2.53% to 5.42%; the largest upper bound was 6.35%.
+All five prespecified common-scale, all-clusters-affected alternatives met
+their power thresholds. Under strong scale heterogeneity, signed power for
+the corresponding alternatives fell to 18.68%–56.84%.
+
+These are simulation results, not a guarantee of 5% size, a simultaneous
+confidence statement, or evidence for missing or non-Gaussian data,
+arbitrary heterogeneity, or cohort sizes outside the primary grid.
+The separate [validation closeout][closeout] documents the design and audit.
+It does not change the [original Phase 4 verdict][phase4], which failed its
+prespecified lower size floor in two cells.
+
+[closeout]: https://github.com/marklhc/clustinvar/blob/a55f958b6617048defca5ec946e72066405cc4d5/data-raw/conservative-tetrad-validation-results.md
+[phase4]: https://github.com/marklhc/clustinvar/blob/a55f958b6617048defca5ec946e72066405cc4d5/data-raw/phase4-validation-results.md

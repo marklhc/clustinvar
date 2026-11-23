@@ -9,6 +9,7 @@ articles:
   contents:
   - clustinvar
   - metric-scalar-invariance
+  - cohort-tetrad-screen
 - title: How clustinvar Works
   desc: >
     Theory and implementation details behind the package's algorithms.
