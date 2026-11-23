@@ -16,14 +16,18 @@
 # tetrads x two disjoint pairings) are averaged into a 3-vector per cluster.
 #
 # Primary statistic (signed): the mean tetrad vector across clusters, tested with a
-# cluster-robust Hotelling T^2 (3 dimensions, df 3 and J - 3). This is well
-# calibrated under arbitrary cluster heterogeneity, but it cancels when the population
-# tetrads have opposite signs across clusters.
+# cluster-robust Hotelling T^2 on the two independent tetrads. Under the Gaussian
+# design with independent clusters and a full-rank aggregate covariance, this is an
+# asymptotic chi-square_2 test; the F(2, J - 2) reference used below is a finite-
+# sample approximation, not an exact guarantee over the stated null. The test is a
+# cohort screen for a nonzero mean tetrad and cancels when the population tetrads
+# cancel across clusters.
 #
 # Secondary statistic (product): the per-cluster inner product of two independent
 # tetrad-vector estimates, averaged over the three pairings and across clusters,
-# studentized by its cluster-robust variance. It is unbiased for tau'tau and invariant
-# to sign flips, but it is far noisier than the signed statistic at n = 5.
+# studentized by its cluster-robust variance. It is unbiased for tau'tau, invariant
+# to sign flips, and one-sided (tau'tau >= 0). It is far noisier than the signed
+# statistic at n = 5.
 #
 # A plug-in mean of squared tetrads is also reported only to show that it is not
 # null-centered and must not be used.
@@ -190,18 +194,31 @@ hotelling_p <- function(signed) {
 
 product_p <- function(product) {
   J <- ncol(product)
-  z <- rowMeans(product) / (apply(product, 1, stats::sd) / sqrt(J))
-  2 * stats::pt(-abs(z), df = J - 1)
+  if (J < 2) return(rep(NA_real_, nrow(product)))
+  sdv <- apply(product, 1, stats::sd)
+  z <- rowMeans(product) / (sdv / sqrt(J))
+  ## One-sided: the scientific alternative is tau'tau > 0.
+  p <- stats::pt(-z, df = J - 1)
+  p[!is.finite(z) | !is.finite(sdv) | sdv == 0] <- NA_real_
+  p
 }
 
 run_cell <- function(sigmas, B, alpha = .05) {
   sim <- simulate_cohort(sigmas, B)
   ps <- hotelling_p(sim$signed)
   pp <- product_p(sim$product)
+  signed_share <- apply(abs(sim$signed), 1, function(x) {
+    if (sum(x) == 0) NA_real_ else max(x) / sum(x)
+  })
+  product_share <- apply(abs(sim$product), 1, function(x) {
+    if (sum(x) == 0) NA_real_ else max(x) / sum(x)
+  })
   c(signed = mean(ps < alpha, na.rm = TRUE),
     product = mean(pp < alpha, na.rm = TRUE),
-    domination = mean(apply(abs(sim$product), 1, max) /
-                       rowSums(abs(sim$product))))
+    failed_signed = mean(is.na(ps)),
+    failed_product = mean(is.na(pp)),
+    domination_signed = mean(signed_share, na.rm = TRUE),
+    domination_product = mean(product_share, na.rm = TRUE))
 }
 
 ## ---------------------------------------------------------------------------
@@ -255,7 +272,10 @@ size_table <- do.call(rbind, lapply(names(null_scenarios), function(name) {
     fit <- run_cell(null_scenarios[[name]](J), B)
     data.frame(scenario = name, J = J, B = B,
                  signed = fit[["signed"]], product = fit[["product"]],
-                 domination = fit[["domination"]])
+                 failed_signed = fit[["failed_signed"]],
+                 failed_product = fit[["failed_product"]],
+                 domination_signed = fit[["domination_signed"]],
+                 domination_product = fit[["domination_product"]])
   }))
 }))
 write_out(size_table, "size-table.csv")
@@ -287,17 +307,47 @@ mixed_table <- do.call(rbind, lapply(names(alternatives), function(name) {
 }))
 write_out(mixed_table, "mixed-sign-power.csv")
 
+## Balanced cancellation without item recoding: half the clusters get +.12 on
+## sigma_12, half get -.12. Every cluster is a configural violation, but the
+## cohort-average tetrad is exactly zero, so the signed statistic cannot reject.
+W_plus <- S0
+W_plus[1, 2] <- W_plus[2, 1] <- W_plus[1, 2] + .12
+W_minus <- S0
+W_minus[1, 2] <- W_minus[2, 1] <- W_minus[1, 2] - .12
+cancellation_table <- do.call(rbind, lapply(c(25L, 100L), function(J) {
+  sigmas <- lapply(seq_len(J), function(j) if (j %% 2) W_plus else W_minus)
+  fit <- run_cell(sigmas, 2000L)
+  data.frame(case = "balanced_cancellation", J = J,
+               signed = fit[["signed"]], product = fit[["product"]])
+}))
+write_out(cancellation_table, "balanced-cancellation-power.csv")
+
+## Sparse coherent departure: one affected cluster among J - 1 null clusters.
+one_affected_table <- do.call(rbind, lapply(c("W", "O30"), function(name) {
+  do.call(rbind, lapply(c(10L, 25L, 50L, 100L), function(J) {
+    sigmas <- c(list(alternatives[[name]]), rep(list(S0), J - 1L))
+    fit <- run_cell(sigmas, 2000L)
+    data.frame(case = name, J = J, affected = 1L,
+                 signed = fit[["signed"]], product = fit[["product"]])
+  }))
+}))
+write_out(one_affected_table, "one-affected-power.csv")
+
 ## ---------------------------------------------------------------------------
 ## Study 3: comparison with the simple-pair Neyman-Pearson ceiling
 ## ---------------------------------------------------------------------------
 ceiling_table <- do.call(rbind, lapply(c("W", "O30", "F50"), function(name) {
   alt <- alternatives[[name]]
   q <- kl_projection(alt)
+  tau <- c(alt[1, 2] * alt[3, 4] - alt[1, 3] * alt[2, 4],
+           alt[1, 2] * alt[3, 4] - alt[1, 4] * alt[2, 3],
+           alt[1, 3] * alt[2, 4] - alt[1, 4] * alt[2, 3])
   do.call(rbind, lapply(cohort_sizes, function(J) {
     m <- J * 5L
     full <- simple_pair_power(q$sigma, alt, m)
     data.frame(case = name, J = J, m = m,
-                 kl2 = 2 * q$value,
+                 kl2_oracle = 2 * q$value,
+                 tau_sq = sum(tau^2),
                  np_ceiling = full[["power"]],
                  mcse = full[["mcse"]])
   }))
@@ -308,7 +358,8 @@ write_out(ceiling_table, "np-ceiling-comparison.csv")
 ## Checks
 ## ---------------------------------------------------------------------------
 ## Unbiasedness of the per-cluster contributions.
-check_table <- do.call(rbind, lapply(c("null", "W", "O30", "F50"), function(name) {
+check_table <- do.call(rbind, lapply(c("null", "W", "O30", "F50", "H"),
+                                    function(name) {
   sigma <- switch(name, null = S0, W = W, O30 = alternatives$O30,
                   F50 = alternatives$F50, H = H)
   L <- chol(sigma)
@@ -358,7 +409,11 @@ print(check_table, row.names = FALSE, digits = 5)
 cat("\nSize:\n"); print(size_table, row.names = FALSE, digits = 4)
 cat("\nPower:\n"); print(power_table, row.names = FALSE, digits = 4)
 cat("\nMixed-sign power:\n"); print(mixed_table, row.names = FALSE, digits = 4)
-cat("\nNP ceiling comparison:\n")
+cat("\nBalanced cancellation:\n")
+print(cancellation_table, row.names = FALSE, digits = 4)
+cat("\nOne affected cluster:\n")
+print(one_affected_table, row.names = FALSE, digits = 4)
+cat("\nNP oracle ceiling comparison:\n")
 print(ceiling_table, row.names = FALSE, digits = 4)
 cat("\nScale check:\n"); print(scale_check, row.names = FALSE, digits = 5)
 cat("\nOutputs written to", out_dir, "\n")
