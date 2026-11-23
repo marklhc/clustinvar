@@ -1,6 +1,6 @@
 # Changelog
 
-## clustinvar 0.0.0.9000 (development version)
+## clustinvar 0.0.1
 
 ### Post-review fixes and improvements
 

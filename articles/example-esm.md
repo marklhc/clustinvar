@@ -715,9 +715,9 @@ summary(alignment)
 #> Call:
 #> invariance.alignment(lambda = lambda_std, nu = nu, meth = 3)
 #> 
-#> Date of Analysis: 2026-11-22 14:48:47.649251 
-#> Time difference of 50.09787 secs
-#> Computation Time: 50.09787 
+#> Date of Analysis: 2026-11-23 01:14:57.022145 
+#> Time difference of 38.46214 secs
+#> Computation Time: 38.46214 
 #> 
 #> -----------------------------------------------------------------
 #> Optimization Function Value = 4.176 
