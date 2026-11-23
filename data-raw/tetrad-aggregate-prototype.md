@@ -182,7 +182,8 @@ signed tetrad nearly cancels because one more cluster is flipped than not.
 
 **Exact cancellation (balanced \(+.12\)/\(-.12\)).** Half the clusters get
 \(+.12\) on \(\sigma_{12}\), half get \(-.12\). Every cluster is a configural
-violation, but the cohort-average tetrad is exactly zero.
+violation, but the cohort-average tetrad is approximately zero (a 13/12
+split at \(J=25\), exactly zero at even \(J\)).
 
 | case | J | signed | product |
 |---|---|---|---|
