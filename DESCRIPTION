@@ -1,6 +1,6 @@
 Package: clustinvar
 Title: Cluster-Level Measurement Invariance Testing
-Version: 0.0.0.9000
+Version: 0.0.1
 Authors@R: 
     person("Hok Chio (Mark)", "Lai", , "marklhc@gmail.com", role = c("aut", "cre"))
 Description: Evaluates cluster-specific model fit and measurement invariance
