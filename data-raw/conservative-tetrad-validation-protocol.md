@@ -94,3 +94,12 @@ If all gates pass, the supported claim is limited to a conservative screen
 with useful power in the designated designs. If any gate fails, archive
 the new result without promotion. Do not add cohorts or change the gates
 after seeing outcomes.
+
+## Sign-off
+
+- Lead approval of scope, upper-bound gate, power, and availability: **Mark Lai / 2026-11-23**.
+- Tester preflight: **PASS at `9602888` / 2026-11-23**.
+- Frozen execution inputs: **`9602888`**; formal output: `conservative-tetrad-formal-output/`.
+- Pre-execution attestation: this approved protocol and seed manifest were
+  committed before any formal cohort was generated or inspected.
+- Post-run tester audit is required before any promotion decision.
