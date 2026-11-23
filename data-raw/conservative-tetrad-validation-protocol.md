@@ -102,4 +102,5 @@ after seeing outcomes.
 - Frozen execution inputs: **`9602888`**; formal output: `conservative-tetrad-formal-output/`.
 - Pre-execution attestation: this approved protocol and seed manifest were
   committed before any formal cohort was generated or inspected.
-- Post-run tester audit is required before any promotion decision.
+- Post-run tester audit: **VALID, all gates passed / 2026-11-23**; see the
+  [result closeout](conservative-tetrad-validation-results.md).
