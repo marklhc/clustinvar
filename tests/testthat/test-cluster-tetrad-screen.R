@@ -171,6 +171,22 @@ test_that("an exactly reversible large offset cannot make rank-one data reject",
     }
 })
 
+test_that("centering does not overflow for integer indicators", {
+    set.seed(23L)
+    clusters <- lapply(seq_len(25L), function(j) {
+        m <- matrix(sample.int(21L, 20L, replace = TRUE) - 11L, ncol = 4L)
+        m[1:2, 1L] <- c(-2000000000L, 2000000000L)
+        m
+    })
+    doubles <- lapply(clusters, function(m) m * 1)
+
+    expect_no_warning(res <- cluster_tetrad_screen(clusters))
+    ref <- cluster_tetrad_screen(doubles)
+    expect_true(is.finite(ref$p.value))
+    expect_identical(res$p.value, ref$p.value)
+    expect_identical(res$cluster_tetrads, ref$cluster_tetrads)
+})
+
 test_that("cluster_tetrad_screen does not drop undersized clusters", {
     clusters <- ref_cohort(5L, seed = 11L)
     clusters[[1L]] <- clusters[[1L]][1:4, , drop = FALSE]

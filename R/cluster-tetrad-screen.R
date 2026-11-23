@@ -92,6 +92,7 @@ cluster_tetrad_screen <- function(x, cluster = NULL) {
     contrasts <- t(stats::contr.helmert(5L)) / sqrt((1:4) * (2:5))
     Y <- lapply(clusters, function(mat) {
         rows <- mat[1:5, , drop = FALSE]
+        storage.mode(rows) <- "double"
         # Helmert contrasts annihilate constants. Remove the offset first
         # so a large shared level does not dominate floating-point error.
         contrasts %*% sweep(rows, 2L, rows[1L, ], "-")
