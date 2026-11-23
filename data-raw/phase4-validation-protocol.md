@@ -4,8 +4,9 @@
 methodologist reviewed this protocol and returned **PASS WITH CHANGES** on
 2026-11-23. Lead decisions recorded below retain the point-estimate gates,
 keep matched-audit results diagnostic, and treat the rank-one cell as
-structurally unavailable. The full cell manifest, formal driver, and tester
-preflight remain outstanding. No formal validation has been run. Phase 3 was
+structurally unavailable. The cell manifest, driver, and matched references
+are prepared for tester preflight and final methodologist sign-off.
+No formal validation has been run. Phase 3 was
 exploratory; its results motivate this design but do not count toward any
 Phase 4 gate. Do not tune the test on either grid.
 
@@ -42,8 +43,9 @@ uses four indicators and complete iid Gaussian observations within each cluster.
   and took about 17 s; these are not Phase 4 seeds or a runtime budget.
   The approved environment is R 4.6.2 (2026-10-29), x86_64-pc-linux-gnu,
   reference BLAS 3.10.0
-  (`/usr/lib/x86_64-linux-gnu/blas/libblas.so.3.10.0`). `extSoftVersion()`
-  reports no separate LAPACK, so R's internal LAPACK is used. RNG kinds are
+  (`/usr/lib/x86_64-linux-gnu/blas/libblas.so.3.10.0`) and reference LAPACK
+  3.10.0 (`/usr/lib/x86_64-linux-gnu/lapack/liblapack.so.3.10.0`), as
+  recorded by `sessionInfo()`. RNG kinds are
   Mersenne-Twister / Inversion / Rejection. There are no add-on package
   dependencies. Record `sessionInfo()` and this environment in the run manifest.
 
@@ -123,6 +125,14 @@ the unscaled covariance, then apply the same \(s_j^2\) to both arms.
 The matched reference uses the known simulation design, not a null fitted
 to the observed cohort.
 
+`phase4-null-references.txt` stores the matrices and witnesses as exact
+hexadecimal doubles. For each distinct unscaled target, use the prototype's
+12 starts and box bounds (`loading` in \([-2,2]\), `psi` in \([10^{-6},5]\))
+with base R's default L-BFGS-B settings. Select the lowest finite KL value
+among converged nonsentinel fits; break ties by the first start. Abort
+preparation if no such fit exists or if the stored witness, KL, or positive
+definiteness check fails. Both matched arms use the same stored references.
+
 The crossing defines 440 cells: 28 primary null cells, 4 singular-null
 diagnostics, 136 alternative cells, and 272 matched-null cells (one
 calibration and one independent audit cell per alternative). Use exactly
@@ -178,10 +188,11 @@ for every frozen cell as well.
 - \(J<3\) is an input error; \(n_j<5\) is also outside the design. Audit
   these preconditions separately, not as cohort rejection outcomes.
 - Define \(N\) as attempted cohorts, \(A\) as cohorts with an available
-decision, and \(R\) as rejections, separately for each statistic. Report
-unrounded \(R/A\) conditional rates and \(R/N\) operational rates for
-every cell. If \(A=0\), the conditional rate and interval are unavailable,
-never zero.
+  decision, and \(R\) as rejections, separately for each statistic. Report
+  \(R/A\) conditional rates and \(R/N\) operational rates for every cell.
+  If \(A=0\), the conditional rate and interval are unavailable, never
+  zero. The structural cell's \(R/N=0\) describes no available rejections,
+  not size or evidence of calibration.
 - A singular or ill-conditioned signed covariance that the frozen `solve()`
   cannot invert gives `NA` and counts as `failed_signed`. Do not regularize,
   retry with fewer clusters, or introduce an unapproved conditioning cutoff.
@@ -216,10 +227,9 @@ into a power sensitivity range: with \(M\) calibration values, use
 \([p_{(\max(1,\mathrm{qbinom}(.025,M,.05)))}},
 p_{(\min(M,\mathrm{qbinom}(.975,M,.05)+1))}]\), with endpoint indices
 clipped to \([1,M]\). Report ties and do not randomize them. Do not retune
-from the audit. Matched-audit
-results remain diagnostic: unexpectedly liberal nominal audit rates restrict
-interpretation and are reported, but do not independently block promotion or
-override a primary size gate.
+from the audit. Matched-audit results remain diagnostic: flag nominal
+conditional rejection above .07, report it as a limitation, and do not
+use it to block promotion independently or override a primary size gate.
 
 ## 5. Acceptance criteria (lead-approved 2026-11-23)
 
@@ -260,6 +270,24 @@ and keep formal output separate from the Phase 3 output. No changes to the
 frozen code, driver, or design after freeze without a documented amendment
 and re-freeze; do not reuse inspected outputs as independent validation.
 
+Run from the study repository root. `Rscript --vanilla
+data-raw/phase4-validation.R verify` checks the frozen inputs and reporting
+with deterministic fake p-values. The driver evaluates only selected
+definitions from the checksum-pinned prototype; it does not execute the
+exploratory runs. Generate each cell in one 1,900-cohort batch, in ascending
+cluster order, with the frozen simulator's draw order. Execute sequentially.
+`benchmark` selects 44 cells in advance and uses benchmark-only seeds from
+`20261125L`; it retains no rejection results. On the Intel Xeon w7-2595X,
+projection preparation took 1.58 s and the 44 cells took 6.13 s elapsed.
+Adding projection time once to ten times the benchmark gives 62.89 s
+elapsed and 62.88 summed CPU seconds, below both budgets.
+
+Only after tester preflight and final methodologist sign-off, run
+`Rscript --vanilla data-raw/phase4-validation.R formal --reviewed-freeze`.
+The driver refuses an existing formal output directory and aborts on DGP
+or driver errors. It writes cell rates, gate decisions, cohort p-values,
+input snapshots, and run metadata separately from the exploratory outputs.
+
 Promote the signed screen only if the approved size and power gates and
 operational criteria pass. If size passes in core cells at \(J\ge25\) but is
 conservative in stress cells, promote the screen with an explicit restriction to the
@@ -276,13 +304,14 @@ the formal run.
 - [x] Statistic, weights, references, alpha, and separate secondary reporting.
 - [x] Cohort grid, exact counts, nulls, alternatives, and matched-oracle design.
 - [x] Failure rules, reporting denominators, and acceptance criteria.
-- [ ] Committed row-per-cell manifest, exact seed vector, and formal driver;
-      tester preflight passed before execution.
+- [x] Row-per-cell manifest, exact seed vector, driver, and matched references prepared.
+- [ ] Tester preflight passed before execution.
 - [x] Methodologist protocol review: **PASS WITH CHANGES / 2026-11-23**;
       required amendments listed in this protocol.
+- [ ] Final methodologist sign-off on the amended protocol and frozen inputs.
 - [ ] Tester post-run audit: **PENDING — required after execution and before promotion**.
 - [x] Lead approval: **Mark Lai / 2026-11-23**; approved decisions and amendments are recorded in the research-branch commits.
-- [x] Before execution, attest: “This approved protocol was committed before
+- [ ] Before execution, attest: “This approved protocol was committed before
       any formal validation output was generated or seen.”
 
 The lead retained the point-estimate gates, diagnostic-only matched audit, and
