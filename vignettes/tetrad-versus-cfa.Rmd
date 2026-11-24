@@ -198,15 +198,67 @@ are loadings and \(\rho\) is the factor correlation. Thus
 all.equal(Sigma[1, 4] * Sigma[2, 5], Sigma[1, 5] * Sigma[2, 4])
 ```
 
-`dagitty::vanishingTetrads()` could enumerate graph-implied constraints as an
-external cross-check, not as the cluster test. The cross-block minor above is a
-different tetrad from the screen's two 3+1 tetrads. The current screen cannot
-test this model: it tests one-factor tetrads on four indicators, and there are only
-three pure indicators per factor. A quartet with three indicators from one factor
-and one from the other satisfies the screen's two tetrads by construction, while
-a quartet with two indicators from each factor generally does not. Neither choice
-tests the two-factor model. A joint cross-factor screen would need a new statistic
-and fresh validation.
+### Conventional CTA on a separate sample
+
+Use `tetrad_cta()` to test prespecified tetrads jointly in **one population**.
+Here we take a fresh sample from the same two-factor covariance, rather than
+pooling the cluster data. In a tetrad row `i, j, k, l`, the function tests
+\(\Sigma_{ij}\Sigma_{kl}-\Sigma_{ik}\Sigma_{jl}=0\). The four rows below
+specify cross-block minors, including the one above. `null.cov` supplies a
+prespecified model reference for checking the constraint basis; it is not fit
+to the sample. `dagitty::vanishingTetrads()` can help check which tetrads are
+implied by a graph, but it is not needed for this analysis.
+
+```{r conventional-cta}
+items <- paste0("x", 1:6)
+dimnames(Sigma) <- list(items, items)
+ij <- expand.grid(i = 2:3, k = 5:6)
+cross_tetrads <- cbind("x1", "x4", items[ij$k], items[ij$i])
+
+cta_dat <- six_indicators(1, 400, 21, Sigma)
+cta <- tetrad_cta(cta_dat[, items], tetrads = cross_tetrads, null.cov = Sigma)
+cta[c("statistic", "df", "p.value")]
+
+tiny_cta <- tetrad_cta(cta_dat[1:5, items], tetrads = cross_tetrads,
+                      null.cov = Sigma)
+tiny_cta[c("p.value", "note")]
+```
+
+The chi-square reference is asymptotic and assumes Gaussian sampling and
+regular constraints. The five-row example has a singular covariance and
+returns no p-value. Pooling rows or averaging within-cluster covariances
+would change the question: when loadings differ across clusters, an average
+covariance can violate a tetrad that vanishes in every cluster.
+
+### Experimental two-factor cohort screens
+
+The public `cluster_tetrad_screen()` is still the validated four-indicator
+one-factor screen. In a separate study, we tested two *experimental* strategies
+for many five-row clusters: four cross-block minors and six *three-plus-one*
+tetrads, each involving three indicators of one factor and one of the other.
+The latter check consistency between within- and cross-factor covariances.
+Both methods estimated tetrads within each cluster and tested their signed
+cohort mean on the **same** simulated datasets.
+
+The table shows observed rejection at the nominal .05 cutoff for 100 clusters
+on common scales, with 1,900 independent cohorts per cell. Ranges are across
+factor correlations of 0, .1, and .4. Every cluster was affected.
+
+| Departure | Three-plus-one | Cross-block minors |
+|:--|--:|--:|
+| Residual covariance +.30 | 99.8% | 3.7–43.3% |
+| Residual covariance +.15 | 57.3–59.5% | 3.9–13.5% |
+| Cross-loading +.20 | 15.6–22.6% | 3.3–5.3% |
+
+Three-plus-one passed all 18 prespecified common-scale false-positive gates
+and all availability gates, but **failed all three cross-loading power gates**.
+Even using independently simulated cutoffs to match null rejection, cross-loading
+power was only 17–26%, below the required 50%. Neither signed test solved
+cancellation or reliably detected a single affected cluster. The research
+verdict was **do not release**; there is no public two-factor cohort screen.
+The protocol and results are in
+`data-raw/two-factor-tetrad-validation-results.md` and its companion files
+in the source repository.
 
 ## What the comparison shows
 
@@ -223,7 +275,8 @@ inadmissible covariances have zero tetrads. Non-rejection is not evidence of
 configural fit. If the screen returns an unavailable decision (`NA`), report
 its `note` rather than counting it as a non-rejection.
 
-These are fixed illustrative draws, not estimates of size or power. See the
+The runnable examples are fixed illustrative draws, not estimates of size or
+power. See the
 [cohort tetrad screen vignette](cohort-tetrad-screen.html) for the independently
 validated conservative claim and its limits. The original Phase 4 verdict is
 unchanged.

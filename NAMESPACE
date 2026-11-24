@@ -31,6 +31,7 @@ export(fiml_sb)
 export(pool_cluster_chisq)
 export(pool_cluster_mi)
 export(summarize_cluster_fit)
+export(tetrad_cta)
 importFrom(stats,
   median,
   pchisq
