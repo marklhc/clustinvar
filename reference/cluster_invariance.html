@@ -165,9 +165,12 @@ see <code><a href="cluster_fit.html">cluster_fit()</a></code>.</p></dd>
 
 <dt id="arg-swain-correction-adjust">swain_correction, adjust<a class="anchor" aria-label="anchor" href="#arg-swain-correction-adjust"></a></dt>
 <dd><p>Applied to the configural-stage results; for
-moment input they are passed to <code><a href="cluster_fit.html">cluster_fit()</a></code>. For robust estimators the
-Swain correction is not applied: omission means off, and explicitly requesting
-it is an error.</p></dd>
+moment input they are passed to <code><a href="cluster_fit.html">cluster_fit()</a></code>. <code>swain_correction = TRUE</code> is
+the effective default only for fresh ordinary-ML fits. For robust estimators
+the Swain correction is not applied: omission means off, and explicitly
+requesting it is an error. Reused <code>cluster_fit</code> input is never refitted or
+readjusted, so these arguments cannot change stored results; an explicit
+<code>swain_correction = TRUE</code> with a reused robust configural fit errors.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>

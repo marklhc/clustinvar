@@ -226,34 +226,46 @@ an MLMVS moment-matched global omnibus for independently fitted
 configural clusters; it is approximate and requires admissible,
 unbounded fits with complete continuous data and `use_swain = FALSE`.
 
+For continuous data with missing values, `cluster_fit(test = "fiml.sb")`
+adds a Satorra–Bentler FIML statistic alongside the raw ML results. For
+configural fits, `pool_cluster_chisq(..., chisq_col = "chisq.sb.fiml")`
+sums the corrected statistics; its p-value is a nominal reference tail
+area, not a calibrated joint test. See the [ESM
+vignette](https://marklhc.github.io/clustinvar/vignettes/example-esm.Rmd)
+for a worked example and missing-data caveats.
+
 ## Loading-ratio minimum distance
 
 [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
-adds a distinct minimum-distance (MD) analysis for common single-factor
-loading ratios. Start from independent configural fits with
+uses minimum distance (MD) to estimate common single-factor loading
+ratios. It pools complete delta-method covariance matrices and reports
+an asymptotic equality statistic with `(P - 1) * (J - 1)` degrees of
+freedom for `P` indicators and `J` clusters. When preparing ordinary ML
+input directly with
+[`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md),
+retain the independent configural fits and their covariances with
 `se = "standard"`, `information = "expected"`, `store.vcov = TRUE`, and
-`return_lavaan = TRUE`; the fast defaults omit the covariance
-information MD requires. For example,
-`cluster_metric(config_fit, marker = "y1", method = "md")` pools
-complete delta-method covariance matrices and reports the asymptotic
-equality statistic with `(P - 1) * (J - 1)` degrees of freedom. This
-quadratic MD statistic is distinct from a likelihood-ratio test and from
-`cluster_fit(..., constraint = "loadings")`, which fixes loadings to
-estimates from a reference multilevel fit. `method = "profile"` starts
-from the MD ratios, independently profiles cluster nuisance parameters,
-and applies damped expected-information scoring. A finite-step profile
-discrepancy is an optimization approximation; the conventional
-metric-versus-configural LR test is reported only after score
-convergence. Interpret metric results conditionally when configural fit
-is poor.
+`return_lavaan = TRUE`. The earlier `config_fit` example does not retain
+these. Robust MD instead uses lavaan’s robust parameter covariance.
+
+This quadratic MD statistic is distinct from a likelihood-ratio test and
+from `cluster_fit(..., constraint = "loadings")`, which fixes loadings
+to estimates from a reference multilevel fit. `method = "profile"` is
+available only for ordinary ML with Wishart likelihood. It starts from
+the MD ratios and refines them by profiling cluster nuisance parameters.
+The conventional metric-versus-configural LR test is reported only after
+score convergence. Interpret metric results conditionally when
+configural fit is poor.
+
 [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)
 extends this to scalar invariance by jointly estimating common loading
-ratios and intercept contrasts, and
+ratios and intercept contrasts.
 [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
-provides a single entry point covering the configural, metric, and
-scalar stages; see
-[`vignette("metric-scalar-invariance", "clustinvar")`](https://marklhc.github.io/clustinvar/articles/metric-scalar-invariance.md)
-for a 28-country example.
+handles the configural, metric, and scalar stages; see the [28-country
+worked
+example](https://marklhc.github.io/clustinvar/vignettes/metric-scalar-invariance.Rmd)
+and set `method = "md"` in the metric call to use minimum distance
+without profile refinement.
 [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
 accepts either raw data (`data`/`cluster`/`model`) or covariance-moment
 input (`sample.cov`/`sample.mean`/`sample.nobs`). With `clusters`, only

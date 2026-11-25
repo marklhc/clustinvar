@@ -54,7 +54,7 @@
       <h1>Cluster-Level Measurement Invariance with clustinvar</h1>
                         <h4 data-toc-skip class="author">Mark Lai</h4>
             
-            <h4 data-toc-skip class="date">2026-11-23</h4>
+            <h4 data-toc-skip class="date">2026-11-25</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/vignettes/clustinvar.Rmd" class="external-link"><code>vignettes/clustinvar.Rmd</code></a></small>
       <div class="d-none name"><code>clustinvar.Rmd</code></div>
@@ -71,8 +71,8 @@ clinics, time points). MCFA provides an overall test of fit, but that
 test does not show whether the model fits each cluster well. Pooled
 covariance information can obscure cluster differences, so examining
 cluster-specific results can be useful.</p>
-<p>The <strong>clustinvar</strong> package provides two main
-functions:</p>
+<p>This vignette focuses on two functions for evaluating
+cluster-specific fit with an MCFA reference:</p>
 <ul>
 <li>
 <code><a href="../reference/cluster_fit.html">cluster_fit()</a></code>: Fits the same MCFA model separately
@@ -86,6 +86,10 @@ homogeneity of implied covariance (<code>"all"</code>).</li>
 chi-square statistics into an omnibus summary for standard and robust
 (e.g., MLR/Yuan-Bentler) estimators.</li>
 </ul>
+<p>For configural, metric, or scalar invariance without an MCFA
+reference, see the <a href="metric-scalar-invariance.html">metric and
+scalar invariance vignette</a>, which uses
+<code><a href="../reference/cluster_invariance.html">cluster_invariance()</a></code> to fit clusters separately.</p>
 <p>Because cluster sizes can be small, <code><a href="../reference/cluster_fit.html">cluster_fit()</a></code> adds
 Swain-corrected chi-square, p-value, and RMSEA columns by default.
 Optional pooled CFI/TLI can also use separately corrected target and
@@ -632,6 +636,23 @@ provide general calibration. The optional pooled
 <code>tli.robust</code> indices have narrower support; in particular,
 they are unavailable for FIML and robust-plus-Swain pooling. See the
 technical vignette for eligibility.</p>
+<p>This scaled reconstruction does not apply to MLMV or MLMVS. For
+eligible separate-cluster fits with those estimators, see the
+approximate <code>cluster_invariance()$configural_test</code> and, for
+MLMVS only, the experimental Satterthwaite pooling option in the <a href="metric-scalar-invariance.html">metric and scalar invariance
+vignette</a>.</p>
+</div>
+<div class="section level3">
+<h3 id="fiml-with-missing-data">FIML with Missing Data<a class="anchor" aria-label="anchor" href="#fiml-with-missing-data"></a>
+</h3>
+<p>For continuous data with missing values,
+<code>cluster_fit(test = "fiml.sb")</code> adds a Satorra–Bentler FIML
+statistic without replacing the raw ML results. For configural fits,
+<code>pool_cluster_chisq(..., chisq_col = "chisq.sb.fiml")</code> sums
+the corrected statistics. The pooled p-value is a nominal reference tail
+area, not a calibrated joint test. Pooling is unavailable if the cluster
+fits reuse estimated reference parameters. See the <a href="example-esm.html">ESM vignette</a> for a worked example and
+missing-data caveats.</p>
 </div>
 </div>
 <div class="section level2">

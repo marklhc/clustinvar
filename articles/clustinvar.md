@@ -9,7 +9,8 @@ test does not show whether the model fits each cluster well. Pooled
 covariance information can obscure cluster differences, so examining
 cluster-specific results can be useful.
 
-The **clustinvar** package provides two main functions:
+This vignette focuses on two functions for evaluating cluster-specific
+fit with an MCFA reference:
 
 - [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md):
   Fits the same MCFA model separately within each cluster, supporting
@@ -20,6 +21,13 @@ The **clustinvar** package provides two main functions:
 - [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md):
   Combines usable per-cluster chi-square statistics into an omnibus
   summary for standard and robust (e.g., MLR/Yuan-Bentler) estimators.
+
+For configural, metric, or scalar invariance without an MCFA reference,
+see the [metric and scalar invariance
+vignette](https://marklhc.github.io/clustinvar/articles/metric-scalar-invariance.md),
+which uses
+[`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+to fit clusters separately.
 
 Because cluster sizes can be small,
 [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
@@ -595,6 +603,25 @@ provide general calibration. The optional pooled `rmsea.robust`,
 `cfi.robust`, and `tli.robust` indices have narrower support; in
 particular, they are unavailable for FIML and robust-plus-Swain pooling.
 See the technical vignette for eligibility.
+
+This scaled reconstruction does not apply to MLMV or MLMVS. For eligible
+separate-cluster fits with those estimators, see the approximate
+`cluster_invariance()$configural_test` and, for MLMVS only, the
+experimental Satterthwaite pooling option in the [metric and scalar
+invariance
+vignette](https://marklhc.github.io/clustinvar/articles/metric-scalar-invariance.md).
+
+### FIML with Missing Data
+
+For continuous data with missing values, `cluster_fit(test = "fiml.sb")`
+adds a Satorra–Bentler FIML statistic without replacing the raw ML
+results. For configural fits,
+`pool_cluster_chisq(..., chisq_col = "chisq.sb.fiml")` sums the
+corrected statistics. The pooled p-value is a nominal reference tail
+area, not a calibrated joint test. Pooling is unavailable if the cluster
+fits reuse estimated reference parameters. See the [ESM
+vignette](https://marklhc.github.io/clustinvar/articles/example-esm.md)
+for a worked example and missing-data caveats.
 
 ## Notes on Constraint Levels
 

@@ -125,8 +125,12 @@ cluster_invariance(
   Applied to the configural-stage results; for moment input they are
   passed to
   [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md).
-  For robust estimators the Swain correction is not applied: omission
-  means off, and explicitly requesting it is an error.
+  `swain_correction = TRUE` is the effective default only for fresh
+  ordinary-ML fits. For robust estimators the Swain correction is not
+  applied: omission means off, and explicitly requesting it is an error.
+  Reused `cluster_fit` input is never refitted or readjusted, so these
+  arguments cannot change stored results; an explicit
+  `swain_correction = TRUE` with a reused robust configural fit errors.
 
 - ...:
 
