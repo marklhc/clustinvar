@@ -211,53 +211,68 @@ approximate in finite samples. Use `filter_clusters()` to exclude
 inadmissible fits explicitly; pooling otherwise uses all clusters with
 usable test statistics.
 
-`pool_cluster_chisq()` chooses the chi-square family (`chisq_col`) and the
-Swain correction (`use_swain`) independently: each family carries its own
-Swain-corrected column, corrected with that family's own degrees of freedom,
-so the raw (unscaled/Wishart) family can be pooled under the fitted likelihood
-convention. The raw family is not a robust-scaled test. The per-cluster
-multiple-testing adjustment (default Benjamini-Hochberg) is applied over the
-cohort present at fit time; selecting a subset of clusters for pooling
-recomputes the pooled omnibus p-value over that subset but does not re-run the
-per-cluster adjustment, which stays stored against the original cohort. An
-experimental `pooling = "satterthwaite"` mode offers an MLMVS moment-matched
-global omnibus for independently fitted configural clusters; it is approximate
-and requires admissible, unbounded fits with complete continuous data and
-`use_swain = FALSE`.
+`pool_cluster_chisq()` chooses the chi-square family (`chisq_col`) and
+the Swain correction (`use_swain`) independently: each family carries
+its own Swain-corrected column, corrected with that family’s own degrees
+of freedom, so the raw (unscaled/Wishart) family can be pooled under the
+fitted likelihood convention. The raw family is not a robust-scaled
+test. The per-cluster multiple-testing adjustment (default
+Benjamini-Hochberg) is applied over the cohort present at fit time;
+selecting a subset of clusters for pooling recomputes the pooled omnibus
+p-value over that subset but does not re-run the per-cluster adjustment,
+which stays stored against the original cohort. An experimental
+`pooling = "satterthwaite"` mode offers an MLMVS moment-matched global
+omnibus for independently fitted configural clusters; it is approximate
+and requires admissible, unbounded fits with complete continuous data
+and `use_swain = FALSE`.
+
+For continuous data with missing values, `cluster_fit(test = "fiml.sb")`
+adds a Satorra–Bentler FIML statistic alongside the raw ML results. For
+configural fits, `pool_cluster_chisq(..., chisq_col = "chisq.sb.fiml")`
+sums the corrected statistics; its p-value is a nominal reference tail
+area, not a calibrated joint test. See the [ESM
+vignette](vignettes/example-esm.Rmd) for a worked example and
+missing-data caveats.
 
 ## Loading-ratio minimum distance
 
-`cluster_metric()` adds a distinct minimum-distance (MD) analysis for
-common single-factor loading ratios. Start from independent configural
-fits with `se = "standard"`, `information = "expected"`,
-`store.vcov = TRUE`, and `return_lavaan = TRUE`; the fast defaults omit
-the covariance information MD requires. For example,
-`cluster_metric(config_fit, marker = "y1", method = "md")` pools
-complete delta-method covariance matrices and reports the asymptotic
-equality statistic with `(P - 1) * (J - 1)` degrees of freedom. This
-quadratic MD statistic is distinct from a likelihood-ratio test and from
-`cluster_fit(..., constraint = "loadings")`, which fixes loadings to
-estimates from a reference multilevel fit. `method = "profile"` starts
-from the MD ratios, independently profiles cluster nuisance parameters,
-and applies damped expected-information scoring. A finite-step profile
-discrepancy is an optimization approximation; the conventional
-metric-versus-configural LR test is reported only after score
-convergence. Interpret metric results conditionally when configural fit
-is poor. `cluster_scalar()` extends this to scalar invariance by jointly
-estimating common loading ratios and intercept contrasts, and
-`cluster_invariance()` provides a single entry point covering the
-configural, metric, and scalar stages; see
-`vignette("metric-scalar-invariance", "clustinvar")` for a 28-country
-example. `cluster_invariance()` accepts either raw data
+`cluster_metric()` uses minimum distance (MD) to estimate common
+single-factor loading ratios. It pools complete delta-method covariance
+matrices and reports an asymptotic equality statistic with
+`(P - 1) * (J - 1)` degrees of freedom for `P` indicators and `J`
+clusters. When preparing ordinary ML input directly with
+`cluster_fit()`, retain the independent configural fits and their
+covariances with `se = "standard"`, `information = "expected"`,
+`store.vcov = TRUE`, and `return_lavaan = TRUE`. The earlier
+`config_fit` example does not retain these. Robust MD instead uses
+lavaan’s robust parameter covariance.
+
+This quadratic MD statistic is distinct from a likelihood-ratio test and
+from `cluster_fit(..., constraint = "loadings")`, which fixes loadings
+to estimates from a reference multilevel fit. `method = "profile"` is
+available only for ordinary ML with Wishart likelihood. It starts from
+the MD ratios and refines them by profiling cluster nuisance parameters.
+The conventional metric-versus-configural LR test is reported only after
+score convergence. Interpret metric results conditionally when
+configural fit is poor.
+
+`cluster_scalar()` extends this to scalar invariance by jointly
+estimating common loading ratios and intercept contrasts.
+`cluster_invariance()` handles the configural, metric, and scalar
+stages; see the [28-country worked
+example](vignettes/metric-scalar-invariance.Rmd) and set `method = "md"`
+in the metric call to use minimum distance without profile refinement.
+`cluster_invariance()` accepts either raw data
 (`data`/`cluster`/`model`) or covariance-moment input
-(`sample.cov`/`sample.mean`/`sample.nobs`). With `clusters`, only selected
-clusters are fitted and included in the p-value adjustment. Selecting from
-stored configural fits does not refit them or recompute their adjustments.
-With a robust estimator the configural result also carries an
-exploratory `configural_test` — the sum of the independent per-cluster
-corrected (robust) chi-square statistics against the sum of their reported
-degrees of freedom. That is an approximate omnibus, not a joint multigroup
-test and not the legacy df-weighted scaled pooling in `pool_cluster_chisq()`.
+(`sample.cov`/`sample.mean`/`sample.nobs`). With `clusters`, only
+selected clusters are fitted and included in the p-value adjustment.
+Selecting from stored configural fits does not refit them or recompute
+their adjustments. With a robust estimator the configural result also
+carries an exploratory `configural_test` — the sum of the independent
+per-cluster corrected (robust) chi-square statistics against the sum of
+their reported degrees of freedom. That is an approximate omnibus, not a
+joint multigroup test and not the legacy df-weighted scaled pooling in
+`pool_cluster_chisq()`.
 
 ## Data
 
