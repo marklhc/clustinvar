@@ -160,8 +160,9 @@ test_that("a regular one-factor reference works when the first indicator has zer
     S[1L, 2L] <- S[2L, 1L] <- .05
     base <- tetrad_cta(sample.cov = S, sample.nobs = 125L, null.cov = S0)
     perm <- c(5L, 3L, 1L, 2L, 4L)
-    reordered <- tetrad_cta(sample.cov = S[perm, ], sample.nobs = 125L,
-                            null.cov = S0[, rev(perm)])
+    null_perm <- rev(perm)
+    reordered <- tetrad_cta(sample.cov = S[perm, perm], sample.nobs = 125L,
+                            null.cov = S0[null_perm, null_perm])
     expect_equal(base$df, 5)
     expect_equal(base$statistic, cta_ref_t0(S, 125L, base$tetrads))
     expect_equal(reordered$statistic, base$statistic)

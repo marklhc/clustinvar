@@ -1,5 +1,5 @@
-ref_helmert <- function(n) {
-    cc <- t(stats::contr.helmert(n))[seq_len(4L), , drop = FALSE]
+ref_helmert <- function() {
+    cc <- t(stats::contr.helmert(5L))
     cc / sqrt(rowSums(cc^2))
 }
 
@@ -18,8 +18,9 @@ ref_tetrads <- function(Y) {
 }
 
 ref_screen <- function(clusters) {
+    contrasts <- ref_helmert()
     signed <- t(vapply(clusters, function(m) {
-        ref_tetrads(ref_helmert(nrow(m)) %*% m)
+        ref_tetrads(contrasts %*% m[seq_len(5L), , drop = FALSE])
     }, numeric(2L)))
     J <- length(clusters)
     tbar <- colMeans(signed)
