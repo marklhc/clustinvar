@@ -1,5 +1,17 @@
 # clustinvar 0.0.1
 
+* Added `tetrad_cta()` for single-population, normal-theory Bollen–Ting
+  confirmatory tetrad analysis from complete raw data or covariance moments.
+  It tests a generic one-factor basis or prespecified tetrads. This is
+  distinct from the signed mean-tetrad screen across clusters.
+
+* Added `cluster_tetrad_screen()` for a prespecified cohort with four complete
+  numeric indicators and at least five observations per cluster. It reports
+  an approximate signed mean-tetrad test, not an omnibus configural fit test.
+  See the cohort tetrad screen vignette for its validation scope and
+  limitations, and the applied comparison vignette for a side-by-side example
+  with per-cluster CFA.
+
 ## Post-review fixes and improvements
 
 * `cluster_fit(test = "fiml.sb")` now computes per-cluster SB-FIML and

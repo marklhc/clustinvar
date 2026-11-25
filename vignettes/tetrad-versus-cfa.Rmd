@@ -1,0 +1,282 @@
+---
+title: "Screening small clusters: a tetrad screen versus per-cluster CFA"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Screening small clusters: a tetrad screen versus per-cluster CFA}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+library(clustinvar)
+```
+
+Can four indicators be described by a one-factor model in every cluster?
+Under pure configural fit, clusters share the model structure, but loadings,
+means, and variances can differ. A one-factor covariance with uncorrelated
+residuals implies vanishing tetrads (differences between products of
+covariances). `cluster_tetrad_screen()` asks whether the *signed mean* tetrad
+vector departs from zero across a cohort. Per-cluster confirmatory factor
+analysis (CFA) asks a broader question about covariance fit.
+
+## Same data, two methods
+
+Both methods start with the same 25 independent clusters, four Gaussian
+indicators, and five complete observations per cluster. Fix the cohort, row
+order, indicator order, and units before looking at fit. In particular, don't
+standardize within cluster. The first population covariance, `S0`, follows the
+one-factor model; `O30` adds the same residual-covariance departure in every
+cluster.
+
+```{r four-indicator-design}
+one_factor <- function(J, n, seed, sigma) {
+  set.seed(seed)
+  do.call(rbind, lapply(seq_len(J), function(j) {
+    z <- matrix(rnorm(n * 4), n, 4) %*% chol(sigma)
+    d <- data.frame(cluster = j, z)
+    names(d)[-1] <- paste0("x", 1:4)
+    d
+  }))
+}
+
+loading <- c(.8, .7, .6, .5)
+S0 <- tcrossprod(loading) + diag(.36, 4)
+
+# Strong opposing residual covariances: add .30 within {1,2}/{3,4},
+# subtract .15 across those blocks.
+O30 <- matrix(.49, 4, 4); diag(O30) <- 1
+O30[1, 2] <- O30[2, 1] <- .79
+O30[3, 4] <- O30[4, 3] <- .79
+for (pair in list(c(1, 3), c(1, 4), c(2, 3), c(2, 4))) {
+  O30[pair[1], pair[2]] <- O30[pair[2], pair[1]] <- .34
+}
+```
+
+Use `constraint = "none"` to fit each cluster without reusing parameter
+estimates across clusters. Pool the uncorrected chi-square from the default
+Wishart likelihood. The count of finite chi-squares and the number of
+contributors are shown separately: pooling requires a finite, nonnegative
+chi-square and df, but does not require the fit to pass the admissibility
+checks (for example, a fit with a negative variance can still contribute).
+
+```{r denominators}
+coverage <- function(dat, fit, pooled) {
+  data.frame(
+    input_clusters = length(unique(dat$cluster)),
+    finite_chisq = sum(is.finite(fit$chisq)),
+    admissible = sum(fit$admissible %in% TRUE),
+    pooled_clusters = pooled$n_clusters,
+    pooled_n_total = pooled$n_total
+  )
+}
+```
+
+### One-factor population
+
+```{r null-cohort}
+dat <- one_factor(25, 5, 15, S0)
+screen <- cluster_tetrad_screen(dat, cluster = "cluster")
+print(screen)
+
+fit <- cluster_fit(dat, cluster = "cluster",
+                   model = "f =~ x1 + x2 + x3 + x4", constraint = "none")
+pooled <- pool_cluster_chisq(fit, chisq_col = "chisq", use_swain = FALSE)
+print(pooled)
+coverage(dat, fit, pooled)
+```
+
+Neither result rejects at .05 in this draw (screen
+\(p=`r signif(screen$p.value, 3)`\), pooled CFA
+\(p=`r sprintf("%.3f", pooled$p.value)`\)). The pooled result uses
+`r pooled$n_clusters` of the 25 clusters, not the full cohort. Only
+`r sum(fit$admissible %in% TRUE)` fits pass the admissibility checks, but
+`r sum(is.finite(fit$chisq))` contribute a finite chi-square.
+
+### Coherent departure from one-factor structure
+
+```{r alternative-cohort}
+dat <- one_factor(25, 5, 41, O30)
+screen <- cluster_tetrad_screen(dat, cluster = "cluster")
+print(screen)
+
+fit <- cluster_fit(dat, cluster = "cluster",
+                   model = "f =~ x1 + x2 + x3 + x4", constraint = "none")
+pooled <- pool_cluster_chisq(fit, chisq_col = "chisq", use_swain = FALSE)
+print(pooled)
+coverage(dat, fit, pooled)
+```
+
+Both results reject at .05 in this draw (screen
+\(p=`r signif(screen$p.value, 3)`\), pooled CFA
+`r ifelse(pooled$p.value < .001, "p < .001", sprintf("p = %.3f", pooled$p.value))`).
+The pooled result uses `r pooled$n_clusters` of the 25 clusters and is a
+subset result, not a statement about all 25. Only
+`r sum(fit$admissible %in% TRUE)` fits pass the admissibility checks, while
+`r sum(is.finite(fit$chisq))` contribute a finite chi-square. In both examples,
+the screen uses the original cohort; do not rerun it on the CFA survivors to force
+agreement on the denominator.
+
+## Six indicators, one factor
+
+With more indicators, CFA can use all of them. The current tetrad screen
+accepts exactly four, so choose one quartet in advance. Here we generate
+25 clusters of 25 observations and use `x1` through `x4` for the screen.
+
+```{r six-indicator-cohort}
+six_indicators <- function(J, n, seed, sigma) {
+  set.seed(seed)
+  do.call(rbind, lapply(seq_len(J), function(j) {
+    z <- matrix(rnorm(n * 6), n, 6) %*% chol(sigma)
+    d <- data.frame(cluster = j, z)
+    names(d)[-1] <- paste0("x", 1:6)
+    d
+  }))
+}
+
+loading6 <- c(.8, .7, .6, .8, .7, .6)
+S6 <- tcrossprod(loading6) + diag(.4, 6)
+dat6 <- six_indicators(25, 25, 11, S6)
+fit6 <- cluster_fit(dat6, cluster = "cluster",
+                    model = "f =~ x1 + x2 + x3 + x4 + x5 + x6",
+                    constraint = "none")
+pooled6 <- pool_cluster_chisq(fit6, chisq_col = "chisq", use_swain = FALSE)
+print(pooled6)
+coverage(dat6, fit6, pooled6)
+
+quartet <- c("x1", "x2", "x3", "x4")
+quartet_screen <- cluster_tetrad_screen(dat6[, c("cluster", quartet)],
+                                        cluster = "cluster")
+print(quartet_screen)
+```
+
+The pooled CFA \(p=`r sprintf("%.3f", pooled6$p.value)`\) uses all six indicators
+and all 25 rows per cluster. The coverage table shows that
+`r sum(fit6$admissible %in% TRUE)` fits are admissible, while all
+`r sum(is.finite(fit6$chisq))` contribute finite chi-squares. The screen
+\(p=`r sprintf("%.3f", quartet_screen$p.value)`\) uses only the first five rows and
+the prespecified quartet, even though the printed `n` reports all rows supplied.
+This is a partial check, not a like-for-like comparison or a test of the
+six-indicator model. Don't scan quartets and report the smallest p-value.
+
+## Two correlated factors, three indicators each
+
+Here CFA can fit a prespecified two-factor model with factor correlations
+free to differ across clusters. We generate 25 clusters of 15 observations.
+This is a fit check for the specified structure, not a test of how many
+factors to retain.
+
+```{r two-factor-cohort}
+L <- matrix(0, 6, 2)
+L[1:3, 1] <- c(.8, .7, .6)
+L[4:6, 2] <- c(.8, .7, .6)
+Phi <- matrix(c(1, .4, .4, 1), 2, 2)
+Sigma <- L %*% Phi %*% t(L) + diag(.4, 6)
+
+dat2 <- six_indicators(25, 15, 12, Sigma)
+fit2 <- cluster_fit(dat2, cluster = "cluster",
+                    model = "f1 =~ x1 + x2 + x3
+                             f2 =~ x4 + x5 + x6",
+                    constraint = "none")
+pooled2 <- pool_cluster_chisq(fit2, chisq_col = "chisq", use_swain = FALSE)
+print(pooled2)
+coverage(dat2, fit2, pooled2)
+```
+
+In this run, the pooled CFA p-value is `r sprintf("%.3f", pooled2$p.value)`,
+using `r pooled2$n_clusters` of 25 clusters. The coverage table shows that
+`r sum(fit2$admissible %in% TRUE)` fits are admissible, while
+`r sum(is.finite(fit2$chisq))` contribute finite chi-squares; pooling uses the
+finite statistics, not only the admissible fits. The model also implies a
+vanishing cross-factor tetrad: for indicators \(i\) on the first factor and
+\(k\) on the second, \(\Sigma_{ik} = a_i \rho b_k\), where \(a_i\) and \(b_k\)
+are loadings and \(\rho\) is the factor correlation. Thus
+\(\Sigma_{14}\Sigma_{25} - \Sigma_{15}\Sigma_{24} = 0\): both products equal
+\(a_1 a_2 b_4 b_5 \rho^2\).
+
+```{r cross-factor-tetrad}
+all.equal(Sigma[1, 4] * Sigma[2, 5], Sigma[1, 5] * Sigma[2, 4])
+```
+
+### Conventional CTA on a separate sample
+
+Use `tetrad_cta()` to test prespecified tetrads jointly in **one population**.
+Here we take a fresh sample from the same two-factor covariance, rather than
+pooling the cluster data. In a tetrad row `i, j, k, l`, the function tests
+\(\Sigma_{ij}\Sigma_{kl}-\Sigma_{ik}\Sigma_{jl}=0\). The four rows below
+specify cross-block minors, including the one above. `null.cov` supplies a
+prespecified model reference for checking the constraint basis; it is not fit
+to the sample. `dagitty::vanishingTetrads()` can help check which tetrads are
+implied by a graph, but it is not needed for this analysis.
+
+```{r conventional-cta}
+items <- paste0("x", 1:6)
+dimnames(Sigma) <- list(items, items)
+ij <- expand.grid(i = 2:3, k = 5:6)
+cross_tetrads <- cbind("x1", "x4", items[ij$k], items[ij$i])
+
+cta_dat <- six_indicators(1, 400, 21, Sigma)
+cta <- tetrad_cta(cta_dat[, items], tetrads = cross_tetrads, null.cov = Sigma)
+cta[c("statistic", "df", "p.value")]
+
+tiny_cta <- tetrad_cta(cta_dat[1:5, items], tetrads = cross_tetrads,
+                      null.cov = Sigma)
+tiny_cta[c("p.value", "note")]
+```
+
+The chi-square reference is asymptotic and assumes Gaussian sampling and
+regular constraints. The five-row example has a singular covariance and
+returns no p-value. Pooling rows or averaging within-cluster covariances
+would change the question: when loadings differ across clusters, an average
+covariance can violate a tetrad that vanishes in every cluster.
+
+### Experimental two-factor cohort screens
+
+The public `cluster_tetrad_screen()` is still the validated four-indicator
+one-factor screen. In a separate study, we tested two *experimental* strategies
+for many five-row clusters: four cross-block minors and six *three-plus-one*
+tetrads, each involving three indicators of one factor and one of the other.
+The latter check consistency between within- and cross-factor covariances.
+Both methods estimated tetrads within each cluster and tested their signed
+cohort mean on the **same** simulated datasets.
+
+The table shows observed rejection at the nominal .05 cutoff for 100 clusters
+on common scales, with 1,900 independent cohorts per cell. Ranges are across
+factor correlations of 0, .1, and .4. Every cluster was affected.
+
+| Departure | Three-plus-one | Cross-block minors |
+|:--|--:|--:|
+| Residual covariance +.30 | 99.8% | 3.7–43.3% |
+| Residual covariance +.15 | 57.3–59.5% | 3.9–13.5% |
+| Cross-loading +.20 | 15.6–22.6% | 3.3–5.3% |
+
+Three-plus-one passed all 18 prespecified common-scale false-positive gates
+and all availability gates, but **failed all three cross-loading power gates**.
+Even using independently simulated cutoffs to match null rejection, cross-loading
+power was only 17–26%, below the required 50%. Neither signed test solved
+cancellation or reliably detected a single affected cluster. The research
+verdict was **do not release**; there is no public two-factor cohort screen.
+The protocol and results are in
+`data-raw/two-factor-tetrad-validation-results.md` and its companion files
+in the source repository.
+
+## What the comparison shows
+
+The screen uses all prespecified clusters without fitting a CFA in each one.
+CFA addresses broader covariance fit, but some clusters may not yield a usable
+statistic. Its pooled p-value is for the contributing clusters and uses an
+approximate chi-square reference, especially at five rows per cluster.
+
+## What it does not show
+
+A screen rejection is evidence of a nonzero mean tetrad, not a diagnosis of
+which cluster misfits. Opposite signed departures can cancel, and some
+inadmissible covariances have zero tetrads. Non-rejection is not evidence of
+configural fit. If the screen returns an unavailable decision (`NA`), report
+its `note` rather than counting it as a non-rejection.
+
+The runnable examples are fixed illustrative draws, not estimates of size or
+power. See the
+[cohort tetrad screen vignette](cohort-tetrad-screen.html) for the independently
+validated conservative claim and its limits. The original Phase 4 verdict is
+unchanged.
