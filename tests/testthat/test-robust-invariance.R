@@ -713,6 +713,34 @@ test_that("retained robust settings can be verified or rejected", {
     )
 })
 
+test_that("reused robust Swain omission matches explicit FALSE", {
+    dat <- robust_invariance_data()
+    model <- "f =~ y1 + y2 + y3 + y4"
+    cfg <- cluster_invariance(dat, cluster = "cluster", model = model,
+        estimator = "MLM", return_lavaan = TRUE)$configural
+    metric_default <- cluster_invariance(cfg, cluster.equal = "loadings",
+        marker = "y1", method = "md")
+    metric_false <- cluster_invariance(cfg, cluster.equal = "loadings",
+        marker = "y1", method = "md", swain_correction = FALSE)
+    scalar_default <- cluster_invariance(cfg,
+        cluster.equal = c("loadings", "intercepts"), marker = "y1",
+        method = "md")
+    scalar_false <- cluster_invariance(cfg,
+        cluster.equal = c("loadings", "intercepts"), marker = "y1",
+        method = "md", swain_correction = FALSE)
+    expect_equal(metric_false$configural, metric_default$configural)
+    expect_equal(metric_false$configural_test, metric_default$configural_test)
+    expect_equal(metric_false$result$md, metric_default$result$md)
+    expect_equal(scalar_false$configural, scalar_default$configural)
+    expect_equal(scalar_false$configural_test, scalar_default$configural_test)
+    expect_equal(scalar_false$result$md, scalar_default$result$md)
+    expect_error(
+        cluster_invariance(cfg, cluster.equal = "loadings", marker = "y1",
+            method = "md", swain_correction = TRUE),
+        "Swain correction is not available"
+    )
+})
+
 test_that("direct robust scalar profile is rejected", {
     dat <- robust_invariance_data()
     model <- "f =~ y1 + y2 + y3 + y4"

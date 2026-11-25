@@ -52,9 +52,12 @@
 #' @param sample.cov.rescale Logical passed with lavaan-style moment input;
 #'   see [cluster_fit()].
 #' @param swain_correction,adjust Applied to the configural-stage results; for
-#'   moment input they are passed to [cluster_fit()]. For robust estimators the
-#'   Swain correction is not applied: omission means off, and explicitly requesting
-#'   it is an error.
+#'   moment input they are passed to [cluster_fit()]. `swain_correction = TRUE` is
+#'   the effective default only for fresh ordinary-ML fits. For robust estimators
+#'   the Swain correction is not applied: omission means off, and explicitly
+#'   requesting it is an error. Reused `cluster_fit` input is never refitted or
+#'   readjusted, so these arguments cannot change stored results; an explicit
+#'   `swain_correction = TRUE` with a reused robust configural fit errors.
 #' @param estimator Optional estimator for raw-data configural fits. `NULL`
 #'   (ordinary ML) preserves the current behavior. Supported robust aliases are
 #'   `"MLM"`, `"MLR"`, `"MLMV"`, and `"MLMVS"`. Robust fitting requires raw

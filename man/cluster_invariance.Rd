@@ -84,9 +84,12 @@ position otherwise.}
 see \code{\link[=cluster_fit]{cluster_fit()}}.}
 
 \item{swain_correction, adjust}{Applied to the configural-stage results; for
-moment input they are passed to \code{\link[=cluster_fit]{cluster_fit()}}. For robust estimators the
-Swain correction is not applied: omission means off, and explicitly requesting
-it is an error.}
+moment input they are passed to \code{\link[=cluster_fit]{cluster_fit()}}. \code{swain_correction = TRUE} is
+the effective default only for fresh ordinary-ML fits. For robust estimators
+the Swain correction is not applied: omission means off, and explicitly
+requesting it is an error. Reused \code{cluster_fit} input is never refitted or
+readjusted, so these arguments cannot change stored results; an explicit
+\code{swain_correction = TRUE} with a reused robust configural fit errors.}
 
 \item{...}{Additional arguments reserved for future invariance levels.}
 
