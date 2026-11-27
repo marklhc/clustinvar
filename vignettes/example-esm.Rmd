@@ -217,12 +217,11 @@ computed from the mean-scaled statistic, so it is a scaled-statistic RMSEA
 rather than lavaan's robust RMSEA. Per-person RMSEA values, by contrast, are
 computed within each person using that person's own sample size.
 
-Two cautions apply to these pooled numbers. First, the occasions within a
-participant are ordered over time and are not independent, whereas the pooled
-statistic treats the per-person statistics as independent. The nominal p-value
-and the RMSEA therefore describe the observed misfit rather than a calibrated
-test: serial dependence would make the effective information smaller than the
-nominal reference assumes. Second, the archived multilevel MLR pool is a different
+Two cautions apply to these pooled numbers. First, serial dependence among
+occasions can change the reference distribution of each participant's statistic.
+Independence across participants does not fix that within-person problem, and
+neither SB–FIML nor Swain adjusts for it. Treat the pooled p-value as nominal
+and the pooled RMSEA as descriptive. Second, the archived multilevel MLR pool is a different
 analysis. It used the two-level model, a different correction, and a different
 cohort (113 participants and \(N=10{,}919\), giving \(\chi^2=704\) with
 \(df=208\) and RMSEA .151), whereas the SB-FIML pool uses the 103 participants
@@ -232,6 +231,86 @@ Because the pooled SB-FIML statistic is
 a simple sum of person statistics, its p-value is a nominal reference tail
 area, not a calibrated test of joint configural fit or of invariance across
 people.
+
+### Sensitivity to serial dependence
+
+Westhoff used five semi-random prompts per day over 21 days. On the answered
+prompts, the median gap was 3.1 hours within a study day and 12.3 hours
+between study days. Missed prompts can lengthen those gaps. For this
+sensitivity analysis, we kept the recorded timing rather than treating the
+retained rows as equally spaced.
+
+We fit the same static four-item, one-factor covariance model separately to
+each participant's complete responses. This tests **contemporaneous fit**:
+whether one factor describes how the items covary at the same prompt, not
+whether the model describes their dynamics. Of 113 fits, 107 converged and 88
+were also admissible. The table compares methods on **the same 88 participants**.
+Each method starts from the same raw ML discrepancy (2 df); the corrections
+change its reference distribution, not the fitted loadings or covariances.
+
+| Reference or correction | Above the nominal 5% cutoff |
+|:--|--:|
+| Raw ML (no serial-dependence correction) | 36 / 88 |
+| Day-clustered, scaled-shifted | 21 / 88 |
+| Response-order quadratic-spectral HAC, Satorra–Bentler | 21 / 88 |
+| Elapsed-time Bartlett HAC, scaled-shifted (6, 12, or 24 hours) | 22 / 88 at each bandwidth |
+
+Using survey start or scheduled prompt times instead of response times in
+the 12-hour Bartlett check also gave 22 exceedances. Equal counts need not
+mean the same people were flagged. In a separate common cohort of 82
+participants for whom complete-response MLR was also usable, raw ML flagged
+31 and MLR flagged 33. That MLR comparison is not a serial correction or a
+reproduction of the archived multilevel analysis.
+
+**What changes:** Fewer participants exceed the nominal cutoff when we allow
+for serial dependence. This is sensitivity to the reference distribution,
+not evidence of better-fitting measurement models or validated counts of
+individual misfit. We do not pool these adjusted statistics or revise the
+measurement-invariance conclusions.
+
+#### Options for irregularly timed prompts
+
+- **Day-clustered scaled-shifted** allows arbitrary dependence in the
+  sample covariance moments within a study day but ignores cross-day
+  dependence. With at most 21 days per person, it has relatively few
+  independent blocks even if that assumption holds. The median cross-day
+  association in the covariance-moment directions used by the CFA test was
+  near zero here, but that does not establish independence for each person.
+- **Response-order HAC** (heteroskedasticity and autocorrelation consistent)
+  estimates dependence in covariance moments using distance in the sequence
+  of responses. It is a useful benchmark, but assigns the same kernel
+  weight to neighboring responses whether they are minutes or a night apart.
+  **Elapsed-time HAC** weights pairs by their actual time gaps. It handles
+  irregular timing directly, but a short Bartlett window downweights even
+  some within-window dependence and discards dependence beyond the window.
+  The regular-grid Gaussian Hannan correction is not a shortcut here:
+  renumbering responses does not recover the elapsed-time lag covariances.
+- **Timestamp-matched continuous-time bootstrap** fits a dynamic null with
+  separate factor and residual persistence, simulates at the actual
+  response times, and refits the static CFA. This is a model-based option,
+  not an exact test. In a small nested pilot, 8–69% of simulated series
+  lacked a usable bootstrap p-value across null scenarios, mostly because
+  too few inner CFA fits were admissible and converged. We did not apply
+  the bootstrap to the observed Westhoff outcomes.
+
+In simulations using the observed Westhoff schedules, day clustering and
+response-order HAC were within the prespecified 3.5–6.5% rejection band in
+five of six null scenarios. With a 12-hour residual half-life they rejected
+10.1% and 11.2%, respectively, at nominal 5%; the elapsed-time windows did
+not solve that problem. The 12-hour half-life was a stress test, not an
+estimate from Westhoff. We therefore present these results as sensitivity
+checks, not as a replacement for the earlier analysis. None of these
+corrections addresses informative nonresponse or removes time-of-day
+patterns; detrending would instead change the covariance being tested.
+
+The research scripts are in the source repository, not the installed
+package. To reproduce the observed comparison from the repository root
+(using openESM data and metadata version 2.0.0):
+
+```{bash westhoff_ts_reproduce, eval = FALSE}
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  Rscript --vanilla data-raw/westhoff_observed_diagnostics.R
+```
 
 ## Cluster Fit with Full Constraints
 
