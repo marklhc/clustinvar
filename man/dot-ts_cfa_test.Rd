@@ -48,9 +48,13 @@ available, \code{"correction_unavailable"} when the raw fit is usable but a
 correction is not, \code{"inadmissible"} when the fitted solution fails
 lavaan's post-check, and \code{"fit_error"} when no usable fit was obtained.
 A correction that cannot be validated is reported as \code{NA}, never as a
-nominal corrected p-value. \code{gamma} is the validated long-run covariance
-matrix used as \code{NACOV}; \code{ugamma} is lavaan's projected long-run
-covariance. Both are \code{NULL} when unavailable. \code{fit} is \code{NULL} unless
+nominal corrected p-value. If the projected long-run covariance fails
+validation, both corrections are withheld. \code{gamma} is the long-run
+covariance matrix supplied as \code{NACOV} to the final fit, and is \code{NULL}
+when the final fit did not use \code{NACOV} (including raw ML fallback) or
+no fit object was obtained. A non-\code{NULL} \code{gamma} does not imply that a
+correction was reportable. \code{ugamma} is lavaan's projected long-run
+covariance, or \code{NULL} when unavailable. \code{fit} is \code{NULL} unless
 \code{return_lavaan = TRUE}.
 }
 \description{

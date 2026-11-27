@@ -49,6 +49,11 @@ ts_cfa_vech <- function(p) {
     which(lower.tri(matrix(0, p, p), diag = TRUE), arr.ind = TRUE)
 }
 
+ts_cfa_six_indicator_fit <- function(y = ts_cfa_series(100, 6, .7, .5)) {
+    clustinvar:::.ts_cfa_test(y, seq_len(nrow(y)), gamma = "hannan_bartlett",
+                             lag = 6, return_lavaan = TRUE)
+}
+
 test_that("vech indexing and cross-product columns follow lavaan order", {
     set.seed(101)
     y <- ts_cfa_series(12, 4, .5, .3)
@@ -127,7 +132,7 @@ test_that("Gaussian Hannan long-run covariance matches an explicit loop", {
     y <- ts_cfa_series(30, 4, .5, .3, seed = 103)
     yc <- sweep(y, 2L, colMeans(y), "-")
     idx <- clustinvar:::.ts_cfa_vech_index(4)
-    for (lag in c(0L, 1L, 3L)) {
+    for (lag in c(1L, 3L)) {
         actual <- clustinvar:::.ts_cfa_gamma_hannan(yc, lag, idx)
         Tn <- nrow(yc)
         moment_pairs <- function(C) {
@@ -147,13 +152,31 @@ test_that("Gaussian Hannan long-run covariance matches an explicit loop", {
     }
 })
 
-test_that("lavaan consumes the supplied long-run covariance", {
-    set.seed(104)
-    y <- ts_cfa_series(100, 6, .7, .5)
-    res <- clustinvar:::.ts_cfa_test(y, seq_len(nrow(y)),
-                                      gamma = "hannan_bartlett", lag = 6,
-                                      return_lavaan = TRUE)
+test_that("Hannan lag zero matches direct Gaussian moments by quadrature", {
+    y <- ts_cfa_series(60, 4, .5, .3, seed = 106)
+    n <- nrow(y)
+    S <- stats::cov(y) * ((n - 1) / n)
+    # Three-point normal quadrature is exact through degree five in each
+    # independent standard normal coordinate, including all product moments.
+    grid <- as.matrix(expand.grid(rep(list(1:3), ncol(y))))
+    z <- matrix(c(-sqrt(3), 0, sqrt(3))[grid], nrow(grid)) %*% chol(S)
+    w <- apply(matrix(c(1, 4, 1)[grid] / 6, nrow(grid)), 1L, prod)
+    products <- t(apply(z, 1L, function(x) {
+        as.numeric(lavaan::lav_matrix_vech(tcrossprod(x)))
+    }))
+    mu <- as.numeric(crossprod(w, products))
+    expected <- crossprod(products * sqrt(w)) - tcrossprod(mu)
+    res <- clustinvar:::.ts_cfa_test(y, seq_len(n), "hannan_bartlett", lag = 0)
     expect_identical(res$status, "ok")
+    expect_equal(unname(res$gamma), expected, tolerance = 1e-10)
+})
+
+test_that("lavaan consumes the supplied long-run covariance", {
+    y <- ts_cfa_series(100, 6, .7, .5)
+    res <- ts_cfa_six_indicator_fit(y)
+    expect_identical(res$status, "ok")
+    expect_identical(dim(res$ugamma), c(21L, 21L))
+    expect_equal(qr(res$ugamma, tol = 1e-8)$rank, res$tests$df)
     expect_equal(unname(lavaan::lavInspect(res$fit, "gamma")), unname(res$gamma),
                  tolerance = 1e-8)
     expect_equal(res$tests$chisq.sb, res$tests$chisq / res$tests$c.sb,
@@ -217,34 +240,124 @@ test_that("invalid long-run covariance matrices are rejected", {
     expect_true(clustinvar:::.ts_cfa_check_gamma(diag(m), p)$ok)
 })
 
-test_that("a failed correction never reports a corrected p-value", {
-    tests <- list(standard = list(stat = 10, df = 2))
-    row <- clustinvar:::.ts_cfa_row(
-        tests = tests, n = 100, p = 4, df = 2, gamma = "hannan_bartlett",
-        bandwidth = NA_real_, lag = 2L, converged = TRUE, admissible = TRUE,
-        ugamma = NULL, corrected = TRUE, cov_note = "corrected fit failed"
-    )
-    expect_identical(row$status, "correction_unavailable")
-    expect_equal(row$chisq, 10)
-    expect_true(is.na(row$chisq.sb))
-    expect_true(is.na(row$chisq.ss))
-    expect_true(is.na(row$pvalue.sb))
+test_that("an invalid projection never reports either correction", {
+    res <- ts_cfa_six_indicator_fit()
+    tests <- lavaan::lavInspect(res$fit, "test")
+    df <- tests$standard$df
+    expect_equal(df, 9)
+    projected <- diag(c(rep(1, 9), rep(0, 12)))
+    indefinite <- complex_weights <- projected
+    indefinite[1, 1] <- -1
+    complex_weights[1, 2] <- -1
+    complex_weights[2, 1] <- 1
+    expect_equal(qr(indefinite)$rank, df)
+    expect_equal(qr(complex_weights)$rank, df)
 
-    failed <- clustinvar:::.ts_cfa_row(
-        tests = tests, n = 100, p = 4, df = 2, gamma = "hannan_bartlett",
-        bandwidth = NA_real_, lag = 2L, converged = FALSE, admissible = FALSE,
-        ugamma = NULL, corrected = TRUE, cov_note = "corrected fit failed"
-    )
-    expect_identical(failed$status, "fit_error")
-    expect_true(is.na(failed$chisq))
+    cases <- list(NULL, diag(9), diag(21), indefinite, complex_weights)
+    notes <- c("unavailable", "wrong dimensions", "has rank 21",
+               "materially indefinite", "complex weights")
+    for (i in seq_along(cases)) {
+        row <- clustinvar:::.ts_cfa_row(
+            tests = tests, n = 100, p = 6, df = df, gamma = "hannan_bartlett",
+            bandwidth = NA_real_, lag = 6L, converged = TRUE, admissible = TRUE,
+            ugamma = cases[[i]], corrected = TRUE, cov_note = NULL
+        )
+        expect_identical(row$status, "correction_unavailable")
+        expect_equal(row$chisq, res$tests$chisq)
+        expect_equal(row$pvalue, res$tests$pvalue)
+        expect_true(all(is.na(row[c("chisq.sb", "pvalue.sb", "chisq.ss", "pvalue.ss")])))
+        expect_match(row$note, notes[i])
+    }
+})
 
-    inadmissible <- clustinvar:::.ts_cfa_row(
-        tests = tests, n = 100, p = 4, df = 2, gamma = "hannan_bartlett",
-        bandwidth = NA_real_, lag = 2L, converged = TRUE, admissible = FALSE,
-        ugamma = NULL, corrected = TRUE, cov_note = "corrected fit failed"
+test_that("failure of one correction leaves the other family reportable", {
+    res <- ts_cfa_six_indicator_fit()
+    records <- lavaan::lavInspect(res$fit, "test")
+    fields <- list(satorra.bentler = c("chisq.sb", "pvalue.sb"),
+                   scaled.shifted = c("chisq.ss", "pvalue.ss"))
+    notes <- c("Satorra-Bentler", "scaled-shifted")
+    for (i in seq_along(fields)) {
+        tests <- records
+        tests[[names(fields)[i]]]$scaling.factor <- NA_real_
+        row <- clustinvar:::.ts_cfa_row(
+            tests = tests, n = 100, p = 6, df = records$standard$df,
+            gamma = "hannan_bartlett", bandwidth = NA_real_, lag = 6L,
+            converged = TRUE, admissible = TRUE, ugamma = res$ugamma,
+            corrected = TRUE, cov_note = NULL
+        )
+        expect_identical(row$status, "correction_unavailable")
+        expect_match(row$note, notes[i])
+        expect_true(all(is.na(row[fields[[i]]])))
+        other <- fields[[3L - i]]
+        expect_equal(row[other], res$tests[other])
+    }
+})
+
+test_that("a failed corrected fit falls back to raw ML without returning NACOV", {
+    real_fit <- clustinvar:::.ts_cfa_fit
+    local_mocked_bindings(.ts_cfa_fit = function(S, n, model, Gamma) {
+        if (!is.null(Gamma)) return(simpleError("injected corrected fit failure"))
+        real_fit(S, n, model, NULL)
+    })
+    y <- ts_cfa_series(100, 6, .7, .5)
+    res <- clustinvar:::.ts_cfa_test(
+        y, seq_len(nrow(y)), "hannan_bartlett", lag = 6, return_lavaan = TRUE
     )
-    expect_identical(inadmissible$status, "inadmissible")
-    expect_true(is.na(inadmissible$chisq))
+    expect_identical(res$status, "correction_unavailable")
+    expect_match(res$message, "corrected CFA fit failed")
+    expect_true(res$tests$converged && res$tests$admissible)
+    expect_s4_class(res$fit, "lavaan")
+    standard <- lavaan::lavInspect(res$fit, "test")$standard
+    expect_true(is.finite(res$tests$chisq) && is.finite(res$tests$pvalue))
+    expect_equal(res$tests$chisq, standard$stat)
+    expect_true(all(is.na(res$tests[c("chisq.sb", "pvalue.sb", "chisq.ss", "pvalue.ss")])))
+    expect_null(res$gamma)
+    expect_null(res$ugamma)
+})
+
+test_that("a converged fit that fails lavaan's post-check is inadmissible", {
+    # Match a positive definite covariance with a negative unique variance.
+    S <- matrix(.64, 4, 4) + diag(c(-.15, 1, 1, 1))
+    n <- 16L
+    y <- sqrt(n) * qr.Q(qr(stats::contr.helmert(n)[, 1:4])) %*% chol(S)
+    colnames(y) <- paste0("y", 1:4)
+    expect_warning(
+        res <- clustinvar:::.ts_cfa_test(
+            y, seq_len(n), "hannan_bartlett", lag = 0, return_lavaan = TRUE
+        ),
+        "variances are negative"
+    )
+    expect_identical(res$status, "inadmissible")
+    expect_match(res$message, "inadmissible")
+    expect_true(res$tests$converged)
+    expect_false(res$tests$admissible)
+    expect_true(all(is.na(res$tests[c("chisq", "pvalue", "chisq.sb", "pvalue.sb",
+                                    "chisq.ss", "pvalue.ss")])))
+    expect_equal(unname(lavaan::lavInspect(res$fit, "gamma")), unname(res$gamma))
+})
+
+test_that("failure of both fits reports fit_error", {
+    local_mocked_bindings(.ts_cfa_fit = function(...) simpleError("injected fit failure"))
+    y <- ts_cfa_series(100, 6, .7, .5)
+    res <- clustinvar:::.ts_cfa_test(
+        y, seq_len(nrow(y)), "hannan_bartlett", lag = 6, return_lavaan = TRUE
+    )
+    expect_identical(res$status, "fit_error")
+    expect_match(res$message, "CFA fit failed")
+    expect_false(res$tests$converged)
+    expect_false(res$tests$admissible)
+    expect_true(all(is.na(res$tests[c("chisq", "pvalue", "chisq.sb", "pvalue.sb",
+                                    "chisq.ss", "pvalue.ss")])))
+    expect_null(res$fit)
+    expect_null(res$gamma)
+    expect_null(res$ugamma)
+})
+
+test_that("quadratic-spectral HAC reports when sandwich is missing", {
+    skip_if(requireNamespace("sandwich", quietly = TRUE), "sandwich is installed")
+    y <- ts_cfa_series(30, 4, .5, .3)
+    expect_error(clustinvar:::.ts_cfa_test(y, seq_len(nrow(y)), "hac_qs"),
+                 "requires the `sandwich` package")
 })
 
 test_that("invalid inputs are rejected", {
@@ -257,6 +370,8 @@ test_that("invalid inputs are rejected", {
     expect_error(clustinvar:::.ts_cfa_test(bad_syntax, time), "identifiers")
     expect_error(clustinvar:::.ts_cfa_test(y, time, gamma = "hac_qs", lag = 1),
                  "only used with")
+    expect_error(clustinvar:::.ts_cfa_test(y, time, gamma = "unknown"),
+                 "hac_qs.*hannan_bartlett")
     expect_error(clustinvar:::.ts_cfa_test(y, time, gamma = "hannan_bartlett",
                                             bandwidth = 1),
                  "only used with")
@@ -273,6 +388,14 @@ test_that("invalid inputs are rejected", {
                  "finite positive")
     expect_error(clustinvar:::.ts_cfa_test(y, time, bandwidth = 1:2),
                  "finite positive")
+    for (bandwidth in list(0, "1", Inf, NA_real_)) {
+        expect_error(clustinvar:::.ts_cfa_test(y, time, bandwidth = bandwidth),
+                     "finite positive")
+    }
+    for (lag in list("1", Inf, NA_real_, 1:2)) {
+        expect_error(clustinvar:::.ts_cfa_test(y, time, "hannan_bartlett", lag = lag),
+                     "between 0 and")
+    }
     expect_error(clustinvar:::.ts_cfa_test(y, time, return_lavaan = NA),
                  "TRUE or FALSE")
 

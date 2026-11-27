@@ -10,7 +10,11 @@
   quadratic-spectral HAC or a Gaussian Hannan kernel. The helper does not test
   lagged relationships, does not establish invariance across people, and does not
   repair structural misspecification of the lag-zero model. A correction that
-  cannot be validated returns `NA`, never a nominal p-value.
+  cannot be validated returns `NA`, never a nominal p-value. If the projected
+  covariance has the wrong rank or invalid weights, both corrections are
+  withheld and the usable raw statistic is preserved. The returned `gamma`
+  is the covariance supplied as `NACOV` to the final fit; it is `NULL` after
+  a fallback to raw ML.
 * Adds the `sandwich` package to `Suggests`, required only by the
   quadratic-spectral estimator.
 * `vignettes/example-esm.Rmd` gains a sensitivity section comparing nominal

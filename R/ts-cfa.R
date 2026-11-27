@@ -34,9 +34,13 @@
 #'   correction is not, `"inadmissible"` when the fitted solution fails
 #'   lavaan's post-check, and `"fit_error"` when no usable fit was obtained.
 #'   A correction that cannot be validated is reported as `NA`, never as a
-#'   nominal corrected p-value. `gamma` is the validated long-run covariance
-#'   matrix used as `NACOV`; `ugamma` is lavaan's projected long-run
-#'   covariance. Both are `NULL` when unavailable. `fit` is `NULL` unless
+#'   nominal corrected p-value. If the projected long-run covariance fails
+#'   validation, both corrections are withheld. `gamma` is the long-run
+#'   covariance matrix supplied as `NACOV` to the final fit, and is `NULL`
+#'   when the final fit did not use `NACOV` (including raw ML fallback) or
+#'   no fit object was obtained. A non-`NULL` `gamma` does not imply that a
+#'   correction was reportable. `ugamma` is lavaan's projected long-run
+#'   covariance, or `NULL` when unavailable. `fit` is `NULL` unless
 #'   `return_lavaan = TRUE`.
 #'
 #' @details The statistic tests the lag-zero covariance structure only. It does
@@ -158,7 +162,7 @@
         admissible = admissible, ugamma = ugamma, corrected = corrected,
         cov_note = cov_note
     )
-    .ts_cfa_result(tests = row, gamma = if (gamma_ok) Gamma else NULL,
+    .ts_cfa_result(tests = row, gamma = if (corrected) Gamma else NULL,
                     ugamma = ugamma,
                     fit = if (return_lavaan) fit else NULL)
 }
@@ -362,34 +366,37 @@
     }
 
     rank_ok <- FALSE
-    rank_note <- ""
+    weights_ok <- FALSE
+    projected_note <- ""
     if (corrected) {
         if (!is.finite(df)) {
-            rank_note <- "model df is unavailable"
+            projected_note <- "model df is unavailable"
         } else if (!is.matrix(ugamma)) {
-            rank_note <- "projected long-run covariance is unavailable"
+            projected_note <- "projected long-run covariance is unavailable"
+        } else if (any(dim(ugamma) != p * (p + 1L) / 2L)) {
+            projected_note <- "projected long-run covariance has the wrong dimensions"
         } else {
             eig <- tryCatch(
                 eigen(ugamma, symmetric = FALSE, only.values = TRUE)$values,
                 error = function(e) NULL
             )
             if (is.null(eig)) {
-                rank_note <- "projected long-run covariance could not be decomposed"
+                projected_note <- "projected long-run covariance could not be decomposed"
             } else {
                 scale <- max(1, max(abs(eig)))
                 rank <- sum(abs(eig) > 1e-8 * scale)
                 rank_ok <- rank == df
                 if (!rank_ok) {
-                    rank_note <- sprintf(
+                    projected_note <- sprintf(
                         "projected long-run covariance has rank %d but model df is %s",
                         rank, format(df)
                     )
                 } else if (min(Re(eig)) < -1e-8 * scale) {
-                    rank_note <- "projected long-run covariance is materially indefinite"
+                    projected_note <- "projected long-run covariance is materially indefinite"
                 } else if (max(abs(Im(eig))) > 1e-8 * scale) {
-                    rank_note <- "projected long-run covariance has complex weights"
+                    projected_note <- "projected long-run covariance has complex weights"
                 } else {
-                    rank_ok <- TRUE
+                    weights_ok <- TRUE
                 }
             }
         }
@@ -397,7 +404,7 @@
 
     sb_ok <- FALSE
     ss_ok <- FALSE
-    if (usable_fit && corrected && rank_ok) {
+    if (usable_fit && corrected && rank_ok && weights_ok) {
         sb_ok <- is.finite(.ts_cfa_number(sb, "stat")) &&
             is.finite(.ts_cfa_number(sb, "df")) &&
             is.finite(.ts_cfa_number(sb, "scaling.factor")) &&
@@ -434,8 +441,8 @@
         } else {
             cov_note
         }
-    } else if (!rank_ok) {
-        rank_note
+    } else if (!rank_ok || !weights_ok) {
+        projected_note
     } else if (!sb_ok) {
         "Satorra-Bentler correction unavailable"
     } else if (!ss_ok) {
