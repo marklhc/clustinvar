@@ -19,7 +19,8 @@ Suggests:
     testthat (>= 3.0.0),
     knitr,
     rmarkdown,
-    sirt
+    sirt,
+    sandwich
 VignetteBuilder:
     knitr
 URL: https://github.com/marklhc/clustinvar, https://marklhc.github.io/clustinvar/

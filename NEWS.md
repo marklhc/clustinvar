@@ -1,5 +1,33 @@
 # clustinvar 0.0.1
 
+## Experimental time-series sensitivity analysis (internal)
+
+* Adds the internal, unexported `.ts_cfa_test()` helper, which tests a one-factor
+  model against the contemporaneous (lag-zero) covariance of a single
+  regular-grid time series. It replaces the normal-theory chi-square with
+  Satorra--Bentler or scaled-shifted statistics computed from a long-run
+  covariance of the sample covariance moments, estimated with a
+  quadratic-spectral HAC or a Gaussian Hannan kernel. The helper does not test
+  lagged relationships, does not establish invariance across people, and does not
+  repair structural misspecification of the lag-zero model. A correction that
+  cannot be validated returns `NA`, never a nominal p-value. If the projected
+  covariance has the wrong rank or invalid weights, both corrections are
+  withheld and the usable raw statistic is preserved. The returned `gamma`
+  is the covariance supplied as `NACOV` to the final fit; it is `NULL` after
+  a fallback to raw ML.
+* Adds the `sandwich` package to `Suggests`, required only by the
+  quadratic-spectral estimator.
+* `vignettes/example-esm.Rmd` gains a sensitivity section comparing nominal
+  cutoff exceedances for the Westhoff EMA example under day clustering,
+  response-order HAC, elapsed-time HAC, and a continuous-time bootstrap. The
+  comparison is descriptive: the pooled p-value and RMSEA stay nominal, no
+  statistics are pooled, and the measurement-invariance conclusions are
+  unchanged. In schedule-matched simulations day clustering and response-order
+  HAC were inside the prespecified 3.5--6.5% band in five of six null
+  scenarios but rejected 10.1% and 11.2% under a 12-hour residual half-life,
+  and the bootstrap pilot produced 8--69% unusable replicates, so no method is
+  presented as a calibrated test or as a package default.
+
 ## Post-review fixes and improvements
 
 * `cluster_fit(test = "fiml.sb")` now computes per-cluster SB-FIML and
