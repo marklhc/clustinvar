@@ -22,21 +22,19 @@
     if (!is.logical(sample.cov.rescale) || length(sample.cov.rescale) != 1L || is.na(sample.cov.rescale)) {
         stop("`sample.cov.rescale` must be TRUE or FALSE.", call. = FALSE)
     }
-    if (!is.logical(swain_correction) || length(swain_correction) != 1L || is.na(swain_correction)) {
-        stop("`swain_correction` must be TRUE or FALSE.", call. = FALSE)
-    }
+    .validate_logical_flag(swain_correction, "swain_correction")
     if (!is.logical(return_lavaan) || length(return_lavaan) != 1L || is.na(return_lavaan)) {
         stop("`return_lavaan` must be TRUE or FALSE.", call. = FALSE)
     }
     has_mean <- vapply(moments, function(z) is.list(z) && !is.null(z$mean), logical(1))
     if (any(has_mean) && !all(has_mean)) stop("Provide means for all clusters or none.", call. = FALSE)
 
-    requested_measures <- fit_measures
-    if (is.null(requested_measures)) requested_measures <- c("chisq", "df", "pvalue", "rmsea")
-    if (!is.character(requested_measures) || anyNA(requested_measures) ||
-        any(!nzchar(requested_measures)) || anyDuplicated(requested_measures)) {
-        stop("`fit_measures` must be NULL or a character vector of unique lavaan fit measures.", call. = FALSE)
+    if (is.character(fit_measures) && anyDuplicated(fit_measures)) {
+        stop("`fit_measures` must be NULL or a character vector of unique fit measures.", call. = FALSE)
     }
+    request <- .prepare_fit_measure_request(fit_measures)
+    requested_measures <- request$measures
+    if (is.null(requested_measures)) requested_measures <- c("chisq", "df", "pvalue", "rmsea")
     fit_measures <- unique(c("chisq", "df", "pvalue", requested_measures))
     fit_measures <- .inject_dependent_fit_measures(fit_measures, is_scaled = FALSE)
     needs_baseline <- .needs_baseline_measures(fit_measures)
@@ -89,20 +87,16 @@
     P <- length(modeled_observed)
     rows <- lapply(names(fits), function(id) {
         fit <- fits[[id]]
-        measures <- tryCatch(suppressWarnings(lavaan::fitMeasures(fit, fit_measures)),
-                             error = function(e) NULL)
-        measure_values <- stats::setNames(rep(NA_real_, length(fit_measures)), fit_measures)
-        if (!is.null(measures)) {
-            available <- intersect(names(measures), fit_measures)
-            measure_values[available] <- as.numeric(measures[available])
-        } else {
-            for (measure in fit_measures) {
-                measure_values[measure] <- tryCatch(
-                    suppressWarnings(unname(lavaan::fitMeasures(fit, measure)[1L])),
-                    error = function(e) NA_real_
-                )
-            }
+        measures <- tryCatch(suppressWarnings(.extract_lavaan_fit_measures(fit, fit_measures)),
+                             error = identity)
+        if (inherits(measures, "error")) {
+            measures <- do.call(c, lapply(fit_measures, function(measure) {
+                value <- tryCatch(suppressWarnings(.extract_lavaan_fit_measures(fit, measure)),
+                                  error = function(e) NULL)
+                if (is.numeric(value)) value
+            }))
         }
+        measure_values <- .normalize_fit_measures(measures, fit_measures)
         post_check <- tryCatch(suppressWarnings(lavaan::lavInspect(fit, "post.check")),
                                error = function(e) FALSE)
         chisq <- unname(measure_values["chisq"])
@@ -110,17 +104,23 @@
         pvalue <- unname(measure_values["pvalue"])
         core_finite <- is.finite(chisq) && is.finite(df)
         pvalue_available <- is.finite(pvalue) || (is.finite(df) && df == 0 && is.na(pvalue))
-        admissible <- isTRUE(post_check) && core_finite && pvalue_available
-        note <- if (!isTRUE(post_check)) "lavaan post-check failed." else
+        underidentified <- .negative_standard_df_note(fit)
+        admissible <- is.null(underidentified) && isTRUE(post_check) && core_finite &&
+            pvalue_available
+        note <- if (!is.null(underidentified)) underidentified else
+            if (!isTRUE(post_check)) "lavaan post-check failed." else
             if (!core_finite || !pvalue_available) "Core fit statistics are unavailable." else ""
         c(list(cluster = id, n_j = moments[[id]]$n), as.list(measure_values),
-          list(note = note, admissible = admissible, admissibility_note = note))
+          list(note = .append_fit_note(note, .fit_measure_note(measures, fit_measures)),
+               admissible = admissible, admissibility_note = note))
     })
     result <- .assemble_cluster_results(rows, fit_measures)
     chisq_family <- list(chisq = "chisq", df = "df", pvalue = "pvalue", rmsea = "rmsea")
     swain_enabled <- isTRUE(swain_correction)
     result <- .post_process_cluster_results(result, swain_enabled,
-        chisq_family = chisq_family, P = P, adjust = adjust, n_minus = TRUE)
+        chisq_family = chisq_family, P = P, adjust = adjust, n_minus = TRUE,
+        swain_issue = if (swain_enabled) vapply(fits, .ordinary_swain_issue, character(1)))
+    .report_unavailable_swain_measures(result, request$swain)
     provenance <- stats::setNames(lapply(fits, .fit_provenance,
         lav_opts = NULL, is_wishart = TRUE), names(fits))
     new_cluster_fit(result, constraint = "none", fit_measures = fit_measures,

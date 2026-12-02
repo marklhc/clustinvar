@@ -185,12 +185,16 @@
 #' @param complete_data Logical. Whether the original, model-relevant
 #'   observations for this cluster were complete before lavaan missing-data
 #'   handling.
+#' @param check_swain Logical. Whether to verify ordinary Swain eligibility
+#'   using the effective local fit.
 #'
 #' @return A list with:
 #'   * `fm`: Named numeric vector of fit measures (or `NULL` if fitting failed).
 #'   * `fit`: The fitted lavaan object (or `NULL` if fitting failed).
 #'   * `n_j`: Retained sample size for a successful fit.
 #'   * `note`: Character string describing any issues, or empty string if none.
+#'   * `swain_issue`: Character string explaining why ordinary Swain is
+#'     unavailable, or empty if no issue was found or no check was requested.
 #'   * `admissible`: Logical. `TRUE` if the cluster fit is structurally valid.
 #'   * `admissibility_note`: Character string explaining why inadmissible, or
 #'     empty string if admissible.
@@ -211,7 +215,8 @@
     fit_function_args = list(),
     chisq_family = NULL,
     is_wishart = FALSE,
-    complete_data = !anyNA(data_j)
+    complete_data = !anyNA(data_j),
+    check_swain = FALSE
 ) {
     n_j <- nrow(data_j)
     fiml_sb_test <- identical(chisq_family$family, "fiml.sb")
@@ -222,12 +227,14 @@
     }
 
     if (n_j <= P) {
+        reason <- if (n_j == 0L) "No usable observations after missing-data handling" else
+            "n_j <= P (covariance matrix would be singular)"
         return(list(
             fm = NULL,
             fit = NULL,
-            note = "n_j <= P (covariance matrix would be singular)",
+            note = reason,
             admissible = FALSE,
-            admissibility_note = "n_j <= P (covariance matrix would be singular)",
+            admissibility_note = reason,
             provenance = if (fiml_sb_test) sb_provenance(NULL)
         ))
     }
@@ -311,9 +318,9 @@
     }
 
     lav_measures <- if (fiml_sb_test) setdiff(fit_measures, .fiml_sb_columns()) else fit_measures
-    fm <- try(lavaan::fitMeasures(cluster_result, lav_measures), silent = TRUE)
+    extracted <- try(.extract_lavaan_fit_measures(cluster_result, lav_measures), silent = TRUE)
 
-    if (inherits(fm, "try-error")) {
+    if (inherits(extracted, "try-error")) {
         return(list(
             fm = NULL,
             fit = NULL,
@@ -325,7 +332,7 @@
     }
 
     # Unavailable measures may be omitted by lavaan; restore them as named NAs.
-    fm <- stats::setNames(as.numeric(fm[lav_measures]), lav_measures)
+    fm <- .normalize_fit_measures(extracted, lav_measures)
 
     sb_note <- ""
     sb_failed <- FALSE
@@ -360,8 +367,10 @@
     # the SB computation itself leaves no usable statistic for the family.
     if (sb_failed) adm <- list(admissible = FALSE, reason = sb_note)
     if (fallback_triggered) {
-        note <- "Fallback to expected information"
+        note <- .append_fit_note(note, "Fallback to expected information")
     }
+    note <- .append_fit_note(note, .fit_measure_note(extracted, lav_measures))
+    swain_issue <- if (check_swain && !fiml_sb_test) .ordinary_swain_issue(cluster_result) else ""
 
     provenance <- if (fiml_sb_test) sb_provenance(cluster_result) else
         .fit_provenance(cluster_result, lav_opts, is_wishart = is_wishart)
@@ -374,6 +383,7 @@
         fit = cluster_result,
         n_j = lavaan::lavInspect(cluster_result, "nobs"),
         note = note,
+        swain_issue = swain_issue,
         admissible = adm$admissible,
         admissibility_note = adm$reason,
         provenance = provenance,
@@ -422,4 +432,24 @@
         complete_data = isTRUE(complete_data),
         component_status = "available"
     )
+}
+
+# Negative standard df establishes underidentification; nonnegative df does
+# not establish identification. Use the fit's own test, not scaled or table df.
+.negative_standard_df_note <- function(fit) {
+    tests <- tryCatch(lavaan::lavInspect(fit, "test"), error = function(e) NULL)
+    standard <- tests[["standard"]]
+    if (is.null(standard)) {
+        # lavaan can return an unnamed test list for negative df.
+        for (test in tests) {
+            if (identical(test[["test"]], "standard")) {
+                standard <- test
+                break
+            }
+        }
+    }
+    df <- standard[["df"]]
+    if (is.numeric(df) && length(df) == 1L && is.finite(df) && df < 0) {
+        paste0("Underidentified configural model (standard df = ", df, ").")
+    }
 }

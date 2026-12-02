@@ -298,19 +298,21 @@ test_that("profile scoring respects marker coordinates and validates model space
     args$bounds <- "pos.var"
     bounded_options <- do.call(cluster_fit, args)
     expect_error(cluster_metric(bounded_options, "y1", method = "md"), "bounds")
-    weighted_cfa <- function(model, data, ...) {
-        data$w <- seq_len(nrow(data))
-        opts <- list(...)
-        opts$sampling.weights <- "w"
-        opts$test <- "standard"
-        opts$se <- "standard"
-        opts$information <- "expected"
-        do.call(lavaan::cfa, c(list(model = model, data = data), opts))
-    }
     args$bounds <- NULL
-    args$fit_function <- weighted_cfa
-    weighted <- do.call(cluster_fit, args)
-    expect_error(cluster_metric(weighted, "y1", method = "md"), "weights")
+    # A retained weighted lavaan input from outside cluster_fit() must
+    # still be rejected by the metric estimator itself.
+    weighted <- cfg
+    fits <- cluster_lavaan_fits(weighted)
+    d <- args$x[args$x$cluster == weighted$cluster[1L], ]
+    d$w <- seq_len(nrow(d)) + nrow(d)
+    fits[[as.character(weighted$cluster[1L])]] <- lavaan::cfa(
+        args$model, d, sampling.weights = "w", test = "standard", se = "standard",
+        information = "expected", likelihood = "wishart"
+    )
+    attr(weighted, "lavaan_fits") <- fits
+    for (method in c("md", "profile")) {
+        expect_error(cluster_metric(weighted, "y1", method = method), "weights")
+    }
     args$fit_function <- lavaan::efa
     args$fit_function_args <- list(nfactors = 1L, rotation = "none")
     args$model <- NULL

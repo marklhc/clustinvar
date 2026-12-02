@@ -18,6 +18,46 @@ hand_c_swain <- function(df_j, n_eff, P) {
     1 - (num_P - num_q) / (12 * df_j * n_eff)
 }
 
+test_that("Swain LRTs distinguish restricted from saturated means", {
+    d <- lavaan::HolzingerSwineford1939
+    d$id <- rep(1:3, length.out = nrow(d))
+    model <- "f =~ x1 + x2 + x3 + x4 + x5"
+    mean_restriction <- "x1 ~ 0*1"
+    cov_restriction <- "x1 ~~ q*x1\nx2 ~~ q*x2"
+    for (est in c("ML", "MLR")) {
+        wishart <- est == "ML"
+        fit <- function(...) {
+            cluster_fit(d, "id", paste(c(model, ...), collapse = "\n"),
+                        meanstructure = TRUE, estimator = est,
+                        likelihood = if (wishart) "wishart" else "normal",
+                        return_lavaan = TRUE, swain_correction = FALSE, warn = FALSE)
+        }
+        unrestricted <- fit()
+        mean_only <- fit(mean_restriction)
+        cov_only <- fit(cov_restriction)
+        blocked <- cluster_lrt(mean_only, unrestricted)
+        for (j in as.character(blocked$cluster)) {
+            direct <- lavaan::lavTestLRT(cluster_lavaan_fits(mean_only)[[j]],
+                                        cluster_lavaan_fits(unrestricted)[[j]])
+            i <- match(j, blocked$cluster)
+            expect_equal(blocked$chisq.diff[i], tail(direct[["Chisq diff"]], 1))
+            expect_equal(blocked$pvalue[i], tail(direct[["Pr(>Chisq)"]], 1))
+        }
+        expect_equal(blocked$df.diff, rep(1, 3))
+        expect_true(all(is.na(blocked$chisq.diff.swain) & is.na(blocked$pvalue.swain)))
+        expect_true(all(grepl("restrictions on the observed means", blocked$note)))
+        expect_error(pool_cluster_chisq(blocked), "use_swain = FALSE")
+        expect_equal(pool_cluster_chisq(blocked, use_swain = FALSE)$chisq.diff.pooled,
+                     sum(blocked$chisq.diff))
+
+        positive <- cluster_lrt(cov_only, unrestricted)
+        expect_equal(positive$df.diff, blocked$df.diff)
+        expect_true(all(is.finite(positive$chisq.diff.swain)))
+        expect_equal(positive$chisq.diff.swain, positive$chisq.diff *
+                     hand_c_swain(1, positive$n_j - as.integer(wishart), 5))
+    }
+})
+
 # Build the LRT fixture: one restricted (1-factor) and one unrestricted
 # (2-factor) cluster_fit on the same data, both with return_lavaan = TRUE
 # so cluster_lrt() can access the per-cluster lavaan objects.

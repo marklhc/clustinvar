@@ -59,7 +59,7 @@ pool_cluster_chisq(
 \item{cluster_results}{A \code{cluster_fit} or \code{cluster_lrt} object, or a data frame
 containing per-cluster chi-square and degrees-of-freedom columns.}
 
-\item{use_swain}{Logical. If \code{TRUE} (default), pool the corresponding
+\item{use_swain}{A single \code{TRUE} or \code{FALSE}. If \code{TRUE} (default), pool the corresponding
 \code{.swain} column for the selected chi-square family when present.
 Degrees of freedom are unaffected by the Swain correction and come from
 the base \code{df}/\code{df.scaled} column. If \code{FALSE}, pool the uncorrected base
@@ -140,14 +140,21 @@ mode, and the result carries \code{pooling = "satterthwaite"},
 }
 
 When called on a \code{cluster_fit} or \code{cluster_lrt} object, the result has class
-\code{"cluster_fit_pooled"} and metadata attributes. When \code{fit_indices} are
+\code{"cluster_fit_pooled"} and metadata attributes. For \code{cluster_fit} and plain
+data-frame pooling, \code{included_clusters} identifies omnibus contributors
+when IDs are available. \code{cfi_tli_included_clusters} identifies the cohort
+used for ordinary CFI/TLI when requested and IDs are available;
+\code{cfi_tli_cohort_note} describes any reduction due to the matching
+requirements. \code{constrained_cohort_note} describes changes to the cohort or
+limits on verifying its alignment with the reference. When \code{fit_indices} are
 requested, the result also carries \code{fit_index_methods} (how each index was
 computed) and \code{fit_index_notes} (why an unavailable index is \code{NA}) named
 attributes. If a Swain-corrected column is selected but some clusters have an
 unavailable Swain factor, those clusters are omitted from the pooled cohort and
 the result carries a \code{swain_omitted} attribute (the omitted count, their IDs
 when available, the remaining count, and the printed message); a warning names
-the omitted clusters.
+the omitted clusters. When base statistics are available but no selected
+Swain-corrected result can be pooled, use \code{use_swain = FALSE}.
 }
 \description{
 Combines cluster-specific chi-square test statistics into a single omnibus
@@ -267,8 +274,13 @@ measures were requested) and \code{n_j} sample sizes. Ordinary CFI/TLI require
 unique, known cluster IDs; when per-cluster provenance is available,
 likelihood and robust test family must be homogeneous across the matched
 cohort. Missing or incompatible provenance returns \code{NA} with a diagnostic.
-Scaled target statistics require the matching scaled baseline pair and are
-never combined with raw baseline statistics. \code{srmr.rms} is a
+The ordinary CFI/TLI cohort can be smaller than the omnibus cohort, for
+example when only some clusters have usable matching baseline statistics.
+The omnibus statistic, df, and sample size are not recomputed on the
+CFI/TLI cohort.
+Raw and scaled target statistics require their respective baseline pairs.
+When only the other family's baseline pair is available, CFI/TLI are
+\code{NA} with a diagnostic; omnibus inference is unchanged. \code{srmr.rms} is a
 sample-size-weighted residual summary, \code{sqrt(sum(w_j * srmr_j^2) / sum(w_j))} with \code{w_j = n_j - 1} under Wishart and \code{w_j = n_j} under normal
 likelihood; it is not automatically the conventional multilevel
 SRMR-within and is computed over its own cohort of clusters with finite,
@@ -290,13 +302,23 @@ validated joint multigroup inference or exact finite-sample corrections.
 \code{rmsea.robust} does not need baseline statistics; robust CFI/TLI do, for the
 same complete matched cohort.
 
-For constrained \code{cluster_fit} objects, pooled df subtracts \code{n_constrained},
-the number of reference parameters reused across clusters. For \code{cluster_lrt}
-objects, the corresponding difference in parameter counts is subtracted.
+Pooled df subtracts \code{n_constrained}, the number of reference parameters
+reused across clusters, when this attribute is stored on a \code{cluster_fit}
+object or plain data frame. Inputs marked as constrained require a valid
+count. For \code{cluster_lrt} objects, the corresponding difference in parameter
+counts is subtracted, and direct selection of a proper subset warns when
+reusing a positive adjustment.
 Results with reused reference estimates are approximate because the models
-are fitted separately rather than jointly across clusters. Selecting a
-proper subset retains the original adjustment and warns because reference
-estimates are not refitted to the selected clusters.
+are fitted separately rather than jointly across clusters. When initial
+fitted output IDs are available, the actual omnibus and ordinary CFI/TLI
+contributors are compared with them, including after filtering, row
+subsetting, or selecting \code{clusters}. A changed cohort retains the original
+adjustment and warns because the reference was not refitted to those
+contributors. For an external reference, its original cohort is unknown
+even when all fitted output IDs contribute. Legacy inputs may lack cohort
+metadata, limiting this comparison. An explicit \code{clusters} selection that
+reduces the input still warns when reusing a positive adjustment, including
+for a plain data frame with no stored initial cohort.
 
 Pooled RMSEA summarizes approximate model misfit across the included
 clusters. It uses the pooled chi-square and adjusted df, rather than an

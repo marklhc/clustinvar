@@ -19,7 +19,14 @@ admissibility summaries. \code{mean_converged_clusters} counts retained
 converged fits; a discarded fit has unknown optimizer convergence.
 
 The original generation manifest is in the \code{simulation_provenance}
-attribute. Marginal rejection uncertainty can be computed from the bundled
+attribute. All 19 recorded code hashes match the source snapshot built from
+\code{DESCRIPTION} and the 17 R files at \code{e865eb8}, with
+\code{data-raw/sim_res_ordinal.R} overlaid from \code{c065834}
+(the same file blob as at \code{8f1e0cd}). The bundled data file is
+byte-identical to its first published version. These checks verify source
+and archive identity, not numerical replay of the simulation.
+
+Marginal rejection uncertainty can be computed from the bundled
 rates and usable counts. Replication-level diagnostics, RNG states, and
 matched-cohort method comparisons require the original gitignored
 \code{data-local/ordinal-production/} archive, which is not distributed with

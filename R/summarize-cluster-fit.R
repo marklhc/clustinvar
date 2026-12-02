@@ -19,10 +19,13 @@
 #'   `rmsea.scaled`, `rmsea.robust`, `rmsea`), plus `srmr` when present. Each
 #'   requested name must be an actual column of `x`; explicit names select
 #'   exactly those columns and never silently fall back to another variant.
-#' @param admissible Logical. If `TRUE` (default), only rows where the
+#'   Measure columns must be real numeric vectors; legacy untyped vectors
+#'   consisting entirely of logical `NA` are also accepted.
+#' @param admissible One non-missing logical. If `TRUE` (default), only rows where the
 #'   `admissible` column is explicitly `TRUE` are eligible. Set to `FALSE` to
 #'   make all rows eligible (the admissibility counts still describe the full
-#'   input). Requires an `admissible` column when `TRUE`.
+#'   input). Requires an `admissible` column when `TRUE`; if present, the
+#'   column must be a logical vector even when filtering is disabled.
 #' @param cutoffs Named numeric vector or NULL. Measure names mapped to
 #'   thresholds; each named measure must be in `measures`. The reported
 #'   `proportion_at_or_below` is the fraction of `n_used` values `<= cutoff`.
@@ -76,6 +79,7 @@ summarize_cluster_fit <- function(x, measures = NULL, admissible = TRUE,
     if (!inherits(x, "cluster_fit")) {
         stop("'x' must be a 'cluster_fit' object produced by cluster_fit().")
     }
+    .validate_logical_flag(admissible, "admissible")
 
     # --- resolve measures -------------------------------------------------
     rmsea_variants <- c(
@@ -112,6 +116,18 @@ summarize_cluster_fit <- function(x, measures = NULL, admissible = TRUE,
         )
     }
 
+    n_total <- nrow(x)
+    for (m in measures) {
+        values <- x[[m]]
+        # Older all-failure results used untyped NA for entire measure columns.
+        legacy_missing <- is.logical(values) && !is.object(values) && all(is.na(values))
+        if (length(values) != n_total || !is.null(dim(values)) ||
+            !((is.numeric(values) && !is.complex(values)) || legacy_missing)) {
+            stop("Measure column '", m, "' must be a real numeric vector.",
+                 call. = FALSE)
+        }
+    }
+
     # --- validate cutoffs -------------------------------------------------
     if (!is.null(cutoffs)) {
         if (!is.numeric(cutoffs) || is.null(names(cutoffs)) ||
@@ -135,9 +151,11 @@ summarize_cluster_fit <- function(x, measures = NULL, admissible = TRUE,
     }
 
     # --- admissibility bookkeeping over the FULL input --------------------
-    n_total <- nrow(x)
     if ("admissible" %in% names(x)) {
         adm <- x[["admissible"]]
+        if (!is.logical(adm) || !is.null(dim(adm)) || length(adm) != n_total) {
+            stop("The 'admissible' column must be a logical vector.", call. = FALSE)
+        }
         n_inadmissible <- sum(!is.na(adm) & !adm)
         n_unknown <- sum(is.na(adm))
     } else {
@@ -146,7 +164,7 @@ summarize_cluster_fit <- function(x, measures = NULL, admissible = TRUE,
         n_unknown <- 0L
     }
 
-    if (isTRUE(admissible)) {
+    if (admissible) {
         if (is.null(adm)) {
             stop(
                 "admissible = TRUE requires an 'admissible' column in 'x'. ",

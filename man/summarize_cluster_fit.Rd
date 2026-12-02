@@ -14,12 +14,15 @@ summarize_cluster_fit(x, measures = NULL, admissible = TRUE, cutoffs = NULL)
 (\code{rmsea.sb.fiml.swain}, \code{rmsea.sb.fiml}, \code{rmsea.scaled.swain}, \code{rmsea.robust.swain}, \code{rmsea.swain},
 \code{rmsea.scaled}, \code{rmsea.robust}, \code{rmsea}), plus \code{srmr} when present. Each
 requested name must be an actual column of \code{x}; explicit names select
-exactly those columns and never silently fall back to another variant.}
+exactly those columns and never silently fall back to another variant.
+Measure columns must be real numeric vectors; legacy untyped vectors
+consisting entirely of logical \code{NA} are also accepted.}
 
-\item{admissible}{Logical. If \code{TRUE} (default), only rows where the
+\item{admissible}{One non-missing logical. If \code{TRUE} (default), only rows where the
 \code{admissible} column is explicitly \code{TRUE} are eligible. Set to \code{FALSE} to
 make all rows eligible (the admissibility counts still describe the full
-input). Requires an \code{admissible} column when \code{TRUE}.}
+input). Requires an \code{admissible} column when \code{TRUE}; if present, the
+column must be a logical vector even when filtering is disabled.}
 
 \item{cutoffs}{Named numeric vector or NULL. Measure names mapped to
 thresholds; each named measure must be in \code{measures}. The reported

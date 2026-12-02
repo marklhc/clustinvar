@@ -488,7 +488,7 @@
     # Some older or manually assembled cluster_fit objects retain the lavaan
     # fits but lack the newer provenance attributes. The effective fit options
     # are still sufficient to identify shifted test families for this guard.
-    fits <- attr(x, "lavaan_fits")
+    fits <- attr(x, "lavaan_fits", exact = TRUE)
     if (!is.list(fits)) return(FALSE)
     any(vapply(fits, function(fit) {
         if (!inherits(fit, "lavaan")) return(FALSE)
@@ -499,4 +499,66 @@
                                  "[,[:space:]]+"))
         any(parts %in% c("scaled.shifted", "mean.var.adjusted"))
     }, logical(1)))
+}
+
+# Keep package-derived columns out of lavaan's request. They are added only
+# by the relevant postprocessor, so placeholders cannot mask a correction.
+.prepare_fit_measure_request <- function(measures, fiml_sb_test = FALSE) {
+    if (is.null(measures)) return(list(measures = NULL, swain = character()))
+    if (!is.character(measures) || !is.null(dim(measures)) ||
+        anyNA(measures) || any(!nzchar(measures))) {
+        stop("`fit_measures` must be NULL or a character vector of fit measure names.",
+             call. = FALSE)
+    }
+    measures <- unique(tolower(measures))
+    if ("all" %in% measures) {
+        stop("`fit_measures` does not support lavaan's \"all\" selector; ",
+             "list the desired measures or use NULL for defaults.",
+             call. = FALSE)
+    }
+    if (any(measures %in% c("cluster", "n_j", "note", "admissible",
+                            "admissibility_note", "swain_issue"))) {
+        stop("`fit_measures` must not include reserved cluster result names.", call. = FALSE)
+    }
+    if ("srmr.rms" %in% measures) {
+        warning("`srmr.rms` is a pooled index. Request `srmr` in `fit_measures` ",
+                "and `fit_indices = \"srmr.rms\"` in `pool_cluster_chisq()`.",
+                call. = FALSE)
+    }
+    swain <- measures[grepl("\\.swain($|\\.adj$)", measures)]
+    if (fiml_sb_test) {
+        measures <- setdiff(measures, .fiml_sb_columns())
+    }
+    list(measures = setdiff(measures, swain), swain = swain)
+}
+
+.report_unavailable_swain_measures <- function(results, requested) {
+    missing <- setdiff(requested, names(results))
+    if (length(missing)) {
+        warning("Swain-derived fit measure(s) not produced: ", paste(missing, collapse = ", "),
+                ". Request the corresponding base measures and set `swain_correction = TRUE`.",
+                call. = FALSE)
+    }
+}
+
+.extract_lavaan_fit_measures <- function(fit, measures) {
+    measures <- setdiff(measures, "srmr.rms")
+    if (!length(measures)) return(NULL)
+    lavaan::fitMeasures(fit, measures)
+}
+
+.normalize_fit_measures <- function(values, measures) {
+    result <- stats::setNames(rep(NA_real_, length(measures)), measures)
+    if (is.numeric(values)) {
+        available <- intersect(measures, names(values))
+        result[available] <- as.numeric(values[available])
+    }
+    result
+}
+
+.fit_measure_note <- function(values, measures) {
+    available <- if (is.numeric(values)) names(values)
+    missing <- setdiff(measures, c(available, "srmr.rms"))
+    if (!length(missing)) "" else
+        paste0("Unavailable lavaan fit measures: ", paste(missing, collapse = ", "))
 }

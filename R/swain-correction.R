@@ -149,6 +149,7 @@
 #'   `TRUE` when the per-cluster fits used the Wishart likelihood
 #'   (`likelihood = "wishart"`), so the correction is coherent with the
 #'   `(n_j - 1)`-based reference chi-square.
+#' @param eligible Logical vector indicating verified covariance-only rows.
 #'
 #' @return Data frame with the base columns unchanged and new columns added:
 #'   * `<chisq>.swain`: Swain-corrected chi-square
@@ -164,7 +165,8 @@
 #'     to record the active family's factor.
 #' @keywords internal
 #' @importFrom stats pchisq
-.apply_swain_correction <- function(results, chisq_family, P, n_minus = FALSE) {
+.apply_swain_correction <- function(results, chisq_family, P, n_minus = FALSE,
+                                    eligible = rep(TRUE, nrow(results))) {
     chisq_raw <- chisq_family$chisq
     df_raw <- chisq_family$df
 
@@ -179,7 +181,8 @@
     df_vec <- results[[df_raw]]
     n_vec <- results[["n_j"]]
 
-    c_swain_vec <- .swain_correction_factor(df_vec, n_vec, P, n_minus = n_minus)
+    eligible_df <- replace(df_vec, !eligible, NA_real_)
+    c_swain_vec <- .swain_correction_factor(eligible_df, n_vec, P, n_minus = n_minus)
     chisq_swain_vec <- chisq_vec * c_swain_vec
 
     results[[paste0(chisq_raw, ".swain")]] <- chisq_swain_vec
@@ -230,7 +233,8 @@
     ) {
         chisq_unscaled_vec <- results[["chisq"]]
         df_unscaled_vec <- results[["df"]]
-        c_unscaled <- .swain_correction_factor(df_unscaled_vec, n_vec, P, n_minus = n_minus)
+        eligible_df <- replace(df_unscaled_vec, !eligible, NA_real_)
+        c_unscaled <- .swain_correction_factor(eligible_df, n_vec, P, n_minus = n_minus)
         chisq_unscaled_swain <- chisq_unscaled_vec * c_unscaled
         results[["chisq.swain"]] <- chisq_unscaled_swain
 
@@ -254,4 +258,59 @@
     }
 
     results
+}
+
+# Verify the local modeled moment space, not the number of free intercepts.
+# In a continuous joint model Delta orders observed means before vech(Sigma).
+# The mean rank at fixed covariance is rank(Delta) - rank(Delta_cov), both on
+# the equality-constrained tangent. Compare model df with the joint rank as a
+# guard against unidentified/nonregular models and incompatible Jacobians.
+.ordinary_swain_issue <- function(fit) {
+    unverified <- "Swain unavailable: covariance-only degrees of freedom could not be verified"
+    tryCatch({
+        opts <- lavaan::lavInspect(fit, "options")
+        if (lavaan::lavInspect(fit, "ngroups") != 1L ||
+            lavaan::lavInspect(fit, "nlevels") != 1L ||
+            length(lavaan::lavNames(fit, "ov.ord")) ||
+            any(vapply(opts[c("conditional.x", "correlation", "group.w.free")],
+                       isTRUE, logical(1))) ||
+            (isTRUE(opts$fixed.x) && length(lavaan::lavNames(fit, "ov.x")))) {
+            return(unverified)
+        }
+        if (!isTRUE(opts$meanstructure)) return("")
+
+        pt <- lavaan::partable(fit)
+        free <- pt$free > 0L
+        if (length(fit@Model@ceq.nonlinear.idx) ||
+            any(pt$op %in% c("<", ">")) ||
+            any(is.finite(pt$lower[free])) || any(is.finite(pt$upper[free]))) {
+            return(unverified)
+        }
+        p <- length(lavaan::lavNames(fit, "ov"))
+        df <- lavaan::lavInspect(fit, "test")$standard$df
+        delta <- lavaan::lavInspect(fit, "delta")
+        eq <- lavaan::lavInspect(fit, "constraints")$ceq.jac
+        if (!is.matrix(delta) || nrow(delta) != p + p * (p + 1) / 2 ||
+            any(!is.finite(delta)) || !is.matrix(eq) || any(!is.finite(eq)) ||
+            length(df) != 1L || !is.finite(df)) {
+            return(unverified)
+        }
+        tol <- max(dim(delta)) * max(1, abs(delta)) * sqrt(.Machine$double.eps)
+        if (nrow(eq)) {
+            if (ncol(eq) != ncol(delta)) return(unverified)
+            q <- qr(t(eq))
+            tangent <- seq_len(ncol(eq)) > q$rank
+            delta <- delta %*% qr.Q(q, complete = TRUE)[, tangent, drop = FALSE]
+        }
+        rank <- function(x) if (!ncol(x)) 0L else sum(svd(x, nu = 0L, nv = 0L)$d > tol)
+        r_joint <- rank(delta)
+        if (nrow(delta) - r_joint != df) return(unverified)
+        r_cov <- rank(delta[-seq_len(p), , drop = FALSE])
+        if (r_joint - r_cov == p) "" else
+            "Swain unavailable: the test includes restrictions on the observed means"
+    }, error = function(e) unverified)
+}
+
+.append_fit_note <- function(note, more) {
+    ifelse(!nzchar(more), note, ifelse(nzchar(note), paste(note, more, sep = "; "), more))
 }

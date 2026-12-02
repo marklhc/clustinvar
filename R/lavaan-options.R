@@ -21,6 +21,16 @@
     )]
 }
 
+.reject_cluster_weights <- function(options = list(), fit = NULL) {
+    weights <- options[names(options) %in% c("sampling.weights", "sampling_weights")]
+    if (any(!vapply(weights, is.null, logical(1))) ||
+        (!is.null(fit) && length(fit@Data@sampling.weights) > 0L)) {
+        stop("Sampling weights are not supported by cluster_fit(). ",
+             "Omit sampling weights and use an unweighted reference fit.",
+             call. = FALSE)
+    }
+}
+
 #' Build fast-fit option list for cluster-level fitting
 #'
 #' When only fit measures are needed (not standard errors or other diagnostics),

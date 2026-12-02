@@ -51,10 +51,15 @@ cluster_fit(x = NULL, ...)
 \arguments{
 \item{x}{A fitted \code{lavaan} object (typically from \code{\link[lavaan:cfa]{lavaan::cfa()}} with a
 \code{cluster} argument for multilevel CFA), a \code{data.frame}, or \code{NULL} when
-supplying covariance-moment arguments.}
+supplying covariance-moment arguments. A fitted object supplied as \code{x}
+must contain raw observations. A reference fitted from moments may instead
+be supplied as \code{model} with real observations in \code{x}, or the moments may
+be supplied directly through \code{sample.cov} and \code{sample.nobs}.}
 
-\item{cluster}{Name of the column in \code{x} identifying cluster membership, or a
-vector (or factor) matching the rows of \code{x}.}
+\item{cluster}{Name of the column in \code{x} identifying cluster membership, or
+a vector matching the rows of \code{x}. The column or vector must be
+one-dimensional and atomic (factors are supported). Distinct non-missing
+IDs must have distinct, non-empty character keys; whitespace is not trimmed.}
 
 \item{model}{For data-frame input, a model syntax string, pre-fitted
 \code{lavaan} reference, or \code{NULL} when the fitting function infers the model.
@@ -67,7 +72,14 @@ For covariance-moment input, a lavaan model syntax string.}
 \item{fit_measures}{Character vector of fit measures to extract. If \code{NULL},
 defaults to unscaled measures (\code{chisq}, \code{df}, \code{pvalue}, \code{rmsea}) for standard
 estimators, or scaled measures (\code{chisq.scaled}, \code{df.scaled}, \code{pvalue.scaled},
-\code{rmsea.scaled}, \code{chisq.scaling.factor}) for robust (MLR/Yuan-Bentler) estimators.}
+\code{rmsea.scaled}, \code{chisq.scaling.factor}) for robust (MLR/Yuan-Bentler) estimators.
+Use explicit measure names, not lavaan's \code{"all"} selector. Names are
+normalized to lowercase; unavailable lavaan measures are returned as
+numeric \code{NA} and omitted measures are identified in \code{note}. Request
+\code{srmr} here and \code{fit_indices = "srmr.rms"} in \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}}
+for pooled SRMR. Swain columns are derived from base measures when
+correction is enabled; requesting their names does not enable correction
+or add the base measures.}
 
 \item{constraint}{One of \code{"none"} (configural invariance: no constraints),
 \code{"loadings"} (metric invariance: loadings fixed to MCFA estimates),
@@ -76,7 +88,7 @@ estimators, or scaled measures (\code{chisq.scaled}, \code{df.scaled}, \code{pva
 or \code{"all"} (implied MCFA fit: use ML estimates directly without re-fitting).
 Covariance-moment input currently supports only \code{"none"}.}
 
-\item{swain_correction}{Logical. If \code{TRUE} (default), applies Swain's (1975)
+\item{swain_correction}{A single \code{TRUE} or \code{FALSE}. If \code{TRUE} (default), applies Swain's (1975)
 small-sample correction to chi-square statistics for each cluster and
 adds the corrected values as new columns, alongside the always-present
 uncorrected statistics. For unscaled fit measures this adds \code{chisq.swain},
@@ -88,9 +100,14 @@ Swain-corrected versions (\code{rmsea.swain}, \code{rmsea.scaled.swain},
 are present, each uses its own degrees of freedom; \code{c.swain} records
 the active (scaled) family's factor. The base columns (\code{chisq},
 \code{chisq.scaled}, etc.) are never overwritten. If \code{FALSE}, no correction
-columns are added.}
+columns are added. Outside \code{test = "fiml.sb"}, Swain requires a verified
+covariance-only test. A mean structure is allowed if all observed means
+can vary freely at fixed covariance. If means are restricted or this
+condition cannot be verified, the corrected values are \code{NA} and \code{note}
+explains why; base statistics and admissibility are unchanged.}
 
-\item{adjust}{P-value adjustment method passed to \code{\link[stats:p.adjust]{stats::p.adjust()}}.
+\item{adjust}{\code{NULL} or a single p-value adjustment method (or unambiguous
+prefix) accepted by \code{\link[stats:p.adjust]{stats::p.adjust()}}.
 Default is \code{"BH"} (Benjamini-Hochberg). Set to \code{"none"} or \code{NULL} to skip
 adjustment. When applied, adjusted p-values are added as new columns with
 an \code{.adj} suffix alongside the original p-value columns.}
@@ -104,7 +121,10 @@ For covariance input this is needed to use the result with
 \item{fit_function_args}{Named list of additional arguments passed to
 \code{fit_function} for each cluster fit (e.g., \code{nfactors} and \code{rotation} for
 \code{lavaan::efa}). Also used for the pooled reference fit. Arguments in \code{...}
-take precedence. Defaults to an empty list.}
+take precedence. Defaults to an empty list. To select SB-FIML, set
+\code{test = "fiml.sb"} once, in \code{...} or in \code{fit_function_args}. When selected
+in \code{...}, \code{fit_function_args} may also explicitly set \code{test = "standard"},
+the test used by the underlying lavaan fits.}
 
 \item{...}{Additional arguments passed to lavaan for data-frame or fitted-
 lavaan inputs, e.g. \code{check.gradient = FALSE} or \code{warn = FALSE}. The
@@ -136,7 +156,7 @@ covariance as documented for \code{lavaan::cfa()}.}
 }
 \value{
 A data frame with class \code{"cluster_fit"} (inherits \code{"data.frame"})
-with one row per cluster containing:
+with one row per reported cluster containing:
 \itemize{
 \item \code{cluster}: Cluster ID
 \item \code{n_j}: Sample size in that cluster
@@ -169,10 +189,34 @@ The data-frame method always fits clusters using observations in \code{x},
 even when \code{model} is a reference fit from another dataset. Rows with missing
 cluster IDs are excluded with a warning; listwise deletion follows the
 resolved lavaan missing-data option.
+Clusters with no usable observations after missing-data handling have no
+result row and do not enter pooling. The \code{omitted_clusters} attribute
+records their IDs, and one warning lists them unless \code{warn = FALSE} is
+explicitly supplied. This includes whole clusters dropped for missing
+fixed exogenous variables under ordinary FIML (\code{missing = "ml"}); the
+\code{missing = "ml.x"} option does not apply that deletion.
 
 Calling \code{cluster_fit()} on an existing \code{cluster_fit} object is an error;
 use \code{\link[=cluster_invariance]{cluster_invariance()}} for invariance analysis or \code{\link[=filter_clusters]{filter_clusters()}}
 to select clusters.
+
+Subsetting a \code{cluster_fit} result with \code{[} follows data-frame drop rules.
+Subsets that remain data frames retain fit metadata, including the original
+reference parameter count and the initial fitted output IDs (\code{fitted_cohort}),
+and align per-cluster metadata to selected rows. For observation-based
+input, \code{reference_source} distinguishes a reference fitted from the input
+(\code{"input"}), the supplied fitted-lavaan input (\code{"fitted_reference"}), and a
+reference supplied separately from the raw data (\code{"external"}). The fitted
+output IDs do not identify the cohort of an external reference.
+
+For fitted-lavaan input, clusters known to the reference but left with no
+usable rows under the resolved missing-data policy remain in the output
+with \code{n_j = 0} and a diagnostic note. If lavaan already discarded rows
+when fitting the reference, \code{reference_prior_row_loss} records the number
+discarded (\code{NA} if unavailable). The warning, unless suppressed by explicit
+\code{warn = FALSE}, reports only the aggregate loss: the discarded IDs are
+unknown, as is whether any whole cluster was lost. Use the original raw
+data to diagnose which clusters were excluded.
 
 The function extracts the within-level parameter table from the MCFA model,
 applies the requested constraint level, and then fits the local model to each
@@ -226,7 +270,9 @@ robust pooled indices combine statistics from compatible fits.
 \itemize{
 \item \strong{Configural (\code{"none"})}: Re-estimates the reference model structure,
 retaining its identification constraints, fixed covariance parameters,
-and labels. Observed intercepts are estimated locally.
+labels, and observed-intercept restrictions, including ordinal
+identification. Automatically fixed continuous within-level intercepts
+in multilevel references are released for local estimation.
 \item \strong{Metric (\code{"loadings"})}: Fixes loadings to MCFA estimates while freeing
 factor variances/covariances (necessary because the scale is fixed by the
 MCFA loadings).
@@ -235,10 +281,12 @@ variances to MCFA estimates while freeing latent covariances and residual
 variances.
 \item \strong{Fixed residuals (\code{"residuals"})}: Fixes loadings and residual (unique)
 variances to MCFA estimates while freeing latent variances/covariances.
-\item \strong{Implied fit (\code{"all"})}: Does not re-fit; evaluates the model at the
-reference covariance parameters directly using \code{do.fit = FALSE}. These
-parameters are fixed for local degrees of freedom; observed intercepts
-are set to cluster-specific means when a mean structure is present.
+\item \strong{Implied fit (\code{"all"})}: Fixes covariance parameters at the reference
+estimates. With unrestricted observed means, it evaluates the model at the
+cluster-specific sample means (saturated H1 means under FIML). If mean
+restrictions prevent that plug-in, it refits only the local intercepts.
+Ordinal models and restrictions linking local intercepts to parameters
+fixed at the reference estimates are not supported at this level.
 }
 
 For robust estimators (e.g., MLR), the function automatically includes scaled
@@ -260,6 +308,8 @@ tests, which also apply a shift-parameter correction to \code{c_hat}.
 
 Multiple-group reference fits are not supported. For multilevel references,
 only observed and latent variables in the within-level model are used.
+Sampling weights are not supported; omit weight arguments and use an
+unweighted reference fit.
 }
 \examples{
 library(lavaan)

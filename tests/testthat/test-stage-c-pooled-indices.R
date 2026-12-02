@@ -168,6 +168,72 @@ test_that("missing baseline values cannot expand the target cohort", {
     tli_a <- 1 - ((25 - 20) / 20) / ((90 - 50) / 50)
     expect_equal(p$cfi, cfi_a, tolerance = 1e-12)
     expect_equal(p$tli, tli_a, tolerance = 1e-12)
+    expect_identical(attr(p, "included_clusters"), c("A", "B"))
+    expect_identical(attr(p, "cfi_tli_included_clusters"), "A")
+    expect_match(attr(p, "cfi_tli_cohort_note"), "1 of 2 omnibus contributors")
+})
+
+test_that("constrained pooling discloses the cohorts without recalculating reuse", {
+    frame <- data.frame(cluster = c("a", "b", "c"), n_j = c(60, 70, 80),
+                        chisq = c(15, 18, 13), df = 5,
+                        baseline.chisq = c(30, 33, 25), baseline.df = 10,
+                        rmsea = c(.02, .2, .03), admissible = TRUE)
+    x <- new_cluster_fit(frame, constraint = "loadings", fit_measures = names(frame),
+                         is_scaled = FALSE, chisq_family = NULL, swain_correction = FALSE,
+                         adjust = NULL, P = 5, n_constrained = 3L)
+    pool <- function(x, ...) {
+        pool_cluster_chisq(x, use_swain = FALSE, fit_indices = c("cfi", "tli"), ...)
+    }
+    expect_no_warning(full <- pool(x[c(3, 1, 2), ]))
+    expect_identical(attr(full, "included_clusters"), c("c", "a", "b"))
+    expect_null(attr(full, "constrained_cohort_note"))
+
+    x$baseline.chisq[2] <- NA_real_
+    expect_warning(matched <- pool(x), "selected subset \\(ordinary CFI/TLI\\)")
+    expect_identical(attr(matched, "included_clusters"), c("a", "b", "c"))
+    expect_identical(attr(matched, "cfi_tli_included_clusters"), c("a", "c"))
+    expect_equal(matched$df, 12)
+    # Matched totals: T = 28, D = 10 - 3, T0 = 55, D0 = 20.
+    expect_equal(matched$cfi, 1 - 21 / 35)
+    expect_equal(matched$tli, 1 - (21 / 7) / (35 / 20))
+    expect_output(print(matched), "2 of 3 omnibus contributors")
+
+    invalid <- x
+    invalid$chisq[2L] <- NA_real_
+    expect_warning(actual <- pool_cluster_chisq(invalid, use_swain = FALSE),
+                   "selected subset \\(omnibus\\)")
+    expect_identical(attr(actual, "included_clusters"), c("a", "c"))
+    expect_equal(actual$df, 7)
+
+    expect_warning(selected <- pool(x, clusters = c("c", "a")), "n_constrained")
+    filtered <- filter_clusters(x, rmsea_cutoff = .1, verbose = FALSE)
+    expect_warning(after_filter <- pool(filtered), "n_constrained")
+    projected <- x[c(3, 1), c("cluster", "n_j", "chisq", "df", "baseline.chisq", "baseline.df")]
+    expect_warning(after_bracket <- pool(projected), "n_constrained")
+    for (out in list(selected, after_filter, after_bracket)) {
+        expect_equal(out$df, 7)
+        expect_identical(attr(out, "n_constrained"), 3L)
+        expect_identical(attr(out, "fitted_cohort"), c("a", "b", "c"))
+        expect_setequal(attr(out, "included_clusters"), c("a", "c"))
+        expect_equal(out$cfi, matched$cfi)
+        expect_equal(out$tli, matched$tli)
+    }
+
+    # Column-only projection must preserve the row keys for later omnibus pooling.
+    no_id <- x[c("n_j", "chisq", "df")][c(3, 1), , drop = FALSE]
+    expect_warning(projected_pool <- pool_cluster_chisq(no_id, use_swain = FALSE),
+                   "selected subset \\(omnibus\\)")
+    expect_identical(attr(projected_pool, "included_clusters"), c("c", "a"))
+})
+
+test_that("explicit subsets warn even for plain constrained frames with no cohort metadata", {
+    x <- structure(stageC_fixture(), n_constrained = 3L)
+    expect_warning(
+        pooled <- pool_cluster_chisq(x, clusters = "A", use_swain = FALSE),
+        "original n_constrained adjustment"
+    )
+    expect_equal(pooled$df, 17)
+    expect_match(attr(pooled, "constrained_cohort_note"), "cannot be verified")
 })
 
 test_that("missing target values exclude the cluster from the CFI cohort", {

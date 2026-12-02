@@ -36,7 +36,9 @@ covariance-moment arguments (leave \code{cluster} unspecified and supply
 \code{model}).}
 
 \item{cluster}{Name of the column in \code{data} identifying cluster membership,
-or a vector (or factor) matching the rows of \code{data}.}
+or a vector matching the rows of \code{data}. The column or vector must be
+one-dimensional and atomic (factors are supported). Distinct non-missing
+IDs must have distinct, non-empty character keys; whitespace is not trimmed.}
 
 \item{model}{Lavaan model syntax string. The configural stage fits the model
 as supplied; metric and scalar models additionally require a
@@ -85,13 +87,15 @@ see \code{\link[=cluster_fit]{cluster_fit()}}.}
 
 \item{swain_correction, adjust}{Applied to the configural-stage results; for
 moment input they are passed to \code{\link[=cluster_fit]{cluster_fit()}}. \code{swain_correction = TRUE} is
-the effective default only for fresh ordinary-ML fits. For robust estimators
+the effective default only for fresh ordinary-ML fits and applies only to
+verified covariance-only tests. For robust estimators
 the Swain correction is not applied: omission means off, and explicitly
 requesting it is an error. Reused \code{cluster_fit} input is never refitted or
 readjusted, so these arguments cannot change stored results; an explicit
 \code{swain_correction = TRUE} with a reused robust configural fit errors.}
 
-\item{...}{Additional arguments reserved for future invariance levels.}
+\item{...}{Reserved; additional arguments are not accepted. Use
+\code{cluster.equal}, not lavaan's \code{group.equal}, to select the invariance level.}
 
 \item{estimator}{Optional estimator for raw-data configural fits. \code{NULL}
 (ordinary ML) preserves the current behavior. Supported robust aliases are

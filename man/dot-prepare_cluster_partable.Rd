@@ -32,15 +32,15 @@ A list with:
 \itemize{
 \item \code{pta}: The cleaned parameter table ready for fitting.
 \item \code{run_do_fit}: Logical. If \code{FALSE}, use \code{do.fit = FALSE} (evaluating at estimates).
-\item \code{int_idx}: Indices of intercept parameters in the parameter table.
+\item \code{int_idx}: Indices of observed intercepts eligible for the local
+sample-mean plug-in when not refitting.
 \item \code{n_constrained}: Integer count of distinct pooled free parameters fixed to
 reference estimates and reused across clusters (for pooled df adjustment).
 }
 }
 \description{
 Generalized wrapper that works with both
-two-level MCFA fits (has a \code{level} column in the partable) and single-level
-fits. If the partable has a \code{level} column, it filters to level == 1;
-otherwise uses the whole table.
+multilevel MCFA fits and single-level fits. For multilevel references it
+keeps the within-level block.
 }
 \keyword{internal}

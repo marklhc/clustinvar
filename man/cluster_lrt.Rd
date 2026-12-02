@@ -13,16 +13,21 @@ Typically the more restricted (e.g., fewer factors) model.}
 \item{fit1}{A \code{cluster_fit} object produced with \code{return_lavaan = TRUE}.
 Typically the less restricted (e.g., more factors) model.}
 
-\item{swain_correction}{Logical. If \code{TRUE} (default), applies Swain's (1975)
+\item{swain_correction}{A single \code{TRUE} or \code{FALSE}. If \code{TRUE} (default), applies Swain's (1975)
 small-sample correction to the difference chi-square. The correction factor
 is computed from the difference degrees of freedom (\code{df.diff}), the cluster
 sample size (\code{n_j}), and the number of observed variables (\code{P}):
 \code{chisq.diff.swain = chisq.diff * c_swain(df.diff, n_j, P)}.
 Under Wishart likelihood the effective sample size is \code{n_j - 1}.
 This difference-df correction is a heuristic extension of Swain's
-covariance-model correction, including when applied to robust LRTs.}
+covariance-model correction, including when applied to robust LRTs.
+Both endpoint tests must be verified covariance-only tests. Mean-only
+differences and endpoints with restricted or unverified means do not
+receive the correction: the corrected columns are \code{NA} for those
+clusters, with an explanation in \code{note}. The lavaan LRT is unchanged.}
 
-\item{adjust}{Character. Method for p-value adjustment across clusters,
+\item{adjust}{\code{NULL} or a single p-value adjustment method (or unambiguous
+prefix) across clusters,
 passed to \code{\link[stats:p.adjust]{stats::p.adjust()}}. Defaults to \code{"BH"} (Benjamini-Hochberg).
 Set to \code{NULL} or \code{"none"} to skip adjustment.}
 }

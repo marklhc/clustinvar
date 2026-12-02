@@ -102,6 +102,14 @@ bundled summary was not regenerated under that check. The summary includes
 generation and processing manifests, but not replicate-level diagnostics or
 paired tables. Those require access to the original archive.
 
+All 19 code hashes in the original generation manifest match an archived
+source snapshot: `DESCRIPTION` and the 17 `R/` files at `e865eb8`, with
+`data-raw/sim_res_ordinal.R` overlaid from `c065834` (the same file blob
+as at `8f1e0cd`).
+The bundled `data/sim_res_ordinal.rda` is byte-identical to the file at
+initial publication. This verifies the recorded code and published artifact;
+it does not confirm numerical replay of the production run.
+
 Full model objects are not saved in production checkpoints. Convergence counts
 are counts of retained converged fits; discarded fits have unknown optimizer
 convergence. An `n_converged` value below the planned cluster count may reflect

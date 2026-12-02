@@ -4,7 +4,12 @@
 \alias{.apply_swain_to_lrt}
 \title{Apply Swain correction to LRT results}
 \usage{
-.apply_swain_to_lrt(result_df, P, n_minus = FALSE)
+.apply_swain_to_lrt(
+  result_df,
+  P,
+  n_minus = FALSE,
+  eligible = rep(TRUE, nrow(result_df))
+)
 }
 \arguments{
 \item{result_df}{Data frame with LRT results.}
@@ -13,6 +18,8 @@
 
 \item{n_minus}{Logical. If \code{TRUE}, use \code{n_j - 1} as the effective sample
 size (coherent with the Wishart likelihood).}
+
+\item{eligible}{Logical vector indicating verified covariance-only rows.}
 }
 \value{
 Data frame with added Swain-corrected difference columns.

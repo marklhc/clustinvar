@@ -47,15 +47,22 @@
 }
 
 .metric_discrepancy <- function(fit, moments, indicators) {
-    sigma <- lavaan::lavInspect(fit, "implied")$cov
-    sigma <- sigma[indicators, indicators, drop = FALSE]
+    implied <- lavaan::lavInspect(fit, "implied")
+    sigma <- implied$cov[indicators, indicators, drop = FALSE]
     if (any(!is.finite(sigma))) stop("Implied observed covariance is not finite.", call. = FALSE)
     root <- tryCatch(chol(sigma), error = function(e) NULL)
     if (is.null(root)) stop("Implied observed covariance is not positive definite.", call. = FALSE)
-    direct <- (moments$n - 1) * (
-        2 * sum(log(diag(root))) + sum(chol2inv(root) * moments$covariance) -
-            moments$log_determinant - length(indicators)
-    )
+    precision <- chol2inv(root)
+    discrepancy <- 2 * sum(log(diag(root))) + sum(precision * moments$covariance) -
+        moments$log_determinant - length(indicators)
+    if (!is.null(moments$mean)) {
+        residual <- moments$mean - implied$mean[indicators]
+        if (length(residual) != length(indicators) || any(!is.finite(residual))) {
+            stop("Implied observed means are unavailable or non-finite.", call. = FALSE)
+        }
+        discrepancy <- discrepancy + drop(crossprod(residual, precision %*% residual))
+    }
+    direct <- (moments$n - 1) * discrepancy
     chisq <- unname(lavaan::fitMeasures(fit, "chisq"))
     discrepancy_error <- abs(direct - chisq)
     if (length(chisq) != 1L || !is.finite(direct) ||
@@ -344,8 +351,11 @@
             }
         } else {
             alternate <- Map(function(z, id) {
-                covload <- z$loading_covariance
-                if (is.null(covload)) covload <- simpleError(z$loading_covariance_note)
+                covload <- z[["loading_covariance"]]
+                if (is.null(covload)) {
+                    covload <- simpleError(z[["loading_covariance_note"]] %||%
+                        paste0("Loading covariance is unavailable for cluster '", id, "'."))
+                }
                 .metric_ratio_summary(z$loadings[z$indicators], covload, start_marker, id, optional = TRUE)
             }, summaries, names(summaries))
             md <- .metric_md(alternate, covariance_source = NULL, optional = TRUE)
@@ -511,8 +521,9 @@
     } else if (identical(status, "score_converged") && eligible(current) &&
                current$max_nuisance_decrement <= control$nuisance_tolerance) {
         expected_df <- length(initial_ratios) * (length(summaries) - 1L)
+        configural_fits <- .stored_cluster_lavaan_fits(cfg)
         configural_parameters <- sum(vapply(names(summaries), function(id) {
-            length(lavaan::coef(attr(cfg, "lavaan_fits")[[id]]))
+            length(lavaan::coef(configural_fits[[id]]))
         }, integer(1)))
         conditional_parameters <- sum(vapply(current$fits, function(fit) length(lavaan::coef(fit)), integer(1)))
         df <- configural_parameters - conditional_parameters - length(initial_ratios)

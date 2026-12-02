@@ -10,13 +10,21 @@ cluster_lavaan_fits(x)
 \item{x}{A \code{cluster_fit} object produced with \code{return_lavaan = TRUE}.}
 }
 \value{
-A named list of lavaan objects keyed by cluster ID, or an error if
-no lavaan objects were stored.
+The stored list of lavaan objects, normally named by cluster ID.
+A named \code{NULL} entry means that the fit for that cluster failed or is
+unavailable. An error is raised if no list was stored.
 }
 \description{
 Retrieves the named list of per-cluster fitted lavaan objects stored as an
 attribute on a \code{cluster_fit} object. Only available when
 \code{return_lavaan = TRUE} was passed to \code{\link[=cluster_fit]{cluster_fit()}}.
+}
+\details{
+A legacy list with no names is keyed on read only when it has one
+entry per row and all row cluster IDs are valid and unique. This also
+works when a column projection has preserved the row IDs. Partially
+named or unalignable lists are not keyed by position. The stored
+attribute is not modified.
 }
 \examples{
 library(lavaan)

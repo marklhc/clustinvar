@@ -57,10 +57,7 @@ fiml_sb <- function(fit, swain_correction = TRUE) {
     if (!inherits(fit, "lavaan")) {
         stop("`fit` must be a fitted lavaan object.", call. = FALSE)
     }
-    if (!is.logical(swain_correction) || length(swain_correction) != 1L ||
-        is.na(swain_correction)) {
-        stop("`swain_correction` must be TRUE or FALSE.", call. = FALSE)
-    }
+    .validate_logical_flag(swain_correction, "swain_correction")
     internals <- .fiml_sb_internals()
     if (!identical(package_version(fit@version), utils::packageVersion("lavaan"))) {
         stop("Refit with the installed lavaan version before using `fiml_sb()`.",
@@ -253,12 +250,29 @@ fiml_sb <- function(fit, swain_correction = TRUE) {
     }
     required <- list(test = "standard", estimator = "ML", missing = "ml",
                      likelihood = "normal", meanstructure = TRUE, h1 = TRUE)
-    allowed <- list(test = "fiml.sb", estimator = "ml",
-                    missing = c("ml", "fiml", "direct"), likelihood = "normal",
+    allowed <- list(estimator = "ml", missing = c("ml", "fiml", "direct"), likelihood = "normal",
                     meanstructure = TRUE, h1 = TRUE)
-    for (nm in names(required)) {
+    if (sum(names(dots) %in% "test") > 1L || sum(names(other) %in% "test") > 1L) {
+        stop("Conflicting explicit options: supply `test` only once for SB-FIML.",
+             call. = FALSE)
+    }
+    dot_test <- dots[["test"]]
+    other_test <- other[["test"]]
+    is_test <- function(value, choice) is.character(value) && length(value) == 1L &&
+        is.null(dim(value)) && !is.na(value) && tolower(value) == choice
+    selects_in_dots <- is_test(dot_test, "fiml.sb") &&
+        (is.null(other_test) || is_test(other_test, "standard"))
+    selects_in_other <- !"test" %in% names(dots) && is_test(other_test, "fiml.sb")
+    if (!selects_in_dots && !selects_in_other) {
+        stop('SB-FIML has conflicting or duplicated explicit `test` options. ',
+             'Select `test = "fiml.sb"` once; only `fit_function_args` may also ',
+             'specify the internal `test = "standard"` when `...` selects SB-FIML.',
+             call. = FALSE)
+    }
+    dots[["test"]] <- required[["test"]]
+    for (nm in names(allowed)) {
         for (source in list(dots, other)) {
-            if (sum(names(source) == nm) > 1L) {
+            if (sum(names(source) %in% nm) > 1L) {
                 stop("Conflicting explicit options: supply `", nm, "` only once for SB-FIML.",
                      call. = FALSE)
             }
@@ -268,7 +282,7 @@ fiml_sb <- function(fit, swain_correction = TRUE) {
             if (length(value) != 1L ||
                 !any(vapply(as.list(allowed[[nm]]), identical, logical(1), value))) {
                 stop('`test = "fiml.sb"` requires `', nm, " = ",
-                     deparse(if (nm == "test") "fiml.sb" else required[[nm]]),
+                     deparse(required[[nm]]),
                      "` (conflicting explicit option).", call. = FALSE)
             }
         }

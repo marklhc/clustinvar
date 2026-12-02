@@ -18,7 +18,7 @@ A character vector suitable for printing.
 }
 \description{
 Uses \code{\link[=format.pval]{format.pval()}} for p-value columns (so very small values display as
-\code{"< 0.001"} rather than expanding to many decimal places), and \code{\link[=format]{format()}}
-with significant digits for all other numeric columns.
+\code{"< 0.001"} rather than expanding to many decimal places). Numeric cluster
+IDs and counts are not rounded; other statistics are formatted per value.
 }
 \keyword{internal}

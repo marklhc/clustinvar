@@ -17,7 +17,8 @@
   fit_function_args = list(),
   chisq_family = NULL,
   is_wishart = FALSE,
-  complete_data = !anyNA(data_j)
+  complete_data = !anyNA(data_j),
+  check_swain = FALSE
 )
 }
 \arguments{
@@ -60,6 +61,9 @@ Used by the admissibility check to verify required pooling columns are present.}
 \item{complete_data}{Logical. Whether the original, model-relevant
 observations for this cluster were complete before lavaan missing-data
 handling.}
+
+\item{check_swain}{Logical. Whether to verify ordinary Swain eligibility
+using the effective local fit.}
 }
 \value{
 A list with:
@@ -68,6 +72,8 @@ A list with:
 \item \code{fit}: The fitted lavaan object (or \code{NULL} if fitting failed).
 \item \code{n_j}: Retained sample size for a successful fit.
 \item \code{note}: Character string describing any issues, or empty string if none.
+\item \code{swain_issue}: Character string explaining why ordinary Swain is
+unavailable, or empty if no issue was found or no check was requested.
 \item \code{admissible}: Logical. \code{TRUE} if the cluster fit is structurally valid.
 \item \code{admissibility_note}: Character string explaining why inadmissible, or
 empty string if admissible.

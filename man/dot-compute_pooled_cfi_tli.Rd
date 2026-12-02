@@ -6,7 +6,8 @@
 \usage{
 .compute_pooled_cfi_tli(
   results,
-  chisq_col,
+  target_col,
+  ok,
   use_swain,
   n_con = 0L,
   P = NULL,
@@ -20,10 +21,13 @@ matching-family baseline pair: \code{baseline.chisq}/\code{baseline.df} for the
 unscaled family, or \code{baseline.chisq.scaled}/\code{baseline.df.scaled} for the
 scaled family (the families are never mixed).}
 
-\item{chisq_col}{The selected base chi-square column ("chisq" or
-"chisq.scaled").}
+\item{target_col}{The selected chi-square column, including a \code{.swain}
+suffix if the Swain-corrected statistics are selected.}
 
-\item{use_swain}{Logical. Whether Swain-corrected statistics are selected.}
+\item{ok}{Logical mask for the matched target and baseline cohort.}
+
+\item{use_swain}{Logical. Reports an uncorrected fallback when the caller
+requested Swain but no Swain-corrected column was selected.}
 
 \item{n_con}{Integer. Number of pooled parameters to subtract from the
 cohort target df (the \code{n_constrained} adjustment; 0 for unconstrained).}

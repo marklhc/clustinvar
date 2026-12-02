@@ -5,7 +5,10 @@
 #'
 #' @param x A fitted `lavaan` object (typically from [lavaan::cfa()] with a
 #'   `cluster` argument for multilevel CFA), a `data.frame`, or `NULL` when
-#'   supplying covariance-moment arguments.
+#'   supplying covariance-moment arguments. A fitted object supplied as `x`
+#'   must contain raw observations. A reference fitted from moments may instead
+#'   be supplied as `model` with real observations in `x`, or the moments may
+#'   be supplied directly through `sample.cov` and `sample.nobs`.
 #' @param model For data-frame input, a model syntax string, pre-fitted
 #'   `lavaan` reference, or `NULL` when the fitting function infers the model.
 #'   For covariance-moment input, a lavaan model syntax string.
@@ -33,7 +36,14 @@
 #'   defaults to unscaled measures (`chisq`, `df`, `pvalue`, `rmsea`) for standard
 #'   estimators, or scaled measures (`chisq.scaled`, `df.scaled`, `pvalue.scaled`,
 #'   `rmsea.scaled`, `chisq.scaling.factor`) for robust (MLR/Yuan-Bentler) estimators.
-#' @param swain_correction Logical. If `TRUE` (default), applies Swain's (1975)
+#'   Use explicit measure names, not lavaan's `"all"` selector. Names are
+#'   normalized to lowercase; unavailable lavaan measures are returned as
+#'   numeric `NA` and omitted measures are identified in `note`. Request
+#'   `srmr` here and `fit_indices = "srmr.rms"` in [pool_cluster_chisq()]
+#'   for pooled SRMR. Swain columns are derived from base measures when
+#'   correction is enabled; requesting their names does not enable correction
+#'   or add the base measures.
+#' @param swain_correction A single `TRUE` or `FALSE`. If `TRUE` (default), applies Swain's (1975)
 #'   small-sample correction to chi-square statistics for each cluster and
 #'   adds the corrected values as new columns, alongside the always-present
 #'   uncorrected statistics. For unscaled fit measures this adds `chisq.swain`,
@@ -45,8 +55,13 @@
 #'   are present, each uses its own degrees of freedom; `c.swain` records
 #'   the active (scaled) family's factor. The base columns (`chisq`,
 #'   `chisq.scaled`, etc.) are never overwritten. If `FALSE`, no correction
-#'   columns are added.
-#' @param adjust P-value adjustment method passed to [stats::p.adjust()].
+#'   columns are added. Outside `test = "fiml.sb"`, Swain requires a verified
+#'   covariance-only test. A mean structure is allowed if all observed means
+#'   can vary freely at fixed covariance. If means are restricted or this
+#'   condition cannot be verified, the corrected values are `NA` and `note`
+#'   explains why; base statistics and admissibility are unchanged.
+#' @param adjust `NULL` or a single p-value adjustment method (or unambiguous
+#'   prefix) accepted by [stats::p.adjust()].
 #'   Default is `"BH"` (Benjamini-Hochberg). Set to `"none"` or `NULL` to skip
 #'   adjustment. When applied, adjusted p-values are added as new columns with
 #'   an `.adj` suffix alongside the original p-value columns.
@@ -66,7 +81,7 @@
 #'   observations (see Details).
 #'
 #' @return A data frame with class `"cluster_fit"` (inherits `"data.frame"`)
-#'   with one row per cluster containing:
+#'   with one row per reported cluster containing:
 #'   * `cluster`: Cluster ID
 #'   * `n_j`: Sample size in that cluster
 #'   * Fit measure columns as requested, using lavaan's native (dot-style)
@@ -92,6 +107,24 @@
 #' Calling `cluster_fit()` on an existing `cluster_fit` object is an error;
 #' use [cluster_invariance()] for invariance analysis or [filter_clusters()]
 #' to select clusters.
+#'
+#' Subsetting a `cluster_fit` result with `[` follows data-frame drop rules.
+#' Subsets that remain data frames retain fit metadata, including the original
+#' reference parameter count and the initial fitted output IDs (`fitted_cohort`),
+#' and align per-cluster metadata to selected rows. For observation-based
+#' input, `reference_source` distinguishes a reference fitted from the input
+#' (`"input"`), the supplied fitted-lavaan input (`"fitted_reference"`), and a
+#' reference supplied separately from the raw data (`"external"`). The fitted
+#' output IDs do not identify the cohort of an external reference.
+#'
+#' For fitted-lavaan input, clusters known to the reference but left with no
+#' usable rows under the resolved missing-data policy remain in the output
+#' with `n_j = 0` and a diagnostic note. If lavaan already discarded rows
+#' when fitting the reference, `reference_prior_row_loss` records the number
+#' discarded (`NA` if unavailable). The warning, unless suppressed by explicit
+#' `warn = FALSE`, reports only the aggregate loss: the discarded IDs are
+#' unknown, as is whether any whole cluster was lost. Use the original raw
+#' data to diagnose which clusters were excluded.
 #'
 #' The function extracts the within-level parameter table from the MCFA model,
 #' applies the requested constraint level, and then fits the local model to each
@@ -145,7 +178,9 @@
 #'
 #' * **Configural (`"none"`)**: Re-estimates the reference model structure,
 #'   retaining its identification constraints, fixed covariance parameters,
-#'   and labels. Observed intercepts are estimated locally.
+#'   labels, and observed-intercept restrictions, including ordinal
+#'   identification. Automatically fixed continuous within-level intercepts
+#'   in multilevel references are released for local estimation.
 #' * **Metric (`"loadings"`)**: Fixes loadings to MCFA estimates while freeing
 #'   factor variances/covariances (necessary because the scale is fixed by the
 #'   MCFA loadings).
@@ -154,10 +189,12 @@
 #'   variances.
 #' * **Fixed residuals (`"residuals"`)**: Fixes loadings and residual (unique)
 #'   variances to MCFA estimates while freeing latent variances/covariances.
-#' * **Implied fit (`"all"`)**: Does not re-fit; evaluates the model at the
-#'   reference covariance parameters directly using `do.fit = FALSE`. These
-#'   parameters are fixed for local degrees of freedom; observed intercepts
-#'   are set to cluster-specific means when a mean structure is present.
+#' * **Implied fit (`"all"`)**: Fixes covariance parameters at the reference
+#'   estimates. With unrestricted observed means, it evaluates the model at the
+#'   cluster-specific sample means (saturated H1 means under FIML). If mean
+#'   restrictions prevent that plug-in, it refits only the local intercepts.
+#'   Ordinal models and restrictions linking local intercepts to parameters
+#'   fixed at the reference estimates are not supported at this level.
 #'
 #' For robust estimators (e.g., MLR), the function automatically includes scaled
 #' fit measures and their scaling factors so they can be pooled across clusters.
@@ -178,6 +215,8 @@
 #'
 #' Multiple-group reference fits are not supported. For multilevel references,
 #' only observed and latent variables in the within-level model are used.
+#' Sampling weights are not supported; omit weight arguments and use an
+#' unweighted reference fit.
 #'
 #' @examples
 #' library(lavaan)
@@ -243,15 +282,28 @@ cluster_fit.lavaan <- function(
     ...
 ) {
     constraint <- match.arg(constraint)
+    .validate_logical_flag(swain_correction, "swain_correction")
+    .validate_adjust(adjust)
     dots <- list(...)
+    .reject_cluster_weights(dots, x)
     fiml_sb_test <- .requests_fiml_sb(dots)
     if (fiml_sb_test) dots <- .fiml_sb_options(dots, constraint)
 
     if (lavaan::lavInspect(x, "ngroups") != 1L) {
         stop("Multiple-group reference fits are not supported.")
     }
+    if (!identical(x@Data@data.type, "full") || !length(x@Data@X) ||
+        !isTRUE(nrow(x@Data@X[[1L]]) > 0L)) {
+        stop("The fitted lavaan object does not contain raw observations. ",
+             "Use `cluster_fit(raw, cluster = ..., model = ref)` with raw data, ",
+             "or supply moments directly with `sample.cov` and `sample.nobs`.",
+             call. = FALSE)
+    }
     data <- lavaan::lavInspect(x, "data")
     cluster_idx <- lavaan::lavInspect(x, "cluster.idx")
+    cluster_positions <- unique(cluster_idx)
+    clusters <- lavaan::lavInspect(x, "cluster.id")[cluster_positions]
+    .validate_cluster_ids(clusters, length(cluster_positions))
     vars <- .within_names(x, "ov")
     lv_names <- .within_names(x, "lv")
     P <- length(vars)
@@ -271,6 +323,7 @@ cluster_fit.lavaan <- function(
     swain_enabled <- resolved$swain_enabled
     is_wishart <- resolved$is_wishart
     is_scaled <- resolved$is_scaled
+    missing_policy <- .cluster_missing_policy(x, lav_opts)
 
     partable_result <- .prepare_cluster_partable(x, constraint, vars, lv_names,
                                                 fiml_sb_test = fiml_sb_test)
@@ -279,8 +332,6 @@ cluster_fit.lavaan <- function(
     int_idx <- partable_result$int_idx
     n_constrained <- partable_result$n_constrained
 
-    cluster_positions <- unique(cluster_idx)
-    clusters <- lavaan::lavInspect(x, "cluster.id")[cluster_positions]
     n_clusters <- length(clusters)
     original_n <- try(lavaan::lavInspect(x, "norig"), silent = TRUE)
     retained_n <- try(lavaan::lavInspect(x, "nobs"), silent = TRUE)
@@ -289,6 +340,12 @@ cluster_fit.lavaan <- function(
         is.numeric(retained_n) && length(original_n) > 0L && length(retained_n) > 0L &&
         all(is.finite(original_n)) && all(is.finite(retained_n))
     counts_match <- counts_known && sum(original_n) == sum(retained_n)
+    prior_row_loss <- if (counts_known) sum(original_n) - sum(retained_n) else NA_real_
+    if (isTRUE(prior_row_loss > 0) && !identical(dots[["warn"]], FALSE)) {
+        warning("The lavaan reference already excluded ", prior_row_loss, " observation(s). ",
+                "Their cluster IDs and whether whole clusters were lost are unknown; ",
+                "use the original raw data to diagnose cluster loss.", call. = FALSE)
+    }
     complete_by_cluster <- stats::setNames(vapply(seq_along(clusters), function(i) {
         rows <- cluster_idx == cluster_positions[[i]]
         counts_match && !anyNA(data[rows, vars, drop = FALSE])
@@ -312,6 +369,9 @@ cluster_fit.lavaan <- function(
     for (i in seq_along(clusters)) {
         cl <- clusters[i]
         data_j <- data[cluster_rows[[i]], vars, drop = FALSE]
+        if (!any(.usable_cluster_rows(data_j, missing_policy))) {
+            data_j <- data_j[FALSE, , drop = FALSE]
+        }
         n_j <- nrow(data_j)
 
         cluster_result <- .fit_one_cluster(
@@ -326,11 +386,13 @@ cluster_fit.lavaan <- function(
             fit_function = lavaan::lavaan,
             chisq_family = chisq_family,
             is_wishart = is_wishart,
-            complete_data = isTRUE(complete_by_cluster[[as.character(cl)]])
+            complete_data = isTRUE(complete_by_cluster[[as.character(cl)]]),
+            check_swain = swain_enabled
         )
 
         row <- c(list(cluster = cl, n_j = cluster_result$n_j %||% n_j), as.list(cluster_result$fm))
         row$note <- cluster_result$note
+        row$swain_issue <- cluster_result$swain_issue
         row$admissible <- cluster_result$admissible
         row$admissibility_note <- cluster_result$admissibility_note
         result_rows[[i]] <- row
@@ -355,10 +417,12 @@ cluster_fit.lavaan <- function(
         chisq_family = chisq_family,
         P = P,
         adjust = adjust,
-        n_minus = is_wishart
+        n_minus = is_wishart,
+        swain_issue = .collect_swain_issues(result_rows)
     )
+    .report_unavailable_swain_measures(results, resolved$swain_measures)
 
-    new_cluster_fit(
+    out <- new_cluster_fit(
         df = results,
         constraint = constraint,
         fit_measures = fit_measures,
@@ -373,6 +437,9 @@ cluster_fit.lavaan <- function(
         provenance = cluster_provenance,
         test_components = cluster_components
     )
+    attr(out, "reference_prior_row_loss") <- prior_row_loss
+    attr(out, "reference_source") <- "fitted_reference"
+    out
 }
 
 #' @rdname cluster_fit
@@ -383,6 +450,8 @@ cluster_fit.default <- function(x = NULL, model = NULL, sample.cov = NULL,
                                 constraint = "none", fit_measures = NULL,
                                 swain_correction = TRUE, adjust = "BH",
                                 return_lavaan = FALSE, ...) {
+    .validate_logical_flag(swain_correction, "swain_correction")
+    .validate_adjust(adjust)
     if (!is.null(x)) {
         stop("Unsupported `x` input. Use a fitted lavaan object, a data.frame, or the lavaan-style `sample.cov` arguments.", call. = FALSE)
     }
@@ -395,13 +464,6 @@ cluster_fit.default <- function(x = NULL, model = NULL, sample.cov = NULL,
     }
     if (!identical(constraint, "none")) {
         stop("Covariance-moment input currently supports only `constraint = \"none\"`.", call. = FALSE)
-    }
-    if (!is.null(fit_measures) && (!is.character(fit_measures) || anyNA(fit_measures) ||
-        any(!nzchar(fit_measures)))) {
-        stop("`fit_measures` must be NULL or a character vector of lavaan fit measures.", call. = FALSE)
-    }
-    if (!is.logical(swain_correction) || length(swain_correction) != 1L || is.na(swain_correction)) {
-        stop("`swain_correction` must be TRUE or FALSE.", call. = FALSE)
     }
     if (!is.logical(return_lavaan) || length(return_lavaan) != 1L || is.na(return_lavaan)) {
         stop("`return_lavaan` must be TRUE or FALSE.", call. = FALSE)
