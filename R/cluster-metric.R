@@ -3,7 +3,7 @@
 #' Estimates a common single-factor loading pattern from independent configural
 #' fits. The minimum-distance method pools loading ratios and their complete
 #' delta-method covariance matrices. The profile method starts at that MD
-#' estimate and refines it using separate conditional cluster fits. For a
+#' estimate when available and refines it using separate conditional cluster fits. For a
 #' single entry point covering the configural, metric, and scalar stages, see
 #' [cluster_invariance()]; a
 #' `cluster_invariance(..., cluster.equal = "none")$configural` result is a
@@ -17,8 +17,14 @@
 #' @param max_steps Maximum profile scoring updates. Zero is allowed.
 #' @param control Named profile-control list: `max_backtracks` (10),
 #'   `score_tolerance` (1e-6), `objective_tolerance` (1e-7),
-#'   `nuisance_tolerance` (1e-6), and `armijo` (1e-4).
+#'   `nuisance_tolerance` (1e-6), and `armijo` (1e-4). For metric profiles
+#'   only, `retry_markers` is an ordered character vector of alternative
+#'   indicator names (empty by default). Each retry uses that marker's MD
+#'   pattern but refits in the requested marker's coordinates.
 #' @param return_lavaan Retain final conditional lavaan fits (profile method only).
+#' @param admissibility Profile-only policy. `"require"` (default) requires
+#'   admissible interior configural and conditional fits. `"allow"` permits
+#'   nonpositive variances for an unrestricted sensitivity analysis.
 #' @details
 #' The `"md"` method combines independent ratio estimates with their complete
 #' delta-method covariance matrices. Its Q statistic is an asymptotic Wald-type
@@ -30,10 +36,23 @@
 #' test is included only at score convergence. Profile standard errors use the
 #' inverse expected efficient information and are not robust to misspecification.
 #'
-#' Both methods require converged, admissible, complete-data configural fits
-#' with stored lavaan objects. The `"profile"` method requires ordinary ML
-#' Wishart fits with expected-information standard errors; robust estimators are
-#' rejected. The `"md"` method additionally supports the continuous-data robust
+#' Both methods require converged, listwise configural fits with stored lavaan
+#' objects. Profiles require ordinary continuous ML/Wishart with the standard
+#' test, finite discrepancies, and positive-definite implied observed
+#' covariances under either policy. Conditional nuisance stationarity and
+#' profile-score convergence are required under both policies. No variance bounds
+#' are added. Use the same explicit `clusters` for side-by-side policy
+#' comparisons; neither policy silently drops clusters or replaces the
+#' configural denominator.
+#'
+#' MD requires admissible configural fits with usable parameter covariance
+#' (ordinary ML/Wishart with expected-information standard errors). If MD is
+#' unavailable in a profile, the initial pattern is the componentwise median of
+#' usable requested-marker configural ratios, which does not change the fitting
+#' cohort. Alternative MD starts are skipped if unavailable or if their
+#' requested-marker loading is numerically zero. Retries stop at the first
+#' reportable LR, not the smallest statistic or p-value. They do not change the
+#' requested-marker MD result. The `"md"` method also supports the continuous-data robust
 #' ML aliases `"MLM"`, `"MLR"`, `"MLMV"`, and `"MLMVS"`, using the complete
 #' delta-method covariance built from lavaan's robust parameter covariance. The
 #' resulting Q statistic remains an asymptotic Wald/minimum-distance equality
@@ -72,9 +91,15 @@
 #' @return An object of class `cluster_metric`. `common` holds MD and final
 #'   ratios and model-based uncertainty; `md` holds Q, degrees of freedom,
 #'   tail probabilities, covariance, and descriptive cluster contributions.
-#'   `profile` holds optimization status, the per-cluster discrepancy errors
-#'   live in `diagnostics$cluster_profile`, and (only after regular score
-#'   convergence) an LR test. Negative LR differences within a small
+#'   If MD is unavailable in a profile, `md$status` is `"unavailable"`,
+#'   `md$note` explains why, and no MD test is reported.
+#'   `profile` holds optimization status and an `attempts` log (starting
+#'   patterns, termination, accepted updates, and final discrepancies).
+#'   `profile$likelihood_ratio` holds the regular LR under `"require"`.
+#'   Under `"allow"`, only `profile$likelihood_ratio_unrestricted` is
+#'   populated on success; it records affected clusters by endpoint, the
+#'   nonpositive variance estimates, and nominal chi-square sensitivity tail
+#'   areas, not a regular test. Negative LR differences within a small
 #'   machine-precision tolerance scaled by the underlying sample size are
 #'   treated as zero; a more negative difference gives a
 #'   `likelihood_ratio_note` instead of a test. `trace` records accepted states;
@@ -82,7 +107,7 @@
 #'   rejected trial reasons. Optional `lavaan_fits` contains conditional fits.
 #'   Profile statuses include `finite_step`, `score_converged`, `maximum_steps`,
 #'   `objective_stalled`, `line_search_failed`, `nuisance_not_converged`,
-#'   `initial_inadmissible`, and `initial_profile_failed`.
+#'   `initial_inadmissible`, `initial_profile_failed`, and `no_usable_start`.
 #'
 #'   Underlying uncorrected ML fits are used even when `x` contains Swain
 #'   columns. Poor configural fit makes the metric comparison a conditional
@@ -90,9 +115,14 @@
 #' @export
 cluster_metric <- function(x, marker, method = c("profile", "md"),
                            clusters = NULL, max_steps = 10L, control = list(),
-                           return_lavaan = FALSE) {
+                           return_lavaan = FALSE,
+                           admissibility = c("require", "allow")) {
     call <- match.call()
     method <- match.arg(method)
+    admissibility <- match.arg(admissibility)
+    if (method != "profile" && admissibility != "require") {
+        stop("`admissibility = \"allow\"` is available only with `method = \"profile\"`.", call. = FALSE)
+    }
     if (!inherits(x, "cluster_fit")) stop("`x` must be a cluster_fit object.", call. = FALSE)
     .reject_fiml_sb_inference(x)
     if (!identical(attr(x, "constraint"), "none")) stop("`x` must contain independent configural fits (`constraint = \"none\").", call. = FALSE)
@@ -102,52 +132,41 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
     if (!is.numeric(max_steps) || length(max_steps) != 1L || is.na(max_steps) || !is.finite(max_steps) || max_steps < 0 || max_steps > .Machine$integer.max || max_steps != floor(max_steps)) stop("`max_steps` must be a finite nonnegative integer.", call. = FALSE)
     if (!is.logical(return_lavaan) || length(return_lavaan) != 1L || is.na(return_lavaan)) stop("`return_lavaan` must be TRUE or FALSE.", call. = FALSE)
     if (isTRUE(return_lavaan) && method != "profile") stop("`return_lavaan = TRUE` is available only with `method = \"profile\"`.", call. = FALSE)
-    controls <- .metric_control(control)
-    collected <- .metric_collect(x, marker)
+    controls <- .metric_control(control, metric_profile = method == "profile")
+    collected <- .metric_collect(x, marker, profile = method == "profile",
+                                 admissibility = admissibility)
     summaries <- collected$summaries
     ids <- collected$ids
     covariance_mode <- collected$covariance_mode
-    if (method == "profile" && identical(covariance_mode, "robust")) {
-        stop(
-            "Robust estimators are supported only with `method = \"md\"`; the ",
-            "profile optimizer remains ordinary-ML Wishart machinery.",
-            call. = FALSE
-        )
-    }
-    precision <- lapply(summaries, function(z) solve(z$covariance))
-    total <- Reduce(`+`, precision)
-    md_cov <- solve(total)
-    md_ratio <- drop(md_cov %*% Reduce(`+`, Map(function(w, z) w %*% z$ratios, precision, summaries)))
-    md_ratio <- stats::setNames(md_ratio, names(summaries[[1]]$ratios))
-    qj <- vapply(seq_along(summaries), function(j) {
-        d <- summaries[[j]]$ratios - md_ratio
-        drop(crossprod(d, precision[[j]] %*% d))
-    }, numeric(1))
-    q <- sum(qj); df <- length(md_ratio) * (length(summaries) - 1L)
     covariance_source <- if (identical(covariance_mode, "robust")) {
         "robust parameter covariance from lavaan vcov"
     } else {
         "model-based parameter covariance from lavaan vcov"
     }
+    md <- .metric_md(summaries, covariance_source, optional = method == "profile")
+    md_ratio <- md$ratios
+    md$ratios <- NULL
+    indicators <- c(marker, setdiff(collected$indicator_order, marker))
     result <- list(call = call, method = method, marker = marker,
-        factor = summaries[[1]]$factor, indicators = c(marker, names(md_ratio)),
+        factor = summaries[[1]]$factor, indicators = indicators,
         cluster = ids, provenance = attr(x, "provenance"),
-        common = list(md = md_ratio, md_se = sqrt(diag(md_cov)), final = md_ratio,
-                      source = "independent configural loading-ratio MD",
-                      md_se_source = covariance_source),
-        md = list(Q = q, df = df, p_value = stats::pchisq(q, df, lower.tail = FALSE),
-                  log_p_value = stats::pchisq(q, df, lower.tail = FALSE, log.p = TRUE),
-                  covariance = md_cov, contributions = stats::setNames(qj, ids),
-                  inference = "asymptotic Wald/minimum-distance equality test",
-                  covariance_source = covariance_source),
+        common = list(md = md_ratio, md_se = if (!is.null(md_ratio)) sqrt(diag(md$covariance)),
+                      final = md_ratio,
+                      source = if (!is.null(md_ratio)) "independent configural loading-ratio MD",
+                      md_se_source = md$covariance_source),
+        md = md,
         profile = list(status = "md_only", accepted_updates = 0L, evaluations = 0L),
         trace = data.frame(),
         diagnostics = list(loading_summaries = summaries,
                            covariance_mode = covariance_mode))
     if (method == "profile") {
-        profiling <- .metric_run_profile(md_ratio, summaries, x, max_steps, controls,
-                                         baseline = isTRUE(return_lavaan))
-        result$common$final <- profiling$ratios %||% md_ratio
+        if (length(setdiff(controls$retry_markers, indicators))) {
+            stop("`control$retry_markers` must name observed indicators.", call. = FALSE)
+        }
+        profiling <- .metric_profile_attempts(md_ratio, summaries, x, max_steps, controls,
+                                             admissibility, baseline = return_lavaan)
+        result$common$final <- profiling$ratios
+        if (is.null(md_ratio)) result$common$source <- "median configural loading-ratio start"
         result$common$final_se <- profiling$se
         result$common$profile_covariance <- profiling$covariance
         result$common$profile_uncertainty_source <- "inverse expected efficient profile information; model-based, not robust to misspecification"
@@ -159,11 +178,39 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
         result$diagnostics$profile_fit <- profiling$initial_failure
         result$diagnostics$cluster_profile <- profiling$cluster_diagnostics
         if (isTRUE(return_lavaan) && !is.null(profiling$fits)) result$lavaan_fits <- profiling$fits
-        if (!is.null(profiling$lr)) result$profile$likelihood_ratio <- profiling$lr
+        # Name both slots even when NULL to prevent `$` partial matching.
+        result$profile["likelihood_ratio"] <- list(if (admissibility == "require") profiling$lr)
+        result$profile["likelihood_ratio_unrestricted"] <- list(if (admissibility == "allow") profiling$lr)
         if (!is.null(profiling$lr_note)) result$profile$likelihood_ratio_note <- profiling$lr_note
     }
     class(result) <- "cluster_metric"
     result
+}
+
+.metric_md <- function(summaries, covariance_source, optional = FALSE) {
+    compute <- function() {
+        precision <- lapply(summaries, function(z) solve(z$covariance))
+        md_cov <- solve(Reduce(`+`, precision))
+        ratios <- drop(md_cov %*% Reduce(`+`, Map(function(w, z) w %*% z$ratios, precision, summaries)))
+        ratios <- stats::setNames(ratios, names(summaries[[1]]$ratios))
+        qj <- vapply(seq_along(summaries), function(j) {
+            d <- summaries[[j]]$ratios - ratios
+            drop(crossprod(d, precision[[j]] %*% d))
+        }, numeric(1))
+        q <- sum(qj)
+        if (!is.finite(q) || any(!is.finite(ratios))) stop("Non-finite MD estimates.")
+        df <- length(ratios) * (length(summaries) - 1L)
+        list(ratios = ratios, Q = q, df = df,
+             p_value = stats::pchisq(q, df, lower.tail = FALSE),
+             log_p_value = stats::pchisq(q, df, lower.tail = FALSE, log.p = TRUE),
+             covariance = md_cov, contributions = stats::setNames(qj, names(summaries)),
+             inference = "asymptotic Wald/minimum-distance equality test",
+             covariance_source = covariance_source)
+    }
+    if (!optional) return(compute())
+    notes <- vapply(summaries, function(z) z$md_note %||% "", character(1))
+    if (any(nzchar(notes))) return(list(status = "unavailable", note = notes[nzchar(notes)]))
+    tryCatch(compute(), error = function(e) list(status = "unavailable", note = conditionMessage(e)))
 }
 
 #' Print a cluster_metric object
@@ -171,17 +218,27 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
 #' @param x A `cluster_metric` object from [cluster_metric()].
 #' @param ... Unused.
 #' @return Invisibly returns `x`. Prints a header (method, marker, number of
-#'   clusters), the MD Q test, and, for the profile method, the status and
-#'   accepted updates.
+#'   clusters), the MD Q test if available, and, for the profile method, the
+#'   status, accepted updates, and any regular or unrestricted LR.
 #' @export
 print.cluster_metric <- function(x, ...) {
     cat("<cluster_metric>", x$method, "method; marker =", x$marker,
         ";", length(x$cluster), "clusters\n")
-    cat("Loading-ratio MD: Q =", format(x$md$Q), "on", x$md$df,
-        "df; p =", format.pval(x$md$p_value), "\n")
+    if (identical(x$md$status, "unavailable")) {
+        cat("Loading-ratio MD unavailable (see md$note).\n")
+    } else {
+        cat("Loading-ratio MD: Q =", format(x$md$Q), "on", x$md$df,
+            "df; p =", format.pval(x$md$p_value), "\n")
+    }
     if (x$method == "profile") cat("Profile status:", x$profile$status,
         "; accepted updates =", x$profile$accepted_updates, "\n")
     if (!is.null(x$profile$likelihood_ratio_note)) cat(x$profile$likelihood_ratio_note, "\n")
+    lr <- x$profile[["likelihood_ratio"]]
+    if (!is.null(lr)) cat("Profile LR =", format(lr$statistic), "on", lr$df,
+                          "df; p =", format.pval(lr$p_value), "\n")
+    lr <- x$profile[["likelihood_ratio_unrestricted"]]
+    if (!is.null(lr)) cat("Unrestricted profile LR =", format(lr$statistic), "on", lr$df,
+                          "df; nominal sensitivity p =", format.pval(lr$nominal_p_value), "\n")
     invisible(x)
 }
 
@@ -268,7 +325,7 @@ summary.cluster_metric <- function(object, ...) object
 
 # Validate retained configural fits and build the per-cluster loading-ratio
 # summaries shared by metric and scalar MD. No fitting happens here.
-.metric_collect <- function(x, marker) {
+.metric_collect <- function(x, marker, profile = FALSE, admissibility = "require") {
     fits <- attr(x, "lavaan_fits")
     if (is.null(fits)) {
         stop(
@@ -290,10 +347,15 @@ summary.cluster_metric <- function(object, ...) object
     summaries <- lapply(seq_along(ids), function(i) {
         id <- ids[i]
         fit <- fits[[id]]
-        if (("admissible" %in% names(x) && !isTRUE(x$admissible[i])) ||
-            !inherits(fit, "lavaan") ||
-            !isTRUE(lavaan::lavInspect(fit, "converged")) ||
-            !isTRUE(suppressWarnings(lavaan::lavInspect(fit, "post.check")))) {
+        if (!inherits(fit, "lavaan") || !isTRUE(lavaan::lavInspect(fit, "converged"))) {
+            if (admissibility == "require") {
+                stop("Cluster '", id, "' is not a converged admissible lavaan fit.", call. = FALSE)
+            }
+            stop("Cluster '", id, "' is not a converged lavaan fit.", call. = FALSE)
+        }
+        admissible <- (!"admissible" %in% names(x) || isTRUE(x$admissible[i])) &&
+            isTRUE(suppressWarnings(lavaan::lavInspect(fit, "post.check")))
+        if (admissibility == "require" && !admissible) {
             stop("Cluster '", id, "' is not a converged admissible lavaan fit.", call. = FALSE)
         }
         opts <- lavaan::lavInspect(fit, "options")
@@ -303,7 +365,12 @@ summary.cluster_metric <- function(object, ...) object
         if (length(fit@Data@sampling.weights)) {
             stop("Sampling weights are unsupported in cluster '", id, "'.", call. = FALSE)
         }
-        mode <- .md_covariance_mode(opts, id)
+        mode <- if (profile) {
+            .metric_profile_options(opts, id)
+            "model.based"
+        } else {
+            .md_covariance_mode(opts, id)
+        }
         if (is.null(covariance_mode)) {
             covariance_mode <<- mode
         } else if (!identical(covariance_mode, mode)) {
@@ -415,32 +482,6 @@ summary.cluster_metric <- function(object, ...) object
             stop("Unsupported factor identification: use either one fixed nonzero loading with free factor variance or free loadings with one fixed positive factor variance.", call. = FALSE)
         }
         lambda <- stats::setNames(pt$est[rows], canonical_vars)
-        vc <- tryCatch(lavaan::lavInspect(fit, "vcov"), error = function(e) NULL)
-        if (is.null(vc)) {
-            stop(
-                "Parameter covariance is unavailable for cluster '", id, "'. ",
-                "Retain `store.vcov = TRUE`.",
-                call. = FALSE
-            )
-        }
-        .md_validate_vcov(vc, pt, id, names(lavaan::coef(fit)))
-        free <- pt$free[rows]
-        covload <- matrix(0, length(rows), length(rows), dimnames = list(canonical_vars, canonical_vars))
-        active <- which(free > 0L)
-        if (length(active)) covload[active, active] <- vc[free[active], free[active], drop = FALSE]
-        marker_i <- match(marker, canonical_vars)
-        ord <- c(marker_i, setdiff(seq_along(vars), marker_i))
-        lambda <- lambda[ord]; covload <- covload[ord, ord, drop = FALSE]
-        if (!is.finite(lambda[1]) || abs(lambda[1]) < sqrt(.Machine$double.eps)) {
-            stop("Marker loading is zero or numerically weak in cluster '", id, "'.", call. = FALSE)
-        }
-        ratio <- lambda[-1] / lambda[1]
-        jac <- cbind(-lambda[-1] / lambda[1]^2, diag(1 / lambda[1], length(ratio)))
-        v <- jac %*% covload %*% t(jac)
-        dimnames(v) <- list(names(ratio), names(ratio))
-        if (any(!is.finite(v)) || inherits(try(chol(v), silent = TRUE), "try-error")) {
-            stop("Loading-ratio covariance is not positive definite for cluster '", id, "'.", call. = FALSE)
-        }
         residual_var_rows <- which(pt$op == "~~" & pt$lhs == pt$rhs & pt$lhs %in% canonical_vars)
         residual_vars <- pt$lhs[residual_var_rows]
         if (!setequal(residual_vars, canonical_vars) || any(pt$free[residual_var_rows] == 0L)) {
@@ -478,14 +519,30 @@ summary.cluster_metric <- function(object, ...) object
         } else {
             list()
         }
-        list(
-            ratios = stats::setNames(ratio, names(lambda)[-1]),
-            covariance = v,
-            loadings = lambda, factor = factor, indicators = canonical_vars,
+        profile_inputs <- if (profile) {
+            .metric_configural_endpoint(fit, pt, moments, canonical_vars, id,
+                                        admissible, admissibility)
+        }
+        load_cov <- function() {
+            if (profile) {
+                if (!profile_inputs$admissible) stop("Configural fit is not admissible for MD.")
+                .md_covariance_mode(opts, id)
+            }
+            .metric_loading_covariance(fit, pt, rows, canonical_vars, id)
+        }
+        covload <- if (profile) tryCatch(load_cov(), error = identity) else load_cov()
+        loadings <- lambda[c(marker, setdiff(canonical_vars, marker))]
+        md_inputs <- .metric_ratio_summary(loadings, covload, marker, id, optional = profile)
+        if (profile) {
+            profile_inputs$loading_covariance <- if (inherits(covload, "error")) NULL else covload
+            profile_inputs$loading_covariance_note <- if (inherits(covload, "error")) conditionMessage(covload)
+        }
+        c(md_inputs, list(
+            loadings = loadings, factor = factor, indicators = canonical_vars,
             residual_pairs = pair_keys, residual_pair_names = residual_pair_names,
             mean_structure = mean_structure, moments = moments, marker = marker,
             covariance_mode = mode
-        )
+        ), profile_inputs)
     })
     names(summaries) <- ids
     compatible <- vapply(summaries, function(z) {
@@ -502,6 +559,50 @@ summary.cluster_metric <- function(object, ...) object
         covariance_mode = covariance_mode,
         indicator_order = indicator_order
     )
+}
+
+.metric_loading_covariance <- function(fit, pt, rows, vars, id) {
+    vc <- tryCatch(lavaan::lavInspect(fit, "vcov"), error = function(e) NULL)
+    if (is.null(vc)) {
+        stop("Parameter covariance is unavailable for cluster '", id, "'. ",
+             "Retain `store.vcov = TRUE`.", call. = FALSE)
+    }
+    .md_validate_vcov(vc, pt, id, names(lavaan::coef(fit)))
+    free <- pt$free[rows]
+    out <- matrix(0, length(rows), length(rows), dimnames = list(vars, vars))
+    active <- which(free > 0L)
+    if (length(active)) out[active, active] <- vc[free[active], free[active], drop = FALSE]
+    out
+}
+
+.metric_ratios <- function(lambda, marker) {
+    denom <- lambda[[marker]]
+    if (!is.finite(denom) || abs(denom) < sqrt(.Machine$double.eps)) return(NULL)
+    ratios <- lambda[names(lambda) != marker] / denom
+    if (all(is.finite(ratios))) ratios else NULL
+}
+
+.metric_ratio_summary <- function(lambda, covload, marker, id, optional = FALSE) {
+    compute <- function() {
+        if (inherits(covload, "error")) stop(covload)
+        ratio <- .metric_ratios(lambda, marker)
+        if (is.null(ratio)) {
+            stop("Marker loading is zero or numerically weak in cluster '", id, "'.", call. = FALSE)
+        }
+        ord <- c(marker, names(ratio))
+        jac <- cbind(-lambda[names(ratio)] / lambda[[marker]]^2,
+                     diag(1 / lambda[[marker]], length(ratio)))
+        v <- jac %*% covload[ord, ord, drop = FALSE] %*% t(jac)
+        dimnames(v) <- list(names(ratio), names(ratio))
+        if (any(!is.finite(v)) || inherits(try(chol(v), silent = TRUE), "try-error")) {
+            stop("Loading-ratio covariance is not positive definite for cluster '", id, "'.", call. = FALSE)
+        }
+        list(ratios = ratio, covariance = v)
+    }
+    if (!optional) return(compute())
+    tryCatch(compute(), error = function(e) {
+        list(ratios = .metric_ratios(lambda, marker), covariance = NULL, md_note = conditionMessage(e))
+    })
 }
 
 # Verify the free-index contract before extracting any covariance block. The

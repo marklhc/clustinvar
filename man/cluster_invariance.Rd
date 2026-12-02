@@ -67,7 +67,7 @@ selected clusters are required; see \code{\link[=cluster_metric]{cluster_metric(
 updates; see \code{\link[=cluster_scalar]{cluster_scalar()}}.}
 
 \item{control}{For metric and scalar profile models, named profile-control
-list; see \code{\link[=cluster_metric]{cluster_metric()}}.}
+list; see \code{\link[=cluster_metric]{cluster_metric()}}. \code{retry_markers} applies only to metric profiles.}
 
 \item{return_lavaan}{Logical. Retain the per-cluster configural lavaan fits
 (required for metric and scalar models) and, for profile fits, the final

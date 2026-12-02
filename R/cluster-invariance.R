@@ -39,7 +39,7 @@
 #' @param max_steps For metric and scalar profile models, maximum scoring
 #'   updates; see [cluster_scalar()].
 #' @param control For metric and scalar profile models, named profile-control
-#'   list; see [cluster_metric()].
+#'   list; see [cluster_metric()]. `retry_markers` applies only to metric profiles.
 #' @param return_lavaan Logical. Retain the per-cluster configural lavaan fits
 #'   (required for metric and scalar models) and, for profile fits, the final
 #'   conditional fits.

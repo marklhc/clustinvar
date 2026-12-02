@@ -11,7 +11,8 @@ cluster_metric(
   clusters = NULL,
   max_steps = 10L,
   control = list(),
-  return_lavaan = FALSE
+  return_lavaan = FALSE,
+  admissibility = c("require", "allow")
 )
 }
 \arguments{
@@ -27,17 +28,30 @@ cluster_metric(
 
 \item{control}{Named profile-control list: \code{max_backtracks} (10),
 \code{score_tolerance} (1e-6), \code{objective_tolerance} (1e-7),
-\code{nuisance_tolerance} (1e-6), and \code{armijo} (1e-4).}
+\code{nuisance_tolerance} (1e-6), and \code{armijo} (1e-4). For metric profiles
+only, \code{retry_markers} is an ordered character vector of alternative
+indicator names (empty by default). Each retry uses that marker's MD
+pattern but refits in the requested marker's coordinates.}
 
 \item{return_lavaan}{Retain final conditional lavaan fits (profile method only).}
+
+\item{admissibility}{Profile-only policy. \code{"require"} (default) requires
+admissible interior configural and conditional fits. \code{"allow"} permits
+nonpositive variances for an unrestricted sensitivity analysis.}
 }
 \value{
 An object of class \code{cluster_metric}. \code{common} holds MD and final
 ratios and model-based uncertainty; \code{md} holds Q, degrees of freedom,
 tail probabilities, covariance, and descriptive cluster contributions.
-\code{profile} holds optimization status, the per-cluster discrepancy errors
-live in \code{diagnostics$cluster_profile}, and (only after regular score
-convergence) an LR test. Negative LR differences within a small
+If MD is unavailable in a profile, \code{md$status} is \code{"unavailable"},
+\code{md$note} explains why, and no MD test is reported.
+\code{profile} holds optimization status and an \code{attempts} log (starting
+patterns, termination, accepted updates, and final discrepancies).
+\code{profile$likelihood_ratio} holds the regular LR under \code{"require"}.
+Under \code{"allow"}, only \code{profile$likelihood_ratio_unrestricted} is
+populated on success; it records affected clusters by endpoint, the
+nonpositive variance estimates, and nominal chi-square sensitivity tail
+areas, not a regular test. Negative LR differences within a small
 machine-precision tolerance scaled by the underlying sample size are
 treated as zero; a more negative difference gives a
 \code{likelihood_ratio_note} instead of a test. \code{trace} records accepted states;
@@ -45,7 +59,7 @@ treated as zero; a more negative difference gives a
 rejected trial reasons. Optional \code{lavaan_fits} contains conditional fits.
 Profile statuses include \code{finite_step}, \code{score_converged}, \code{maximum_steps},
 \code{objective_stalled}, \code{line_search_failed}, \code{nuisance_not_converged},
-\code{initial_inadmissible}, and \code{initial_profile_failed}.
+\code{initial_inadmissible}, \code{initial_profile_failed}, and \code{no_usable_start}.
 
 Underlying uncorrected ML fits are used even when \code{x} contains Swain
 columns. Poor configural fit makes the metric comparison a conditional
@@ -55,7 +69,7 @@ diagnostic. Cluster contributions are not independent local tests.
 Estimates a common single-factor loading pattern from independent configural
 fits. The minimum-distance method pools loading ratios and their complete
 delta-method covariance matrices. The profile method starts at that MD
-estimate and refines it using separate conditional cluster fits. For a
+estimate when available and refines it using separate conditional cluster fits. For a
 single entry point covering the configural, metric, and scalar stages, see
 \code{\link[=cluster_invariance]{cluster_invariance()}}; a
 \code{cluster_invariance(..., cluster.equal = "none")$configural} result is a
@@ -73,10 +87,23 @@ optimization approximations; the metric-versus-configural likelihood-ratio
 test is included only at score convergence. Profile standard errors use the
 inverse expected efficient information and are not robust to misspecification.
 
-Both methods require converged, admissible, complete-data configural fits
-with stored lavaan objects. The \code{"profile"} method requires ordinary ML
-Wishart fits with expected-information standard errors; robust estimators are
-rejected. The \code{"md"} method additionally supports the continuous-data robust
+Both methods require converged, listwise configural fits with stored lavaan
+objects. Profiles require ordinary continuous ML/Wishart with the standard
+test, finite discrepancies, and positive-definite implied observed
+covariances under either policy. Conditional nuisance stationarity and
+profile-score convergence are required under both policies. No variance bounds
+are added. Use the same explicit \code{clusters} for side-by-side policy
+comparisons; neither policy silently drops clusters or replaces the
+configural denominator.
+
+MD requires admissible configural fits with usable parameter covariance
+(ordinary ML/Wishart with expected-information standard errors). If MD is
+unavailable in a profile, the initial pattern is the componentwise median of
+usable requested-marker configural ratios, which does not change the fitting
+cohort. Alternative MD starts are skipped if unavailable or if their
+requested-marker loading is numerically zero. Retries stop at the first
+reportable LR, not the smallest statistic or p-value. They do not change the
+requested-marker MD result. The \code{"md"} method also supports the continuous-data robust
 ML aliases \code{"MLM"}, \code{"MLR"}, \code{"MLMV"}, and \code{"MLMVS"}, using the complete
 delta-method covariance built from lavaan's robust parameter covariance. The
 resulting Q statistic remains an asymptotic Wald/minimum-distance equality

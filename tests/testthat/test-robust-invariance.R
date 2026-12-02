@@ -780,10 +780,10 @@ test_that("robust MD rejects selected inadmissible rows even with valid lavaan f
         estimator = "MLR", return_lavaan = TRUE)$configural
     expect_true(all(cfg$admissible))
     cfg$admissible[2] <- FALSE
-    expect_error(cluster_metric(cfg, marker = "y1"), "c2.*not a converged admissible")
+    expect_error(cluster_metric(cfg, marker = "y1", method = "md"), "c2.*not a converged admissible")
     expect_error(cluster_scalar(cfg, marker = "y1"), "c2.*not a converged admissible")
     cfg$admissible[2] <- NA
-    expect_error(cluster_metric(cfg, marker = "y1"), "c2.*not a converged admissible")
+    expect_error(cluster_metric(cfg, marker = "y1", method = "md"), "c2.*not a converged admissible")
     expect_s3_class(cluster_scalar(cfg, marker = "y1", method = "md", clusters = c("c3", "c1")),
         "cluster_scalar")
 })
@@ -799,7 +799,7 @@ test_that("robust MD rejects mixed robust conventions in the selected fits", {
         fits <- attr(cfg, "lavaan_fits")
         fits[["c2"]] <- attr(replacement, "lavaan_fits")[["c2"]]
         attr(cfg, "lavaan_fits") <- fits
-        expect_error(cluster_metric(cfg, marker = "y1"), "different robust estimator")
+        expect_error(cluster_metric(cfg, marker = "y1", method = "md"), "different robust estimator")
         expect_error(cluster_scalar(cfg, marker = "y1"), "different robust estimator")
     }
     expect_s3_class(cluster_metric(cfg, marker = "y1", method = "md", clusters = c("c1", "c3")),

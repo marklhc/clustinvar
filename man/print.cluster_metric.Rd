@@ -13,8 +13,8 @@
 }
 \value{
 Invisibly returns \code{x}. Prints a header (method, marker, number of
-clusters), the MD Q test, and, for the profile method, the status and
-accepted updates.
+clusters), the MD Q test if available, and, for the profile method, the
+status, accepted updates, and any regular or unrestricted LR.
 }
 \description{
 Print a cluster_metric object
