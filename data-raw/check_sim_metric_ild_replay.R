@@ -7,7 +7,13 @@ local({
   S2_WITHIN <- "fw =~ 1*y1 + y2 + y3 + y4 + y5 + y6"
   s2_capture <- function(expr) {
     out <- tryCatch(expr, error = identity)
-    if (inherits(out, "error")) list(error = conditionMessage(out)) else list(value = out)
+    if (inherits(out, "error")) list(error = conditionMessage(out), warnings = "")
+    else list(value = out, error = "", warnings = "")
+  }
+  s2_line <- function(x) paste(x[nzchar(x)], collapse = " | ")
+  s2_num <- function(x, what) {
+    v <- x[[what]]
+    if (length(v) == 1L && is.finite(v)) as.numeric(v) else NA_real_
   }
   settings <- list(marker = "y1", max_steps = 20L, control = list(retry_markers = S2_ITEMS[-1L]))
   s2_replay_preflight(settings, "current")
@@ -22,6 +28,33 @@ local({
     }), error = identity)
   stopifnot(inherits(wrong_slots, "error"),
             grepl("wrong-slots.*allow did not return", conditionMessage(wrong_slots)))
+
+  ids <- c("a", "b")
+  for (policy in c("require", "allow")) {
+    failed <- s2_replay_fit(NULL, ids, policy, settings,
+                           metric = function(...) stop("conditional failure"))
+    nonreportable <- s2_replay_fit(NULL, ids, policy, settings,
+      metric = function(...) list(cluster = ids, profile = list(
+        status = "line_search_failed", attempts = list(list(marker = "y1")))))
+    stopifnot(failed$row$status == "profile_error", failed$row$error == "conditional failure",
+              nonreportable$row$status == "line_search_failed",
+              length(nonreportable$attempts) == 1L)
+    for (z in list(failed, nonreportable)) {
+      stopifnot(all(is.na(z$row[c("lr", "lr_df", "regular_p", "sensitivity_nominal_p")])))
+    }
+  }
+  rep_fits <- function(seed) {
+    fits <- list(full = failed, subset = nonreportable)
+    lapply(fits, function(fit) {
+      fit$row$seed <- seed
+      fit
+    })
+  }
+  parts <- list(list(rep_fits(1L), rep_fits(2L)), list(rep_fits(3L)))
+  rows <- s2_replay_rows(parts)
+  stopifnot(identical(rows$seed, rep(1:3, each = 2)),
+            identical(rows$status, rep(c("profile_error", "line_search_failed"), 3)),
+            all(is.na(rows$lr)))
 
   block <- function(phase, cohort, policy, seed, lr, design = "hom") {
     data.frame(phase, condition = paste0(design, "_j50t30"), design, metric_null = design == "hom",

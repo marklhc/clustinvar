@@ -60,27 +60,29 @@ s2_replay_preflight <- function(settings, revision, metric = clustinvar::cluster
   invisible(NULL)
 }
 
-s2_replay_fit <- function(cfg, ids, policy, settings) {
-  got <- s2_capture(clustinvar::cluster_metric(
+s2_replay_fit <- function(cfg, ids, policy, settings, metric = clustinvar::cluster_metric) {
+  got <- s2_capture(metric(
     cfg, marker = settings$marker, method = "profile", clusters = ids,
     admissibility = policy, max_steps = settings$max_steps, control = settings$control
   ))
   z <- got$value
   if (!is.null(z)) stopifnot(identical(z$cluster, as.character(ids)))
-  lr <- z$profile[[if (policy == "require") "likelihood_ratio" else "likelihood_ratio_unrestricted"]]
+  profile <- z$profile
+  lr_field <- if (policy == "require") "likelihood_ratio" else "likelihood_ratio_unrestricted"
+  lr <- if (!is.null(profile)) profile[[lr_field]]
   p <- s2_num(lr, if (policy == "require") "p_value" else "nominal_p_value")
   stopifnot(is.null(lr) || lr$df == length(S2_ITEMS[-1L]) * (length(ids) - 1L))
   list(row = data.frame(
     policy, n_cohort = length(ids), ids = paste(ids, collapse = ","),
-    status = if (is.null(z)) "profile_error" else z$profile$status,
-    error = s2_line(c(got$error, z$profile$likelihood_ratio_note)), warnings = got$warnings,
-    md_q = s2_num(z$md, "Q"), cfg_chisq = s2_num(z$profile, "configural_chisq"),
-    metric_chisq = s2_num(z$profile, "final_chisq"), lr = s2_num(lr, "statistic"),
+    status = if (is.null(z)) "profile_error" else profile$status,
+    error = s2_line(c(got$error, profile$likelihood_ratio_note)), warnings = got$warnings,
+    md_q = s2_num(z$md, "Q"), cfg_chisq = s2_num(profile, "configural_chisq"),
+    metric_chisq = s2_num(profile, "final_chisq"), lr = s2_num(lr, "statistic"),
     lr_df = s2_num(lr, "df"), regular_p = if (policy == "require") p else NA_real_,
     sensitivity_nominal_p = if (policy == "allow") p else NA_real_,
-    selected_attempt = s2_num(z$profile, "selected_attempt"),
-    seconds = s2_num(z$profile, "total_elapsed_seconds")),
-    attempts = z$profile$attempts, affected_clusters = lr$affected_clusters,
+    selected_attempt = s2_num(profile, "selected_attempt"),
+    seconds = s2_num(profile, "total_elapsed_seconds")),
+    attempts = profile$attempts, affected_clusters = lr$affected_clusters,
     variance_issues = lr$variance_issues)
 }
 
@@ -110,6 +112,17 @@ s2_replay_one <- function(key, original_ids, settings) {
     }
   }
   results
+}
+
+s2_replay_rows <- function(parts) {
+  # Checkpoints nest block -> replication -> cohort/policy fit. Bind only
+  # the one-row summaries, leaving attempt and variance details in the RDS.
+  bind <- function(rows) do.call(rbind, unname(rows))
+  bind(lapply(parts, function(block) {
+    bind(lapply(block, function(replication) {
+      bind(lapply(replication, `[[`, "row"))
+    }))
+  }))
 }
 
 s2_replay_summary <- function(x) {
@@ -192,7 +205,7 @@ s2_replay_main <- function(args = commandArgs(TRUE)) {
   signature <- list(revision = tolower(opt$revision), settings = settings,
     conditions = opt$conditions, pilot_reps = opt[["pilot-reps"]],
     inputs = tools::md5sum(c(inputs, scripts, normalizePath(script, mustWork = TRUE))),
-    R = R.version.string, clustinvar = as.character(utils::packageVersion("clustinvar")),
+    R = R.version.string, clustinvar = as.character(utils::packageVersion("clustinvar", lib.loc = lib)),
     lavaan = as.character(utils::packageVersion("lavaan")))
   if (opt$resume) {
     stopifnot(!file.exists(file.path(out, "COMPLETE")), identical(dget(meta), signature))
@@ -211,8 +224,7 @@ s2_replay_main <- function(args = commandArgs(TRUE)) {
     message(names(blocks)[i], ": ", nrow(b), " replications")
     results
   })
-  rows <- unlist(unlist(parts, recursive = FALSE), recursive = FALSE)
-  res <- do.call(rbind, lapply(rows, `[[`, "row"))
+  res <- s2_replay_rows(parts)
   s2_csv(res, file.path(out, "rep_results.csv"))
   s2_csv(s2_replay_summary(res), file.path(out, "lr_policy_summary.csv"))
   file.create(file.path(out, "COMPLETE"))
