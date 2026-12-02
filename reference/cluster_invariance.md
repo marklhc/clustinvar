@@ -99,6 +99,7 @@ cluster_invariance(
 
   For metric and scalar profile models, named profile-control list; see
   [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md).
+  `retry_markers` applies only to metric profiles.
 
 - return_lavaan:
 

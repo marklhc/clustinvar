@@ -3,9 +3,9 @@
 Estimates a common single-factor loading pattern from independent
 configural fits. The minimum-distance method pools loading ratios and
 their complete delta-method covariance matrices. The profile method
-starts at that MD estimate and refines it using separate conditional
-cluster fits. For a single entry point covering the configural, metric,
-and scalar stages, see
+starts at that MD estimate when available and refines it using separate
+conditional cluster fits. For a single entry point covering the
+configural, metric, and scalar stages, see
 [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md);
 a `cluster_invariance(..., cluster.equal = "none")$configural` result is
 a valid `x`. For scalar invariance (common loadings and intercept
@@ -22,7 +22,8 @@ cluster_metric(
   clusters = NULL,
   max_steps = 10L,
   control = list(),
-  return_lavaan = FALSE
+  return_lavaan = FALSE,
+  admissibility = c("require", "allow")
 )
 ```
 
@@ -54,29 +55,44 @@ cluster_metric(
 
   Named profile-control list: `max_backtracks` (10), `score_tolerance`
   (1e-6), `objective_tolerance` (1e-7), `nuisance_tolerance` (1e-6), and
-  `armijo` (1e-4).
+  `armijo` (1e-4). For metric profiles only, `retry_markers` is an
+  ordered character vector of alternative indicator names (empty by
+  default). Each retry uses that marker's MD pattern but refits in the
+  requested marker's coordinates.
 
 - return_lavaan:
 
   Retain final conditional lavaan fits (profile method only).
 
+- admissibility:
+
+  Profile-only policy. `"require"` (default) requires admissible
+  interior configural and conditional fits. `"allow"` permits
+  nonpositive variances for an unrestricted sensitivity analysis, but
+  does not bypass unrelated row or lavaan post-check failures.
+
 ## Value
 
 An object of class `cluster_metric`. `common` holds MD and final ratios
 and model-based uncertainty; `md` holds Q, degrees of freedom, tail
-probabilities, covariance, and descriptive cluster contributions.
-`profile` holds optimization status, the per-cluster discrepancy errors
-live in `diagnostics$cluster_profile`, and (only after regular score
-convergence) an LR test. Negative LR differences within a small
-machine-precision tolerance scaled by the underlying sample size are
-treated as zero; a more negative difference gives a
-`likelihood_ratio_note` instead of a test. `trace` records accepted
-states; `diagnostics` contains loading summaries, final cluster
-diagnostics, and rejected trial reasons. Optional `lavaan_fits` contains
-conditional fits. Profile statuses include `finite_step`,
-`score_converged`, `maximum_steps`, `objective_stalled`,
-`line_search_failed`, `nuisance_not_converged`, `initial_inadmissible`,
-and `initial_profile_failed`.
+probabilities, covariance, and descriptive cluster contributions. If MD
+is unavailable in a profile, `md$status` is `"unavailable"`, `md$note`
+explains why, and no MD test is reported. `profile` holds optimization
+status and an `attempts` log (starting patterns, termination, accepted
+updates, and final discrepancies). `profile$likelihood_ratio` holds the
+regular LR under `"require"`. Under `"allow"`, only
+`profile$likelihood_ratio_unrestricted` is populated on success; it
+records affected clusters by endpoint, the nonpositive variance
+estimates, and nominal chi-square sensitivity tail areas, not a regular
+test. Negative LR differences within a small machine-precision tolerance
+scaled by the underlying sample size are treated as zero; a more
+negative difference gives a `likelihood_ratio_note` instead of a test.
+`trace` records accepted states; `diagnostics` contains loading
+summaries, final cluster diagnostics, and rejected trial reasons.
+Optional `lavaan_fits` contains conditional fits. Profile statuses
+include `finite_step`, `score_converged`, `maximum_steps`,
+`objective_stalled`, `line_search_failed`, `nuisance_not_converged`,
+`initial_inadmissible`, `initial_profile_failed`, and `no_usable_start`.
 
 Underlying uncorrected ML fits are used even when `x` contains Swain
 columns. Poor configural fit makes the metric comparison a conditional
@@ -95,28 +111,47 @@ metric-versus-configural likelihood-ratio test is included only at score
 convergence. Profile standard errors use the inverse expected efficient
 information and are not robust to misspecification.
 
-Both methods require converged, admissible, complete-data configural
-fits with stored lavaan objects. The `"profile"` method requires
-ordinary ML Wishart fits with expected-information standard errors;
-robust estimators are rejected. The `"md"` method additionally supports
-the continuous-data robust ML aliases `"MLM"`, `"MLR"`, `"MLMV"`, and
-`"MLMVS"`, using the complete delta-method covariance built from
-lavaan's robust parameter covariance. The resulting Q statistic remains
-an asymptotic Wald/minimum-distance equality test; it is not a scaled
-likelihood-ratio test, and no configural scaling factor, shift, Swain
-correction, or multiple-testing adjustment is applied to Q. Sampling
-weights, EFA, extra identification restrictions, and explicit or
-option-based parameter bounds are not supported; bounded models are
-rejected because conditional refits must preserve model space. All
-observed variables must be indicators of the single factor; covariances
-between the factor and observed variables are not supported. Regular
-local identification, interior parameters, independent clusters, and
-common observed units/origins are assumed; `std.ov = TRUE` is rejected.
-Listwise handling targets complete cases. Missingness and cluster
-selection, especially selection by fit, may alter the target and
-reference probabilities. Robust fits must be effective ML, continuous,
-unweighted, single-group and single-level. A successful `post.check`
-does not establish regularity. See
+Both methods require converged, listwise configural fits with stored
+lavaan objects. Profiles require ordinary continuous ML/Wishart with the
+standard test, finite discrepancies, and positive-definite implied
+observed covariances under either policy. Both policies reject forced
+configural convergence and verify a near-zero configural optimizer
+gradient, even when the MD covariance is unavailable. Conditional
+nuisance stationarity and profile-score convergence are also required.
+No variance bounds are added. Under `"allow"`, a failed lavaan
+post-check must be attributable to a negative variance. The residual and
+latent covariance matrices must be positive semidefinite after replacing
+only their negative diagonal entries with zero for this diagnostic; the
+fitted estimates are unchanged. Use the same explicit `clusters` for
+side-by-side policy comparisons; neither policy silently drops clusters
+or replaces the configural denominator.
+
+MD requires admissible configural fits with usable parameter covariance
+(ordinary ML/Wishart with expected-information standard errors). If MD
+is unavailable in a profile, the initial pattern is the componentwise
+median of usable requested-marker configural ratios, which does not
+change the fitting cohort. Alternative MD starts are skipped if
+unavailable or if their requested-marker loading is numerically zero.
+Retries stop at the first reportable LR, not the smallest statistic or
+p-value. They do not change the requested-marker MD result. The `"md"`
+method also supports the continuous-data robust ML aliases `"MLM"`,
+`"MLR"`, `"MLMV"`, and `"MLMVS"`, using the complete delta-method
+covariance built from lavaan's robust parameter covariance. The
+resulting Q statistic remains an asymptotic Wald/minimum-distance
+equality test; it is not a scaled likelihood-ratio test, and no
+configural scaling factor, shift, Swain correction, or multiple-testing
+adjustment is applied to Q. Sampling weights, EFA, extra identification
+restrictions, and explicit or option-based parameter bounds are not
+supported; bounded models are rejected because conditional refits must
+preserve model space. All observed variables must be indicators of the
+single factor; covariances between the factor and observed variables are
+not supported. Regular local identification, interior parameters,
+independent clusters, and common observed units/origins are assumed;
+`std.ov = TRUE` is rejected. Listwise handling targets complete cases.
+Missingness and cluster selection, especially selection by fit, may
+alter the target and reference probabilities. Robust fits must be
+effective ML, continuous, unweighted, single-group and single-level. A
+successful `post.check` does not establish regularity. See
 [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
 for the inference assumptions and support boundary. For ordinary ML use
 `constraint = "none"`, `se = "standard"`, `information = "expected"`,

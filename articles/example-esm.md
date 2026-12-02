@@ -710,14 +710,14 @@ alignment <- invariance.alignment(lambda = lambda_std, nu = nu, meth = 3)
 summary(alignment)
 #> -----------------------------------------------------------------
 #> sirt 4.2-133 (2025-09-27 12:57:51) 
-#> R version 4.6.2 (2026-10-29) x86_64, linux-gnu | nodename=runnervm0hi8g | login=unknown 
+#> R version 4.6.2 (2026-10-29) x86_64, linux-gnu | nodename=runnervm3lb7s | login=unknown 
 #> 
 #> Call:
 #> invariance.alignment(lambda = lambda_std, nu = nu, meth = 3)
 #> 
-#> Date of Analysis: 2026-11-25 03:58:15.969842 
-#> Time difference of 37.41108 secs
-#> Computation Time: 37.41108 
+#> Date of Analysis: 2026-12-02 03:12:32.296222 
+#> Time difference of 47.23848 secs
+#> Computation Time: 47.23848 
 #> 
 #> -----------------------------------------------------------------
 #> Optimization Function Value = 4.176 
