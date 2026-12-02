@@ -47,10 +47,27 @@
     list(direct = direct, chisq = chisq, error = discrepancy_error)
 }
 
-.metric_configural_endpoint <- function(fit, pt, moments, indicators, id,
+.metric_configural_endpoint <- function(fit, opts, pt, moments, indicators, id,
                                         admissible, policy) {
+    if (isTRUE(opts$optim.force.converged)) {
+        stop("Configural cluster '", id, "': convergence was forced ",
+             "(`optim.force.converged = TRUE`). Refit before profiling.", call. = FALSE)
+    }
     discrepancy <- tryCatch(.metric_discrepancy(fit, moments, indicators),
         error = function(e) stop("Configural cluster '", id, "': ", conditionMessage(e), call. = FALSE))
+    # Recompute the derivative of lavaan's optimized criterion in its optimizer
+    # coordinates (including parameter scaling), even when gradient checking or
+    # standard errors were disabled. Honor stricter tolerances without letting
+    # the caller relax the check past lavaan's default.
+    gradient <- tryCatch(lavaan::lavInspect(fit, "optim.gradient"),
+                         error = function(e) NULL)
+    tolerance <- min(opts$optim.dx.tol %||% 1e-3, 1e-3)
+    if (!is.numeric(gradient) || length(gradient) != sum(pt$free > 0L) ||
+        any(!is.finite(gradient)) || !is.finite(tolerance) || tolerance <= 0 ||
+        any(abs(gradient) > tolerance)) {
+        stop("Configural cluster '", id, "': no verified near-zero optimizer gradient. ",
+             "Refit before profiling.", call. = FALSE)
+    }
     issues <- .metric_variance_issues(pt, id, "configural")
     admissible <- admissible && nrow(issues) == 0L
     if (policy == "require" && !admissible) {

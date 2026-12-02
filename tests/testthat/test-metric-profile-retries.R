@@ -120,6 +120,42 @@ test_that("neither policy accepts nonconverged or indefinite likelihood endpoint
     }
 })
 
+test_that("both metric policies require an independently stationary configural fit", {
+    dat <- metric_sim2_data(823100009, J = 4L, T = 60L)
+    cfg <- metric_sim2_cfg(dat, se = "none")
+    original <- cluster_metric(cfg, "y1")
+    expect_lt(abs(original$profile$likelihood_ratio$statistic - 7.4878), 0.001)
+    expect_identical(original$md$status, "unavailable")
+
+    forced <- lavaan::cfa(metric_sim2_model, dat[dat$id == 1, ],
+        likelihood = "wishart", se = "none", warn = FALSE,
+        control = list(iter.max = 5L), optim.force.converged = TRUE)
+    # This also reports convergence, but without forcing it. NLMINB0 does not
+    # store a gradient; its loose objective tolerance stops well off optimum.
+    loose <- lavaan::cfa(metric_sim2_model, dat[dat$id == 1, ],
+        likelihood = "wishart", se = "none", warn = FALSE, optim.method = "nlminb0",
+        control = list(rel.tol = 1e-3), optim.dx.tol = 0.01)
+    loose_opts <- lavaan::lavInspect(loose, "options")
+    expect_false(loose_opts$optim.force.converged)
+    expect_length(lavaan::lavInspect(loose, "optim")$dx, 0L)
+    expect_lt(max(abs(lavaan::lavInspect(loose, "optim.gradient"))), loose_opts$optim.dx.tol)
+    for (kind in c("forced", "loose")) {
+        fit <- if (kind == "forced") forced else loose
+        expect_true(lavaan::lavInspect(fit, "converged"))
+        expect_true(lavaan::lavInspect(fit, "post.check"))
+        expect_gt(max(abs(lavaan::lavInspect(fit, "optim.gradient"))), 1e-3)
+        bad <- cfg
+        fits <- cluster_lavaan_fits(bad)
+        fits[["1"]] <- fit
+        attr(bad, "lavaan_fits") <- fits
+        reason <- if (kind == "forced") "convergence was forced" else "no verified near-zero optimizer gradient"
+        for (policy in c("require", "allow")) {
+            expect_error(cluster_metric(bad, "y1", admissibility = policy),
+                         paste0("Configural cluster '1': ", reason))
+        }
+    }
+})
+
 test_that("successful defaults are unchanged and agree with small joint benchmarks", {
     for (seed in c(823100009, 823100232)) {
         dat <- metric_sim2_data(seed, J = 8L, T = 60L)

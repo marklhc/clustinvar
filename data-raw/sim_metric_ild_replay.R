@@ -24,6 +24,42 @@ s2_install_revision <- function(repo, revision) {
   lib
 }
 
+s2_replay_preflight <- function(settings, revision, metric = clustinvar::cluster_metric) {
+  fail <- function(reason) {
+    stop("Pinned clustinvar revision ", revision, " failed Simulation 2 profile preflight: ",
+         reason, call. = FALSE)
+  }
+  if (!"admissibility" %in% names(formals(metric))) fail("missing `cluster_metric(admissibility = ...)` API.")
+  # Two identical, well-identified cluster covariances give an interior LR
+  # of zero. Check both policies, including their distinct result slots.
+  sigma <- tcrossprod(c(1, rep(.7, 5))) + diag(c(.25, rep(.51, 5)))
+  dimnames(sigma) <- list(S2_ITEMS, S2_ITEMS)
+  ids <- c("a", "b")
+  got <- s2_capture(clustinvar::cluster_fit(
+    model = S2_WITHIN, sample.cov = list(a = sigma, b = sigma),
+    sample.nobs = c(a = 100L, b = 100L),
+    return_lavaan = TRUE, swain_correction = FALSE, adjust = NULL
+  ))
+  if (is.null(got$value)) fail(got$error)
+  for (policy in c("require", "allow")) {
+    fit <- s2_capture(metric(got$value, marker = settings$marker, method = "profile",
+      clusters = ids, admissibility = policy, max_steps = settings$max_steps,
+      control = settings$control))
+    if (is.null(fit$value)) fail(paste(policy, fit$error))
+    profile <- fit$value$profile
+    slots <- c("likelihood_ratio", "likelihood_ratio_unrestricted")
+    chosen <- if (policy == "require") 1L else 2L
+    lr <- profile[[slots[chosen]]]
+    if (!identical(fit$value$cluster, ids) || !identical(profile$status, "score_converged") ||
+        !all(slots %in% names(profile)) || !is.null(profile[[slots[-chosen]]]) ||
+        !isTRUE(lr$df == length(S2_ITEMS) - 1L) ||
+        !isTRUE(is.finite(lr$statistic) && abs(lr$statistic) < 1e-6)) {
+      fail(paste(policy, "did not return the expected LR on the validation fixture."))
+    }
+  }
+  invisible(NULL)
+}
+
 s2_replay_fit <- function(cfg, ids, policy, settings) {
   got <- s2_capture(clustinvar::cluster_metric(
     cfg, marker = settings$marker, method = "profile", clusters = ids,
@@ -125,6 +161,7 @@ s2_replay_main <- function(args = commandArgs(TRUE)) {
   on.exit(unlink(lib, recursive = TRUE))
   loadNamespace("clustinvar", lib.loc = lib)
   settings <- list(marker = "y1", max_steps = 20L, control = list(retry_markers = S2_ITEMS[-1L]))
+  s2_replay_preflight(settings, opt$revision)
   src <- normalizePath(opt$from, mustWork = TRUE)
   stopifnot(file.exists(file.path(src, "COMPLETE")))
   inputs <- file.path(src, c("rep_results.csv", "local_results.csv"))

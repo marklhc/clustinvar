@@ -21,7 +21,9 @@ Omit `--conditions` and `--pilot-reps` for the full replay. Use `--cores=N`
 on Unix to fork workers. Resume an incomplete replay with `--resume` and the
 same inputs and options (core count may change). The script installs the
 specified Git revision into a temporary library and checks the revision,
-input checksums, and R/lavaan versions before reusing checkpoints.
+input checksums, and R/lavaan versions before reusing checkpoints. Before
+writing any output, it verifies that the installed revision can return the
+expected regular and unrestricted LRs on a small known-valid fixture.
 
 Each draw uses `y1`, 20 scoring updates per start, and alternate MD starts
 in `y2`–`y6` order. The screened cohort uses the same archived IDs under
@@ -36,6 +38,10 @@ the same cohort and policy; for nonnull designs its reference is homogeneous.
 and bounds over all evaluation draws. Checkpoints retain the retry and
 nonpositive variance diagnostics. Joint lavaan comparisons are separate
 benchmarks, not inputs to these files.
+
+Run `Rscript data-raw/check_sim_metric_ild_replay.R` from the repository
+root against the installed package to check the preflight and missing-LR
+calibration rules.
 
 Two 8-cluster × 60-occasion homogeneous benchmarks (lavaan 0.7-3)
 gave distributed/joint LR pairs of 24.56328/24.56328 and

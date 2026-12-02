@@ -12,6 +12,9 @@
   numerically valid, score-converged endpoints. The relaxed LR, variance
   diagnostics, and nominal reference tails are reported separately from the
   regular `profile$likelihood_ratio`.
+* Both metric profile policies reject forced convergence and verify the
+  configural optimizer gradient before using the configural discrepancy in an
+  LR, even when no MD covariance is available.
 
 * `cluster_fit(test = "fiml.sb")` now computes per-cluster SB-FIML and
   optional Swain statistics on raw data, preserving raw ML fit measures.

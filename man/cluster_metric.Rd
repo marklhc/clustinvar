@@ -90,9 +90,11 @@ inverse expected efficient information and are not robust to misspecification.
 Both methods require converged, listwise configural fits with stored lavaan
 objects. Profiles require ordinary continuous ML/Wishart with the standard
 test, finite discrepancies, and positive-definite implied observed
-covariances under either policy. Conditional nuisance stationarity and
-profile-score convergence are required under both policies. No variance bounds
-are added. Use the same explicit \code{clusters} for side-by-side policy
+covariances under either policy. Both policies reject forced configural
+convergence and verify a near-zero configural optimizer gradient, even when
+the MD covariance is unavailable. Conditional nuisance stationarity and
+profile-score convergence are also required. No variance bounds are added.
+Use the same explicit \code{clusters} for side-by-side policy
 comparisons; neither policy silently drops clusters or replaces the
 configural denominator.
 
