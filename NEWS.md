@@ -8,7 +8,8 @@
   unavailable, profiling can start from median configural ratios and reports
   why the MD test is missing.
 * Metric profiles can use `admissibility = "allow"` for an unrestricted
-  sensitivity analysis with nonpositive variances. Both policies require
+  sensitivity analysis with nonpositive variances. Unrelated row and
+  post-check failures still block the comparison. Both policies require
   numerically valid, score-converged endpoints. The relaxed LR, variance
   diagnostics, and nominal reference tails are reported separately from the
   regular `profile$likelihood_ratio`.

@@ -24,7 +24,8 @@
 #' @param return_lavaan Retain final conditional lavaan fits (profile method only).
 #' @param admissibility Profile-only policy. `"require"` (default) requires
 #'   admissible interior configural and conditional fits. `"allow"` permits
-#'   nonpositive variances for an unrestricted sensitivity analysis.
+#'   nonpositive variances for an unrestricted sensitivity analysis, but
+#'   does not bypass unrelated row or lavaan post-check failures.
 #' @details
 #' The `"md"` method combines independent ratio estimates with their complete
 #' delta-method covariance matrices. Its Q statistic is an asymptotic Wald-type
@@ -43,6 +44,10 @@
 #' convergence and verify a near-zero configural optimizer gradient, even when
 #' the MD covariance is unavailable. Conditional nuisance stationarity and
 #' profile-score convergence are also required. No variance bounds are added.
+#' Under `"allow"`, a failed lavaan post-check must be attributable to a
+#' negative variance. The residual and latent covariance matrices must be
+#' positive semidefinite after replacing only their negative diagonal
+#' entries with zero for this diagnostic; the fitted estimates are unchanged.
 #' Use the same explicit `clusters` for side-by-side policy
 #' comparisons; neither policy silently drops clusters or replaces the
 #' configural denominator.
@@ -355,9 +360,10 @@ summary.cluster_metric <- function(object, ...) object
             }
             stop("Cluster '", id, "' is not a converged lavaan fit.", call. = FALSE)
         }
-        admissible <- (!"admissible" %in% names(x) || isTRUE(x$admissible[i])) &&
-            isTRUE(suppressWarnings(lavaan::lavInspect(fit, "post.check")))
-        if (admissibility == "require" && !admissible) {
+        row_admissible <- if ("admissible" %in% names(x)) x$admissible[i] else TRUE
+        post_check <- tryCatch(suppressWarnings(lavaan::lavInspect(fit, "post.check")),
+                               error = function(e) NA)
+        if (admissibility == "require" && !(isTRUE(row_admissible) && isTRUE(post_check))) {
             stop("Cluster '", id, "' is not a converged admissible lavaan fit.", call. = FALSE)
         }
         opts <- lavaan::lavInspect(fit, "options")
@@ -522,8 +528,20 @@ summary.cluster_metric <- function(object, ...) object
             list()
         }
         profile_inputs <- if (profile) {
+            row_note <- x[["admissibility_note"]][i]
+            # The moment and separate raw fitters report a failed post-check
+            # ahead of unavailable core statistics if both checks fail.
+            if (admissibility == "allow" && !isTRUE(row_admissible) &&
+                identical(row_note, "lavaan post-check failed.")) {
+                df <- x[["df"]][i]
+                p <- x[["pvalue"]][i]
+                if (!isTRUE(is.finite(x[["chisq"]][i]) && is.finite(df) &&
+                            (is.finite(p) || (df == 0 && is.na(p))))) {
+                    row_note <- "Core fit statistics are unavailable."
+                }
+            }
             .metric_configural_endpoint(fit, opts, pt, moments, canonical_vars, id,
-                                        admissible, admissibility)
+                                        post_check, row_admissible, row_note, admissibility)
         }
         load_cov <- function() {
             if (profile) {

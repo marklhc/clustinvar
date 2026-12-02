@@ -27,6 +27,25 @@
                estimate = pt$est[rows])
 }
 
+# lavaan skips theta's PSD check when an observed variance is negative.
+# Check for independent defects at the zero-variance boundary: change only
+# negative diagonals, never covariances. In the supported single-factor model
+# without regressions, cov.lv and psi are the same scalar variance.
+.metric_variance_only <- function(fit, issues, post_check) {
+    if (!identical(post_check, FALSE) || !any(issues$estimate < 0)) return(FALSE)
+    boundary_psd <- function(mat) {
+        if (!is.matrix(mat) || !length(mat) || any(!is.finite(mat))) return(FALSE)
+        diag(mat) <- pmax(diag(mat), 0)
+        values <- eigen(mat, symmetric = TRUE, only.values = TRUE)$values
+        # Same roundoff allowance as lavaan's PSD post-check.
+        min(values) >= -.Machine$double.eps^(3/4) * max(1, abs(values[1L]))
+    }
+    tryCatch({
+        estimates <- lavaan::lavInspect(fit, "est")
+        boundary_psd(estimates$theta) && boundary_psd(estimates$psi)
+    }, error = function(e) FALSE)
+}
+
 .metric_discrepancy <- function(fit, moments, indicators) {
     sigma <- lavaan::lavInspect(fit, "implied")$cov
     sigma <- sigma[indicators, indicators, drop = FALSE]
@@ -48,7 +67,7 @@
 }
 
 .metric_configural_endpoint <- function(fit, opts, pt, moments, indicators, id,
-                                        admissible, policy) {
+                                        post_check, row_admissible, row_note, policy) {
     if (isTRUE(opts$optim.force.converged)) {
         stop("Configural cluster '", id, "': convergence was forced ",
              "(`optim.force.converged = TRUE`). Refit before profiling.", call. = FALSE)
@@ -69,9 +88,25 @@
              "Refit before profiling.", call. = FALSE)
     }
     issues <- .metric_variance_issues(pt, id, "configural")
-    admissible <- admissible && nrow(issues) == 0L
+    admissible <- isTRUE(row_admissible) && isTRUE(post_check) && nrow(issues) == 0L
     if (policy == "require" && !admissible) {
         stop("Cluster '", id, "' is not an admissible interior configural fit.", call. = FALSE)
+    }
+    if (policy == "allow" && !admissible) {
+        variance_only <- .metric_variance_only(fit, issues, post_check)
+        if (!isTRUE(post_check) && !variance_only) {
+            stop("Configural cluster '", id, "': lavaan post-check failure is not ",
+                 "explained solely by negative variances.", call. = FALSE)
+        }
+        # Raw cluster_fit() and the separate moment/raw fitting pipelines
+        # use these two messages for diagnosed post-check failures.
+        row_post_check <- identical(row_admissible, FALSE) && length(row_note) == 1L &&
+            row_note %in% c("Post-check failed (negative variance or Heywood case)",
+                            "lavaan post-check failed.")
+        if (!isTRUE(row_admissible) && !(row_post_check && variance_only)) {
+            stop("Configural cluster '", id, "': row inadmissibility is not explained ",
+                 "solely by negative variances.", call. = FALSE)
+        }
     }
     list(configural_chisq = discrepancy$chisq, admissible = admissible,
          variance_issues = issues)
@@ -221,8 +256,14 @@
             next
         }
         issues <- .metric_variance_issues(lavaan::parTable(fit), id, "conditional")
-        admissible <- nrow(issues) == 0L &&
-            isTRUE(suppressWarnings(lavaan::lavInspect(fit, "post.check")))
+        post_check <- tryCatch(suppressWarnings(lavaan::lavInspect(fit, "post.check")),
+                               error = function(e) NA)
+        if (!isTRUE(post_check) && !.metric_variance_only(fit, issues, post_check)) {
+            failures[[id]] <- paste("Conditional lavaan post-check failure is not",
+                                    "explained solely by negative variances.")
+            next
+        }
+        admissible <- isTRUE(post_check) && nrow(issues) == 0L
         result_fits[[id]] <- fit
         components[[id]] <- c(comp, list(chisq = discrepancy$direct,
             admissible = admissible, discrepancy_error = discrepancy$error,
@@ -354,6 +395,8 @@
                                 baseline = TRUE, admissibility = "require") {
     started <- proc.time()[["elapsed"]]
     configural_chisq <- sum(vapply(summaries, `[[`, numeric(1), "configural_chisq"))
+    # .metric_profile_once() returns ok = TRUE only if any post-check
+    # failures are independently diagnosed as variance-only.
     eligible <- function(state) admissibility == "allow" || isTRUE(state$admissible)
     evaluations <- 1L
     current <- .metric_profile_once(initial_ratios, summaries, baseline = baseline)

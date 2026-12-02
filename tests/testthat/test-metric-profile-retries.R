@@ -120,6 +120,78 @@ test_that("neither policy accepts nonconverged or indefinite likelihood endpoint
     }
 })
 
+test_that("allow does not bypass unexplained post-check failures at either endpoint", {
+    cfg <- metric_sim2_cfg(metric_sim2_data(823100009, J = 4L, T = 60L))
+    expect_true(all(cfg$admissible))
+    inspect <- lavaan::lavInspect
+    for (endpoint in c("configural", "conditional")) {
+        local({
+            local_mocked_bindings(lavInspect = function(object, what, ...) {
+                if (what == "post.check") {
+                    pt <- lavaan::parTable(object)
+                    conditional <- all(pt$free[pt$op == "=~"] == 0L)
+                    if ((endpoint == "conditional") == conditional) return(FALSE)
+                }
+                inspect(object, what, ...)
+            }, .package = "lavaan")
+            if (endpoint == "configural") {
+                expect_error(cluster_metric(cfg, "y1", admissibility = "allow"),
+                             "Configural cluster '1': lavaan post-check failure")
+            } else {
+                z <- cluster_metric(cfg, "y1", admissibility = "allow")
+                expect_identical(z$profile$status, "initial_profile_failed")
+                expect_match(z$profile$attempts[[1]]$failures[["1"]],
+                             "Conditional lavaan post-check failure")
+                expect_null(z$profile$likelihood_ratio_unrestricted)
+            }
+        })
+    }
+})
+
+test_that("allow accepts a diagnosed variance issue, not an unrelated row or residual covariance failure", {
+    y <- paste0("y", 1:6)
+    a <- c(1, .7, .8, .65, .75, .6)
+    cfg_from_theta <- function(cov12, var1 = -.025) {
+        theta <- diag(c(var1, rep(.45, 5)))
+        theta[1, 2] <- theta[2, 1] <- cov12
+        S <- tcrossprod(a) + theta
+        dimnames(S) <- list(y, y)
+        model <- paste0(metric_sim2_model, if (cov12 != 0) "\ny1 ~~ y2")
+        suppressWarnings(cluster_fit(model = model, sample.cov = list(a = S, b = S),
+            sample.nobs = c(a = 300, b = 300), return_lavaan = TRUE,
+            swain_correction = FALSE, adjust = NULL))
+    }
+    cfg <- cfg_from_theta(0)
+    expect_true(all(!cfg$admissible))
+    allowed <- cluster_metric(cfg, "y1", admissibility = "allow")
+    expect_identical(allowed$profile$status, "score_converged")
+    expect_identical(allowed$profile$likelihood_ratio_unrestricted$affected_clusters$configural,
+                     c("a", "b"))
+
+    unrelated <- cfg
+    unrelated$admissibility_note[1] <- "Core fit statistics are unavailable."
+    expect_error(cluster_metric(unrelated, "y1", admissibility = "allow"),
+                 "Configural cluster 'a': row inadmissibility")
+    unrelated <- cfg
+    unrelated$pvalue[1] <- NA_real_
+    expect_error(cluster_metric(unrelated, "y1", admissibility = "allow"),
+                 "Configural cluster 'a': row inadmissibility")
+
+    # lavaan skips its theta PSD test when an observed variance is negative.
+    # Zeroing this negative diagonal still leaves a negative eigenvalue.
+    bad <- cfg_from_theta(.15)
+    fit <- cluster_lavaan_fits(bad)[["a"]]
+    theta <- lavaan::lavInspect(fit, "theta")
+    expect_lt(theta[1, 1], 0)
+    theta[1, 1] <- 0
+    expect_lt(min(eigen(theta, symmetric = TRUE, only.values = TRUE)$values), 0)
+    expect_error(cluster_metric(bad, "y1", admissibility = "allow"),
+                 "not explained solely by negative variances")
+    bad <- cfg_from_theta(.15, var1 = .025)
+    expect_error(cluster_metric(bad, "y1", admissibility = "allow"),
+                 "lavaan post-check failure")
+})
+
 test_that("both metric policies require an independently stationary configural fit", {
     dat <- metric_sim2_data(823100009, J = 4L, T = 60L)
     cfg <- metric_sim2_cfg(dat, se = "none")

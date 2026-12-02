@@ -37,7 +37,8 @@ pattern but refits in the requested marker's coordinates.}
 
 \item{admissibility}{Profile-only policy. \code{"require"} (default) requires
 admissible interior configural and conditional fits. \code{"allow"} permits
-nonpositive variances for an unrestricted sensitivity analysis.}
+nonpositive variances for an unrestricted sensitivity analysis, but
+does not bypass unrelated row or lavaan post-check failures.}
 }
 \value{
 An object of class \code{cluster_metric}. \code{common} holds MD and final
@@ -94,6 +95,10 @@ covariances under either policy. Both policies reject forced configural
 convergence and verify a near-zero configural optimizer gradient, even when
 the MD covariance is unavailable. Conditional nuisance stationarity and
 profile-score convergence are also required. No variance bounds are added.
+Under \code{"allow"}, a failed lavaan post-check must be attributable to a
+negative variance. The residual and latent covariance matrices must be
+positive semidefinite after replacing only their negative diagonal
+entries with zero for this diagnostic; the fitted estimates are unchanged.
 Use the same explicit \code{clusters} for side-by-side policy
 comparisons; neither policy silently drops clusters or replaces the
 configural denominator.
