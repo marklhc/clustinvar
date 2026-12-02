@@ -3,6 +3,115 @@
     2 * sum(log(diag(root)))
 }
 
+.metric_profile_options <- function(opts, id) {
+    estimator <- opts$estimator.orig %||% opts$estimator
+    if (estimator %in% .robust_estimators) {
+        stop("Robust estimators are supported only with `method = \"md\"`; the ",
+             "profile optimizer remains ordinary-ML Wishart machinery.", call. = FALSE)
+    }
+    if (!identical(opts$std.ov, FALSE)) {
+        stop("Cluster '", id, "': measurement invariance requires `std.ov = FALSE` (common observed units and origins).", call. = FALSE)
+    }
+    if (!identical(estimator, "ML") || !identical(opts$likelihood, "wishart") ||
+        !identical(opts$missing, "listwise") || !identical(opts$categorical, FALSE) ||
+        .is_scaled_estimator(opts) || !"standard" %in% opts$test) {
+        stop("Cluster '", id, "': metric profiles require continuous ordinary ML, ",
+             "Wishart likelihood, listwise observations, and the standard test.", call. = FALSE)
+    }
+}
+
+.metric_variance_issues <- function(pt, id, endpoint) {
+    rows <- which(pt$op == "~~" & pt$lhs == pt$rhs & pt$est <= 0)
+    data.frame(cluster = rep(id, length(rows)), endpoint = rep(endpoint, length(rows)),
+               parameter = if (length(rows)) paste(pt$lhs[rows], "~~", pt$rhs[rows]) else character(),
+               estimate = pt$est[rows])
+}
+
+# lavaan skips theta's PSD check when an observed variance is negative.
+# Check for independent defects at the zero-variance boundary: change only
+# negative diagonals, never covariances. In the supported single-factor model
+# without regressions, cov.lv and psi are the same scalar variance.
+.metric_variance_only <- function(fit, issues, post_check) {
+    if (!identical(post_check, FALSE) || !any(issues$estimate < 0)) return(FALSE)
+    boundary_psd <- function(mat) {
+        if (!is.matrix(mat) || !length(mat) || any(!is.finite(mat))) return(FALSE)
+        diag(mat) <- pmax(diag(mat), 0)
+        values <- eigen(mat, symmetric = TRUE, only.values = TRUE)$values
+        # Same roundoff allowance as lavaan's PSD post-check.
+        min(values) >= -.Machine$double.eps^(3/4) * max(1, abs(values[1L]))
+    }
+    tryCatch({
+        estimates <- lavaan::lavInspect(fit, "est")
+        boundary_psd(estimates$theta) && boundary_psd(estimates$psi)
+    }, error = function(e) FALSE)
+}
+
+.metric_discrepancy <- function(fit, moments, indicators) {
+    sigma <- lavaan::lavInspect(fit, "implied")$cov
+    sigma <- sigma[indicators, indicators, drop = FALSE]
+    if (any(!is.finite(sigma))) stop("Implied observed covariance is not finite.", call. = FALSE)
+    root <- tryCatch(chol(sigma), error = function(e) NULL)
+    if (is.null(root)) stop("Implied observed covariance is not positive definite.", call. = FALSE)
+    direct <- (moments$n - 1) * (
+        2 * sum(log(diag(root))) + sum(chol2inv(root) * moments$covariance) -
+            moments$log_determinant - length(indicators)
+    )
+    chisq <- unname(lavaan::fitMeasures(fit, "chisq"))
+    discrepancy_error <- abs(direct - chisq)
+    if (length(chisq) != 1L || !is.finite(direct) ||
+        !is.finite(discrepancy_error) || discrepancy_error > 1e-5) {
+        stop("Direct Wishart discrepancy does not match lavaan (absolute error ",
+             signif(discrepancy_error, 4), ").", call. = FALSE)
+    }
+    list(direct = direct, chisq = chisq, error = discrepancy_error)
+}
+
+.metric_configural_endpoint <- function(fit, opts, pt, moments, indicators, id,
+                                        post_check, row_admissible, row_note, policy) {
+    if (isTRUE(opts$optim.force.converged)) {
+        stop("Configural cluster '", id, "': convergence was forced ",
+             "(`optim.force.converged = TRUE`). Refit before profiling.", call. = FALSE)
+    }
+    discrepancy <- tryCatch(.metric_discrepancy(fit, moments, indicators),
+        error = function(e) stop("Configural cluster '", id, "': ", conditionMessage(e), call. = FALSE))
+    # Recompute the derivative of lavaan's optimized criterion in its optimizer
+    # coordinates (including parameter scaling), even when gradient checking or
+    # standard errors were disabled. Honor stricter tolerances without letting
+    # the caller relax the check past lavaan's default.
+    gradient <- tryCatch(lavaan::lavInspect(fit, "optim.gradient"),
+                         error = function(e) NULL)
+    tolerance <- min(opts$optim.dx.tol %||% 1e-3, 1e-3)
+    if (!is.numeric(gradient) || length(gradient) != sum(pt$free > 0L) ||
+        any(!is.finite(gradient)) || !is.finite(tolerance) || tolerance <= 0 ||
+        any(abs(gradient) > tolerance)) {
+        stop("Configural cluster '", id, "': no verified near-zero optimizer gradient. ",
+             "Refit before profiling.", call. = FALSE)
+    }
+    issues <- .metric_variance_issues(pt, id, "configural")
+    admissible <- isTRUE(row_admissible) && isTRUE(post_check) && nrow(issues) == 0L
+    if (policy == "require" && !admissible) {
+        stop("Cluster '", id, "' is not an admissible interior configural fit.", call. = FALSE)
+    }
+    if (policy == "allow" && !admissible) {
+        variance_only <- .metric_variance_only(fit, issues, post_check)
+        if (!isTRUE(post_check) && !variance_only) {
+            stop("Configural cluster '", id, "': lavaan post-check failure is not ",
+                 "explained solely by negative variances.", call. = FALSE)
+        }
+        # Raw cluster_fit() and the separate moment/raw fitting pipelines
+        # use these two messages for diagnosed post-check failures.
+        row_post_check <- identical(row_admissible, FALSE) && length(row_note) == 1L &&
+            row_note %in% c("Post-check failed (negative variance or Heywood case)",
+                            "lavaan post-check failed.")
+        if (!isTRUE(row_admissible) && !(row_post_check && variance_only)) {
+            stop("Configural cluster '", id, "': row inadmissibility is not explained ",
+                 "solely by negative variances.", call. = FALSE)
+        }
+    }
+    list(configural_chisq = discrepancy$chisq, admissible = admissible,
+         variance_issues = issues)
+}
+
 # The nested models' discrepancies are calculated separately. Allow roundoff
 # in their subtraction, but do not turn a materially negative LR into a test.
 .profile_lr_test <- function(constrained, configural, df, error_scale = NULL) {
@@ -75,12 +184,18 @@
     nuisance <- seq.int(q + 1L, length(score))
     i_eta <- information[nuisance, nuisance, drop = FALSE]
     i_eta_r <- information[nuisance, seq_len(q), drop = FALSE]
+    if (any(!is.finite(i_eta)) || inherits(try(chol(i_eta), silent = TRUE), "try-error")) {
+        stop("Conditional nuisance expected information is not positive definite.", call. = FALSE)
+    }
     i_eta_inv_s <- tryCatch(solve(i_eta, score[nuisance]), error = function(e) NULL)
     i_eta_inv_r <- tryCatch(solve(i_eta, i_eta_r), error = function(e) NULL)
     if (is.null(i_eta_inv_s) || is.null(i_eta_inv_r)) stop("Conditional nuisance expected information is singular.", call. = FALSE)
     i_profile <- information[seq_len(q), seq_len(q), drop = FALSE] -
         t(i_eta_r) %*% i_eta_inv_r
     nuisance_decrement <- drop(crossprod(score[nuisance], i_eta_inv_s))
+    if (!is.finite(nuisance_decrement) || nuisance_decrement < 0) {
+        stop("Conditional nuisance decrement is invalid.", call. = FALSE)
+    }
     if (any(!is.finite(i_profile)) || inherits(try(chol(i_profile), silent = TRUE), "try-error")) stop("Efficient profile information is not positive definite.", call. = FALSE)
     list(score = score, information = information,
          profile_score = score[seq_len(q)], profile_information = i_profile,
@@ -126,20 +241,10 @@
             failures[[id]] <- "Conditional lavaan fit did not converge."
             next
         }
-        admissible <- isTRUE(suppressWarnings(lavaan::lavInspect(fit, "post.check")))
-        direct <- tryCatch({
-            sigma <- lavaan::lavInspect(fit, "implied")$cov
-            sigma <- sigma[indicators, indicators, drop = FALSE]
-            k <- chol2inv(chol(sigma))
-            (summary$moments$n - 1) * (
-                .metric_logdet(sigma) + sum(k * summary$moments$covariance) -
-                    summary$moments$log_determinant - length(indicators)
-            )
-        }, error = function(e) NA_real_)
-        lavaan_chisq <- tryCatch(unname(lavaan::fitMeasures(fit, "chisq")), error = function(e) NA_real_)
-        discrepancy_error <- abs(direct - lavaan_chisq)
-        if (!is.finite(direct) || !is.finite(discrepancy_error) || discrepancy_error > 1e-5) {
-            failures[[id]] <- paste0("Direct Wishart discrepancy does not match lavaan (absolute error ", signif(discrepancy_error, 4), ").")
+        discrepancy <- tryCatch(.metric_discrepancy(fit, summary$moments, indicators),
+                                error = identity)
+        if (inherits(discrepancy, "error")) {
+            failures[[id]] <- conditionMessage(discrepancy)
             next
         }
         comp <- tryCatch(.metric_score_components(
@@ -150,27 +255,42 @@
             failures[[id]] <- conditionMessage(comp)
             next
         }
+        issues <- .metric_variance_issues(lavaan::parTable(fit), id, "conditional")
+        post_check <- tryCatch(suppressWarnings(lavaan::lavInspect(fit, "post.check")),
+                               error = function(e) NA)
+        if (!isTRUE(post_check) && !.metric_variance_only(fit, issues, post_check)) {
+            failures[[id]] <- paste("Conditional lavaan post-check failure is not",
+                                    "explained solely by negative variances.")
+            next
+        }
+        admissible <- isTRUE(post_check) && nrow(issues) == 0L
         result_fits[[id]] <- fit
-        components[[id]] <- c(comp, list(chisq = direct,
-            admissible = admissible, discrepancy_error = discrepancy_error))
+        components[[id]] <- c(comp, list(chisq = discrepancy$direct,
+            admissible = admissible, discrepancy_error = discrepancy$error,
+            variance_issues = issues))
     }
     if (length(failures)) return(list(ok = FALSE, failures = failures,
                                       fits = result_fits, components = components))
     score <- Reduce(`+`, lapply(components, `[[`, "profile_score"))
     information <- Reduce(`+`, lapply(components, `[[`, "profile_information"))
     decrement <- tryCatch(drop(crossprod(score, solve(information, score))), error = function(e) Inf)
+    chisq <- sum(vapply(components, `[[`, numeric(1), "chisq"))
+    if (!is.finite(decrement) || decrement < 0 || !is.finite(chisq)) {
+        return(list(ok = FALSE, failures = list("Global profile discrepancy, score or information is invalid.")))
+    }
     list(ok = TRUE, ratios = ratios, fits = result_fits, components = components,
-         chisq = sum(vapply(components, `[[`, numeric(1), "chisq")),
+         chisq = chisq,
          score = score, information = information, decrement = decrement,
          max_nuisance_decrement = max(vapply(components, `[[`, numeric(1), "nuisance_decrement")),
          admissible = all(vapply(components, `[[`, logical(1), "admissible")),
          discrepancy_error = max(vapply(components, `[[`, numeric(1), "discrepancy_error")))
 }
 
-.metric_control <- function(control) {
+.metric_control <- function(control, metric_profile = FALSE) {
     defaults <- list(max_backtracks = 10L, score_tolerance = 1e-6,
                      objective_tolerance = 1e-7, nuisance_tolerance = 1e-6,
                      armijo = 1e-4)
+    if (metric_profile) defaults$retry_markers <- character()
     if (!is.list(control) || (length(control) &&
         (is.null(names(control)) || anyNA(names(control)) || any(!nzchar(names(control)))))) {
         stop("`control` must be a named list of supported profile controls.", call. = FALSE)
@@ -178,6 +298,11 @@
     unknown <- setdiff(names(control), names(defaults))
     if (length(unknown)) stop("Unknown profile control(s): ", paste(unknown, collapse = ", "), call. = FALSE)
     out <- utils::modifyList(defaults, control)
+    if (metric_profile && (!is.character(out$retry_markers) || !is.null(dim(out$retry_markers)) ||
+        anyNA(out$retry_markers) ||
+        any(!nzchar(out$retry_markers)) || anyDuplicated(out$retry_markers))) {
+        stop("`control$retry_markers` must be a character vector of unique indicator names.", call. = FALSE)
+    }
     if (!is.numeric(out$max_backtracks) || length(out$max_backtracks) != 1L ||
         !is.finite(out$max_backtracks) || out$max_backtracks < 0 ||
         out$max_backtracks != floor(out$max_backtracks) || out$max_backtracks > .Machine$integer.max) {
@@ -195,12 +320,84 @@
     out
 }
 
-.metric_run_profile <- function(initial_ratios, summaries, cfg, max_steps, control,
-                                baseline = TRUE) {
+.metric_profile_attempts <- function(md_ratios, summaries, cfg, max_steps, control,
+                                     admissibility, baseline) {
+    marker <- summaries[[1]]$marker
+    ratio_items <- setdiff(summaries[[1]]$indicators, marker)
+    attempts <- list()
+    selected <- NULL
+    selected_attempt <- NA_integer_
     started <- proc.time()[["elapsed"]]
-    configural_chisq <- sum(vapply(names(summaries), function(id) {
-        unname(lavaan::fitMeasures(attr(cfg, "lavaan_fits")[[id]], "chisq"))
-    }, numeric(1)))
+    for (start_marker in c(marker, setdiff(control$retry_markers, marker))) {
+        source <- "md"
+        note <- NULL
+        if (start_marker == marker) {
+            ratios <- md_ratios
+            if (is.null(ratios)) {
+                source <- "median"
+                usable <- Filter(Negate(is.null), lapply(summaries, `[[`, "ratios"))
+                if (length(usable)) {
+                    ratios <- apply(do.call(rbind, usable), 2L, stats::median)
+                } else {
+                    note <- "No usable requested-marker configural loading ratios."
+                }
+            }
+        } else {
+            alternate <- Map(function(z, id) {
+                covload <- z$loading_covariance
+                if (is.null(covload)) covload <- simpleError(z$loading_covariance_note)
+                .metric_ratio_summary(z$loadings[z$indicators], covload, start_marker, id, optional = TRUE)
+            }, summaries, names(summaries))
+            md <- .metric_md(alternate, covariance_source = NULL, optional = TRUE)
+            ratios <- md$ratios
+            if (is.null(ratios)) {
+                note <- md$note
+            } else {
+                pattern <- c(stats::setNames(1, start_marker), ratios)
+                ratios <- .metric_ratios(pattern, marker)
+                if (is.null(ratios)) note <- "Requested marker is zero or numerically weak in the alternate MD pattern."
+            }
+        }
+        if (is.null(ratios)) {
+            attempts[[length(attempts) + 1L]] <- list(marker = start_marker,
+                source = source, starting_ratios = NULL, status = "skipped_start",
+                accepted_updates = 0L, evaluations = 0L, final_chisq = NA_real_, note = note)
+            next
+        }
+        ratios <- ratios[ratio_items]
+        fit <- .metric_run_profile(ratios, summaries, cfg, max_steps, control,
+                                  baseline = baseline, admissibility = admissibility)
+        attempts[[length(attempts) + 1L]] <- c(list(marker = start_marker,
+            source = source, starting_ratios = ratios),
+            fit$summary[c("status", "accepted_updates", "evaluations", "final_chisq")],
+            list(note = fit$lr_note, failures = fit$failures))
+        # Take the first valid LR in the requested order, regardless of its
+        # magnitude. If all starts fail, keep the first run for diagnostics.
+        if (is.null(selected) || !is.null(fit$lr)) {
+            selected <- fit
+            selected_attempt <- length(attempts)
+        }
+        if (!is.null(fit$lr)) break
+    }
+    if (is.null(selected)) {
+        selected <- list(summary = list(status = "no_usable_start", accepted_updates = 0L,
+            evaluations = 0L), trace = data.frame())
+    }
+    selected$summary$admissibility <- admissibility
+    selected$summary$attempts <- attempts
+    selected$summary$selected_attempt <- selected_attempt
+    selected$summary$total_evaluations <- sum(vapply(attempts, `[[`, numeric(1), "evaluations"))
+    selected$summary$total_elapsed_seconds <- proc.time()[["elapsed"]] - started
+    selected
+}
+
+.metric_run_profile <- function(initial_ratios, summaries, cfg, max_steps, control,
+                                baseline = TRUE, admissibility = "require") {
+    started <- proc.time()[["elapsed"]]
+    configural_chisq <- sum(vapply(summaries, `[[`, numeric(1), "configural_chisq"))
+    # .metric_profile_once() returns ok = TRUE only if any post-check
+    # failures are independently diagnosed as variance-only.
+    eligible <- function(state) admissibility == "allow" || isTRUE(state$admissible)
     evaluations <- 1L
     current <- .metric_profile_once(initial_ratios, summaries, baseline = baseline)
     trial_failures <- list()
@@ -234,7 +431,7 @@
     trace <- trace_row(current, 0L, 0, 0L)
     accepted_updates <- 0L
     status <- "maximum_steps"
-    if (!current$admissible) {
+    if (!eligible(current)) {
         status <- "initial_inadmissible"
     } else if (current$max_nuisance_decrement > control$nuisance_tolerance) {
         status <- "nuisance_not_converged"
@@ -267,7 +464,7 @@
                     previous_fits = current$fits, baseline = baseline)
                 evaluations <- evaluations + 1L
                 armijo_bound <- current$chisq - 2 * control$armijo * alpha * predicted_ascent
-                good <- isTRUE(candidate$ok) && isTRUE(candidate$admissible) &&
+                 good <- isTRUE(candidate$ok) && eligible(candidate) &&
                     candidate$max_nuisance_decrement <= control$nuisance_tolerance &&
                     candidate$chisq <= armijo_bound
                 if (good) {
@@ -278,7 +475,7 @@
                 trial_failures[[length(trial_failures) + 1L]] <- list(
                     iteration = iteration, alpha = alpha,
                     reason = if (!isTRUE(candidate$ok)) candidate$failures else
-                        if (!candidate$admissible) "Conditional state is inadmissible." else
+                         if (!eligible(candidate)) "Conditional state is inadmissible." else
                         if (candidate$max_nuisance_decrement > control$nuisance_tolerance) "Conditional nuisance scores exceed tolerance." else
                         paste0("Armijo objective condition failed (trial = ", signif(candidate$chisq, 7),
                                ", bound = ", signif(armijo_bound, 7), ")."))
@@ -302,11 +499,17 @@
         }
     }
     profile_covariance <- tryCatch(solve(current$information), error = function(e) NULL)
+    if (!is.null(profile_covariance) &&
+        (any(!is.finite(profile_covariance)) || any(diag(profile_covariance) <= 0))) {
+        profile_covariance <- NULL
+    }
     profile_se <- if (is.null(profile_covariance)) NULL else sqrt(diag(profile_covariance))
     if (!is.null(profile_se)) names(profile_se) <- names(current$ratios)
     lr <- lr_note <- NULL
-    if (identical(status, "score_converged") && current$admissible &&
-        current$max_nuisance_decrement <= control$nuisance_tolerance) {
+    if (identical(status, "score_converged") && is.null(profile_covariance)) {
+        lr_note <- "Profile likelihood-ratio test unavailable: invalid global expected information."
+    } else if (identical(status, "score_converged") && eligible(current) &&
+               current$max_nuisance_decrement <= control$nuisance_tolerance) {
         expected_df <- length(initial_ratios) * (length(summaries) - 1L)
         configural_parameters <- sum(vapply(names(summaries), function(id) {
             length(lavaan::coef(attr(cfg, "lavaan_fits")[[id]]))
@@ -320,6 +523,17 @@
                                    error_scale = error_scale)
         lr <- checked$test
         lr_note <- checked$note
+        if (admissibility == "allow" && !is.null(lr)) {
+            cfg_ok <- vapply(summaries, `[[`, logical(1), "admissible")
+            metric_ok <- vapply(current$components, `[[`, logical(1), "admissible")
+            lr <- list(statistic = lr$statistic, df = lr$df,
+                       nominal_p_value = lr$p_value, nominal_log_p_value = lr$log_p_value,
+                       inference = "nominal chi-square sensitivity reference only",
+                       affected_clusters = list(configural = names(cfg_ok)[!cfg_ok],
+                                                conditional = names(metric_ok)[!metric_ok]),
+                       variance_issues = do.call(rbind, c(lapply(summaries, `[[`, "variance_issues"),
+                           lapply(current$components, `[[`, "variance_issues"))))
+        }
     }
     cluster_diagnostics <- do.call(rbind, lapply(names(current$components), function(id) {
         component <- current$components[[id]]

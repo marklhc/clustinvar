@@ -2,6 +2,21 @@
 
 ## Post-review fixes and improvements
 
+* `cluster_metric(method = "profile")` supports deterministic alternate MD
+  starts via `control$retry_markers`. Retries preserve the requested-marker
+  MD test, conditional parameterization, and cluster cohort. If MD is
+  unavailable, profiling can start from median configural ratios and reports
+  why the MD test is missing.
+* Metric profiles can use `admissibility = "allow"` for an unrestricted
+  sensitivity analysis with nonpositive variances. Unrelated row and
+  post-check failures still block the comparison. Both policies require
+  numerically valid, score-converged endpoints. The relaxed LR, variance
+  diagnostics, and nominal reference tails are reported separately from the
+  regular `profile$likelihood_ratio`.
+* Both metric profile policies reject forced convergence and verify the
+  configural optimizer gradient before using the configural discrepancy in an
+  LR, even when no MD covariance is available.
+
 * `cluster_fit(test = "fiml.sb")` now computes per-cluster SB-FIML and
   optional Swain statistics on raw data, preserving raw ML fit measures.
   `pool_cluster_chisq()` can sum the custom statistics descriptively;
