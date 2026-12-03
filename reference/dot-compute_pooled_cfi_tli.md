@@ -15,7 +15,8 @@ and therefore applies to any cohort of the same constrained fits).
 ``` r
 .compute_pooled_cfi_tli(
   results,
-  chisq_col,
+  target_col,
+  ok,
   use_swain,
   n_con = 0L,
   P = NULL,
@@ -33,13 +34,19 @@ and therefore applies to any cohort of the same constrained fits).
   unscaled family, or `baseline.chisq.scaled`/`baseline.df.scaled` for
   the scaled family (the families are never mixed).
 
-- chisq_col:
+- target_col:
 
-  The selected base chi-square column ("chisq" or "chisq.scaled").
+  The selected chi-square column, including a `.swain` suffix if the
+  Swain-corrected statistics are selected.
+
+- ok:
+
+  Logical mask for the matched target and baseline cohort.
 
 - use_swain:
 
-  Logical. Whether Swain-corrected statistics are selected.
+  Logical. Reports an uncorrected fallback when the caller requested
+  Swain but no Swain-corrected column was selected.
 
 - n_con:
 

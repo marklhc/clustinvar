@@ -67,8 +67,11 @@ with `NA` start values.
 The `"all"` constraint fixes covariance parameters at the reference
 estimates and sets `do.fit = FALSE`. Local degrees of freedom therefore
 do not subtract those fixed covariance parameters. Observed intercepts,
-when present, use cluster-specific means; under FIML these means come
-from lavaan’s unrestricted missing-data model.
+when present, use cluster-specific means. For incomplete data fitted by
+FIML, these are plug-in means from lavaan’s saturated H1 fit. They need
+not maximize the likelihood at the fixed reference covariance, so the
+reported fit is a plug-in evaluation, not a conditional likelihood
+optimum.
 
 ## Core algorithm
 
@@ -674,12 +677,12 @@ config_res <- cluster_fit(
 )
 config_res
 #> <cluster_fit> 5 clusters, constraint = 'none', likelihood = wishart (N-1)
-#>  cluster n_j  chisq df rmsea chisq.swain c.swain rmsea.swain  pvalue pvalue.adj
-#>        1   5  0.253  2 0.000       0.121   0.478      0.0000 0.88120     0.8812
-#>        2  10  2.744  2 0.203       2.108   0.768      0.0775 0.25359     0.5072
-#>        3  15  0.281  2 0.000       0.239   0.851      0.0000 0.86885     0.8812
-#>        4  20     NA NA    NA          NA      NA          NA      NA         NA
-#>        5   5 10.564  2 1.035       5.055   0.478      0.6179 0.00508     0.0203
+#>  cluster n_j chisq df rmsea chisq.swain c.swain rmsea.swain  pvalue pvalue.adj
+#>        1   5 0.253  2     0       0.121   0.478           0 0.88120     0.8812
+#>        2  10  2.74  2 0.203        2.11   0.768      0.0775 0.25359     0.5072
+#>        3  15 0.281  2     0       0.239   0.851           0 0.86885     0.8812
+#>        4  20    NA NA    NA          NA      NA          NA      NA         NA
+#>        5   5  10.6  2  1.03        5.05   0.478       0.618 0.00508     0.0203
 #>  pvalue.swain pvalue.swain.adj admissible
 #>        0.9413            0.941      FALSE
 #>        0.3485            0.697      FALSE
@@ -717,11 +720,11 @@ metric_res <- cluster_fit(
 metric_res
 #> <cluster_fit> 5 clusters, constraint = 'loadings', likelihood = wishart (N-1)
 #>  cluster n_j chisq df  rmsea chisq.swain c.swain rmsea.swain pvalue pvalue.adj
-#>        1   5  3.37  5 0.0000        1.78   0.528       0.000 0.6431     0.8039
-#>        2  10  5.11  5 0.0504        4.04   0.790       0.000 0.4021     0.7593
-#>        3  15  1.35  5 0.0000        1.17   0.865       0.000 0.9295     0.9295
-#>        4  20  4.68  5 0.0000        4.22   0.901       0.000 0.4556     0.7593
-#>        5   5 13.64  5 0.6573        7.20   0.528       0.331 0.0181     0.0903
+#>        1   5  3.37  5      0        1.78   0.528           0 0.6431     0.8039
+#>        2  10  5.11  5 0.0504        4.04    0.79           0 0.4021     0.7593
+#>        3  15  1.35  5      0        1.17   0.865           0 0.9295     0.9295
+#>        4  20  4.68  5      0        4.22   0.901           0 0.4556     0.7593
+#>        5   5  13.6  5  0.657         7.2   0.528       0.331 0.0181     0.0903
 #>  pvalue.swain pvalue.swain.adj admissible
 #>         0.879            0.948      FALSE
 #>         0.544            0.906      FALSE
@@ -789,7 +792,7 @@ ref_fit_r <- cfa(
 )
 #> Warning: lavaan->lav_model_vcov():  
 #>    The variance-covariance matrix of the estimated parameters (vcov) does not 
-#>    appear to be positive definite! The smallest eigenvalue (= -1.467478e-15) 
+#>    appear to be positive definite! The smallest eigenvalue (= -2.809088e-15) 
 #>    is smaller than zero. This may be a symptom that the model is not 
 #>    identified.
 
@@ -802,21 +805,21 @@ robust_res <- cluster_fit(
 robust_res
 #> <cluster_fit> 5 clusters, constraint = 'none', likelihood = wishart (N-1)
 #>  cluster n_j chisq.scaled df.scaled rmsea.scaled chisq.scaling.factor
-#>        1   5        0.985         2        0.000                0.257
-#>        2  10        4.059         2        0.338                0.676
-#>        3  15        0.718         2        0.000                0.392
+#>        1   5        0.985         2            0                0.257
+#>        2  10         4.06         2        0.338                0.676
+#>        3  15        0.718         2            0                0.392
 #>        4  20           NA        NA           NA                   NA
-#>        5   5       33.958         2        1.999                0.311
+#>        5   5           34         2            2                0.311
 #>  chisq.scaled.swain c.swain rmsea.scaled.swain pvalue.scaled pvalue.scaled.adj
-#>               0.471   0.478              0.000         0.611             0.698
-#>               3.118   0.768              0.249         0.131             0.263
-#>               0.611   0.851              0.000         0.698             0.698
+#>               0.471   0.478                  0         0.611             0.698
+#>                3.12   0.768              0.249         0.131             0.263
+#>               0.611   0.851                  0         0.698             0.698
 #>                  NA      NA                 NA            NA                NA
-#>              16.248   0.478              1.335        <0.001            <0.001
+#>                16.2   0.478               1.33        <0.001            <0.001
 #>  pvalue.scaled.swain pvalue.scaled.swain.adj admissible
-#>                0.790                 0.79007      FALSE
+#>                0.790                 0.79013      FALSE
 #>                0.210                 0.42071      FALSE
-#>                0.737                 0.79007       TRUE
+#>                0.737                 0.79013       TRUE
 #>                   NA                      NA      FALSE
 #>               <0.001                 0.00119      FALSE
 #>                                     admissibility_note

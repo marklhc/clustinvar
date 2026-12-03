@@ -96,12 +96,20 @@ different constraint levels to evaluate measurement invariance across clusters.<
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
 <dd><p>A fitted <code>lavaan</code> object (typically from <code><a href="https://rdrr.io/pkg/lavaan/man/cfa.html" class="external-link">lavaan::cfa()</a></code> with a
 <code>cluster</code> argument for multilevel CFA), a <code>data.frame</code>, or <code>NULL</code> when
-supplying covariance-moment arguments.</p></dd>
+supplying covariance-moment arguments. A fitted object supplied as <code>x</code>
+must contain raw observations. A reference fitted from moments may instead
+be supplied as <code>model</code> with real observations in <code>x</code>, or the moments may
+be supplied directly through <code>sample.cov</code> and <code>sample.nobs</code>.</p></dd>
 
 
 <dt id="arg-cluster">cluster<a class="anchor" aria-label="anchor" href="#arg-cluster"></a></dt>
-<dd><p>Name of the column in <code>x</code> identifying cluster membership, or a
-vector (or factor) matching the rows of <code>x</code>.</p></dd>
+<dd><p>Name of the column in <code>x</code> identifying cluster membership, or
+a vector matching the rows of <code>x</code>. The column or vector must be
+one-dimensional and atomic (factors are supported; complex IDs are not).
+Distinct non-missing IDs must have
+distinct character keys. Empty keys and keys made entirely of ASCII
+spaces, tabs, carriage returns, or line feeds are rejected. Surrounding
+whitespace on otherwise valid keys is preserved for matching.</p></dd>
 
 
 <dt id="arg-model">model<a class="anchor" aria-label="anchor" href="#arg-model"></a></dt>
@@ -120,7 +128,14 @@ For covariance-moment input, a lavaan model syntax string.</p></dd>
 <dd><p>Character vector of fit measures to extract. If <code>NULL</code>,
 defaults to unscaled measures (<code>chisq</code>, <code>df</code>, <code>pvalue</code>, <code>rmsea</code>) for standard
 estimators, or scaled measures (<code>chisq.scaled</code>, <code>df.scaled</code>, <code>pvalue.scaled</code>,
-<code>rmsea.scaled</code>, <code>chisq.scaling.factor</code>) for robust (MLR/Yuan-Bentler) estimators.</p></dd>
+<code>rmsea.scaled</code>, <code>chisq.scaling.factor</code>) for robust (MLR/Yuan-Bentler) estimators.
+Use explicit measure names, not lavaan's <code>"all"</code> selector. Names are
+normalized to lowercase; unavailable lavaan measures are returned as
+numeric <code>NA</code> and omitted measures are identified in <code>note</code>. Request
+<code>srmr</code> here and <code>fit_indices = "srmr.rms"</code> in <code><a href="pool_cluster_chisq.html">pool_cluster_chisq()</a></code>
+for pooled SRMR. Swain columns are derived from base measures when
+correction is enabled; requesting their names does not enable correction
+or add the base measures.</p></dd>
 
 
 <dt id="arg-constraint">constraint<a class="anchor" aria-label="anchor" href="#arg-constraint"></a></dt>
@@ -133,7 +148,7 @@ Covariance-moment input currently supports only <code>"none"</code>.</p></dd>
 
 
 <dt id="arg-swain-correction">swain_correction<a class="anchor" aria-label="anchor" href="#arg-swain-correction"></a></dt>
-<dd><p>Logical. If <code>TRUE</code> (default), applies Swain's (1975)
+<dd><p>A single <code>TRUE</code> or <code>FALSE</code>. If <code>TRUE</code> (default), applies Swain's (1975)
 small-sample correction to chi-square statistics for each cluster and
 adds the corrected values as new columns, alongside the always-present
 uncorrected statistics. For unscaled fit measures this adds <code>chisq.swain</code>,
@@ -145,11 +160,16 @@ Swain-corrected versions (<code>rmsea.swain</code>, <code>rmsea.scaled.swain</co
 are present, each uses its own degrees of freedom; <code>c.swain</code> records
 the active (scaled) family's factor. The base columns (<code>chisq</code>,
 <code>chisq.scaled</code>, etc.) are never overwritten. If <code>FALSE</code>, no correction
-columns are added.</p></dd>
+columns are added. Outside <code>test = "fiml.sb"</code>, Swain requires a verified
+covariance-only test. A mean structure is allowed if all observed means
+can vary freely at fixed covariance. If means are restricted or this
+condition cannot be verified, the corrected values are <code>NA</code> and <code>note</code>
+explains why; base statistics and admissibility are unchanged.</p></dd>
 
 
 <dt id="arg-adjust">adjust<a class="anchor" aria-label="anchor" href="#arg-adjust"></a></dt>
-<dd><p>P-value adjustment method passed to <code><a href="https://rdrr.io/r/stats/p.adjust.html" class="external-link">stats::p.adjust()</a></code>.
+<dd><p><code>NULL</code> or a single p-value adjustment method (or unambiguous
+prefix) accepted by <code><a href="https://rdrr.io/r/stats/p.adjust.html" class="external-link">stats::p.adjust()</a></code>.
 Default is <code>"BH"</code> (Benjamini-Hochberg). Set to <code>"none"</code> or <code>NULL</code> to skip
 adjustment. When applied, adjusted p-values are added as new columns with
 an <code>.adj</code> suffix alongside the original p-value columns.</p></dd>
@@ -167,7 +187,10 @@ For covariance input this is needed to use the result with
 <dd><p>Named list of additional arguments passed to
 <code>fit_function</code> for each cluster fit (e.g., <code>nfactors</code> and <code>rotation</code> for
 <code><a href="https://rdrr.io/pkg/lavaan/man/efa.html" class="external-link">lavaan::efa</a></code>). Also used for the pooled reference fit. Arguments in <code>...</code>
-take precedence. Defaults to an empty list.</p></dd>
+take precedence. Defaults to an empty list. To select SB-FIML, set
+<code>test = "fiml.sb"</code> once, in <code>...</code> or in <code>fit_function_args</code>. When selected
+in <code>...</code>, <code>fit_function_args</code> may also explicitly set <code>test = "standard"</code>,
+the test used by the underlying lavaan fits.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -211,7 +234,7 @@ covariance as documented for <code><a href="https://rdrr.io/pkg/lavaan/man/cfa.h
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A data frame with class <code>"cluster_fit"</code> (inherits <code>"data.frame"</code>)
-with one row per cluster containing:</p><ul><li><p><code>cluster</code>: Cluster ID</p></li>
+with one row per reported cluster containing:</p><ul><li><p><code>cluster</code>: Cluster ID</p></li>
 <li><p><code>n_j</code>: Sample size in that cluster</p></li>
 <li><p>Fit measure columns as requested, using lavaan's native (dot-style)
 naming, e.g. <code>chisq</code>, <code>df</code>, <code>pvalue</code>, <code>rmsea</code> for unscaled measures.</p></li>
@@ -237,13 +260,42 @@ inadmissible, or empty if admissible.</p></li>
     <p>The data-frame method always fits clusters using observations in <code>x</code>,
 even when <code>model</code> is a reference fit from another dataset. Rows with missing
 cluster IDs are excluded with a warning; listwise deletion follows the
-resolved lavaan missing-data option.</p>
+resolved lavaan missing-data option.
+Clusters with no usable observations after missing-data handling have no
+result row and do not enter pooling. The <code>omitted_clusters</code> attribute
+records their IDs, and one warning lists them unless <code>warn = FALSE</code> is
+explicitly supplied. This includes whole clusters dropped for missing
+fixed exogenous variables under ordinary FIML (<code>missing = "ml"</code>); the
+<code>missing = "ml.x"</code> option does not apply that deletion.</p>
 <p>Calling <code>cluster_fit()</code> on an existing <code>cluster_fit</code> object is an error;
 use <code><a href="cluster_invariance.html">cluster_invariance()</a></code> for invariance analysis or <code><a href="filter_clusters.html">filter_clusters()</a></code>
 to select clusters.</p>
+<p>Subsetting a <code>cluster_fit</code> result with <code>[</code> follows data-frame drop rules.
+Subsets that remain data frames retain fit metadata, including the original
+reference parameter count and the initial fitted output IDs (<code>fitted_cohort</code>),
+and align per-cluster metadata to selected rows. A subset that retains the
+<code>cluster_fit</code> class also retains row IDs even if the <code>cluster</code> column is
+dropped. A plain data frame needs an explicit <code>cluster</code> column for
+ID-based selection.</p>
+<p>For observation-based input, <code>reference_source</code> distinguishes a reference fitted from the input
+(<code>"input"</code>), the supplied fitted-lavaan input (<code>"fitted_reference"</code>), and a
+reference supplied separately from the raw data (<code>"external"</code>). The fitted
+output IDs do not identify the cohort of an external reference.</p>
+<p>For fitted-lavaan input, clusters known to the reference but left with no
+usable rows under the resolved missing-data policy remain in the output
+with <code>n_j = 0</code> and a diagnostic note. If lavaan already discarded rows
+when fitting the reference, <code>reference_prior_row_loss</code> records the number
+discarded (<code>NA</code> if unavailable). The warning, unless suppressed by explicit
+<code>warn = FALSE</code>, reports only the aggregate loss: the discarded IDs are
+unknown, as is whether any whole cluster was lost. Use the original raw
+data to diagnose which clusters were excluded.</p>
 <p>The function extracts the within-level parameter table from the MCFA model,
 applies the requested constraint level, and then fits the local model to each
 cluster separately.</p>
+<p>With <code>constraint = "all"</code> and incomplete data fitted by FIML, observed
+means are plugged in from the saturated H1 fit. They need not maximize the
+likelihood at the fixed reference covariance, so the reported fit is a
+plug-in evaluation rather than a conditional likelihood optimum.</p>
 <p>With <code>test = "fiml.sb"</code>, clusters are fitted with the standard ML test,
 normal likelihood, FIML (<code>missing = "ml"</code>), a mean structure and a
 saturated H1. Conflicting explicit settings are rejected. The raw ML
@@ -288,7 +340,9 @@ the effective per-cluster fits including fallbacks) is stored as a
 (<code><a href="dot-robust_provenance_guard.html">.robust_provenance_guard()</a></code>) is available for later stages to verify that
 robust pooled indices combine statistics from compatible fits.</p><ul><li><p><strong>Configural (<code>"none"</code>)</strong>: Re-estimates the reference model structure,
 retaining its identification constraints, fixed covariance parameters,
-and labels. Observed intercepts are estimated locally.</p></li>
+labels, and observed-intercept restrictions, including ordinal
+identification. Automatically fixed continuous within-level intercepts
+in multilevel references are released for local estimation.</p></li>
 <li><p><strong>Metric (<code>"loadings"</code>)</strong>: Fixes loadings to MCFA estimates while freeing
 factor variances/covariances (necessary because the scale is fixed by the
 MCFA loadings).</p></li>
@@ -297,10 +351,12 @@ variances to MCFA estimates while freeing latent covariances and residual
 variances.</p></li>
 <li><p><strong>Fixed residuals (<code>"residuals"</code>)</strong>: Fixes loadings and residual (unique)
 variances to MCFA estimates while freeing latent variances/covariances.</p></li>
-<li><p><strong>Implied fit (<code>"all"</code>)</strong>: Does not re-fit; evaluates the model at the
-reference covariance parameters directly using <code>do.fit = FALSE</code>. These
-parameters are fixed for local degrees of freedom; observed intercepts
-are set to cluster-specific means when a mean structure is present.</p></li>
+<li><p><strong>Implied fit (<code>"all"</code>)</strong>: Fixes covariance parameters at the reference
+estimates. With unrestricted observed means, it evaluates the model at the
+cluster-specific sample means (saturated H1 means under FIML). If mean
+restrictions prevent that plug-in, it refits only the local intercepts.
+Ordinal models and restrictions linking local intercepts to parameters
+fixed at the reference estimates are not supported at this level.</p></li>
 </ul><p>For robust estimators (e.g., MLR), the function automatically includes scaled
 fit measures and their scaling factors so they can be pooled across clusters.</p>
 <p>Per-cluster fits inherit the reference estimator, robust test, and information
@@ -316,7 +372,9 @@ approximation for <code>satorra.bentler</code>/<code>yuan.bentler.mplus</code>-t
 it will not exactly reproduce lavaan's <code>rmsea.robust</code> for <code>scaled.shifted</code>
 tests, which also apply a shift-parameter correction to <code>c_hat</code>.</p>
 <p>Multiple-group reference fits are not supported. For multilevel references,
-only observed and latent variables in the within-level model are used.</p>
+only observed and latent variables in the within-level model are used.
+Sampling weights are not supported; omit weight arguments and use an
+unweighted reference fit.</p>
     </div>
 
     <div class="section level2">

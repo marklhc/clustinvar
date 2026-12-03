@@ -16,7 +16,8 @@ adjustment to the assembled results data frame.
   chisq_family,
   P,
   adjust,
-  n_minus = FALSE
+  n_minus = FALSE,
+  swain_issue = NULL
 )
 ```
 
@@ -51,6 +52,11 @@ adjustment to the assembled results data frame.
   Logical. If `TRUE`, the Swain correction uses `n_j - 1` as the
   effective sample size (for coherence with the Wishart likelihood's
   `(n_j - 1)`-based reference chi-square). Default `FALSE`.
+
+- swain_issue:
+
+  Optional character vector of reasons why the ordinary correction is
+  unavailable in each row; use `""` for rows without an issue.
 
 ## Value
 

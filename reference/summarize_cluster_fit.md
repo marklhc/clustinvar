@@ -30,14 +30,17 @@ summarize_cluster_fit(x, measures = NULL, admissible = TRUE, cutoffs = NULL)
   `rmsea.robust.swain`, `rmsea.swain`, `rmsea.scaled`, `rmsea.robust`,
   `rmsea`), plus `srmr` when present. Each requested name must be an
   actual column of `x`; explicit names select exactly those columns and
-  never silently fall back to another variant.
+  never silently fall back to another variant. Measure columns must be
+  real numeric vectors; legacy untyped vectors consisting entirely of
+  logical `NA` are also accepted.
 
 - admissible:
 
-  Logical. If `TRUE` (default), only rows where the `admissible` column
-  is explicitly `TRUE` are eligible. Set to `FALSE` to make all rows
-  eligible (the admissibility counts still describe the full input).
-  Requires an `admissible` column when `TRUE`.
+  One non-missing logical. If `TRUE` (default), only rows where the
+  `admissible` column is explicitly `TRUE` are eligible. Set to `FALSE`
+  to make all rows eligible (the admissibility counts still describe the
+  full input). Requires an `admissible` column when `TRUE`; if present,
+  the column must be a logical vector even when filtering is disabled.
 
 - cutoffs:
 

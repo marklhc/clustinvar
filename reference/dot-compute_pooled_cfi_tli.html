@@ -67,7 +67,8 @@ the same constrained fits).</p>
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">.compute_pooled_cfi_tli</span><span class="op">(</span></span>
 <span>  <span class="va">results</span>,</span>
-<span>  <span class="va">chisq_col</span>,</span>
+<span>  <span class="va">target_col</span>,</span>
+<span>  <span class="va">ok</span>,</span>
 <span>  <span class="va">use_swain</span>,</span>
 <span>  n_con <span class="op">=</span> <span class="fl">0L</span>,</span>
 <span>  P <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -87,13 +88,18 @@ unscaled family, or <code>baseline.chisq.scaled</code>/<code>baseline.df.scaled<
 scaled family (the families are never mixed).</p></dd>
 
 
-<dt id="arg-chisq-col">chisq_col<a class="anchor" aria-label="anchor" href="#arg-chisq-col"></a></dt>
-<dd><p>The selected base chi-square column ("chisq" or
-"chisq.scaled").</p></dd>
+<dt id="arg-target-col">target_col<a class="anchor" aria-label="anchor" href="#arg-target-col"></a></dt>
+<dd><p>The selected chi-square column, including a <code>.swain</code>
+suffix if the Swain-corrected statistics are selected.</p></dd>
+
+
+<dt id="arg-ok">ok<a class="anchor" aria-label="anchor" href="#arg-ok"></a></dt>
+<dd><p>Logical mask for the matched target and baseline cohort.</p></dd>
 
 
 <dt id="arg-use-swain">use_swain<a class="anchor" aria-label="anchor" href="#arg-use-swain"></a></dt>
-<dd><p>Logical. Whether Swain-corrected statistics are selected.</p></dd>
+<dd><p>Logical. Reports an uncorrected fallback when the caller
+requested Swain but no Swain-corrected column was selected.</p></dd>
 
 
 <dt id="arg-n-con">n_con<a class="anchor" aria-label="anchor" href="#arg-n-con"></a></dt>

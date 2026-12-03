@@ -62,7 +62,8 @@ diagnostic.</p>
 <span>  <span class="va">fit_indices</span>,</span>
 <span>  <span class="va">columns</span>,</span>
 <span>  <span class="va">use_swain</span>,</span>
-<span>  is_lrt <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  <span class="va">n_constrained</span>,</span>
+<span>  <span class="va">omnibus</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -76,7 +77,7 @@ diagnostic.</p>
 
 <dt id="arg-pooled">pooled<a class="anchor" aria-label="anchor" href="#arg-pooled"></a></dt>
 <dd><p>The pooled one-row data frame built so far (its <code>df</code> already
-includes the caller's n_constrained adjustment for cluster_fit objects).</p></dd>
+includes the caller's n_constrained adjustment).</p></dd>
 
 
 <dt id="arg-fit-indices">fit_indices<a class="anchor" aria-label="anchor" href="#arg-fit-indices"></a></dt>
@@ -93,9 +94,12 @@ chi-square/df columns.</p></dd>
 <dd><p>Logical as passed to <code><a href="pool_cluster_chisq.html">pool_cluster_chisq()</a></code>.</p></dd>
 
 
-<dt id="arg-is-lrt">is_lrt<a class="anchor" aria-label="anchor" href="#arg-is-lrt"></a></dt>
-<dd><p>Logical. TRUE for cluster_lrt inputs (indices are rejected
-earlier; this is a safety net).</p></dd>
+<dt id="arg-n-constrained">n_constrained<a class="anchor" aria-label="anchor" href="#arg-n-constrained"></a></dt>
+<dd><p>Validated number of reused reference parameters.</p></dd>
+
+
+<dt id="arg-omnibus">omnibus<a class="anchor" aria-label="anchor" href="#arg-omnibus"></a></dt>
+<dd><p>Logical mask for the rows contributing to the omnibus.</p></dd>
 
 </dl></div>
     <div class="section level2">

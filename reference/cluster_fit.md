@@ -59,12 +59,21 @@ cluster_fit(
   A fitted `lavaan` object (typically from
   [`lavaan::cfa()`](https://rdrr.io/pkg/lavaan/man/cfa.html) with a
   `cluster` argument for multilevel CFA), a `data.frame`, or `NULL` when
-  supplying covariance-moment arguments.
+  supplying covariance-moment arguments. A fitted object supplied as `x`
+  must contain raw observations. A reference fitted from moments may
+  instead be supplied as `model` with real observations in `x`, or the
+  moments may be supplied directly through `sample.cov` and
+  `sample.nobs`.
 
 - cluster:
 
   Name of the column in `x` identifying cluster membership, or a vector
-  (or factor) matching the rows of `x`.
+  matching the rows of `x`. The column or vector must be one-dimensional
+  and atomic (factors are supported; complex IDs are not). Distinct
+  non-missing IDs must have distinct character keys. Empty keys and keys
+  made entirely of ASCII spaces, tabs, carriage returns, or line feeds
+  are rejected. Surrounding whitespace on otherwise valid keys is
+  preserved for matching.
 
 - model:
 
@@ -87,7 +96,15 @@ cluster_fit(
   unscaled measures (`chisq`, `df`, `pvalue`, `rmsea`) for standard
   estimators, or scaled measures (`chisq.scaled`, `df.scaled`,
   `pvalue.scaled`, `rmsea.scaled`, `chisq.scaling.factor`) for robust
-  (MLR/Yuan-Bentler) estimators.
+  (MLR/Yuan-Bentler) estimators. Use explicit measure names, not
+  lavaan's `"all"` selector. Names are normalized to lowercase;
+  unavailable lavaan measures are returned as numeric `NA` and omitted
+  measures are identified in `note`. Request `srmr` here and
+  `fit_indices = "srmr.rms"` in
+  [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+  for pooled SRMR. Swain columns are derived from base measures when
+  correction is enabled; requesting their names does not enable
+  correction or add the base measures.
 
 - constraint:
 
@@ -101,23 +118,29 @@ cluster_fit(
 
 - swain_correction:
 
-  Logical. If `TRUE` (default), applies Swain's (1975) small-sample
-  correction to chi-square statistics for each cluster and adds the
-  corrected values as new columns, alongside the always-present
-  uncorrected statistics. For unscaled fit measures this adds
-  `chisq.swain`, `pvalue.swain`, and `c.swain`; for scaled fit measures
-  it adds `chisq.scaled.swain`, `pvalue.scaled.swain`, and `c.swain`. If
-  RMSEA (`rmsea`/`rmsea.scaled`) or robust RMSEA (`rmsea.robust`) is
-  requested, Swain-corrected versions (`rmsea.swain`,
-  `rmsea.scaled.swain`, `rmsea.robust.swain`) are added too. If both raw
-  and scaled families are present, each uses its own degrees of freedom;
-  `c.swain` records the active (scaled) family's factor. The base
-  columns (`chisq`, `chisq.scaled`, etc.) are never overwritten. If
-  `FALSE`, no correction columns are added.
+  A single `TRUE` or `FALSE`. If `TRUE` (default), applies
+  Swain's (1975) small-sample correction to chi-square statistics for
+  each cluster and adds the corrected values as new columns, alongside
+  the always-present uncorrected statistics. For unscaled fit measures
+  this adds `chisq.swain`, `pvalue.swain`, and `c.swain`; for scaled fit
+  measures it adds `chisq.scaled.swain`, `pvalue.scaled.swain`, and
+  `c.swain`. If RMSEA (`rmsea`/`rmsea.scaled`) or robust RMSEA
+  (`rmsea.robust`) is requested, Swain-corrected versions
+  (`rmsea.swain`, `rmsea.scaled.swain`, `rmsea.robust.swain`) are added
+  too. If both raw and scaled families are present, each uses its own
+  degrees of freedom; `c.swain` records the active (scaled) family's
+  factor. The base columns (`chisq`, `chisq.scaled`, etc.) are never
+  overwritten. If `FALSE`, no correction columns are added. Outside
+  `test = "fiml.sb"`, Swain requires a verified covariance-only test. A
+  mean structure is allowed if all observed means can vary freely at
+  fixed covariance. If means are restricted or this condition cannot be
+  verified, the corrected values are `NA` and `note` explains why; base
+  statistics and admissibility are unchanged.
 
 - adjust:
 
-  P-value adjustment method passed to
+  `NULL` or a single p-value adjustment method (or unambiguous prefix)
+  accepted by
   [`stats::p.adjust()`](https://rdrr.io/r/stats/p.adjust.html). Default
   is `"BH"` (Benjamini-Hochberg). Set to `"none"` or `NULL` to skip
   adjustment. When applied, adjusted p-values are added as new columns
@@ -141,7 +164,10 @@ cluster_fit(
   cluster fit (e.g., `nfactors` and `rotation` for
   [`lavaan::efa`](https://rdrr.io/pkg/lavaan/man/efa.html)). Also used
   for the pooled reference fit. Arguments in `...` take precedence.
-  Defaults to an empty list.
+  Defaults to an empty list. To select SB-FIML, set `test = "fiml.sb"`
+  once, in `...` or in `fit_function_args`. When selected in `...`,
+  `fit_function_args` may also explicitly set `test = "standard"`, the
+  test used by the underlying lavaan fits.
 
 - ...:
 
@@ -189,7 +215,7 @@ cluster_fit(
 ## Value
 
 A data frame with class `"cluster_fit"` (inherits `"data.frame"`) with
-one row per cluster containing:
+one row per reported cluster containing:
 
 - `cluster`: Cluster ID
 
@@ -225,7 +251,13 @@ one row per cluster containing:
 The data-frame method always fits clusters using observations in `x`,
 even when `model` is a reference fit from another dataset. Rows with
 missing cluster IDs are excluded with a warning; listwise deletion
-follows the resolved lavaan missing-data option.
+follows the resolved lavaan missing-data option. Clusters with no usable
+observations after missing-data handling have no result row and do not
+enter pooling. The `omitted_clusters` attribute records their IDs, and
+one warning lists them unless `warn = FALSE` is explicitly supplied.
+This includes whole clusters dropped for missing fixed exogenous
+variables under ordinary FIML (`missing = "ml"`); the `missing = "ml.x"`
+option does not apply that deletion.
 
 Calling `cluster_fit()` on an existing `cluster_fit` object is an error;
 use
@@ -234,9 +266,37 @@ for invariance analysis or
 [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
 to select clusters.
 
+Subsetting a `cluster_fit` result with `[` follows data-frame drop
+rules. Subsets that remain data frames retain fit metadata, including
+the original reference parameter count and the initial fitted output IDs
+(`fitted_cohort`), and align per-cluster metadata to selected rows. A
+subset that retains the `cluster_fit` class also retains row IDs even if
+the `cluster` column is dropped. A plain data frame needs an explicit
+`cluster` column for ID-based selection.
+
+For observation-based input, `reference_source` distinguishes a
+reference fitted from the input (`"input"`), the supplied fitted-lavaan
+input (`"fitted_reference"`), and a reference supplied separately from
+the raw data (`"external"`). The fitted output IDs do not identify the
+cohort of an external reference.
+
+For fitted-lavaan input, clusters known to the reference but left with
+no usable rows under the resolved missing-data policy remain in the
+output with `n_j = 0` and a diagnostic note. If lavaan already discarded
+rows when fitting the reference, `reference_prior_row_loss` records the
+number discarded (`NA` if unavailable). The warning, unless suppressed
+by explicit `warn = FALSE`, reports only the aggregate loss: the
+discarded IDs are unknown, as is whether any whole cluster was lost. Use
+the original raw data to diagnose which clusters were excluded.
+
 The function extracts the within-level parameter table from the MCFA
 model, applies the requested constraint level, and then fits the local
 model to each cluster separately.
+
+With `constraint = "all"` and incomplete data fitted by FIML, observed
+means are plugged in from the saturated H1 fit. They need not maximize
+the likelihood at the fixed reference covariance, so the reported fit is
+a plug-in evaluation rather than a conditional likelihood optimum.
 
 With `test = "fiml.sb"`, clusters are fitted with the standard ML test,
 normal likelihood, FIML (`missing = "ml"`), a mean structure and a
@@ -292,7 +352,9 @@ combine statistics from compatible fits.
 
 - **Configural (`"none"`)**: Re-estimates the reference model structure,
   retaining its identification constraints, fixed covariance parameters,
-  and labels. Observed intercepts are estimated locally.
+  labels, and observed-intercept restrictions, including ordinal
+  identification. Automatically fixed continuous within-level intercepts
+  in multilevel references are released for local estimation.
 
 - **Metric (`"loadings"`)**: Fixes loadings to MCFA estimates while
   freeing factor variances/covariances (necessary because the scale is
@@ -306,10 +368,13 @@ combine statistics from compatible fits.
   (unique) variances to MCFA estimates while freeing latent
   variances/covariances.
 
-- **Implied fit (`"all"`)**: Does not re-fit; evaluates the model at the
-  reference covariance parameters directly using `do.fit = FALSE`. These
-  parameters are fixed for local degrees of freedom; observed intercepts
-  are set to cluster-specific means when a mean structure is present.
+- **Implied fit (`"all"`)**: Fixes covariance parameters at the
+  reference estimates. With unrestricted observed means, it evaluates
+  the model at the cluster-specific sample means (saturated H1 means
+  under FIML). If mean restrictions prevent that plug-in, it refits only
+  the local intercepts. Ordinal models and restrictions linking local
+  intercepts to parameters fixed at the reference estimates are not
+  supported at this level.
 
 For robust estimators (e.g., MLR), the function automatically includes
 scaled fit measures and their scaling factors so they can be pooled
@@ -333,7 +398,8 @@ robust tests; it will not exactly reproduce lavaan's `rmsea.robust` for
 
 Multiple-group reference fits are not supported. For multilevel
 references, only observed and latent variables in the within-level model
-are used.
+are used. Sampling weights are not supported; omit weight arguments and
+use an unweighted reference fit.
 
 ## Examples
 

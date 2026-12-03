@@ -95,7 +95,9 @@ covariance-moment arguments (leave <code>cluster</code> unspecified and supply
 
 <dt id="arg-cluster">cluster<a class="anchor" aria-label="anchor" href="#arg-cluster"></a></dt>
 <dd><p>Name of the column in <code>data</code> identifying cluster membership,
-or a vector (or factor) matching the rows of <code>data</code>.</p></dd>
+or a vector matching the rows of <code>data</code>. The column or vector must be
+one-dimensional and atomic (factors are supported). Distinct non-missing
+IDs must have distinct, non-empty character keys; whitespace is not trimmed.</p></dd>
 
 
 <dt id="arg-model">model<a class="anchor" aria-label="anchor" href="#arg-model"></a></dt>
@@ -166,7 +168,8 @@ see <code><a href="cluster_fit.html">cluster_fit()</a></code>.</p></dd>
 <dt id="arg-swain-correction-adjust">swain_correction, adjust<a class="anchor" aria-label="anchor" href="#arg-swain-correction-adjust"></a></dt>
 <dd><p>Applied to the configural-stage results; for
 moment input they are passed to <code><a href="cluster_fit.html">cluster_fit()</a></code>. <code>swain_correction = TRUE</code> is
-the effective default only for fresh ordinary-ML fits. For robust estimators
+the effective default only for fresh ordinary-ML fits and applies only to
+verified covariance-only tests. For robust estimators
 the Swain correction is not applied: omission means off, and explicitly
 requesting it is an error. Reused <code>cluster_fit</code> input is never refitted or
 readjusted, so these arguments cannot change stored results; an explicit
@@ -174,7 +177,8 @@ readjusted, so these arguments cannot change stored results; an explicit
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Additional arguments reserved for future invariance levels.</p></dd>
+<dd><p>Reserved; additional arguments are not accepted. Use
+<code>cluster.equal</code>, not lavaan's <code>group.equal</code>, to select the invariance level.</p></dd>
 
 
 <dt id="arg-estimator">estimator<a class="anchor" aria-label="anchor" href="#arg-estimator"></a></dt>

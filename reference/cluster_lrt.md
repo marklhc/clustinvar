@@ -26,18 +26,24 @@ cluster_lrt(fit0, fit1, swain_correction = TRUE, adjust = "BH")
 
 - swain_correction:
 
-  Logical. If `TRUE` (default), applies Swain's (1975) small-sample
-  correction to the difference chi-square. The correction factor is
-  computed from the difference degrees of freedom (`df.diff`), the
-  cluster sample size (`n_j`), and the number of observed variables
-  (`P`): `chisq.diff.swain = chisq.diff * c_swain(df.diff, n_j, P)`.
-  Under Wishart likelihood the effective sample size is `n_j - 1`. This
+  A single `TRUE` or `FALSE`. If `TRUE` (default), applies
+  Swain's (1975) small-sample correction to the difference chi-square.
+  The correction factor is computed from the difference degrees of
+  freedom (`df.diff`), the cluster sample size (`n_j`), and the number
+  of observed variables (`P`):
+  `chisq.diff.swain = chisq.diff * c_swain(df.diff, n_j, P)`. Under
+  Wishart likelihood the effective sample size is `n_j - 1`. This
   difference-df correction is a heuristic extension of Swain's
   covariance-model correction, including when applied to robust LRTs.
+  Both endpoint tests must be verified covariance-only tests. Mean-only
+  differences and endpoints with restricted or unverified means do not
+  receive the correction: the corrected columns are `NA` for those
+  clusters, with an explanation in `note`. The lavaan LRT is unchanged.
 
 - adjust:
 
-  Character. Method for p-value adjustment across clusters, passed to
+  `NULL` or a single p-value adjustment method (or unambiguous prefix)
+  across clusters, passed to
   [`stats::p.adjust()`](https://rdrr.io/r/stats/p.adjust.html). Defaults
   to `"BH"` (Benjamini-Hochberg). Set to `NULL` or `"none"` to skip
   adjustment.
@@ -98,6 +104,14 @@ appear with `NA` statistics and a diagnostic note. Stored lavaan fits
 supply df even when it was not requested as a fit measure. The result
 records likelihood and the difference in `n_constrained` counts for
 subsequent pooling.
+
+Cluster IDs are matched exactly as character keys and returned as
+character labels. If both inputs have numeric IDs, rows are ordered
+numerically; if both have factor IDs, rows follow the first input's
+factor levels, then any additional levels from the second. Otherwise
+rows are ordered by character key. Column subsetting that retains the
+`cluster_fit` class preserves the IDs and their type, even if the
+`cluster` column is dropped.
 
 ## Examples
 

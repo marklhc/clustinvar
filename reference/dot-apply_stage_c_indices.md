@@ -16,7 +16,8 @@ selection, produce NA with a diagnostic.
   fit_indices,
   columns,
   use_swain,
-  is_lrt = FALSE
+  n_constrained,
+  omnibus
 )
 ```
 
@@ -29,7 +30,7 @@ selection, produce NA with a diagnostic.
 - pooled:
 
   The pooled one-row data frame built so far (its `df` already includes
-  the caller's n_constrained adjustment for cluster_fit objects).
+  the caller's n_constrained adjustment).
 
 - fit_indices:
 
@@ -45,10 +46,13 @@ selection, produce NA with a diagnostic.
   Logical as passed to
   [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md).
 
-- is_lrt:
+- n_constrained:
 
-  Logical. TRUE for cluster_lrt inputs (indices are rejected earlier;
-  this is a safety net).
+  Validated number of reused reference parameters.
+
+- omnibus:
+
+  Logical mask for the rows contributing to the omnibus.
 
 ## Value
 

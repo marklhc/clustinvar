@@ -65,18 +65,23 @@ Typically the less restricted (e.g., more factors) model.</p></dd>
 
 
 <dt id="arg-swain-correction">swain_correction<a class="anchor" aria-label="anchor" href="#arg-swain-correction"></a></dt>
-<dd><p>Logical. If <code>TRUE</code> (default), applies Swain's (1975)
+<dd><p>A single <code>TRUE</code> or <code>FALSE</code>. If <code>TRUE</code> (default), applies Swain's (1975)
 small-sample correction to the difference chi-square. The correction factor
 is computed from the difference degrees of freedom (<code>df.diff</code>), the cluster
 sample size (<code>n_j</code>), and the number of observed variables (<code>P</code>):
 <code>chisq.diff.swain = chisq.diff * c_swain(df.diff, n_j, P)</code>.
 Under Wishart likelihood the effective sample size is <code>n_j - 1</code>.
 This difference-df correction is a heuristic extension of Swain's
-covariance-model correction, including when applied to robust LRTs.</p></dd>
+covariance-model correction, including when applied to robust LRTs.
+Both endpoint tests must be verified covariance-only tests. Mean-only
+differences and endpoints with restricted or unverified means do not
+receive the correction: the corrected columns are <code>NA</code> for those
+clusters, with an explanation in <code>note</code>. The lavaan LRT is unchanged.</p></dd>
 
 
 <dt id="arg-adjust">adjust<a class="anchor" aria-label="anchor" href="#arg-adjust"></a></dt>
-<dd><p>Character. Method for p-value adjustment across clusters,
+<dd><p><code>NULL</code> or a single p-value adjustment method (or unambiguous
+prefix) across clusters,
 passed to <code><a href="https://rdrr.io/r/stats/p.adjust.html" class="external-link">stats::p.adjust()</a></code>. Defaults to <code>"BH"</code> (Benjamini-Hochberg).
 Set to <code>NULL</code> or <code>"none"</code> to skip adjustment.</p></dd>
 
@@ -125,6 +130,12 @@ Failed or unmatched clusters appear with <code>NA</code> statistics and a diagno
 note. Stored lavaan fits supply df even when it was not requested as a fit
 measure. The result records likelihood and the difference in <code>n_constrained</code>
 counts for subsequent pooling.</p>
+<p>Cluster IDs are matched exactly as character keys and returned as character
+labels. If both inputs have numeric IDs, rows are ordered numerically; if
+both have factor IDs, rows follow the first input's factor levels, then
+any additional levels from the second. Otherwise rows are ordered by
+character key. Column subsetting that retains the <code>cluster_fit</code> class
+preserves the IDs and their type, even if the <code>cluster</code> column is dropped.</p>
     </div>
 
     <div class="section level2">

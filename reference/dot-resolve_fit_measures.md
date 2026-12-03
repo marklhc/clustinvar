@@ -48,6 +48,9 @@ A list with:
 
 - `fit_measures`: The resolved fit measure names.
 
+- `swain_measures`: Explicitly requested derived names to check after
+  postprocessing.
+
 - `lav_opts`: The updated lavaan options (baseline, fast-fit options,
   and user overrides applied).
 

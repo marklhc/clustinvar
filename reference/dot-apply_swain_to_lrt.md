@@ -8,7 +8,12 @@ variables.
 ## Usage
 
 ``` r
-.apply_swain_to_lrt(result_df, P, n_minus = FALSE)
+.apply_swain_to_lrt(
+  result_df,
+  P,
+  n_minus = FALSE,
+  eligible = rep(TRUE, nrow(result_df))
+)
 ```
 
 ## Arguments
@@ -25,6 +30,10 @@ variables.
 
   Logical. If `TRUE`, use `n_j - 1` as the effective sample size
   (coherent with the Wishart likelihood).
+
+- eligible:
+
+  Logical vector indicating verified covariance-only rows.
 
 ## Value
 

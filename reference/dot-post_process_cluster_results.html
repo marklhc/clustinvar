@@ -53,7 +53,8 @@ adjustment to the assembled results data frame.</p>
 <span>  <span class="va">chisq_family</span>,</span>
 <span>  <span class="va">P</span>,</span>
 <span>  <span class="va">adjust</span>,</span>
-<span>  n_minus <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  n_minus <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  swain_issue <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -88,6 +89,11 @@ correction).</p></dd>
 <dd><p>Logical. If <code>TRUE</code>, the Swain correction uses <code>n_j - 1</code> as
 the effective sample size (for coherence with the Wishart likelihood's
 <code>(n_j - 1)</code>-based reference chi-square). Default <code>FALSE</code>.</p></dd>
+
+
+<dt id="arg-swain-issue">swain_issue<a class="anchor" aria-label="anchor" href="#arg-swain-issue"></a></dt>
+<dd><p>Optional character vector of reasons why the ordinary
+correction is unavailable in each row; use <code>""</code> for rows without an issue.</p></dd>
 
 </dl></div>
     <div class="section level2">

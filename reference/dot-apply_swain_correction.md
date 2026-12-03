@@ -9,7 +9,13 @@ remain available alongside their corrected values.
 ## Usage
 
 ``` r
-.apply_swain_correction(results, chisq_family, P, n_minus = FALSE)
+.apply_swain_correction(
+  results,
+  chisq_family,
+  P,
+  n_minus = FALSE,
+  eligible = rep(TRUE, nrow(results))
+)
 ```
 
 ## Arguments
@@ -37,6 +43,10 @@ remain available alongside their corrected values.
   when the per-cluster fits used the Wishart likelihood
   (`likelihood = "wishart"`), so the correction is coherent with the
   `(n_j - 1)`-based reference chi-square.
+
+- eligible:
+
+  Logical vector indicating verified covariance-only rows.
 
 ## Value
 

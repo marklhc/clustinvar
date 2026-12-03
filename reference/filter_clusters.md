@@ -31,41 +31,44 @@ filter_clusters(
 
 - admissible:
 
-  Logical. If `TRUE` (default), also require that clusters are
-  structurally admissible (`admissible == TRUE`). Set to `FALSE` to skip
-  the admissibility filter and only apply fit-quality thresholds.
-  Defaults to `TRUE`.
+  A single non-missing logical value. If `TRUE` (default), also require
+  that clusters are structurally admissible (`admissible == TRUE`). Set
+  to `FALSE` to skip the admissibility filter and only apply fit-quality
+  thresholds. Older objects without an `admissible` column skip the
+  admissibility filter.
 
 - rmsea_cutoff:
 
-  Numeric. If supplied, also require RMSEA at or below this threshold.
-  Column priority: `rmsea.sb.fiml.swain` \> `rmsea.scaled.swain` \>
-  `rmsea.robust.swain` \> `rmsea.swain` \> `rmsea.sb.fiml` \>
-  `rmsea.scaled` \> `rmsea.robust` \> `rmsea` (first found is used).
-  Defaults to `NULL` (no filter).
+  `NULL` or a single finite real number. If supplied, also require RMSEA
+  at or below this threshold. Column priority: `rmsea.sb.fiml.swain` \>
+  `rmsea.scaled.swain` \> `rmsea.robust.swain` \> `rmsea.swain` \>
+  `rmsea.sb.fiml` \> `rmsea.scaled` \> `rmsea.robust` \> `rmsea` (first
+  found is used). Defaults to `NULL` (no filter).
 
 - p_cutoff:
 
-  Numeric. If supplied, also require p-value at or above this threshold.
-  Column priority: `pvalue.sb.fiml.swain` \> `pvalue.scaled.swain` \>
-  `pvalue.swain` \> `pvalue.sb.fiml` \> `pvalue.scaled` \> `pvalue`
-  (first found is used). Defaults to `NULL` (no filter).
+  `NULL` or a single finite real number. If supplied, also require
+  p-value at or above this threshold. Column priority:
+  `pvalue.sb.fiml.swain` \> `pvalue.scaled.swain` \> `pvalue.swain` \>
+  `pvalue.sb.fiml` \> `pvalue.scaled` \> `pvalue` (first found is used).
+  Defaults to `NULL` (no filter).
 
 - verbose:
 
-  Logical. If `TRUE` (default), prints a brief summary of how many
-  clusters were retained and dropped, broken down by reason.
+  A single non-missing logical value. If `TRUE` (default), prints a
+  brief summary of how many clusters were retained and dropped, broken
+  down by reason.
 
 - ...:
 
-  Unused.
+  Unused, including extra positional arguments.
 
 - clusters:
 
   Optional character or numeric vector of cluster IDs to retain before
   applying admissibility or fit thresholds. IDs are matched exactly
   after character conversion; duplicates are ignored, and unknown IDs
-  error.
+  error. Supply this argument by name.
 
 ## Value
 

@@ -73,14 +73,14 @@ pooling or likelihood ratio testing.</p>
 
 
 <dt id="arg-admissible">admissible<a class="anchor" aria-label="anchor" href="#arg-admissible"></a></dt>
-<dd><p>Logical. If <code>TRUE</code> (default), also require that clusters are
+<dd><p>A single non-missing logical value. If <code>TRUE</code> (default), also require that clusters are
 structurally admissible (<code>admissible == TRUE</code>). Set to <code>FALSE</code> to skip the
-admissibility filter and only apply fit-quality thresholds. Defaults to
-<code>TRUE</code>.</p></dd>
+admissibility filter and only apply fit-quality thresholds. Older objects
+without an <code>admissible</code> column skip the admissibility filter.</p></dd>
 
 
 <dt id="arg-rmsea-cutoff">rmsea_cutoff<a class="anchor" aria-label="anchor" href="#arg-rmsea-cutoff"></a></dt>
-<dd><p>Numeric. If supplied, also require RMSEA at or below this
+<dd><p><code>NULL</code> or a single finite real number. If supplied, also require RMSEA at or below this
 threshold. Column priority: <code>rmsea.sb.fiml.swain</code> &gt; <code>rmsea.scaled.swain</code> &gt;
 <code>rmsea.robust.swain</code> &gt; <code>rmsea.swain</code> &gt; <code>rmsea.sb.fiml</code> &gt;
 <code>rmsea.scaled</code> &gt; <code>rmsea.robust</code> &gt; <code>rmsea</code> (first found is used).
@@ -88,25 +88,26 @@ Defaults to <code>NULL</code> (no filter).</p></dd>
 
 
 <dt id="arg-p-cutoff">p_cutoff<a class="anchor" aria-label="anchor" href="#arg-p-cutoff"></a></dt>
-<dd><p>Numeric. If supplied, also require p-value at or above this
+<dd><p><code>NULL</code> or a single finite real number. If supplied, also require p-value at or above this
 threshold. Column priority: <code>pvalue.sb.fiml.swain</code> &gt; <code>pvalue.scaled.swain</code> &gt;
 <code>pvalue.swain</code> &gt; <code>pvalue.sb.fiml</code> &gt; <code>pvalue.scaled</code> &gt; <code>pvalue</code>
 (first found is used). Defaults to <code>NULL</code> (no filter).</p></dd>
 
 
 <dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>
-<dd><p>Logical. If <code>TRUE</code> (default), prints a brief summary of how
+<dd><p>A single non-missing logical value. If <code>TRUE</code> (default), prints a brief summary of how
 many clusters were retained and dropped, broken down by reason.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Unused.</p></dd>
+<dd><p>Unused, including extra positional arguments.</p></dd>
 
 
 <dt id="arg-clusters">clusters<a class="anchor" aria-label="anchor" href="#arg-clusters"></a></dt>
 <dd><p>Optional character or numeric vector of cluster IDs to retain
 before applying admissibility or fit thresholds. IDs are matched exactly
-after character conversion; duplicates are ignored, and unknown IDs error.</p></dd>
+after character conversion; duplicates are ignored, and unknown IDs error.
+Supply this argument by name.</p></dd>
 
 </dl></div>
     <div class="section level2">

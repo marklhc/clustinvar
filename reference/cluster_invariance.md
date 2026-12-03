@@ -52,7 +52,10 @@ cluster_invariance(
 - cluster:
 
   Name of the column in `data` identifying cluster membership, or a
-  vector (or factor) matching the rows of `data`.
+  vector matching the rows of `data`. The column or vector must be
+  one-dimensional and atomic (factors are supported). Distinct
+  non-missing IDs must have distinct, non-empty character keys;
+  whitespace is not trimmed.
 
 - model:
 
@@ -127,15 +130,17 @@ cluster_invariance(
   passed to
   [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md).
   `swain_correction = TRUE` is the effective default only for fresh
-  ordinary-ML fits. For robust estimators the Swain correction is not
-  applied: omission means off, and explicitly requesting it is an error.
-  Reused `cluster_fit` input is never refitted or readjusted, so these
+  ordinary-ML fits and applies only to verified covariance-only tests.
+  For robust estimators the Swain correction is not applied: omission
+  means off, and explicitly requesting it is an error. Reused
+  `cluster_fit` input is never refitted or readjusted, so these
   arguments cannot change stored results; an explicit
   `swain_correction = TRUE` with a reused robust configural fit errors.
 
 - ...:
 
-  Additional arguments reserved for future invariance levels.
+  Reserved; additional arguments are not accepted. Use `cluster.equal`,
+  not lavaan's `group.equal`, to select the invariance level.
 
 - estimator:
 

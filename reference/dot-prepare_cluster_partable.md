@@ -1,9 +1,8 @@
 # Prepare cluster-level parameter table for per-cluster fitting
 
-Generalized wrapper that works with both two-level MCFA fits (has a
-`level` column in the partable) and single-level fits. If the partable
-has a `level` column, it filters to level == 1; otherwise uses the whole
-table.
+Generalized wrapper that works with both multilevel MCFA fits and
+single-level fits. For multilevel references it keeps the within-level
+block.
 
 ## Usage
 
@@ -53,7 +52,8 @@ A list with:
 - `run_do_fit`: Logical. If `FALSE`, use `do.fit = FALSE` (evaluating at
   estimates).
 
-- `int_idx`: Indices of intercept parameters in the parameter table.
+- `int_idx`: Indices of observed intercepts eligible for the local
+  sample-mean plug-in when not refitting.
 
 - `n_constrained`: Integer count of distinct pooled free parameters
   fixed to reference estimates and reused across clusters (for pooled df

@@ -12,7 +12,7 @@ Looks for known chi-square columns. Prioritizes:
 ## Usage
 
 ``` r
-.identify_chisq_col(df)
+.identify_chisq_col(df, required = TRUE)
 ```
 
 ## Arguments
@@ -21,6 +21,11 @@ Looks for known chi-square columns. Prioritizes:
 
   A data frame from pool_cluster_chisq().
 
+- required:
+
+  Whether an absent chi-square column is an error.
+
 ## Value
 
-Character string naming the chi-square column.
+Character string naming the chi-square column, or `NULL` when
+`required = FALSE` and none is found.

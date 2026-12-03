@@ -66,11 +66,13 @@ freedom, tail probabilities, covariance, and descriptive contributions.
 configural-versus-scalar likelihood-ratio test. Negative LR differences
 within a small machine-precision tolerance scaled by the underlying
 sample size are treated as zero; a more negative difference gives a
-`likelihood_ratio_note` instead of a test. `trace` records accepted
-states. Optional `lavaan_fits` contains conditional fits. Profile
-statuses include `finite_step`, `score_converged`, `maximum_steps`,
-`objective_stalled`, `line_search_failed`, `nuisance_not_converged`,
-`initial_inadmissible`, and `initial_profile_failed`.
+`likelihood_ratio_note` instead of a test. The profile's
+`likelihood_ratio` entry is `NULL` when the test is unavailable. `trace`
+records accepted states. Optional `lavaan_fits` contains conditional
+fits. Profile statuses include `finite_step`, `score_converged`,
+`maximum_steps`, `objective_stalled`, `line_search_failed`,
+`nuisance_not_converged`, `initial_inadmissible`, and
+`initial_profile_failed`.
 
 ## Details
 
@@ -82,7 +84,9 @@ remain free. MD uses the full delta-method covariance of all
 coordinates. The profile method independently refits each cluster at
 common loadings and intercepts and refines the coordinates by damped
 expected-information scoring. A likelihood-ratio test against configural
-fits is reported only after score convergence.
+fits is reported only after score convergence. Profiling verifies a
+near-zero gradient and the full Wishart discrepancy (covariance and
+means) at each configural endpoint, and rejects forced convergence.
 
 Requires converged, admissible, complete-data configural fits with
 stored covariance matrices. The `"profile"` method requires ordinary ML

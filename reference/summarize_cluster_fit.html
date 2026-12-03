@@ -70,14 +70,17 @@ cutoff is supplied, the proportion of used values at or below the cutoff.</p>
 (<code>rmsea.sb.fiml.swain</code>, <code>rmsea.sb.fiml</code>, <code>rmsea.scaled.swain</code>, <code>rmsea.robust.swain</code>, <code>rmsea.swain</code>,
 <code>rmsea.scaled</code>, <code>rmsea.robust</code>, <code>rmsea</code>), plus <code>srmr</code> when present. Each
 requested name must be an actual column of <code>x</code>; explicit names select
-exactly those columns and never silently fall back to another variant.</p></dd>
+exactly those columns and never silently fall back to another variant.
+Measure columns must be real numeric vectors; legacy untyped vectors
+consisting entirely of logical <code>NA</code> are also accepted.</p></dd>
 
 
 <dt id="arg-admissible">admissible<a class="anchor" aria-label="anchor" href="#arg-admissible"></a></dt>
-<dd><p>Logical. If <code>TRUE</code> (default), only rows where the
+<dd><p>One non-missing logical. If <code>TRUE</code> (default), only rows where the
 <code>admissible</code> column is explicitly <code>TRUE</code> are eligible. Set to <code>FALSE</code> to
 make all rows eligible (the admissibility counts still describe the full
-input). Requires an <code>admissible</code> column when <code>TRUE</code>.</p></dd>
+input). Requires an <code>admissible</code> column when <code>TRUE</code>; if present, the
+column must be a logical vector even when filtering is disabled.</p></dd>
 
 
 <dt id="arg-cutoffs">cutoffs<a class="anchor" aria-label="anchor" href="#arg-cutoffs"></a></dt>

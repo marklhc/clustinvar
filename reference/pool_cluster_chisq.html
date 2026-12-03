@@ -106,7 +106,7 @@ containing per-cluster chi-square and degrees-of-freedom columns.</p></dd>
 
 
 <dt id="arg-use-swain">use_swain<a class="anchor" aria-label="anchor" href="#arg-use-swain"></a></dt>
-<dd><p>Logical. If <code>TRUE</code> (default), pool the corresponding
+<dd><p>A single <code>TRUE</code> or <code>FALSE</code>. If <code>TRUE</code> (default), pool the corresponding
 <code>.swain</code> column for the selected chi-square family when present.
 Degrees of freedom are unaffected by the Swain correction and come from
 the base <code>df</code>/<code>df.scaled</code> column. If <code>FALSE</code>, pool the uncorrected base
@@ -159,7 +159,10 @@ Defaults to <code>0.90</code>.</p></dd>
 <dt id="arg-clusters">clusters<a class="anchor" aria-label="anchor" href="#arg-clusters"></a></dt>
 <dd><p>Optional character or numeric vector of cluster IDs to
 consider. IDs are matched exactly after character conversion; duplicates
-are ignored and input row order is retained. Unknown IDs are an error.</p></dd>
+are ignored and input row order is retained. Unknown IDs are an error.
+A column subset that retains the <code>cluster_fit</code> class can use retained IDs
+even without a <code>cluster</code> column. A plain data frame (including one made
+with <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code>) needs an explicit <code>cluster</code> column for selection.</p></dd>
 
 
 <dt id="arg-pooling">pooling<a class="anchor" aria-label="anchor" href="#arg-pooling"></a></dt>
@@ -199,14 +202,21 @@ local Satterthwaite df), <code>scaling.factor</code> (global <code>M2 / M1</code
 mode, and the result carries <code>pooling = "satterthwaite"</code>,
 <code>included_clusters</code>, and a <code>pooling_note</code> attribute.</p></li>
 </ul><p>When called on a <code>cluster_fit</code> or <code>cluster_lrt</code> object, the result has class
-<code>"cluster_fit_pooled"</code> and metadata attributes. When <code>fit_indices</code> are
+<code>"cluster_fit_pooled"</code> and metadata attributes. For <code>cluster_fit</code> and plain
+data-frame pooling, <code>included_clusters</code> identifies omnibus contributors
+when IDs are available. <code>cfi_tli_included_clusters</code> identifies the cohort
+used for ordinary CFI/TLI when requested and IDs are available;
+<code>cfi_tli_cohort_note</code> describes any reduction due to the matching
+requirements. <code>constrained_cohort_note</code> describes changes to the cohort or
+limits on verifying its alignment with the reference. When <code>fit_indices</code> are
 requested, the result also carries <code>fit_index_methods</code> (how each index was
 computed) and <code>fit_index_notes</code> (why an unavailable index is <code>NA</code>) named
 attributes. If a Swain-corrected column is selected but some clusters have an
 unavailable Swain factor, those clusters are omitted from the pooled cohort and
 the result carries a <code>swain_omitted</code> attribute (the omitted count, their IDs
 when available, the remaining count, and the printed message); a warning names
-the omitted clusters.</p>
+the omitted clusters. When base statistics are available but no selected
+Swain-corrected result can be pooled, use <code>use_swain = FALSE</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -316,8 +326,13 @@ measures were requested) and <code>n_j</code> sample sizes. Ordinary CFI/TLI req
 unique, known cluster IDs; when per-cluster provenance is available,
 likelihood and robust test family must be homogeneous across the matched
 cohort. Missing or incompatible provenance returns <code>NA</code> with a diagnostic.
-Scaled target statistics require the matching scaled baseline pair and are
-never combined with raw baseline statistics. <code>srmr.rms</code> is a
+The ordinary CFI/TLI cohort can be smaller than the omnibus cohort, for
+example when only some clusters have usable matching baseline statistics.
+The omnibus statistic, df, and sample size are not recomputed on the
+CFI/TLI cohort.
+Raw and scaled target statistics require their respective baseline pairs.
+When only the other family's baseline pair is available, CFI/TLI are
+<code>NA</code> with a diagnostic; omnibus inference is unchanged. <code>srmr.rms</code> is a
 sample-size-weighted residual summary, <code>sqrt(sum(w_j * srmr_j^2) / sum(w_j))</code> with <code>w_j = n_j - 1</code> under Wishart and <code>w_j = n_j</code> under normal
 likelihood; it is not automatically the conventional multilevel
 SRMR-within and is computed over its own cohort of clusters with finite,
@@ -337,13 +352,23 @@ return <code>NA</code> with diagnostics. These are descriptive approximations, n
 validated joint multigroup inference or exact finite-sample corrections.
 <code>rmsea.robust</code> does not need baseline statistics; robust CFI/TLI do, for the
 same complete matched cohort.</p>
-<p>For constrained <code>cluster_fit</code> objects, pooled df subtracts <code>n_constrained</code>,
-the number of reference parameters reused across clusters. For <code>cluster_lrt</code>
-objects, the corresponding difference in parameter counts is subtracted.
+<p>Pooled df subtracts <code>n_constrained</code>, the number of reference parameters
+reused across clusters, when this attribute is stored on a <code>cluster_fit</code>
+object or plain data frame. Inputs marked as constrained require a valid
+count. For <code>cluster_lrt</code> objects, the corresponding difference in parameter
+counts is subtracted, and direct selection of a proper subset warns when
+reusing a positive adjustment.
 Results with reused reference estimates are approximate because the models
-are fitted separately rather than jointly across clusters. Selecting a
-proper subset retains the original adjustment and warns because reference
-estimates are not refitted to the selected clusters.</p>
+are fitted separately rather than jointly across clusters. When initial
+fitted output IDs are available, the actual omnibus and ordinary CFI/TLI
+contributors are compared with them, including after filtering, row
+subsetting, or selecting <code>clusters</code>. A changed cohort retains the original
+adjustment and warns because the reference was not refitted to those
+contributors. For an external reference, its original cohort is unknown
+even when all fitted output IDs contribute. Legacy inputs may lack cohort
+metadata, limiting this comparison. An explicit <code>clusters</code> selection that
+reduces the input still warns when reusing a positive adjustment, including
+for a plain data frame with no stored initial cohort.</p>
 <p>Pooled RMSEA summarizes approximate model misfit across the included
 clusters. It uses the pooled chi-square and adjusted df, rather than an
 average of cluster RMSEA values, and accounts for the number of clusters

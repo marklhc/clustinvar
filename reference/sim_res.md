@@ -94,7 +94,11 @@ confirm no additional eligible-cluster loss in contributing
 replications. All other columns, including rejection rates and
 `completed`, retain their original values; this is a normalization
 update, not a rerun under newer fitting code. The `rmsea_update`
-attribute records the source archive and scaling factors.
+attribute records the source archive and scaling factors. The archived
+`7d0e261:data/sim_res.rda` matches the recorded MD5
+`c1200bab57ccf01cbc73126b4635cc31`. Applying the recorded factors to
+that archive reproduces all eight RMSEA columns; all other columns match
+the archive unchanged.
 
 ## Source
 

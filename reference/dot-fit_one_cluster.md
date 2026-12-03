@@ -24,7 +24,8 @@ fitting function (e.g.,
   fit_function_args = list(),
   chisq_family = NULL,
   is_wishart = FALSE,
-  complete_data = !anyNA(data_j)
+  complete_data = !anyNA(data_j),
+  check_swain = FALSE
 )
 ```
 
@@ -99,6 +100,11 @@ fitting function (e.g.,
   Logical. Whether the original, model-relevant observations for this
   cluster were complete before lavaan missing-data handling.
 
+- check_swain:
+
+  Logical. Whether to verify ordinary Swain eligibility using the
+  effective local fit.
+
 ## Value
 
 A list with:
@@ -112,6 +118,9 @@ A list with:
 
 - `note`: Character string describing any issues, or empty string if
   none.
+
+- `swain_issue`: Character string explaining why ordinary Swain is
+  unavailable, or empty if no issue was found or no check was requested.
 
 - `admissible`: Logical. `TRUE` if the cluster fit is structurally
   valid.

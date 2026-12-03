@@ -60,8 +60,17 @@ attribute on a <code>cluster_fit</code> object. Only available when
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A named list of lavaan objects keyed by cluster ID, or an error if
-no lavaan objects were stored.</p>
+    <p>The stored list of lavaan objects, normally named by cluster ID.
+A named <code>NULL</code> entry means that the fit for that cluster failed or is
+unavailable. An error is raised if no list was stored.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>A legacy list with no names is keyed on read only when it has one
+entry per row and all row cluster IDs are valid and unique. This also
+works when a column projection has preserved the row IDs. Partially
+named or unalignable lists are not keyed by position. The stored
+attribute is not modified.</p>
     </div>
 
     <div class="section level2">
@@ -89,7 +98,7 @@ no lavaan objects were stored.</p>
 <span class="r-in"><span><span class="va">cf</span> <span class="op">&lt;-</span> <span class="fu"><a href="cluster_fit.html">cluster_fit</a></span><span class="op">(</span><span class="va">fit</span>, return_lavaan <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">cluster_lavaan_fits</span><span class="op">(</span><span class="va">cf</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $`1`</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> lavaan 0.7-3 ended normally after 83 iterations</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> lavaan 0.7-3 ended normally after 81 iterations</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Estimator                                         ML</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Optimization method                           NLMINB</span>

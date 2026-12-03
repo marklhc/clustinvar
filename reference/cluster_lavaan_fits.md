@@ -19,8 +19,17 @@ cluster_lavaan_fits(x)
 
 ## Value
 
-A named list of lavaan objects keyed by cluster ID, or an error if no
-lavaan objects were stored.
+The stored list of lavaan objects, normally named by cluster ID. A named
+`NULL` entry means that the fit for that cluster failed or is
+unavailable. An error is raised if no list was stored.
+
+## Details
+
+A legacy list with no names is keyed on read only when it has one entry
+per row and all row cluster IDs are valid and unique. This also works
+when a column projection has preserved the row IDs. Partially named or
+unalignable lists are not keyed by position. The stored attribute is not
+modified.
 
 ## Examples
 
@@ -48,7 +57,7 @@ fit <- lavaan::cfa(
 cf <- cluster_fit(fit, return_lavaan = TRUE)
 cluster_lavaan_fits(cf)
 #> $`1`
-#> lavaan 0.7-3 ended normally after 83 iterations
+#> lavaan 0.7-3 ended normally after 81 iterations
 #> 
 #>   Estimator                                         ML
 #>   Optimization method                           NLMINB

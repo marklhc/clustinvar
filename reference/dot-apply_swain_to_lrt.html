@@ -47,7 +47,12 @@ the cluster sample size, and the number of observed variables.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">.apply_swain_to_lrt</span><span class="op">(</span><span class="va">result_df</span>, <span class="va">P</span>, n_minus <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">.apply_swain_to_lrt</span><span class="op">(</span></span>
+<span>  <span class="va">result_df</span>,</span>
+<span>  <span class="va">P</span>,</span>
+<span>  n_minus <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  eligible <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="cn">TRUE</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">result_df</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -65,6 +70,10 @@ the cluster sample size, and the number of observed variables.</p>
 <dt id="arg-n-minus">n_minus<a class="anchor" aria-label="anchor" href="#arg-n-minus"></a></dt>
 <dd><p>Logical. If <code>TRUE</code>, use <code>n_j - 1</code> as the effective sample
 size (coherent with the Wishart likelihood).</p></dd>
+
+
+<dt id="arg-eligible">eligible<a class="anchor" aria-label="anchor" href="#arg-eligible"></a></dt>
+<dd><p>Logical vector indicating verified covariance-only rows.</p></dd>
 
 </dl></div>
     <div class="section level2">
