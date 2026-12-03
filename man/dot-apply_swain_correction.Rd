@@ -9,7 +9,8 @@
   chisq_family,
   P,
   n_minus = FALSE,
-  eligible = rep(TRUE, nrow(results))
+  eligible = rep(TRUE, nrow(results)),
+  configural_provenance = NULL
 )
 }
 \arguments{
@@ -28,6 +29,9 @@ RMSEA use \code{n_j - 1} as the effective sample size instead of \code{n_j}. Use
 \code{(n_j - 1)}-based reference chi-square.}
 
 \item{eligible}{Logical vector indicating verified covariance-only rows.}
+
+\item{configural_provenance}{Optional per-row fit provenance for verifying
+saturated zero contributions in configural fits.}
 }
 \value{
 Data frame with the base columns unchanged and new columns added:

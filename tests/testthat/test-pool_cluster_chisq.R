@@ -723,6 +723,41 @@ test_that("ordinary Swain fallbacks preserve the saturated-cohort distinction", 
     expect_output(print(fallback), "pooled the Swain-corrected statistic", fixed = TRUE)
 })
 
+test_that("verified saturation retains the Swain RMSEA and baseline cohort", {
+    d <- lavaan::HolzingerSwineford1939
+    x <- cluster_fit(d, "school", "f =~ x1 + x2 + x3", warn = FALSE,
+                     fit_measures = c("chisq", "df", "cfi", "tli"))
+    # Give one row a positive-df statistic to isolate the effect of the other
+    # row's genuinely saturated zero contribution.
+    x$n_j <- c(40, 100)
+    x$chisq[1] <- x$chisq.swain[1] <- 8
+    x$df[1] <- 2
+    expect_warning(pooled <- pool_cluster_chisq(x, fit_indices = c("cfi", "tli")),
+                   "not constant")
+    single <- pool_cluster_chisq(x[1, ])
+    expect_equal(pooled$chisq.swain, single$chisq.swain)
+    expect_equal(pooled$df, single$df)
+    expect_equal(pooled$p.value, single$p.value)
+    expect_equal(pooled$n_total, 140)
+    expect_equal(pooled$rmsea, sqrt(2 * 6 / (2 * 138)))
+    expect_equal(single$rmsea, sqrt(6 / (2 * 39)))
+    ids <- as.character(x$cluster)
+    expect_identical(attr(pooled, "swain_saturated_clusters"), ids[2])
+    expect_identical(attr(pooled, "cfi_tli_included_clusters"), ids)
+    baseline <- sum(x$baseline.chisq * .swain_correction_factor(
+        x$baseline.df, x$n_j, 3, n_minus = TRUE
+    ))
+    baseline_df <- sum(x$baseline.df)
+    expect_equal(pooled$cfi, 1 - 6 / (baseline - baseline_df))
+    expect_equal(pooled$tli, 1 - (6 / 2) / ((baseline - baseline_df) / baseline_df))
+
+    projected <- x[2:1, setdiff(names(x), "cluster")]
+    selected <- pool_cluster_chisq(projected, clusters = ids[2])
+    expect_identical(attr(selected, "swain_saturated_clusters"), ids[2])
+    expect_null(attr(pool_cluster_chisq(x, use_swain = FALSE, clusters = ids[2]),
+                     "swain_saturated_clusters"))
+})
+
 test_that("constrained scaled pooling weights the scale before adjusting the df", {
     x <- structure(
         data.frame(cluster = c("a", "b"), n_j = c(40, 60),

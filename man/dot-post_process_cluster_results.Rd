@@ -11,7 +11,8 @@
   P,
   adjust,
   n_minus = FALSE,
-  swain_issue = NULL
+  swain_issue = NULL,
+  configural_provenance = NULL
 )
 }
 \arguments{
@@ -34,6 +35,9 @@ the effective sample size (for coherence with the Wishart likelihood's
 
 \item{swain_issue}{Optional character vector of reasons why the ordinary
 correction is unavailable in each row; use \code{""} for rows without an issue.}
+
+\item{configural_provenance}{Optional per-row fit provenance, supplied only
+for configural fits to verify eligibility for saturated zero contributions.}
 }
 \value{
 The processed results data frame.

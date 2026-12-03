@@ -18,7 +18,8 @@
   chisq_family = NULL,
   is_wishart = FALSE,
   complete_data = !anyNA(data_j),
-  check_swain = FALSE
+  check_swain = FALSE,
+  verify_zero_df = FALSE
 )
 }
 \arguments{
@@ -64,6 +65,9 @@ handling.}
 
 \item{check_swain}{Logical. Whether to verify ordinary Swain eligibility
 using the effective local fit.}
+
+\item{verify_zero_df}{Logical. Whether to check that a zero-df covariance
+model spans the full covariance moment space.}
 }
 \value{
 A list with:

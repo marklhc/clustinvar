@@ -150,6 +150,8 @@
 #'   (`likelihood = "wishart"`), so the correction is coherent with the
 #'   `(n_j - 1)`-based reference chi-square.
 #' @param eligible Logical vector indicating verified covariance-only rows.
+#' @param configural_provenance Optional per-row fit provenance for verifying
+#'   saturated zero contributions in configural fits.
 #'
 #' @return Data frame with the base columns unchanged and new columns added:
 #'   * `<chisq>.swain`: Swain-corrected chi-square
@@ -166,7 +168,8 @@
 #' @keywords internal
 #' @importFrom stats pchisq
 .apply_swain_correction <- function(results, chisq_family, P, n_minus = FALSE,
-                                    eligible = rep(TRUE, nrow(results))) {
+                                    eligible = rep(TRUE, nrow(results)),
+                                    configural_provenance = NULL) {
     chisq_raw <- chisq_family$chisq
     df_raw <- chisq_family$df
 
@@ -257,6 +260,29 @@
         }
     }
 
+    # A saturated block has no factor or local test. Carry its zero
+    # discrepancy into absolute-fit pooling without changing local indices.
+    if (chisq_raw == "chisq" && df_raw == "df" && !is.null(configural_provenance)) {
+        n_eff <- if (n_minus) n_vec - 1 else n_vec
+        roundoff <- 100 * .Machine$double.eps * pmax(1, P) * n_eff
+        candidates <- which(eligible & results$admissible & results$note == "" &
+            df_vec == 0 & is.finite(chisq_vec) & is.finite(n_eff) & n_eff > 0 &
+            abs(chisq_vec) <= roundoff)
+        verified <- vapply(configural_provenance[candidates], function(p) {
+            identical(p$estimator, "ML") && identical(p$estimator.effective, "ML") &&
+                isTRUE(p$test %in% c("standard", "standard,browne.residual.nt.model")) &&
+                isTRUE(p$likelihood %in% c("normal", "wishart")) &&
+                identical(p$missing, "listwise") && identical(p$unbounded, "TRUE")
+        }, logical(1))
+        saturated <- candidates[verified]
+        if (length(saturated)) {
+            results[["chisq.swain"]][saturated] <- 0
+            attr(results, "swain_saturated") <- stats::setNames(
+                rep(list(TRUE), length(saturated)), as.character(results$cluster[saturated])
+            )
+        }
+    }
+
     results
 }
 
@@ -265,7 +291,7 @@
 # The mean rank at fixed covariance is rank(Delta) - rank(Delta_cov), both on
 # the equality-constrained tangent. Compare model df with the joint rank as a
 # guard against unidentified/nonregular models and incompatible Jacobians.
-.ordinary_swain_issue <- function(fit) {
+.ordinary_swain_issue <- function(fit, verify_zero_df = FALSE) {
     unverified <- "Swain unavailable: covariance-only degrees of freedom could not be verified"
     tryCatch({
         opts <- lavaan::lavInspect(fit, "options")
@@ -277,7 +303,10 @@
             (isTRUE(opts$fixed.x) && length(lavaan::lavNames(fit, "ov.x")))) {
             return(unverified)
         }
-        if (!isTRUE(opts$meanstructure)) return("")
+        has_means <- isTRUE(opts$meanstructure)
+        if (!has_means && !verify_zero_df) return("")
+        df <- lavaan::lavInspect(fit, "test")$standard$df
+        if (!has_means && !isTRUE(df == 0)) return("")
 
         pt <- lavaan::partable(fit)
         free <- pt$free > 0L
@@ -287,10 +316,10 @@
             return(unverified)
         }
         p <- length(lavaan::lavNames(fit, "ov"))
-        df <- lavaan::lavInspect(fit, "test")$standard$df
         delta <- lavaan::lavInspect(fit, "delta")
         eq <- lavaan::lavInspect(fit, "constraints")$ceq.jac
-        if (!is.matrix(delta) || nrow(delta) != p + p * (p + 1) / 2 ||
+        n_moments <- p * (p + 1) / 2 + if (has_means) p else 0L
+        if (!is.matrix(delta) || nrow(delta) != n_moments ||
             any(!is.finite(delta)) || !is.matrix(eq) || any(!is.finite(eq)) ||
             length(df) != 1L || !is.finite(df)) {
             return(unverified)
@@ -307,6 +336,7 @@
         rank <- function(x) if (!ncol(x)) 0L else sum(svd(x, nu = 0L, nv = 0L)$d > tol)
         r_joint <- rank(delta)
         if (nrow(delta) - r_joint != df) return(unverified)
+        if (!has_means) return("")
         r_cov <- rank(delta[-seq_len(p), , drop = FALSE])
         if (r_joint - r_cov == p) "" else
             "Swain unavailable: the test includes restrictions on the observed means"

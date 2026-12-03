@@ -114,3 +114,70 @@ test_that("Swain eligibility distinguishes mean restrictions from identification
                                      swain_correction = TRUE)$configural
     expect_true(all(is.finite(configural$chisq) & is.na(configural$c.swain)))
 })
+
+test_that("saturated configural ML fits contribute zero without a local Swain test", {
+    d <- lavaan::HolzingerSwineford1939
+    model <- "f =~ x1 + x2 + x3"
+    for (likelihood in c("normal", "wishart")) {
+        fit <- cluster_fit(d, "school", model, likelihood = likelihood, warn = FALSE)
+        expect_equal(fit$df, c(0, 0))
+        expect_true(all(fit$admissible))
+        expect_equal(fit$chisq.swain, c(0, 0))
+        expect_true(all(is.na(fit$c.swain) & is.na(fit$pvalue.swain) & is.na(fit$rmsea.swain)))
+        pooled <- pool_cluster_chisq(fit)
+        expect_equal(pooled$chisq.swain, 0)
+        expect_equal(pooled$df, 0)
+        expect_equal(pooled$n_total, nrow(d))
+        expect_identical(attr(pooled, "swain_saturated_clusters"), as.character(fit$cluster))
+        expect_true(is.na(pooled$p.value) && is.na(pooled$rmsea))
+        expect_output(print(pooled), "retained saturated clusters")
+    }
+
+    moments <- cluster_fit(model = model, sample.cov = cov(d[c("x1", "x2", "x3")]),
+                           sample.nobs = nrow(d))
+    configural <- cluster_invariance(d, "school", model, swain_correction = TRUE)$configural
+    expect_equal(moments$chisq.swain, 0)
+    expect_equal(configural$chisq.swain, c(0, 0))
+
+    robust <- cluster_fit(d, "school", model, estimator = "MLR",
+                          likelihood = "normal", warn = FALSE)
+    expect_true(all(is.na(robust$chisq.scaled.swain)))
+    expect_null(attr(robust, "swain_saturated"))
+    constrained <- cluster_fit(d, "school", model, constraint = "loadings", warn = FALSE)
+    expect_true(all(is.finite(constrained$c.swain)))
+    expect_null(attr(constrained, "swain_saturated"))
+})
+
+test_that("Swain saturation accepts roundoff but requires verified, usable fits", {
+    results <- data.frame(
+        cluster = letters[1:5], n_j = rep(100, 5), df = 0,
+        chisq = c(-1e-13, 1e-5, 0, 0, 0),
+        admissible = c(TRUE, TRUE, FALSE, TRUE, TRUE),
+        note = c("", "", "", "Fit reported an issue", "")
+    )
+    ordinary <- list(estimator = "ML", estimator.effective = "ML", test = "standard",
+                     likelihood = "wishart", missing = "listwise", unbounded = "TRUE")
+    provenance <- rep(list(ordinary), nrow(results))
+    provenance[5] <- list(NULL)
+    corrected <- .apply_swain_correction(results, list(chisq = "chisq", df = "df"),
+        P = 3, n_minus = TRUE, configural_provenance = provenance)
+    expect_equal(corrected$chisq.swain, c(0, rep(NA_real_, 4)))
+    expect_identical(corrected$chisq, results$chisq)
+    expect_identical(names(attr(corrected, "swain_saturated")), "a")
+})
+
+test_that("MLMVS retains its fractional-df Swain heuristic and labels it", {
+    withr::local_seed(5391)
+    n <- 120L
+    y <- outer(rnorm(n), c(1, .9, .8, 1.1, .7)) + matrix(rnorm(n * 5), n, 5)
+    colnames(y) <- paste0("y", 1:5)
+    fit <- cluster_fit(data.frame(cluster = "a", y), "cluster",
+        "f =~ y1 + y2 + y3 + y4 + y5", estimator = "MLMVS",
+        likelihood = "normal", warn = FALSE,
+        fit_measures = c("chisq", "df", "chisq.scaled", "df.scaled"))
+    expect_equal(fit$df, 5)
+    expect_equal(fit$df.scaled, 4.294275, tolerance = 1e-6)
+    expect_equal(fit$c.swain, 0.9791385, tolerance = 1e-7)
+    expect_equal(fit$chisq.swain / fit$chisq, 0.9794444, tolerance = 1e-7)
+    expect_output(print(fit), "MLMVS with Swain.*unvalidated heuristic")
+})

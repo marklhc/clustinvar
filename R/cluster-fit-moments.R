@@ -117,12 +117,14 @@
     result <- .assemble_cluster_results(rows, fit_measures)
     chisq_family <- list(chisq = "chisq", df = "df", pvalue = "pvalue", rmsea = "rmsea")
     swain_enabled <- isTRUE(swain_correction)
-    result <- .post_process_cluster_results(result, swain_enabled,
-        chisq_family = chisq_family, P = P, adjust = adjust, n_minus = TRUE,
-        swain_issue = if (swain_enabled) vapply(fits, .ordinary_swain_issue, character(1)))
-    .report_unavailable_swain_measures(result, request$swain)
     provenance <- stats::setNames(lapply(fits, .fit_provenance,
         lav_opts = NULL, is_wishart = TRUE), names(fits))
+    result <- .post_process_cluster_results(result, swain_enabled,
+        chisq_family = chisq_family, P = P, adjust = adjust, n_minus = TRUE,
+        swain_issue = if (swain_enabled) vapply(fits, .ordinary_swain_issue,
+            character(1), verify_zero_df = TRUE),
+        configural_provenance = provenance)
+    .report_unavailable_swain_measures(result, request$swain)
     new_cluster_fit(result, constraint = "none", fit_measures = fit_measures,
         is_scaled = FALSE, chisq_family = chisq_family,
         swain_correction = swain_enabled, adjust = adjust, P = P,

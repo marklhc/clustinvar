@@ -252,6 +252,8 @@
 #'   `(n_j - 1)`-based reference chi-square). Default `FALSE`.
 #' @param swain_issue Optional character vector of reasons why the ordinary
 #'   correction is unavailable in each row; use `""` for rows without an issue.
+#' @param configural_provenance Optional per-row fit provenance, supplied only
+#'   for configural fits to verify eligibility for saturated zero contributions.
 #'
 #' @return The processed results data frame.
 #' @keywords internal
@@ -262,17 +264,23 @@
     P,
     adjust,
     n_minus = FALSE,
-    swain_issue = NULL
+    swain_issue = NULL,
+    configural_provenance = NULL
 ) {
     if (swain_enabled && !identical(chisq_family$family, "fiml.sb")) {
         ineligible <- nzchar(swain_issue %||% rep("", nrow(results)))
-        results <- .apply_swain_correction(results, chisq_family, P, n_minus = n_minus,
-                                           eligible = !ineligible)
+        results <- .apply_swain_correction(
+            results, chisq_family, P, n_minus = n_minus, eligible = !ineligible,
+            configural_provenance = configural_provenance
+        )
         if (any(ineligible)) {
             results$note[ineligible] <- .append_fit_note(results$note[ineligible],
                                                          swain_issue[ineligible])
         }
     }
 
-    .adjust_cluster_pvalues(results, adjust)
+    saturated <- attr(results, "swain_saturated", exact = TRUE)
+    results <- .adjust_cluster_pvalues(results, adjust)
+    attr(results, "swain_saturated") <- saturated
+    results
 }

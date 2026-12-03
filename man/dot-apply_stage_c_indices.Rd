@@ -11,7 +11,8 @@
   columns,
   use_swain,
   n_constrained,
-  omnibus
+  omnibus,
+  swain_saturated
 )
 }
 \arguments{
@@ -31,6 +32,9 @@ chi-square/df columns.}
 \item{n_constrained}{Validated number of reused reference parameters.}
 
 \item{omnibus}{Logical mask for the rows contributing to the omnibus.}
+
+\item{swain_saturated}{Logical mask for verified saturated Swain
+contributors, whose zero-df targets may be matched with their baselines.}
 }
 \value{
 The pooled data frame with optional index columns and attributes

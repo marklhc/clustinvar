@@ -169,6 +169,8 @@ the result carries a \code{swain_omitted} attribute (the omitted count, their ID
 when available, the remaining count, and the printed message); a warning names
 the omitted clusters. When base statistics are available but no selected
 Swain-corrected result can be pooled, use \code{use_swain = FALSE}.
+\code{swain_saturated_clusters} identifies the verified saturated clusters
+retained as zero contributions in Swain-corrected absolute-fit pooling.
 }
 \description{
 Combines cluster-specific chi-square test statistics into a single omnibus
@@ -220,13 +222,18 @@ omnibus and not a substitute for a robust test. With \code{use_swain = FALSE} it
 pools the uncorrected raw statistics, and with \code{use_swain = TRUE} the
 per-cluster raw-df Swain-corrected \code{chisq.swain} column. Toggling
 \code{use_swain} does not change the family.
-A saturated absolute-fit result with zero chi-square and df can contribute
-to base pooling but be excluded from corrected pooling if its Swain
-correction is unavailable. This changes the contributing cluster count
-and effective sample size even if the omitted statistic was zero.
+Verified saturated configural ordinary-ML fits contribute zero chi-square
+and df to Swain-corrected absolute-fit pooling, with no local Swain factor,
+p-value, or RMSEA. Only roundoff of up to 100 times machine epsilon times
+the number of observed variables and the effective cluster size is treated
+as zero. Retained blocks count toward the pooled cluster count and sample
+size and can contribute their matching baseline statistics to CFI/TLI.
+When all retained blocks are saturated, pooled p-value and RMSEA are
+undefined. Unverified zero-df rows without a correction remain omitted.
 Per-cluster Swain calculations can use fractional MLMVS df; neither that
 application nor the extension to robust-adjusted tests has been separately
-validated. This does not make MLMVS eligible for legacy scaled pooling.
+validated. Use MLMVS without Swain for robust inference. This does not
+make MLMVS eligible for legacy scaled pooling.
 
 Pooling requires finite, nonnegative chi-square and df values. Scaled pooling
 also requires finite, positive \code{chisq.scaling.factor} values, except for
