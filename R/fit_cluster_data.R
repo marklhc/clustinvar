@@ -229,7 +229,8 @@ cluster_fit.data.frame <- function(
             chisq_family = chisq_family,
             is_wishart = is_wishart,
             complete_data = complete_data,
-            check_swain = swain_enabled
+            check_swain = swain_enabled,
+            verify_zero_df = constraint == "none" && !is_scaled
         )
 
         row <- c(list(cluster = cl, n_j = cluster_result$n_j %||% n_j), as.list(cluster_result$fm))
@@ -260,7 +261,8 @@ cluster_fit.data.frame <- function(
         P = P,
         adjust = adjust,
         n_minus = is_wishart,
-        swain_issue = .collect_swain_issues(result_rows)
+        swain_issue = .collect_swain_issues(result_rows),
+        configural_provenance = if (constraint == "none") cluster_provenance
     )
     .report_unavailable_swain_measures(results, resolved$swain_measures)
 

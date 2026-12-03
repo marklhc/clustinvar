@@ -2,6 +2,9 @@ url: https://marklhc.github.io/clustinvar/
 template:
   bootstrap: 5
 
+news:
+  cran_dates: false
+
 articles:
 - title: Cluster-Level Measurement Invariance
   desc: >

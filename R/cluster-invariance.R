@@ -474,7 +474,8 @@ summary.cluster_invariance <- function(object, ...) object
             list(cluster = id, n_j = n_j),
             as.list(fm),
             list(note = note,
-                 swain_issue = if (swain_enabled && converged) .ordinary_swain_issue(fit),
+                 swain_issue = if (swain_enabled && converged)
+                     .ordinary_swain_issue(fit, verify_zero_df = !is_robust),
                  admissible = admissible,
                  admissibility_note = if (admissible) "" else note)
         )
@@ -494,7 +495,8 @@ summary.cluster_invariance <- function(object, ...) object
         .assemble_cluster_results(rows, measures),
         swain_enabled = swain_enabled, chisq_family = chisq_family,
         P = P, adjust = adjust, n_minus = is_wishart,
-        swain_issue = .collect_swain_issues(rows)
+        swain_issue = .collect_swain_issues(rows),
+        configural_provenance = provenance
     )
     new_cluster_fit(result, constraint = "none",
         fit_measures = measures,

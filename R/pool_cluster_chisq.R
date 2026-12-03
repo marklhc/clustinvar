@@ -101,13 +101,18 @@
 #' pools the uncorrected raw statistics, and with `use_swain = TRUE` the
 #' per-cluster raw-df Swain-corrected `chisq.swain` column. Toggling
 #' `use_swain` does not change the family.
-#' A saturated absolute-fit result with zero chi-square and df can contribute
-#' to base pooling but be excluded from corrected pooling if its Swain
-#' correction is unavailable. This changes the contributing cluster count
-#' and effective sample size even if the omitted statistic was zero.
+#' Verified saturated configural ordinary-ML fits contribute zero chi-square
+#' and df to Swain-corrected absolute-fit pooling, with no local Swain factor,
+#' p-value, or RMSEA. Only roundoff of up to 100 times machine epsilon times
+#' the number of observed variables and the effective cluster size is treated
+#' as zero. Retained blocks count toward the pooled cluster count and sample
+#' size and can contribute their matching baseline statistics to CFI/TLI.
+#' When all retained blocks are saturated, pooled p-value and RMSEA are
+#' undefined. Unverified zero-df rows without a correction remain omitted.
 #' Per-cluster Swain calculations can use fractional MLMVS df; neither that
 #' application nor the extension to robust-adjusted tests has been separately
-#' validated. This does not make MLMVS eligible for legacy scaled pooling.
+#' validated. Use MLMVS without Swain for robust inference. This does not
+#' make MLMVS eligible for legacy scaled pooling.
 #'
 #' Pooling requires finite, nonnegative chi-square and df values. Scaled pooling
 #' also requires finite, positive `chisq.scaling.factor` values, except for
@@ -335,6 +340,8 @@
 #' when available, the remaining count, and the printed message); a warning names
 #' the omitted clusters. When base statistics are available but no selected
 #' Swain-corrected result can be pooled, use `use_swain = FALSE`.
+#' `swain_saturated_clusters` identifies the verified saturated clusters
+#' retained as zero contributions in Swain-corrected absolute-fit pooling.
 #'
 #' @export
 pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, chisq_col = NULL,
@@ -495,9 +502,13 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     result_df <- .record_pool_source(
         result_df, cluster_results, pool_col, use_swain, valid_idx
     )
+    saturated <- valid_idx & .retained_swain_saturated(cluster_results, pool_col)
+    if (any(saturated)) {
+        attr(result_df, "swain_saturated_clusters") <- .pool_cluster_ids(cluster_results)[saturated]
+    }
     result_df <- .apply_stage_c_indices(
         cluster_results, result_df, fit_indices, columns, use_swain, n_constrained,
-        omnibus = valid_idx
+        omnibus = valid_idx, swain_saturated = saturated
     )
     result_df <- .report_constrained_cohorts(result_df, cluster_results, n_constrained,
                                               original_ids, clusters)
@@ -588,6 +599,15 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 .pool_n_valid <- function(n_j_vec) {
     if (is.null(n_j_vec)) return(FALSE)
     length(n_j_vec) > 0 && all(is.finite(n_j_vec) & n_j_vec > 0)
+}
+
+.retained_swain_saturated <- function(results, chisq_col) {
+    records <- attr(results, "swain_saturated", exact = TRUE)
+    ids <- .pool_cluster_ids(results)
+    if (chisq_col != "chisq.swain" || is.null(ids) || !length(records)) {
+        return(rep(FALSE, nrow(results)))
+    }
+    ids %in% names(records) & results[["chisq.swain"]] %in% 0 & results[["df"]] %in% 0
 }
 
 # Record the input statistic separately from the pooled output column (the
@@ -1374,8 +1394,8 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     }
     if (is.na(vals$tli)) {
         note <- paste(
-            "Pooled TLI is NA: the baseline excess ratio (T0 - D0)/D0 is",
-            "nonpositive or undefined (including a zero baseline excess)."
+            "Pooled TLI is NA: the cohort target df is nonpositive or the",
+            "baseline excess ratio (T0 - D0)/D0 is nonpositive or undefined."
         )
         notes <- c(notes, tli = note)
     }
@@ -1511,12 +1531,15 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 #' @param use_swain Logical as passed to `pool_cluster_chisq()`.
 #' @param n_constrained Validated number of reused reference parameters.
 #' @param omnibus Logical mask for the rows contributing to the omnibus.
+#' @param swain_saturated Logical mask for verified saturated Swain
+#'   contributors, whose zero-df targets may be matched with their baselines.
 #'
 #' @return The pooled data frame with optional index columns and attributes
 #'   added (returned unchanged when no indices are requested).
 #' @keywords internal
 .apply_stage_c_indices <- function(cluster_results, pooled, fit_indices,
-                                    columns, use_swain, n_constrained, omnibus) {
+                                    columns, use_swain, n_constrained, omnibus,
+                                    swain_saturated) {
     if (is.null(fit_indices) || length(fit_indices) == 0L) {
         return(pooled)
     }
@@ -1606,7 +1629,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
                 is.finite(val) & (if (strictly_positive) val > 0 else val >= 0)
             }
             target_ok <- omnibus & valid_measure(selected_target, FALSE) &
-                valid_measure(target_df_col) & is.finite(n_j) & n_j > 0
+                (valid_measure(target_df_col) | swain_saturated) & is.finite(n_j) & n_j > 0
             baseline_ok <- valid_measure(baseline_chisq_col, FALSE) &
                 valid_measure(baseline_df_col)
             matched <- target_ok & baseline_ok
@@ -2229,6 +2252,11 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
     swain_omitted <- attr(x, "swain_omitted")
     if (!is.null(swain_omitted)) {
         cat("\n", swain_omitted$text, "\n", sep = "")
+    }
+    saturated <- attr(x, "swain_saturated_clusters", exact = TRUE)
+    if (length(saturated)) {
+        cat("\nSwain pooling retained saturated clusters as zero contributions: ",
+            paste(saturated, collapse = ", "), ".\n", sep = "")
     }
     pooling_note <- attr(x, "pooling_note")
     if (!is.null(pooling_note)) cat("\nPooling note: ", pooling_note, "\n", sep = "")

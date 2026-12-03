@@ -145,7 +145,7 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
 .align_cluster_metadata <- function(x, ids, rows, n) {
     keys <- ids[rows]
     for (attribute in c("lavaan_fits", "provenance", "robust_test", "test_components",
-                        "lrt_rmsea_checks")) {
+                        "lrt_rmsea_checks", "swain_saturated")) {
         value <- attr(x, attribute, exact = TRUE)
         if (!is.list(value)) next
         value_names <- names(value)
@@ -300,6 +300,13 @@ print.cluster_fit <- function(x, digits = 3, ...) {
     }
 
     print.data.frame(formatted, row.names = FALSE, quote = FALSE)
+
+    if (any(is.finite(x[["chisq.scaled.swain"]])) &&
+        any(vapply(attr(x, "provenance", exact = TRUE), function(p) {
+            is.list(p) && identical(p$estimator, "MLMVS")
+        }, logical(1)))) {
+        cat("\nMLMVS with Swain uses the reference df in an unvalidated heuristic.\n")
+    }
 
     if (!is.null(attr(x, "lavaan_fits", exact = TRUE))) {
         cat(

@@ -187,6 +187,8 @@
 #'   handling.
 #' @param check_swain Logical. Whether to verify ordinary Swain eligibility
 #'   using the effective local fit.
+#' @param verify_zero_df Logical. Whether to check that a zero-df covariance
+#'   model spans the full covariance moment space.
 #'
 #' @return A list with:
 #'   * `fm`: Named numeric vector of fit measures (or `NULL` if fitting failed).
@@ -216,7 +218,8 @@
     chisq_family = NULL,
     is_wishart = FALSE,
     complete_data = !anyNA(data_j),
-    check_swain = FALSE
+    check_swain = FALSE,
+    verify_zero_df = FALSE
 ) {
     n_j <- nrow(data_j)
     fiml_sb_test <- identical(chisq_family$family, "fiml.sb")
@@ -370,7 +373,9 @@
         note <- .append_fit_note(note, "Fallback to expected information")
     }
     note <- .append_fit_note(note, .fit_measure_note(extracted, lav_measures))
-    swain_issue <- if (check_swain && !fiml_sb_test) .ordinary_swain_issue(cluster_result) else ""
+    swain_issue <- if (check_swain && !fiml_sb_test) {
+        .ordinary_swain_issue(cluster_result, verify_zero_df = verify_zero_df)
+    } else ""
 
     provenance <- if (fiml_sb_test) sb_provenance(cluster_result) else
         .fit_provenance(cluster_result, lav_opts, is_wishart = is_wishart)
