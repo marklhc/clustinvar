@@ -265,12 +265,15 @@
     if (chisq_raw == "chisq" && df_raw == "df" && !is.null(configural_provenance)) {
         n_eff <- if (n_minus) n_vec - 1 else n_vec
         roundoff <- 100 * .Machine$double.eps * pmax(1, P) * n_eff
-        candidates <- which(eligible & results$admissible & results$note == "" &
+        # Optional fit-measure diagnostics do not invalidate the standard test.
+        candidates <- which(eligible & results$admissible &
             df_vec == 0 & is.finite(chisq_vec) & is.finite(n_eff) & n_eff > 0 &
             abs(chisq_vec) <= roundoff)
         verified <- vapply(configural_provenance[candidates], function(p) {
+            tests <- strsplit(p$test %||% "", ",", fixed = TRUE)[[1L]]
             identical(p$estimator, "ML") && identical(p$estimator.effective, "ML") &&
-                isTRUE(p$test %in% c("standard", "standard,browne.residual.nt.model")) &&
+                "standard" %in% tests &&
+                all(tests %in% c("standard", "browne.residual.nt", "browne.residual.nt.model")) &&
                 isTRUE(p$likelihood %in% c("normal", "wishart")) &&
                 identical(p$missing, "listwise") && identical(p$unbounded, "TRUE")
         }, logical(1))
@@ -324,9 +327,26 @@
             length(df) != 1L || !is.finite(df)) {
             return(unverified)
         }
+        if (nrow(eq) && ncol(eq) != ncol(delta)) return(unverified)
+        if (verify_zero_df && df == 0 && ncol(delta)) {
+            # Balance the moment and parameter bases before measuring rank.
+            # The equality Jacobian acts on the same parameter coordinates.
+            row_scale <- apply(abs(delta), 1L, max)
+            row_scale[row_scale == 0] <- 1
+            delta <- delta / row_scale
+            col_scale <- apply(abs(delta), 2L, max)
+            if (nrow(eq)) col_scale <- pmax(col_scale, apply(abs(eq), 2L, max))
+            col_scale[col_scale == 0] <- 1
+            delta <- sweep(delta, 2L, col_scale, "/")
+            if (nrow(eq)) {
+                eq <- sweep(eq, 2L, col_scale, "/")
+                eq_scale <- apply(abs(eq), 1L, max)
+                eq_scale[eq_scale == 0] <- 1
+                eq <- eq / eq_scale
+            }
+        }
         tol <- max(dim(delta)) * max(1, abs(delta)) * sqrt(.Machine$double.eps)
         if (nrow(eq)) {
-            if (ncol(eq) != ncol(delta)) return(unverified)
             q <- qr(t(eq))
             # The complete basis spans the free-parameter space, including
             # directions beyond the number of equality rows.

@@ -153,17 +153,50 @@ test_that("Swain saturation accepts roundoff but requires verified, usable fits"
         cluster = letters[1:5], n_j = rep(100, 5), df = 0,
         chisq = c(-1e-13, 1e-5, 0, 0, 0),
         admissible = c(TRUE, TRUE, FALSE, TRUE, TRUE),
-        note = c("", "", "", "Fit reported an issue", "")
+        note = c("Unavailable lavaan fit measures: cfi.robust", "", "", "", "")
     )
     ordinary <- list(estimator = "ML", estimator.effective = "ML", test = "standard",
                      likelihood = "wishart", missing = "listwise", unbounded = "TRUE")
     provenance <- rep(list(ordinary), nrow(results))
     provenance[5] <- list(NULL)
     corrected <- .apply_swain_correction(results, list(chisq = "chisq", df = "df"),
-        P = 3, n_minus = TRUE, configural_provenance = provenance)
+        P = 3, n_minus = TRUE, eligible = c(TRUE, TRUE, TRUE, FALSE, TRUE),
+        configural_provenance = provenance)
     expect_equal(corrected$chisq.swain, c(0, rep(NA_real_, 4)))
     expect_identical(corrected$chisq, results$chisq)
     expect_identical(names(attr(corrected, "swain_saturated")), "a")
+})
+
+test_that("saturated Swain verification is stable across measurement units", {
+    d <- lavaan::HolzingerSwineford1939
+    rescaled <- transform(d, x2 = 100 * x2)
+    models <- c("f =~ x1 + x2 + x3",
+                "f =~ NA*x1 + anchor*x1 + x2 + x3\nanchor == 1")
+    for (model in models) {
+        for (data in list(d, rescaled)) {
+            fit <- cluster_fit(data, "school", model, warn = FALSE)
+            expect_equal(fit$df, c(0, 0))
+            expect_equal(fit$chisq.swain, c(0, 0))
+            expect_equal(pool_cluster_chisq(fit)$n_clusters, 2)
+        }
+    }
+})
+
+test_that("optional measures and auxiliary tests preserve the saturated Swain cohort", {
+    d <- lavaan::HolzingerSwineford1939
+    model <- "f =~ x1 + x2 + x3"
+    optional <- cluster_fit(d, "school", model, warn = FALSE,
+                            fit_measures = c("chisq", "df", "cfi.robust"))
+    expect_true(all(grepl("Unavailable lavaan fit measures: cfi.robust", optional$note)))
+    auxiliary <- cluster_fit(d, "school", model, warn = FALSE, test = "browne.residual.nt")
+    plain <- cluster_fit(d, "school", model, warn = FALSE)
+    for (fit in list(optional, auxiliary)) {
+        expect_equal(fit$chisq, plain$chisq)
+        expect_equal(fit$df, plain$df)
+        expect_equal(fit$chisq.swain, c(0, 0))
+        expect_identical(attr(pool_cluster_chisq(fit), "swain_saturated_clusters"),
+                         as.character(plain$cluster))
+    }
 })
 
 test_that("MLMVS retains its fractional-df Swain heuristic and labels it", {
