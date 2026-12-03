@@ -382,7 +382,11 @@ of zero reused reference estimates; a zero difference in counts is not
 sufficient. Contributing pairs must have unique known cluster IDs and use
 a matching normal or Wishart likelihood, continuous listwise input,
 one group and level per fit, and no parameter bounds. Models must be
-nested as for \code{\link[=cluster_lrt]{cluster_lrt()}}. Unsupported fits, older LRT objects
+nested as for \code{\link[=cluster_lrt]{cluster_lrt()}}; a lavaan NET warning that indicates
+non-nesting makes the index unavailable. Explicit bounds and inequality
+constraints are unsupported. The contributing statistics, df, and
+sample sizes must match the values recorded by \code{cluster_lrt()}.
+Unsupported fits, older LRT objects
 without verification metadata, and unusable sample sizes give \code{NA} with
 a \code{fit_index_notes} diagnostic. No confidence interval is provided.
 

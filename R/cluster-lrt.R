@@ -250,8 +250,14 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
             error = function(e) NA_integer_
         )
 
+        net_failed <- FALSE
         lrt <- tryCatch(
-            lavaan::lavTestLRT(fit_r, fit_u),
+            withCallingHandlers(lavaan::lavTestLRT(fit_r, fit_u), warning = function(w) {
+                # Record the diagnostic without suppressing lavaan's warning.
+                if (grepl("NET check", conditionMessage(w), fixed = TRUE)) {
+                    net_failed <<- TRUE
+                }
+            }),
             error = function(e) NULL
         )
 
@@ -275,8 +281,15 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
 
         if (!nzchar(rmsea_issue) && is.finite(df_diff) && df_diff > 0 &&
             is.finite(chisq_diff) && chisq_diff >= 0) {
-            rmsea_checks[[i]] <- .lrt_rmsea_pair_issue(
+            issue <- .lrt_rmsea_pair_issue(
                 fit_r, fit_u, likelihood0, chisq_diff, df_diff
+            )
+            if (!nzchar(issue) && net_failed) {
+                issue <- "Lavaan's NET check indicates the endpoint models are not nested."
+            }
+            rmsea_checks[[i]] <- list(
+                issue = issue,
+                values = c(chisq_diff, df_diff, as.integer(n_j))
             )
         }
 
@@ -365,6 +378,16 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
         return(paste("Both fits must be verified ordinary unscaled ML fits",
                      "with matching likelihood, continuous listwise input,",
                      "one group and level, and no parameter bounds."))
+    }
+    for (fit in list(fit_r, fit_u)) {
+        pt <- lavaan::parTable(fit)
+        bounds <- intersect(c("lower", "upper"), names(pt))
+        has_bounds <- any(vapply(bounds, function(nm) {
+            any(is.finite(pt[[nm]][pt$free > 0L]))
+        }, logical(1)))
+        if (has_bounds || any(pt$op %in% c("<", ">"))) {
+            return("Explicit parameter bounds and inequality constraints are unsupported.")
+        }
     }
     if (!isTRUE(all.equal(chisq, tests[[1L]]$stat - tests[[2L]]$stat,
                           tolerance = 1e-8)) ||

@@ -135,3 +135,65 @@ test_that("unsupported LRT sources do not affect legacy inference", {
     missing_n <- lrt[, c("cluster", "chisq.diff", "df.diff")]
     check_unavailable(missing_n, "sample size")
 })
+
+test_that("multigroup RMSEA-D rejects changes to the verified contributor records", {
+    dat <- lrt_rmsea_data()
+    r <- lrt_rmsea_fit(dat, lrt_rmsea_restricted)
+    u <- lrt_rmsea_fit(dat, lrt_rmsea_model)
+    lrt <- cluster_lrt(r, u, swain_correction = FALSE)
+    for (column in c("chisq.diff", "df.diff", "n_j", "cluster")) {
+        changed <- lrt
+        if (column == "cluster") {
+            changed$cluster <- rev(changed$cluster)
+        } else {
+            changed[[column]][1L] <- changed[[column]][1L] + 1
+        }
+        pooled <- lrt_rmsea_pool(changed, clusters = "A")
+        legacy <- pool_cluster_chisq(changed, use_swain = FALSE, clusters = "A")
+        expect_identical(pooled$rmsea.diff.multigroup, NA_real_)
+        expect_match(attr(pooled, "fit_index_notes")[[1L]], "differs from the verified LRT")
+        for (col in names(legacy)) expect_identical(pooled[[col]], legacy[[col]])
+        expect_true(is.finite(lrt_rmsea_pool(changed, clusters = "B")$rmsea.diff.multigroup))
+    }
+})
+
+test_that("multigroup RMSEA-D excludes explicit bounds and inequality constraints", {
+    dat <- lrt_rmsea_data()
+    u <- lrt_rmsea_fit(dat, lrt_rmsea_model)
+    restriction <- paste(lrt_rmsea_model, "y3 ~~ z*y3", "y4 ~~ z*y4", sep = "\n")
+    bounded_models <- c(
+        paste(restriction, "y1 ~~ lower(1.5)*y1", sep = "\n"),
+        paste(restriction, "y1 ~~ v*y1", "v > 1.5", sep = "\n")
+    )
+    for (model in bounded_models) {
+        r <- lrt_rmsea_fit(dat, model)
+        opts <- lavaan::lavInspect(cluster_lavaan_fits(r)[[1L]], "options")
+        expect_identical(opts$bounds, "none")
+        lrt <- cluster_lrt(r, u, swain_correction = FALSE)
+        legacy <- pool_cluster_chisq(lrt, use_swain = FALSE)
+        pooled <- lrt_rmsea_pool(lrt)
+        expect_true(is.finite(legacy$rmsea))
+        expect_identical(pooled$rmsea, legacy$rmsea)
+        expect_identical(pooled$rmsea.diff.multigroup, NA_real_)
+        expect_match(attr(pooled, "fit_index_notes")[[1L]], "bounds and inequality")
+    }
+})
+
+test_that("an explicit NET non-nesting warning excludes only multigroup RMSEA-D", {
+    dat <- lrt_rmsea_data()
+    r <- lrt_rmsea_fit(dat, paste(lrt_rmsea_restricted, "y2 ~~ y3", sep = "\n"))
+    u <- lrt_rmsea_fit(dat, paste(lrt_rmsea_model, "y3 ~~ y4", sep = "\n"))
+    warnings <- character()
+    lrt <- withCallingHandlers(cluster_lrt(r, u, swain_correction = FALSE),
+        warning = function(w) {
+            warnings <<- c(warnings, conditionMessage(w))
+            invokeRestart("muffleWarning")
+        })
+    expect_true(any(grepl("NET check", warnings, fixed = TRUE)))
+    pooled <- lrt_rmsea_pool(lrt)
+    legacy <- pool_cluster_chisq(lrt, use_swain = FALSE)
+    expect_true(is.finite(legacy$rmsea))
+    expect_identical(pooled$rmsea.diff.multigroup, NA_real_)
+    expect_match(attr(pooled, "fit_index_notes")[[1L]], "NET check.*not nested")
+    for (col in names(legacy)) expect_identical(pooled[[col]], legacy[[col]])
+})

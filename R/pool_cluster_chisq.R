@@ -266,7 +266,11 @@
 #' sufficient. Contributing pairs must have unique known cluster IDs and use
 #' a matching normal or Wishart likelihood, continuous listwise input,
 #' one group and level per fit, and no parameter bounds. Models must be
-#' nested as for [cluster_lrt()]. Unsupported fits, older LRT objects
+#' nested as for [cluster_lrt()]; a lavaan NET warning that indicates
+#' non-nesting makes the index unavailable. Explicit bounds and inequality
+#' constraints are unsupported. The contributing statistics, df, and
+#' sample sizes must match the values recorded by `cluster_lrt()`.
+#' Unsupported fits, older LRT objects
 #' without verification metadata, and unusable sample sizes give `NA` with
 #' a `fit_index_notes` diagnostic. No confidence interval is provided.
 #'
@@ -2043,7 +2047,7 @@ pool_cluster_chisq.cluster_lrt <- function(cluster_results, use_swain = TRUE,
 
     if ("rmsea.diff.multigroup" %in% fit_indices) {
         idx <- "rmsea.diff.multigroup"
-        issue <- .pooled_lrt_rmsea_issue(cluster_results, chisq_col, valid)
+        issue <- .pooled_lrt_rmsea_issue(cluster_results, chisq_col, valid, n_j_vec)
         if (!nzchar(issue) && !is.finite(result_df$rmsea)) {
             issue <- "Positive effective sample size and usable contributor sample sizes are required."
         }
@@ -2070,7 +2074,7 @@ pool_cluster_chisq.cluster_lrt <- function(cluster_results, use_swain = TRUE,
     )
 }
 
-.pooled_lrt_rmsea_issue <- function(results, chisq_col, valid) {
+.pooled_lrt_rmsea_issue <- function(results, chisq_col, valid, n_j) {
     if (!identical(chisq_col, "chisq.diff")) {
         return("Swain-corrected differences are unsupported; use `use_swain = FALSE` for the uncorrected test.")
     }
@@ -2088,10 +2092,18 @@ pool_cluster_chisq.cluster_lrt <- function(cluster_results, use_swain = TRUE,
     }
     checks <- attr(results, "lrt_rmsea_checks", exact = TRUE)
     if (!is.list(checks) || is.null(names(checks))) return(unknown)
-    for (id in ids) {
+    if (!.pool_n_valid(n_j)) return("Usable contributor sample sizes are required.")
+    chisq <- results[[chisq_col]][valid]
+    df <- results[["df.diff"]][valid]
+    for (i in seq_along(ids)) {
+        id <- ids[i]
         check <- checks[[id]]
-        if (!is.character(check) || length(check) != 1L || is.na(check)) return(unknown)
-        if (nzchar(check)) return(paste0("Cluster '", id, "': ", check))
+        if (!is.list(check) || !is.character(check$issue) ||
+            length(check$issue) != 1L || is.na(check$issue)) return(unknown)
+        if (nzchar(check$issue)) return(paste0("Cluster '", id, "': ", check$issue))
+        if (!identical(as.numeric(c(chisq[i], df[i], n_j[i])), check$values)) {
+            return(paste0("Cluster '", id, "': statistic, df, or sample size differs from the verified LRT."))
+        }
     }
     ""
 }
