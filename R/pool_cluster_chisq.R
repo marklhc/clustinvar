@@ -47,8 +47,8 @@
 #'   RMS summary of per-cluster SRMR). `"rmsea.robust"`, `"cfi.robust"`, and
 #'   `"tli.robust"` are available for the conservative supported provenance
 #'   table; unsupported cases produce `NA` with a diagnostic.
-#'   Robust-plus-Swain is unsupported. `cluster_lrt` objects reject
-#'   `fit_indices` entirely.
+#'   Robust-plus-Swain is unsupported. `cluster_lrt` objects accept only
+#'   `"rmsea.diff.multigroup"` (multigroup RMSEA-D; see Details).
 #' @param rmsea_ci Logical. If `TRUE`, request approximate noncentral-
 #'   chi-square confidence limits for pooled RMSEA. Supported only for
 #'   configural, unscaled, uncorrected standard ML fits with complete
@@ -58,9 +58,10 @@
 #' @param clusters Optional character or numeric vector of cluster IDs to
 #'   consider. IDs are matched exactly after character conversion; duplicates
 #'   are ignored and input row order is retained. Unknown IDs are an error.
-#'   A column subset that retains the `cluster_fit` class can use retained IDs
-#'   even without a `cluster` column. A plain data frame (including one made
-#'   with `as.data.frame()`) needs an explicit `cluster` column for selection.
+#'   A column subset that retains the `cluster_fit` or `cluster_lrt` class can
+#'   use retained IDs even without a `cluster` column. A plain data frame
+#'   (including one made with `as.data.frame()`) needs an explicit `cluster`
+#'   column for selection.
 #' @param pooling Pooling algorithm: `"legacy"` (default) or experimental
 #'   `"satterthwaite"`. The latter is an MLMVS moment-matched global test that
 #'   sums the per-cluster trace moments and uses a Satterthwaite fractional-df
@@ -248,8 +249,30 @@
 #' For `cluster_lrt` model comparisons, the printed "RMSEA (LRT difference)"
 #' describes the difference statistic rather than absolute fit. It uses the
 #' same effective sample size convention but without the cluster-count
-#' multiplier. See the
+#' multiplier. Request `fit_indices = "rmsea.diff.multigroup"` to also report
+#' multigroup RMSEA-D: the legacy `rmsea` multiplied by `sqrt(J)`, using
+#' exactly the clusters contributing to the pooled LRT. RMSEA-D is computed
+#' from the difference statistic and its df, not by subtracting the two
+#' models' RMSEAs. Unlike [lavaan::lavTestLRT()], which uses `N` for both
+#' likelihoods, this package uses `N - J` under Wishart. Neither index changes
+#' the statistic, df, or p-value. See the
 #' `vignette("cluster-fit-details", package = "clustinvar")` for formulas.
+#'
+#' Multigroup RMSEA-D requires a verified standard, unscaled ML difference
+#' with no Swain correction to the pooled statistic. Use `use_swain = FALSE`
+#' to select the uncorrected column when Swain corrections are available.
+#' Both endpoint fits must have `constraint = "none"` and a recorded count
+#' of zero reused reference estimates; a zero difference in counts is not
+#' sufficient. Contributing pairs must have unique known cluster IDs and use
+#' a matching normal or Wishart likelihood, continuous listwise input,
+#' one group and level per fit, and no parameter bounds. Models must be
+#' nested as for [cluster_lrt()]; a lavaan NET warning that indicates
+#' non-nesting makes the index unavailable. Explicit bounds and inequality
+#' constraints are unsupported. The contributing statistics, df, and
+#' sample sizes must match the values recorded by `cluster_lrt()`.
+#' Unsupported fits, older LRT objects
+#' without verification metadata, and unusable sample sizes give `NA` with
+#' a `fit_index_notes` diagnostic. No confidence interval is provided.
 #'
 #' Requesting `rmsea_ci = TRUE` adds `rmsea.ci.lower` and `rmsea.ci.upper`.
 #' They are obtained by inverting the noncentral chi-square distribution and
@@ -257,9 +280,9 @@
 #' These are approximate limits, not validated for all designs or finite-sample
 #' settings. They are unavailable for scaled, Swain-corrected, constrained, or
 #' provenance-free results. Requesting an interval for a `cluster_lrt` object
-#' errors because its RMSEA uses a different normalization. If the lower limit
-#' reaches the zero boundary, it is clipped to zero, so exact-fit coverage may
-#' exceed the nominal level. An exactly zero pooled chi-square returns `NA` for
+#' errors because intervals for difference RMSEA are not supported. If the lower
+#' limit reaches the zero boundary, it is clipped to zero, so exact-fit coverage
+#' may exceed the nominal level. An exactly zero pooled chi-square returns `NA` for
 #' both limits with a diagnostic because noncentrality inversion is undefined.
 #'
 #' @return A one-row data frame containing:
@@ -281,7 +304,8 @@
 #'     requires the `n_j` column to be present.
 #'   * Optional columns requested via `fit_indices`: `cfi`, `tli`, `srmr.rms`,
 #'     and supported robust indices `rmsea.robust`, `cfi.robust`, `tli.robust`
-#'     (unsupported robust cases are `NA` with diagnostics).
+#'     (unsupported robust cases are `NA` with diagnostics). For `cluster_lrt`
+#'     results, the only optional column is `rmsea.diff.multigroup`.
 #'   * For `pooling = "satterthwaite"`, the chi-square column is
 #'     `chisq.scaled`, alongside `raw.chisq` (sum of per-cluster raw
 #'     statistics), `df` (global `M1^2 / M2` fractional df), `structural.df`
@@ -726,7 +750,13 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     if (!is.character(fit_indices) || anyNA(fit_indices) || any(!nzchar(fit_indices))) {
         stop("fit_indices must be NULL or a character vector of index names.")
     }
-    unknown <- setdiff(fit_indices, supported)
+    if (for_lrt && length(fit_indices) && all(fit_indices == "rmsea.diff.multigroup")) {
+        return(invisible(NULL))
+    }
+    if (!for_lrt && "rmsea.diff.multigroup" %in% fit_indices) {
+        stop("`rmsea.diff.multigroup` requires a `cluster_lrt` object.", call. = FALSE)
+    }
+    unknown <- setdiff(fit_indices, c(supported, if (for_lrt) "rmsea.diff.multigroup"))
     if (length(unknown) > 0L) {
         stop(
             "Unknown fit_indices: ", paste(unknown, collapse = ", "), ". ",
@@ -735,9 +765,8 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     }
     if (for_lrt) {
         stop(
-            "Optional fit_indices are not supported for cluster_lrt objects; ",
-            "the pooled LRT RMSEA is based on the difference statistic and ",
-            "optional absolute-fit indices do not apply."
+            "Optional absolute-fit indices are not supported for cluster_lrt objects; ",
+            "use `fit_indices = \"rmsea.diff.multigroup\"` to request RMSEA-D."
         )
     }
     baseline_required <- c("cfi", "tli")
@@ -1949,9 +1978,7 @@ pool_cluster_chisq.cluster_lrt <- function(cluster_results, use_swain = TRUE,
         stop("Global Satterthwaite pooling is not supported for cluster_lrt objects.",
              call. = FALSE)
     }
-    original_ids <- if ("cluster" %in% names(cluster_results)) {
-        as.character(cluster_results$cluster)
-    } else character()
+    original_ids <- .pool_cluster_ids(cluster_results)
     cluster_results <- .select_cluster_rows(cluster_results, clusters)
     .warn_subset_constrained(original_ids, cluster_results, clusters)
     if (isTRUE(rmsea_ci)) {
@@ -2018,6 +2045,22 @@ pool_cluster_chisq.cluster_lrt <- function(cluster_results, use_swain = TRUE,
         result_df, cluster_results, chisq_col, use_swain, valid
     )
 
+    if ("rmsea.diff.multigroup" %in% fit_indices) {
+        idx <- "rmsea.diff.multigroup"
+        issue <- .pooled_lrt_rmsea_issue(cluster_results, chisq_col, valid, n_j_vec)
+        if (!nzchar(issue) && !is.finite(result_df$rmsea)) {
+            issue <- "Positive effective sample size and usable contributor sample sizes are required."
+        }
+        result_df[[idx]] <- if (nzchar(issue)) NA_real_ else sqrt(J) * result_df$rmsea
+        if (nzchar(issue)) {
+            attr(result_df, "fit_index_notes") <- stats::setNames(issue, idx)
+        } else {
+            attr(result_df, "fit_index_methods") <- stats::setNames(
+                "Multigroup RMSEA-D from the unscaled pooled LRT difference", idx
+            )
+        }
+    }
+
     if (!is.null(omitted)) result_df <- .report_swain_omitted(result_df, omitted)
 
     structure(
@@ -2029,6 +2072,40 @@ pool_cluster_chisq.cluster_lrt <- function(cluster_results, use_swain = TRUE,
         adjust = attr(cluster_results, "adjust"),
         n_constrained = n_constrained
     )
+}
+
+.pooled_lrt_rmsea_issue <- function(results, chisq_col, valid, n_j) {
+    if (!identical(chisq_col, "chisq.diff")) {
+        return("Swain-corrected differences are unsupported; use `use_swain = FALSE` for the uncorrected test.")
+    }
+    unknown <- "Unverified LRT provenance; recompute with `cluster_lrt()` from the original fitted objects."
+    issue <- attr(results, "lrt_rmsea_endpoint_issue", exact = TRUE)
+    if (!is.character(issue) || length(issue) != 1L || is.na(issue)) return(unknown)
+    if (nzchar(issue)) return(issue)
+    if (!isTRUE(attr(results, "n_constrained", exact = TRUE) == 0) ||
+        !isTRUE(attr(results, "likelihood", exact = TRUE) %in% c("normal", "wishart"))) {
+        return(unknown)
+    }
+    ids <- .pool_cluster_ids(results)[valid]
+    if (!length(ids) || anyNA(ids) || any(!nzchar(trimws(ids))) || anyDuplicated(ids)) {
+        return("Multigroup RMSEA-D requires unique, known contributing cluster IDs.")
+    }
+    checks <- attr(results, "lrt_rmsea_checks", exact = TRUE)
+    if (!is.list(checks) || is.null(names(checks))) return(unknown)
+    if (!.pool_n_valid(n_j)) return("Usable contributor sample sizes are required.")
+    chisq <- results[[chisq_col]][valid]
+    df <- results[["df.diff"]][valid]
+    for (i in seq_along(ids)) {
+        id <- ids[i]
+        check <- checks[[id]]
+        if (!is.list(check) || !is.character(check$issue) ||
+            length(check$issue) != 1L || is.na(check$issue)) return(unknown)
+        if (nzchar(check$issue)) return(paste0("Cluster '", id, "': ", check$issue))
+        if (!identical(as.numeric(c(chisq[i], df[i], n_j[i])), check$values)) {
+            return(paste0("Cluster '", id, "': statistic, df, or sample size differs from the verified LRT."))
+        }
+    }
+    ""
 }
 
 #' Print a cluster_fit_pooled object
@@ -2100,7 +2177,8 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
     # Identify optional fit indices present in the result (NA values shown
     # as "unavailable" in the header; notes are printed after the table).
     index_cols <- intersect(
-        c("cfi", "tli", "cfi.robust", "tli.robust", "rmsea.robust", "srmr.rms"),
+        c("cfi", "tli", "cfi.robust", "tli.robust", "rmsea.robust", "srmr.rms",
+          "rmsea.diff.multigroup"),
         names(x)
     )
     for (idx in index_cols) {

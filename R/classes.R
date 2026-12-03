@@ -144,7 +144,8 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
 
 .align_cluster_metadata <- function(x, ids, rows, n) {
     keys <- ids[rows]
-    for (attribute in c("lavaan_fits", "provenance", "robust_test", "test_components")) {
+    for (attribute in c("lavaan_fits", "provenance", "robust_test", "test_components",
+                        "lrt_rmsea_checks")) {
         value <- attr(x, attribute, exact = TRUE)
         if (!is.list(value)) next
         value_names <- names(value)
@@ -222,7 +223,9 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
         for (key in c("constraint", "n_constrained", "fitted_cohort", "reference_source")) {
             attr(out, key) <- attr(x, key, exact = TRUE)
         }
-        out <- .align_cluster_metadata(out, ids, which(keep), length(ids))
+        if (!inherits(x, "cluster_lrt")) {
+            out <- .align_cluster_metadata(out, ids, which(keep), length(ids))
+        }
     }
     out
 }
@@ -236,8 +239,8 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
     ids <- x[["cluster"]]
     if (!is.null(ids)) return(ids)
     # Base data frames can carry the attribute through a row reorder without
-    # reindexing it. Only cluster_fit subsetting maintains its alignment.
-    if (!inherits(x, "cluster_fit")) return(NULL)
+    # reindexing it. Only the fitted result classes maintain its alignment.
+    if (!inherits(x, c("cluster_fit", "cluster_lrt"))) return(NULL)
     ids <- attr(x, "cluster_row_ids", exact = TRUE)
     if (length(ids) == nrow(x)) ids
 }

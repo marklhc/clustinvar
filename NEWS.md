@@ -2,6 +2,12 @@
 
 ## Post-review fixes and improvements
 
+* `pool_cluster_chisq()` optionally reports multigroup RMSEA-D for verified
+  unscaled, uncorrected ML comparisons without reused reference estimates
+  (`fit_indices = "rmsea.diff.multigroup"`). The existing LRT `rmsea` and
+  omnibus inference are unchanged. LRT projections retain cluster IDs for
+  later selection and pooling.
+
 * `pool_cluster_chisq()` records the statistic actually pooled and any Swain
   fallback without changing fallback rules. Pooled LRT RMSEA now requires
   finite positive sample sizes for every contributor and is labeled as an
