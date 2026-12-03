@@ -4,7 +4,13 @@
 \alias{.apply_swain_correction}
 \title{Apply Swain correction to fit measures for all clusters}
 \usage{
-.apply_swain_correction(results, chisq_family, P, n_minus = FALSE)
+.apply_swain_correction(
+  results,
+  chisq_family,
+  P,
+  n_minus = FALSE,
+  eligible = rep(TRUE, nrow(results))
+)
 }
 \arguments{
 \item{results}{Data frame with one row per cluster, containing the base
@@ -20,6 +26,8 @@ RMSEA use \code{n_j - 1} as the effective sample size instead of \code{n_j}. Use
 \code{TRUE} when the per-cluster fits used the Wishart likelihood
 (\code{likelihood = "wishart"}), so the correction is coherent with the
 \code{(n_j - 1)}-based reference chi-square.}
+
+\item{eligible}{Logical vector indicating verified covariance-only rows.}
 }
 \value{
 Data frame with the base columns unchanged and new columns added:

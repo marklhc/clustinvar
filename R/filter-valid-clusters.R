@@ -14,25 +14,26 @@
 #' quality separately.
 #'
 #' @param x A `cluster_fit` object produced by [cluster_fit()].
-#' @param admissible Logical. If `TRUE` (default), also require that clusters are
+#' @param admissible A single non-missing logical value. If `TRUE` (default), also require that clusters are
 #'   structurally admissible (`admissible == TRUE`). Set to `FALSE` to skip the
-#'   admissibility filter and only apply fit-quality thresholds. Defaults to
-#'   `TRUE`.
-#' @param rmsea_cutoff Numeric. If supplied, also require RMSEA at or below this
+#'   admissibility filter and only apply fit-quality thresholds. Older objects
+#'   without an `admissible` column skip the admissibility filter.
+#' @param rmsea_cutoff `NULL` or a single finite real number. If supplied, also require RMSEA at or below this
 #'   threshold. Column priority: `rmsea.sb.fiml.swain` > `rmsea.scaled.swain` >
 #'   `rmsea.robust.swain` > `rmsea.swain` > `rmsea.sb.fiml` >
 #'   `rmsea.scaled` > `rmsea.robust` > `rmsea` (first found is used).
 #'   Defaults to `NULL` (no filter).
-#' @param p_cutoff Numeric. If supplied, also require p-value at or above this
+#' @param p_cutoff `NULL` or a single finite real number. If supplied, also require p-value at or above this
 #'   threshold. Column priority: `pvalue.sb.fiml.swain` > `pvalue.scaled.swain` >
 #'   `pvalue.swain` > `pvalue.sb.fiml` > `pvalue.scaled` > `pvalue`
 #'   (first found is used). Defaults to `NULL` (no filter).
-#' @param verbose Logical. If `TRUE` (default), prints a brief summary of how
+#' @param verbose A single non-missing logical value. If `TRUE` (default), prints a brief summary of how
 #'   many clusters were retained and dropped, broken down by reason.
 #' @param clusters Optional character or numeric vector of cluster IDs to retain
 #'   before applying admissibility or fit thresholds. IDs are matched exactly
 #'   after character conversion; duplicates are ignored, and unknown IDs error.
-#' @param ... Unused.
+#'   Supply this argument by name.
+#' @param ... Unused, including extra positional arguments.
 #'
 #' @return A subsetted `cluster_fit` object preserving class and attributes. The
 #'   number of rows will be reduced to only the retained clusters.
@@ -76,6 +77,17 @@
 filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff = NULL, verbose = TRUE, ..., clusters = NULL) {
     if (!inherits(x, "cluster_fit")) {
         stop("'x' must be a 'cluster_fit' object produced by cluster_fit().")
+    }
+    .validate_logical_flag(admissible, "admissible")
+    .validate_logical_flag(verbose, "verbose")
+    cutoffs <- list(rmsea_cutoff = rmsea_cutoff, p_cutoff = p_cutoff)
+    for (arg in names(cutoffs)) {
+        cutoff <- cutoffs[[arg]]
+        if (!is.null(cutoff) && (!is.numeric(cutoff) || is.complex(cutoff) ||
+            !is.null(dim(cutoff)) || length(cutoff) != 1L || !is.finite(cutoff))) {
+            stop("`", arg, "` must be NULL or a single finite real number.",
+                 call. = FALSE)
+        }
     }
 
     x <- .select_cluster_rows(x, clusters)
@@ -161,35 +173,6 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
 
     result <- x[keep, , drop = FALSE]
     rownames(result) <- NULL
-
-    lavaan_fits <- attr(result, "lavaan_fits")
-    if (!is.null(lavaan_fits)) {
-        retained_ids <- as.character(result$cluster)
-        lavaan_fits <- lavaan_fits[retained_ids[retained_ids %in% names(lavaan_fits)]]
-        attr(result, "lavaan_fits") <- lavaan_fits
-    }
-    for (metadata_name in c("provenance", "test_components")) {
-      provenance <- attr(result, metadata_name)
-      if (is.list(provenance)) {
-        retained_ids <- as.character(result$cluster)
-        if (!is.null(names(provenance))) {
-            provenance <- provenance[retained_ids[retained_ids %in% names(provenance)]]
-        } else if (length(provenance) == n_original) {
-            provenance <- provenance[keep]
-        }
-        attr(result, metadata_name) <- provenance
-      }
-    }
-    robust_test <- attr(result, "robust_test")
-    if (is.list(robust_test)) {
-        retained_ids <- as.character(result$cluster)
-        if (!is.null(names(robust_test))) {
-            robust_test <- robust_test[retained_ids[retained_ids %in% names(robust_test)]]
-        } else if (length(robust_test) == n_original) {
-            robust_test <- robust_test[keep]
-        }
-        attr(result, "robust_test") <- robust_test
-    }
 
     result
 }

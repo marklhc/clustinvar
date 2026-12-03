@@ -17,30 +17,31 @@ filter_clusters(
 \arguments{
 \item{x}{A \code{cluster_fit} object produced by \code{\link[=cluster_fit]{cluster_fit()}}.}
 
-\item{admissible}{Logical. If \code{TRUE} (default), also require that clusters are
+\item{admissible}{A single non-missing logical value. If \code{TRUE} (default), also require that clusters are
 structurally admissible (\code{admissible == TRUE}). Set to \code{FALSE} to skip the
-admissibility filter and only apply fit-quality thresholds. Defaults to
-\code{TRUE}.}
+admissibility filter and only apply fit-quality thresholds. Older objects
+without an \code{admissible} column skip the admissibility filter.}
 
-\item{rmsea_cutoff}{Numeric. If supplied, also require RMSEA at or below this
+\item{rmsea_cutoff}{\code{NULL} or a single finite real number. If supplied, also require RMSEA at or below this
 threshold. Column priority: \code{rmsea.sb.fiml.swain} > \code{rmsea.scaled.swain} >
 \code{rmsea.robust.swain} > \code{rmsea.swain} > \code{rmsea.sb.fiml} >
 \code{rmsea.scaled} > \code{rmsea.robust} > \code{rmsea} (first found is used).
 Defaults to \code{NULL} (no filter).}
 
-\item{p_cutoff}{Numeric. If supplied, also require p-value at or above this
+\item{p_cutoff}{\code{NULL} or a single finite real number. If supplied, also require p-value at or above this
 threshold. Column priority: \code{pvalue.sb.fiml.swain} > \code{pvalue.scaled.swain} >
 \code{pvalue.swain} > \code{pvalue.sb.fiml} > \code{pvalue.scaled} > \code{pvalue}
 (first found is used). Defaults to \code{NULL} (no filter).}
 
-\item{verbose}{Logical. If \code{TRUE} (default), prints a brief summary of how
+\item{verbose}{A single non-missing logical value. If \code{TRUE} (default), prints a brief summary of how
 many clusters were retained and dropped, broken down by reason.}
 
-\item{...}{Unused.}
+\item{...}{Unused, including extra positional arguments.}
 
 \item{clusters}{Optional character or numeric vector of cluster IDs to retain
 before applying admissibility or fit thresholds. IDs are matched exactly
-after character conversion; duplicates are ignored, and unknown IDs error.}
+after character conversion; duplicates are ignored, and unknown IDs error.
+Supply this argument by name.}
 }
 \value{
 A subsetted \code{cluster_fit} object preserving class and attributes. The

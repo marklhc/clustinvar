@@ -4,13 +4,16 @@
 \alias{.identify_chisq_col}
 \title{Identify the chi-square column name in a pooled results data frame}
 \usage{
-.identify_chisq_col(df)
+.identify_chisq_col(df, required = TRUE)
 }
 \arguments{
 \item{df}{A data frame from pool_cluster_chisq().}
+
+\item{required}{Whether an absent chi-square column is an error.}
 }
 \value{
-Character string naming the chi-square column.
+Character string naming the chi-square column, or \code{NULL} when
+\code{required = FALSE} and none is found.
 }
 \description{
 Looks for known chi-square columns. Prioritizes:

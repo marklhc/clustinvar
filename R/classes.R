@@ -21,8 +21,8 @@
 #' Format a single column for cluster_fit printing
 #'
 #' Uses [format.pval()] for p-value columns (so very small values display as
-#' `"< 0.001"` rather than expanding to many decimal places), and [format()]
-#' with significant digits for all other numeric columns.
+#' `"< 0.001"` rather than expanding to many decimal places). Numeric cluster
+#' IDs and counts are not rounded; other statistics are formatted per value.
 #'
 #' @param col A numeric vector.
 #' @param colname Column name (character).
@@ -35,7 +35,11 @@
     if (grepl("pvalue|^p\\.value$", colname)) {
         format.pval(col, digits = digits, eps = 10^-digits)
     } else {
-        format(col, digits = digits, scientific = FALSE)
+        exact <- colname %in% c("cluster", "n", "n_j", "n_clusters", "n_total")
+        vapply(col, function(value) {
+            if (exact) format(value, digits = 22L, scientific = FALSE)
+            else format(signif(value, digits), digits = digits)
+        }, character(1), USE.NAMES = FALSE)
     }
 }
 
@@ -90,7 +94,8 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
         swain_correction = swain_correction,
         adjust = adjust,
         P = P,
-        n_constrained = n_constrained
+        n_constrained = n_constrained,
+        fitted_cohort = as.character(df[["cluster"]])
     )
     if (!is.null(lavaan_fits)) {
         attr(df, "lavaan_fits") <- lavaan_fits
@@ -113,11 +118,75 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
     df
 }
 
+#' @export
+`[.cluster_fit` <- function(x, i, j, drop) {
+    n_args <- nargs() - !missing(drop)
+    row_subset <- n_args >= 3L && !missing(i)
+    out <- NextMethod("[")
+    if (!inherits(out, "cluster_fit")) return(out)
+
+    metadata <- attributes(x)
+    metadata[c("names", "row.names", "class")] <- NULL
+    for (key in names(metadata)) attr(out, key) <- metadata[[key]]
+
+    ids <- .cluster_row_ids(x)
+    if (row_subset) {
+        # Base data.frame row names support partial matching in two-index `[`.
+        index <- if (is.character(i)) pmatch(i, row.names(x), duplicates.ok = TRUE) else i
+        rows <- seq_len(nrow(x))[index]
+        out <- .align_cluster_metadata(out, as.character(ids), rows, nrow(x))
+        if (!is.null(ids)) ids <- ids[rows]
+    }
+    # Keep the keys for later row subsetting even after projecting out cluster.
+    attr(out, "cluster_row_ids") <- if (!"cluster" %in% names(out)) ids
+    out
+}
+
+.align_cluster_metadata <- function(x, ids, rows, n) {
+    keys <- ids[rows]
+    for (attribute in c("lavaan_fits", "provenance", "robust_test", "test_components")) {
+        value <- attr(x, attribute, exact = TRUE)
+        if (!is.list(value)) next
+        value_names <- names(value)
+        if (is.null(value_names)) {
+            # A positional list is usable only if there was one entry per row.
+            attr(x, attribute) <- if (length(value) == n) value[rows] else list()
+        } else {
+            index <- match(keys, value_names)
+            # Repeated selections can duplicate an entry. Do not use a key
+            # with conflicting records, or attach a record to an unknown row.
+            duplicate <- which(duplicated(value_names))
+            conflicts <- vapply(duplicate, function(k) {
+                !identical(value[[k]], value[[match(value_names[k], value_names)]])
+            }, logical(1))
+            keep <- !is.na(keys) & nzchar(keys) & !is.na(index) &
+                !keys %in% value_names[duplicate[conflicts]]
+            attr(x, attribute) <- value[index[keep]]
+        }
+    }
+    x
+}
+
+.cluster_fit_constraint_count <- function(x) {
+    count <- attr(x, "n_constrained", exact = TRUE)
+    constraint <- attr(x, "constraint", exact = TRUE)
+    if (is.null(count) && (is.null(constraint) || identical(constraint, "none"))) {
+        return(0L)
+    }
+    if (!is.numeric(count) || is.complex(count) || !is.null(dim(count)) ||
+        length(count) != 1L || !is.finite(count) || count < 0 || count != floor(count)) {
+        stop("Pooled inference requires a valid `n_constrained` count of reused ",
+             "reference parameters; use the original `cluster_fit()` result.",
+             call. = FALSE)
+    }
+    count
+}
+
 # Shared selection rules for input clusters and fitted rows. Keep the
 # input order, not the order of the requested IDs.
 .cluster_selection <- function(ids, clusters) {
     if (is.null(clusters)) return(rep(TRUE, length(ids)))
-    if (!(is.character(clusters) || is.numeric(clusters)) ||
+    if (!(is.character(clusters) || is.numeric(clusters)) || is.complex(clusters) ||
         !is.null(dim(clusters)) ||
         anyNA(clusters) || (is.numeric(clusters) && any(!is.finite(clusters))) ||
         (is.character(clusters) && any(!nzchar(trimws(clusters))))) {
@@ -125,7 +194,7 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
              call. = FALSE)
     }
     ids <- as.character(ids)
-    if (anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids)) {
+    if (anyNA(ids) || any(!nzchar(trimws(ids))) || anyDuplicated(ids)) {
         stop("Cluster selection requires unique, non-missing cluster IDs in the input.",
              call. = FALSE)
     }
@@ -140,25 +209,37 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
 # Select cluster rows while keeping cluster-keyed metadata aligned.
 .select_cluster_rows <- function(x, clusters = NULL) {
     if (is.null(clusters)) return(x)
-    if (!"cluster" %in% names(x)) {
-        stop("Cannot select clusters: input has no 'cluster' column.", call. = FALSE)
+    ids <- .pool_cluster_ids(x)
+    if (is.null(ids)) {
+        stop("Cannot select clusters: input has no 'cluster' column or retained cluster IDs.",
+             call. = FALSE)
     }
-    ids <- as.character(x$cluster)
     keep <- .cluster_selection(ids, clusters)
     out <- x[keep, , drop = FALSE]
     rownames(out) <- NULL
 
-    for (attribute in c("lavaan_fits", "provenance", "robust_test", "test_components")) {
-        value <- attr(out, attribute)
-        if (is.list(value) && !is.null(names(value))) {
-            retained <- ids[keep]
-            attr(out, attribute) <- value[retained[retained %in% names(value)]]
-        } else if (attribute %in% c("provenance", "robust_test", "test_components") && is.list(value) &&
-                   length(value) == length(ids)) {
-            attr(out, attribute) <- value[keep]
+    if (!inherits(x, "cluster_fit")) {
+        for (key in c("constraint", "n_constrained", "fitted_cohort", "reference_source")) {
+            attr(out, key) <- attr(x, key, exact = TRUE)
         }
+        out <- .align_cluster_metadata(out, ids, which(keep), length(ids))
     }
     out
+}
+
+.pool_cluster_ids <- function(x) {
+    ids <- .cluster_row_ids(x)
+    if (!is.null(ids)) as.character(ids)
+}
+
+.cluster_row_ids <- function(x) {
+    ids <- x[["cluster"]]
+    if (!is.null(ids)) return(ids)
+    # Base data frames can carry the attribute through a row reorder without
+    # reindexing it. Only cluster_fit subsetting maintains its alignment.
+    if (!inherits(x, "cluster_fit")) return(NULL)
+    ids <- attr(x, "cluster_row_ids", exact = TRUE)
+    if (length(ids) == nrow(x)) ids
 }
 
 .warn_subset_constrained <- function(original_ids, selected, clusters) {
@@ -187,13 +268,17 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
 #' @export
 #' @method print cluster_fit
 print.cluster_fit <- function(x, digits = 3, ...) {
-    header <- sprintf(
-        "<cluster_fit> %d clusters, constraint = '%s'",
-        nrow(x), attr(x, "constraint")
-    )
-    likelihood <- attr(x, "likelihood")
+    header <- sprintf("<cluster_fit> %d clusters", nrow(x))
+    constraint <- attr(x, "constraint", exact = TRUE)
+    if (length(constraint) == 1L && constraint %in%
+        c("none", "loadings", "lv.variances", "residuals", "all")) {
+        header <- paste0(header, ", constraint = '", constraint, "'")
+    }
+    likelihood <- attr(x, "likelihood", exact = TRUE)
     if (identical(likelihood, "wishart")) {
         header <- paste0(header, ", likelihood = wishart (N-1)")
+    } else if (identical(likelihood, "normal")) {
+        header <- paste0(header, ", likelihood = normal")
     }
     cat(header, "\n", sep = "")
 
@@ -213,7 +298,7 @@ print.cluster_fit <- function(x, digits = 3, ...) {
 
     print.data.frame(formatted, row.names = FALSE, quote = FALSE)
 
-    if (!is.null(attr(x, "lavaan_fits"))) {
+    if (!is.null(attr(x, "lavaan_fits", exact = TRUE))) {
         cat(
             "\n  (lavaan objects stored; access via attr(x, 'lavaan_fits') or cluster_lavaan_fits(x))\n"
         )
@@ -248,8 +333,15 @@ summary.cluster_fit <- function(object, use_swain = TRUE, ...) {
 #'
 #' @param x A `cluster_fit` object produced with `return_lavaan = TRUE`.
 #'
-#' @return A named list of lavaan objects keyed by cluster ID, or an error if
-#'   no lavaan objects were stored.
+#' @return The stored list of lavaan objects, normally named by cluster ID.
+#'   A named `NULL` entry means that the fit for that cluster failed or is
+#'   unavailable. An error is raised if no list was stored.
+#'
+#' @details A legacy list with no names is keyed on read only when it has one
+#'   entry per row and all row cluster IDs are valid and unique. This also
+#'   works when a column projection has preserved the row IDs. Partially
+#'   named or unalignable lists are not keyed by position. The stored
+#'   attribute is not modified.
 #'
 #' @examples
 #' library(lavaan)
@@ -272,13 +364,30 @@ summary.cluster_fit <- function(object, use_swain = TRUE, ...) {
 #'
 #' @export
 cluster_lavaan_fits <- function(x) {
-    fits <- attr(x, "lavaan_fits")
+    fits <- .stored_cluster_lavaan_fits(x)
     if (is.null(fits)) {
         stop(
             "No lavaan objects stored. Re-run cluster_fit() with ",
             "`return_lavaan = TRUE` to store per-cluster fits."
         )
     }
+    fits
+}
+
+.stored_cluster_lavaan_fits <- function(x) {
+    fits <- attr(x, "lavaan_fits", exact = TRUE)
+    if (!is.list(fits) || !is.null(names(fits)) || !is.data.frame(x) ||
+        length(fits) != nrow(x)) {
+        return(fits)
+    }
+    ids <- .cluster_row_ids(x)
+    if (!(is.character(ids) || is.factor(ids) ||
+          (is.numeric(ids) && !is.complex(ids) && all(is.finite(ids)))) ||
+        !is.null(dim(ids)) || length(ids) != length(fits)) {
+        return(fits)
+    }
+    ids <- as.character(ids)
+    if (!anyNA(ids) && all(nzchar(trimws(ids))) && !anyDuplicated(ids)) names(fits) <- ids
     fits
 }
 

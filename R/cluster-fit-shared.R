@@ -1,9 +1,82 @@
+.validate_cluster_ids <- function(ids, n = NULL) {
+    if (!is.atomic(ids) || is.null(ids) || is.complex(ids) || !is.null(dim(ids))) {
+        stop("`cluster` must be a column name or a one-dimensional atomic vector (including factors, excluding complex values).",
+             call. = FALSE)
+    }
+    if (!is.null(n) && length(ids) != n) {
+        stop("cluster vector length (", length(ids),
+             ") does not match rows of data (", n, ").", call. = FALSE)
+    }
+    keys <- as.character(unique(ids[!is.na(ids)]))
+    if (anyNA(keys) || any(!nzchar(trimws(keys)))) {
+        stop("Non-missing cluster IDs must have non-empty character keys with at least one non-whitespace character.",
+             call. = FALSE)
+    }
+    if (anyDuplicated(keys)) {
+        stop("Distinct cluster IDs must have distinct character keys.", call. = FALSE)
+    }
+    invisible(ids)
+}
+
+.raw_cluster_ids <- function(data, cluster) {
+    column <- if (is.character(cluster) && length(cluster) == 1L &&
+                  is.null(dim(cluster))) cluster else NULL
+    if (!is.null(column) && !column %in% names(data)) {
+        stop("cluster '", column, "' not found as column in data.", call. = FALSE)
+    }
+    ids <- if (is.null(column)) cluster else data[[column]]
+    .validate_cluster_ids(ids, nrow(data))
+    list(ids = ids, column = column)
+}
+
 .within_names <- function(fit, type) {
     if ("level" %in% names(lavaan::partable(fit))) {
         lavaan::lavNames(fit, type = type, level = 1L)
     } else {
         lavaan::lavNames(fit, type = type)
     }
+}
+
+.cluster_missing_policy <- function(reference, options, use_reference = FALSE) {
+    ref_options <- lavaan::lavInspect(reference, "options")
+    if (use_reference) options <- ref_options
+    missing <- tolower(options$missing %||% "default")
+    if (identical(missing, "default")) {
+        # For the usual lavaan defaults, including categorical estimators, this
+        # is listwise. Continuous ML/MLR with Mplus defaults instead uses ML.
+        mplus_ml <- identical(tolower(options$mimic %||% "lavaan"), "mplus") &&
+            tolower(options$estimator %||% "ml") %in% c("ml", "mlr") &&
+            !length(.within_names(reference, "ov.ord"))
+        missing <- if (mplus_ml) "ml" else "listwise"
+    } else if (missing %in% c("fiml", "direct")) {
+        missing <- "ml"
+    } else if (missing %in% c("fiml.x", "direct.x")) {
+        missing <- "ml.x"
+    }
+    fixed_x <- options$fixed.x
+    if (!is.logical(fixed_x) || length(fixed_x) != 1L || is.na(fixed_x)) {
+        fixed_x <- ref_options$fixed.x
+    }
+    list(
+        missing = missing,
+        fixed_exogenous = if (identical(missing, "ml") && isTRUE(fixed_x)) {
+            .within_names(reference, "ov.x")
+        } else character()
+    )
+}
+
+.usable_cluster_rows <- function(data, policy, check_fixed_exogenous = TRUE) {
+    if (identical(policy$missing, "listwise")) return(stats::complete.cases(data))
+    keep <- rowSums(!is.na(data)) > 0L
+    fixed_exogenous <- intersect(policy$fixed_exogenous, colnames(data))
+    if (check_fixed_exogenous && length(fixed_exogenous)) {
+        keep <- keep & stats::complete.cases(data[, fixed_exogenous, drop = FALSE])
+    }
+    keep
+}
+
+.collect_swain_issues <- function(rows) {
+    vapply(rows, function(row) row$swain_issue %||% "", character(1))
 }
 
 #' Resolve fit measures and lavaan options for per-cluster fits
@@ -22,6 +95,8 @@
 #'
 #' @return A list with:
 #'   * `fit_measures`: The resolved fit measure names.
+#'   * `swain_measures`: Explicitly requested derived names to check after
+#'     postprocessing.
 #'   * `lav_opts`: The updated lavaan options (baseline, fast-fit options,
 #'     and user overrides applied).
 #'   * `chisq_family`: Named list identifying the chi-square family, as
@@ -40,15 +115,13 @@
     dots = list(),
     fiml_sb_test = FALSE
 ) {
-    if (fiml_sb_test && (!is.logical(swain_correction) ||
-                         length(swain_correction) != 1L || is.na(swain_correction))) {
-        stop("`swain_correction` must be TRUE or FALSE.", call. = FALSE)
-    }
     for (opt in names(dots)) {
         lav_opts[[opt]] <- dots[[opt]]
     }
     is_scaled <- .is_scaled_estimator(lav_opts)
 
+    request <- .prepare_fit_measure_request(fit_measures, fiml_sb_test)
+    fit_measures <- request$measures
     if (is.null(fit_measures)) {
         fit_measures <- .default_fit_measures(is_scaled)
     } else {
@@ -123,6 +196,7 @@
 
     list(
         fit_measures = fit_measures,
+        swain_measures = request$swain,
         lav_opts = lav_opts,
         chisq_family = chisq_family,
         swain_enabled = swain_enabled,
@@ -176,6 +250,8 @@
 #' @param n_minus Logical. If `TRUE`, the Swain correction uses `n_j - 1` as
 #'   the effective sample size (for coherence with the Wishart likelihood's
 #'   `(n_j - 1)`-based reference chi-square). Default `FALSE`.
+#' @param swain_issue Optional character vector of reasons why the ordinary
+#'   correction is unavailable in each row; use `""` for rows without an issue.
 #'
 #' @return The processed results data frame.
 #' @keywords internal
@@ -185,10 +261,17 @@
     chisq_family,
     P,
     adjust,
-    n_minus = FALSE
+    n_minus = FALSE,
+    swain_issue = NULL
 ) {
     if (swain_enabled && !identical(chisq_family$family, "fiml.sb")) {
-        results <- .apply_swain_correction(results, chisq_family, P, n_minus = n_minus)
+        ineligible <- nzchar(swain_issue %||% rep("", nrow(results)))
+        results <- .apply_swain_correction(results, chisq_family, P, n_minus = n_minus,
+                                           eligible = !ineligible)
+        if (any(ineligible)) {
+            results$note[ineligible] <- .append_fit_note(results$note[ineligible],
+                                                         swain_issue[ineligible])
+        }
     }
 
     .adjust_cluster_pvalues(results, adjust)

@@ -15,7 +15,9 @@
 #'   covariance-moment arguments (leave `cluster` unspecified and supply
 #'   `model`).
 #' @param cluster Name of the column in `data` identifying cluster membership,
-#'   or a vector (or factor) matching the rows of `data`.
+#'   or a vector matching the rows of `data`. The column or vector must be
+#'   one-dimensional and atomic (factors are supported). Distinct non-missing
+#'   IDs must have distinct, non-empty character keys; whitespace is not trimmed.
 #' @param model Lavaan model syntax string. The configural stage fits the model
 #'   as supplied; metric and scalar models additionally require a
 #'   single-factor CFA.
@@ -53,7 +55,8 @@
 #'   see [cluster_fit()].
 #' @param swain_correction,adjust Applied to the configural-stage results; for
 #'   moment input they are passed to [cluster_fit()]. `swain_correction = TRUE` is
-#'   the effective default only for fresh ordinary-ML fits. For robust estimators
+#'   the effective default only for fresh ordinary-ML fits and applies only to
+#'   verified covariance-only tests. For robust estimators
 #'   the Swain correction is not applied: omission means off, and explicitly
 #'   requesting it is an error. Reused `cluster_fit` input is never refitted or
 #'   readjusted, so these arguments cannot change stored results; an explicit
@@ -67,7 +70,8 @@
 #' @param likelihood Optional likelihood for raw-data configural fits. `NULL`
 #'   resolves to `"wishart"` for ordinary ML and `"normal"` for robust aliases.
 #'   This release supports only `"wishart"` with `estimator = "ML"`.
-#' @param ... Additional arguments reserved for future invariance levels.
+#' @param ... Reserved; additional arguments are not accepted. Use
+#'   `cluster.equal`, not lavaan's `group.equal`, to select the invariance level.
 #'
 #' @details
 #' Raw-data input fits the model separately within each cluster (Wishart
@@ -160,28 +164,29 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
                                sample.cov.rescale = FALSE,
                                swain_correction = TRUE, adjust = "BH", ...,
                                estimator = NULL, likelihood = NULL) {
-    call <- match.call()
+    call <- match.call(expand.dots = FALSE)
+    .reject_invariance_wrapper(data, "`data`", require_fits = FALSE)
+    dots <- call[["..."]]
+    if (length(dots)) {
+        labels <- names(dots) %||% rep("", length(dots))
+        unnamed <- which(!nzchar(labels))
+        quoted <- nzchar(labels)
+        group_equal <- any(labels == "group.equal")
+        labels[quoted] <- paste0("`", labels[quoted], "`")
+        labels[unnamed] <- paste0("unnamed `...` argument ", unnamed)
+        stop("Unknown arguments: ", paste(labels, collapse = ", "),
+             ".", if (group_equal) " Use `cluster.equal` instead of `group.equal`.",
+             call. = FALSE)
+    }
     method <- match.arg(method)
     swain_requested <- !missing(swain_correction) && isTRUE(swain_correction)
     estimator_supplied <- !missing(estimator)
     likelihood_supplied <- !missing(likelihood)
-    dots <- list(...)
     .reject_fiml_sb_inference(data)
-    if (length(dots)) {
-        stop("Unknown arguments: ", paste(names(dots), collapse = ", "),
-             ". Additional invariance levels are not yet supported.", call. = FALSE)
-    }
     for (arg in c("return_lavaan", "swain_correction", "sample.cov.rescale")) {
-        value <- get(arg, inherits = FALSE)
-        if (!is.logical(value) || length(value) != 1L || is.na(value)) {
-            stop("`", arg, "` must be TRUE or FALSE.", call. = FALSE)
-        }
+        .validate_logical_flag(get(arg, inherits = FALSE), arg)
     }
-    if (!is.null(adjust) &&
-        (!is.character(adjust) || length(adjust) != 1L || is.na(adjust) ||
-         !nzchar(adjust) || is.na(pmatch(adjust, stats::p.adjust.methods)))) {
-        stop("`adjust` must be NULL or a valid p-value adjustment method.", call. = FALSE)
-    }
+    .validate_adjust(adjust)
 
     # Resolve the invariance level from cluster.equal.
     if (is.null(cluster.equal)) cluster.equal <- "none"
@@ -216,7 +221,7 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         if (!identical(attr(data, "constraint"), "none")) {
             stop("`data` must contain independent configural fits (`constraint = \"none\"`).", call. = FALSE)
         }
-        if (level != "configural" && is.null(attr(data, "lavaan_fits"))) {
+        if (level != "configural" && is.null(attr(data, "lavaan_fits", exact = TRUE))) {
             stop("Configural fits must be retained for metric and scalar models: refit with `return_lavaan = TRUE`.", call. = FALSE)
         }
         selected <- .select_cluster_rows(data, clusters)
@@ -322,7 +327,7 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
 print.cluster_invariance <- function(x, ...) {
     cat("<cluster_invariance>", x$level, "model")
     if (x$level != "configural") cat(";", x$method, "method")
-    cat("; ", length(x$configural$cluster), "clusters\n", sep = "")
+    cat("; ", nrow(x$configural), "clusters\n", sep = "")
     print(x$configural)
     if (!is.null(x$configural_test)) {
         ct <- x$configural_test
@@ -356,6 +361,14 @@ summary.cluster_invariance <- function(object, ...) object
     }
 }
 
+.reject_invariance_wrapper <- function(x, arg, require_fits = TRUE) {
+    if (inherits(x, "cluster_invariance")) {
+        stop(arg, " is a whole `cluster_invariance` result. Pass its `$configural` component instead.",
+             if (require_fits) " If the configural fits were not retained, refit with `return_lavaan = TRUE`.",
+             call. = FALSE)
+    }
+}
+
 # Direct raw-data configural fitting, without a pooled reference. Use a mean
 # structure so these fits can also be reused for scalar analysis.
 .cluster_invariance_configural <- function(data, cluster, model, clusters,
@@ -379,21 +392,7 @@ summary.cluster_invariance <- function(object, ...) object
         stop("Provide either `data` with `cluster` and `model`, or moment arguments.", call. = FALSE)
     }
     if (!is.data.frame(data)) stop("`data` must be a data frame.", call. = FALSE)
-    if (is.character(cluster) && length(cluster) == 1L && is.null(dim(cluster))) {
-        if (!(cluster %in% names(data))) {
-            stop("cluster '", cluster, "' not found as column in data.", call. = FALSE)
-        }
-        cluster_vec <- data[[cluster]]
-    } else {
-        cluster_vec <- cluster
-    }
-    if (!is.atomic(cluster_vec) || !is.null(dim(cluster_vec))) {
-        stop("`cluster` must be a column name or a vector matching the rows of data.", call. = FALSE)
-    }
-    if (length(cluster_vec) != nrow(data)) {
-        stop("cluster vector length (", length(cluster_vec),
-             ") does not match rows of data (", nrow(data), ").", call. = FALSE)
-    }
+    cluster_vec <- .raw_cluster_ids(data, cluster)$ids
     if (!is.character(model) || length(model) != 1L || is.na(model) || !nzchar(model)) {
         stop("`model` must be a single lavaan model syntax string.", call. = FALSE)
     }
@@ -455,11 +454,7 @@ summary.cluster_invariance <- function(object, ...) object
         n_j <- if (length(nobs)) as.numeric(nobs)[1L] else nrow(data_j)
         fm <- tryCatch(suppressWarnings(lavaan::fitMeasures(fit, measures)),
             error = function(e) NULL)
-        fm <- if (is.null(fm)) {
-            stats::setNames(rep(NA_real_, length(measures)), measures)
-        } else {
-            stats::setNames(as.numeric(fm[measures]), measures)
-        }
+        fm <- .normalize_fit_measures(fm, measures)
         post_check <- tryCatch(suppressWarnings(lavaan::lavInspect(fit, "post.check")),
             error = function(e) FALSE)
         converged <- isTRUE(lavaan::lavInspect(fit, "converged"))
@@ -468,14 +463,19 @@ summary.cluster_invariance <- function(object, ...) object
         pvalue <- unname(fm[chisq_family$pvalue])
         core_finite <- is.finite(chisq) && is.finite(df)
         pvalue_available <- is.finite(pvalue) || (is.finite(df) && df == 0 && is.na(pvalue))
-        admissible <- converged && isTRUE(post_check) && core_finite && pvalue_available
-        note <- if (!converged) "Did not converge." else
+        underidentified <- .negative_standard_df_note(fit)
+        admissible <- is.null(underidentified) && converged && isTRUE(post_check) &&
+            core_finite && pvalue_available
+        note <- if (!is.null(underidentified)) underidentified else
+            if (!converged) "Did not converge." else
             if (!isTRUE(post_check)) "lavaan post-check failed." else
             if (!core_finite || !pvalue_available) "Core fit statistics are unavailable." else ""
         rows[[i]] <- c(
             list(cluster = id, n_j = n_j),
             as.list(fm),
-            list(note = note, admissible = admissible,
+            list(note = note,
+                 swain_issue = if (swain_enabled && converged) .ordinary_swain_issue(fit),
+                 admissible = admissible,
                  admissibility_note = if (admissible) "" else note)
         )
         provenance[[i]] <- .fit_provenance(fit, NULL, is_wishart = is_wishart)
@@ -493,7 +493,8 @@ summary.cluster_invariance <- function(object, ...) object
     result <- .post_process_cluster_results(
         .assemble_cluster_results(rows, measures),
         swain_enabled = swain_enabled, chisq_family = chisq_family,
-        P = P, adjust = adjust, n_minus = is_wishart
+        P = P, adjust = adjust, n_minus = is_wishart,
+        swain_issue = .collect_swain_issues(rows)
     )
     new_cluster_fit(result, constraint = "none",
         fit_measures = measures,
@@ -509,10 +510,10 @@ summary.cluster_invariance <- function(object, ...) object
 # Returns NULL for ordinary ML configural fits, where pool_cluster_chisq()
 # already provides the unscaled omnibus.
 .configural_omnibus <- function(configural) {
-    ids <- as.character(configural$cluster)
+    ids <- .pool_cluster_ids(configural)
     robust <- attr(configural, "robust_test")
     provenance <- attr(configural, "provenance")
-    fits <- attr(configural, "lavaan_fits")
+    fits <- .stored_cluster_lavaan_fits(configural)
 
     unavailable <- function(reason, family = NA_character_) {
         list(
@@ -529,7 +530,7 @@ summary.cluster_invariance <- function(object, ...) object
     if (!isTRUE(attr(configural, "is_scaled"))) {
         return(NULL)
     }
-    if (anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids)) {
+    if (is.null(ids) || anyNA(ids) || any(!nzchar(trimws(ids))) || anyDuplicated(ids)) {
         return(unavailable(
             "Cluster IDs must be unique and non-missing for the configural omnibus."
         ))
@@ -537,13 +538,7 @@ summary.cluster_invariance <- function(object, ...) object
 
     infos <- lapply(seq_along(ids), function(i) {
         id <- ids[i]
-        fit_entry <- if (!is.null(fits) && !is.null(names(fits)) && id %in% names(fits)) {
-            fits[[id]]
-        } else if (!is.null(fits) && is.null(names(fits)) && length(fits) == length(ids)) {
-            fits[[i]]
-        } else {
-            NULL
-        }
+        fit_entry <- if (id %in% names(fits)) fits[[id]] else NULL
         fit <- if (inherits(fit_entry, "lavaan")) fit_entry else NULL
         fit_diagnostics_ok <- if (!is.null(fit)) {
             converged <- tryCatch(lavaan::lavInspect(fit, "converged"),
@@ -816,9 +811,10 @@ summary.cluster_invariance <- function(object, ...) object
 .check_invariance_reuse_settings <- function(configural, estimator = NULL,
                                             likelihood = NULL) {
     if (is.null(estimator) && is.null(likelihood)) return(invisible(NULL))
-    ids <- as.character(configural$cluster)
+    ids <- .pool_cluster_ids(configural)
+    if (is.null(ids)) stop("Cannot verify stored fitting settings without cluster IDs.", call. = FALSE)
     provenance <- attr(configural, "provenance")
-    fits <- attr(configural, "lavaan_fits")
+    fits <- .stored_cluster_lavaan_fits(configural)
     for (id in ids) {
         prov <- if (!is.null(provenance)) provenance[[id]] else NULL
         if (!is.null(fits) && inherits(fits[[id]], "lavaan")) {

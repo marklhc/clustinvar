@@ -8,7 +8,7 @@
 #'   Typically the more restricted (e.g., fewer factors) model.
 #' @param fit1 A `cluster_fit` object produced with `return_lavaan = TRUE`.
 #'   Typically the less restricted (e.g., more factors) model.
-#' @param swain_correction Logical. If `TRUE` (default), applies Swain's (1975)
+#' @param swain_correction A single `TRUE` or `FALSE`. If `TRUE` (default), applies Swain's (1975)
 #'   small-sample correction to the difference chi-square. The correction factor
 #'   is computed from the difference degrees of freedom (`df.diff`), the cluster
 #'   sample size (`n_j`), and the number of observed variables (`P`):
@@ -16,7 +16,12 @@
 #'   Under Wishart likelihood the effective sample size is `n_j - 1`.
 #'   This difference-df correction is a heuristic extension of Swain's
 #'   covariance-model correction, including when applied to robust LRTs.
-#' @param adjust Character. Method for p-value adjustment across clusters,
+#'   Both endpoint tests must be verified covariance-only tests. Mean-only
+#'   differences and endpoints with restricted or unverified means do not
+#'   receive the correction: the corrected columns are `NA` for those
+#'   clusters, with an explanation in `note`. The lavaan LRT is unchanged.
+#' @param adjust `NULL` or a single p-value adjustment method (or unambiguous
+#'   prefix) across clusters,
 #'   passed to [stats::p.adjust()]. Defaults to `"BH"` (Benjamini-Hochberg).
 #'   Set to `NULL` or `"none"` to skip adjustment.
 #'
@@ -48,6 +53,13 @@
 #'   note. Stored lavaan fits supply df even when it was not requested as a fit
 #'   measure. The result records likelihood and the difference in `n_constrained`
 #'   counts for subsequent pooling.
+#'
+#'   Cluster IDs are matched exactly as character keys and returned as character
+#'   labels. If both inputs have numeric IDs, rows are ordered numerically; if
+#'   both have factor IDs, rows follow the first input's factor levels, then
+#'   any additional levels from the second. Otherwise rows are ordered by
+#'   character key. Column subsetting that retains the `cluster_fit` class
+#'   preserves the IDs and their type, even if the `cluster` column is dropped.
 #' @importFrom stats median
 #' @importFrom utils tail
 #'
@@ -79,6 +91,8 @@
 #'
 #' @export
 cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
+    .validate_logical_flag(swain_correction, "swain_correction")
+    .validate_adjust(adjust)
     if (!inherits(fit0, "cluster_fit")) {
         stop("`fit0` must be a cluster_fit object.")
     }
@@ -88,14 +102,16 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
 
     .reject_fiml_sb_inference(fit0)
     .reject_fiml_sb_inference(fit1)
-    fits0 <- attr(fit0, "lavaan_fits")
-    fits1 <- attr(fit1, "lavaan_fits")
+    fits0 <- .stored_cluster_lavaan_fits(fit0)
+    fits1 <- .stored_cluster_lavaan_fits(fit1)
     if (is.null(fits0)) {
         stop("`fit0` was not created with return_lavaan = TRUE.")
     }
     if (is.null(fits1)) {
         stop("`fit1` was not created with return_lavaan = TRUE.")
     }
+    n_constrained_diff <- .cluster_fit_constraint_count(fit0) -
+        .cluster_fit_constraint_count(fit1)
 
     likelihood0 <- attr(fit0, "likelihood") %||% "normal"
     likelihood1 <- attr(fit1, "likelihood") %||% "normal"
@@ -122,13 +138,24 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
              "). Re-fit both with the same estimator and test options.")
     }
 
-    clusters0 <- fit0$cluster
-    clusters1 <- fit1$cluster
+    clusters0 <- .cluster_row_ids(fit0)
+    clusters1 <- .cluster_row_ids(fit1)
 
-    all_clusters <- sort(unique(c(clusters0, clusters1)))
+    keys0 <- as.character(clusters0)
+    keys1 <- as.character(clusters1)
+    cluster_names <- union(keys0[!is.na(keys0)], keys1[!is.na(keys1)])
+    if (is.factor(clusters0) && is.factor(clusters1)) {
+        cluster_names <- intersect(union(levels(clusters0), levels(clusters1)), cluster_names)
+    } else if (is.numeric(clusters0) && is.numeric(clusters1) &&
+               !is.complex(clusters0) && !is.complex(clusters1)) {
+        numeric_ids <- c(clusters0, clusters1)[match(cluster_names, c(keys0, keys1))]
+        cluster_names <- cluster_names[order(numeric_ids)]
+    } else {
+        cluster_names <- sort(cluster_names)
+    }
 
-    fits0 <- fits0[as.character(clusters0)]
-    fits1 <- fits1[as.character(clusters1)]
+    fits0 <- fits0[keys0]
+    fits1 <- fits1[keys1]
     fit_df <- function(fit) {
         if (!inherits(fit, "lavaan")) return(NA_real_)
         tryCatch(unname(lavaan::fitMeasures(fit, "df")), error = function(e) NA_real_)
@@ -144,26 +171,22 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
     if (median_df0 >= median_df1) {
         restricted_fits <- fits0
         unrestricted_fits <- fits1
-        restricted_fit_obj <- fit0
-        unrestricted_fit_obj <- fit1
     } else {
         restricted_fits <- fits1
         unrestricted_fits <- fits0
-        restricted_fit_obj <- fit1
-        unrestricted_fit_obj <- fit0
+        n_constrained_diff <- -n_constrained_diff
     }
 
-    cluster_names <- as.character(all_clusters)
     restricted_index <- match(cluster_names, names(restricted_fits))
     unrestricted_index <- match(cluster_names, names(unrestricted_fits))
-    results <- vector("list", length(all_clusters))
-    for (i in seq_along(all_clusters)) {
-        cl <- all_clusters[i]
+    results <- vector("list", length(cluster_names))
+    swain_issue <- rep("", length(cluster_names))
+    for (i in seq_along(cluster_names)) {
         cl_chr <- cluster_names[i]
 
         if (is.na(restricted_index[i]) || is.na(unrestricted_index[i])) {
             results[[i]] <- list(
-                cluster = cl,
+                cluster = cl_chr,
                 n_j = NA_integer_,
                 chisq.diff = NA_real_,
                 df.diff = NA_integer_,
@@ -179,7 +202,7 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
         if (is.null(fit_r) || is.null(fit_u) ||
             inherits(fit_r, "try-error") || inherits(fit_u, "try-error")) {
             results[[i]] <- list(
-                cluster = cl,
+                cluster = cl_chr,
                 n_j = NA_integer_,
                 chisq.diff = NA_real_,
                 df.diff = NA_integer_,
@@ -226,7 +249,7 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
 
         if (is.null(lrt)) {
             results[[i]] <- list(
-                cluster = cl,
+                cluster = cl_chr,
                 n_j = as.integer(n_j),
                 chisq.diff = NA_real_,
                 df.diff = NA_integer_,
@@ -242,8 +265,14 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
         df_diff <- as.integer(lrt_row[["Df diff"]])
         pval <- as.numeric(lrt_row[["Pr(>Chisq)"]])
 
+        if (isTRUE(swain_correction) && !is.null(P) &&
+            is.finite(df_diff) && df_diff > 0 && is.finite(chisq_diff) && chisq_diff >= 0) {
+            swain_issue[i] <- .ordinary_swain_issue(fit_r)
+            if (!nzchar(swain_issue[i])) swain_issue[i] <- .ordinary_swain_issue(fit_u)
+        }
+
         results[[i]] <- list(
-            cluster = cl,
+            cluster = cl_chr,
             n_j = as.integer(n_j),
             chisq.diff = chisq_diff,
             df.diff = df_diff,
@@ -257,11 +286,12 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
     }
 
     result_df <- do.call(rbind, lapply(results, function(x) as.data.frame(x, stringsAsFactors = FALSE)))
-    result_df$cluster <- as.character(result_df$cluster)
 
     n_minus <- identical(likelihood0, "wishart")
     if (isTRUE(swain_correction) && !is.null(P)) {
-        result_df <- .apply_swain_to_lrt(result_df, P, n_minus = n_minus)
+        result_df <- .apply_swain_to_lrt(result_df, P, n_minus = n_minus,
+                                         eligible = !nzchar(swain_issue))
+        result_df$note <- .append_fit_note(result_df$note, swain_issue)
     }
 
     if (!is.null(adjust)) {
@@ -271,9 +301,7 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
     result <- new_cluster_lrt(result_df,
         swain_correction = isTRUE(swain_correction) && !is.null(P), adjust = adjust)
     attr(result, "likelihood") <- likelihood0
-    attr(result, "n_constrained") <-
-        (attr(restricted_fit_obj, "n_constrained") %||% 0L) -
-        (attr(unrestricted_fit_obj, "n_constrained") %||% 0L)
+    attr(result, "n_constrained") <- n_constrained_diff
     result
 }
 
@@ -334,19 +362,22 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
 #' @param P Number of observed variables.
 #' @param n_minus Logical. If `TRUE`, use `n_j - 1` as the effective sample
 #'   size (coherent with the Wishart likelihood).
+#' @param eligible Logical vector indicating verified covariance-only rows.
 #'
 #' @return Data frame with added Swain-corrected difference columns.
 #' @keywords internal
-.apply_swain_to_lrt <- function(result_df, P, n_minus = FALSE) {
+.apply_swain_to_lrt <- function(result_df, P, n_minus = FALSE,
+                                eligible = rep(TRUE, nrow(result_df))) {
     valid <- is.finite(result_df$df.diff) & result_df$df.diff > 0 &
         is.finite(result_df$n_j) & is.finite(result_df$chisq.diff) & result_df$chisq.diff >= 0
     c_swain_diff <- .swain_correction_factor(
-        result_df$df.diff,
+        replace(result_df$df.diff, !eligible, NA_real_),
         result_df$n_j,
         P,
         n_minus = n_minus
     )
 
+    valid <- valid & eligible
     result_df$chisq.diff.swain <- NA_real_
     result_df$pvalue.swain <- NA_real_
 

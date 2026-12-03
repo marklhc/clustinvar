@@ -89,6 +89,33 @@ test_that("missing MD covariance does not prevent a valid profile in either poli
     }
 })
 
+test_that("alternate MD starts report why loading covariance is unavailable", {
+    control <- list(retry_markers = "y2")
+    no_se <- metric_sim2_cfg(metric_sim2_data(823100009, J = 8L, T = 60L), se = "none")
+    result <- cluster_metric(no_se, "y1", max_steps = 0L, control = control)
+    retry <- result$profile$attempts[[2L]]
+    expect_identical(retry$marker, "y2")
+    expect_identical(retry$status, "skipped_start")
+    expect_identical(retry$evaluations, 0L)
+    expect_match(retry$note, 'se = "standard"', all = TRUE)
+    expect_identical(result$md$status, "unavailable")
+    expect_null(result$md$Q)
+
+    cfg <- metric_sim2_cfg(metric_sim2_data(823100002))
+    result <- cluster_metric(cfg, "y1", clusters = c(1, 28), max_steps = 0L,
+                             control = control, admissibility = "allow")
+    expect_identical(result$profile$attempts[[1L]]$source, "median")
+    retry <- result$profile$attempts[[2L]]
+    expect_identical(retry$marker, "y2")
+    expect_identical(retry$status, "skipped_start")
+    expect_identical(retry$evaluations, 0L)
+    expect_identical(names(retry$note), "28")
+    expect_match(retry$note, "not admissible for MD")
+    expect_identical(result$md$status, "unavailable")
+    expect_null(result$md$Q)
+    expect_null(result$common$md)
+})
+
 test_that("neither policy accepts nonconverged or indefinite likelihood endpoints", {
     cfg <- metric_sim2_cfg(metric_sim2_data(823100009, J = 4L, T = 60L))
     bad_fit <- function(fit, issue) {

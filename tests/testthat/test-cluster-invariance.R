@@ -42,6 +42,64 @@ invariance_profile_data <- function() {
     }))
 }
 
+test_that("unsupported invariance options are identified without forcing dots", {
+    expect_error(cluster_invariance(group.equal = stop("forced"), missing = stop("forced")),
+                 "Unknown arguments: `group.equal`, `missing`.*Use `cluster.equal`")
+    expect_error(cluster_invariance(typo = ), "Unknown arguments: `typo`")
+    expect_error(cluster_invariance(
+        NULL, NULL, NULL, "none", NULL, "md", NULL, 0L, list(), TRUE,
+        NULL, NULL, NULL, FALSE, TRUE, "BH", stop("forced"), extra = stop("forced")),
+        "unnamed `\\.\\.\\.` argument 1, `extra`")
+    expect_error(cluster_invariance(cluster.equal = "residuals"),
+                 "`cluster.equal` must be.*scalar")
+})
+
+test_that("whole invariance results are not implicitly unwrapped", {
+    out <- cluster_invariance(invariance_profile_data(), "country",
+        "f =~ y1 + y2 + y3", return_lavaan = FALSE)
+    guidance <- "whole `cluster_invariance` result.*\\$configural"
+    expect_error(cluster_invariance(out, cluster.equal = "loadings"), guidance)
+    expect_error(cluster_metric(out), paste0(guidance, ".*return_lavaan = TRUE"))
+    expect_error(cluster_scalar(out), paste0(guidance, ".*return_lavaan = TRUE"))
+    expect_s3_class(cluster_invariance(out$configural), "cluster_invariance")
+})
+
+test_that("negative retained standard df is diagnosed without dropping configural rows", {
+    dat <- invariance_profile_data()
+    split_dat <- split(dat[c("y1", "y2", "y3")], dat$country)
+    moment_args <- list(sample.cov = lapply(split_dat, stats::cov),
+        sample.mean = lapply(split_dat, colMeans),
+        sample.nobs = lengths(lapply(split_dat, row.names)))
+    fit <- function(model, moments) {
+        args <- if (moments) moment_args else list(data = dat, cluster = "country")
+        suppressWarnings(do.call(cluster_invariance,
+            c(args, list(model = model, swain_correction = FALSE))))$configural
+    }
+    diagnosis <- "Underidentified configural model (standard df = -1)."
+    for (moments in c(FALSE, TRUE)) {
+        cfg <- fit("f =~ y1 + y2", moments)
+        expect_identical(cfg$cluster, names(split_dat))
+        expect_equal(cfg$df, rep(-1, 3))
+        expect_identical(cfg$admissible, rep(FALSE, 3))
+        expect_identical(cfg$admissibility_note, rep(diagnosis, 3))
+        expect_true(all(grepl(diagnosis, cfg$note, fixed = TRUE)))
+        expect_length(cluster_lavaan_fits(cfg), 3)
+
+        # Report actual fit df even if the displayed df has been changed.
+        cfg$df[] <- 0
+        error <- "Cluster 'c1': Underidentified configural model \\(standard df = -1\\)"
+        expect_error(cluster_metric(cfg, "y1", method = "md"), error)
+        expect_error(cluster_metric(cfg, "y1"), error)
+        expect_error(cluster_metric(cfg, "y1", admissibility = "allow"), error)
+        expect_error(cluster_scalar(cfg, "y1"), error)
+
+        saturated <- fit("f =~ y1 + y2 + y3", moments)
+        expect_equal(saturated$df, rep(0, 3))
+        expect_true(all(saturated$admissible))
+        expect_s3_class(cluster_metric(saturated, "y1", method = "md"), "cluster_metric")
+    }
+})
+
 invariance_raw_profile <- function(dat, model, equal) {
     args <- list(data = dat, cluster = "country", model = model,
                  cluster.equal = equal, marker = "y1", max_steps = 10)

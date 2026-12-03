@@ -19,6 +19,8 @@ ci_fixture <- function(chisq = c(25, 31), df = c(10, 10),
 test_that("pooled RMSEA intervals invert and transform the noncentral chi-square", {
     x <- ci_fixture()
     pooled <- pool_cluster_chisq(x, use_swain = FALSE, rmsea_ci = TRUE)
+    expect_equal(pool_cluster_chisq(x[setdiff(names(x), "cluster")],
+        use_swain = FALSE, rmsea_ci = TRUE), pooled)
     target <- c(0.95, 0.05)
     endpoints <- c(pooled$rmsea.ci.lower, pooled$rmsea.ci.upper)
     probs <- mapply(function(epsilon) {

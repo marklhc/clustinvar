@@ -31,6 +31,8 @@ after resolving ordinary lavaan measures.}
 A list with:
 \itemize{
 \item \code{fit_measures}: The resolved fit measure names.
+\item \code{swain_measures}: Explicitly requested derived names to check after
+postprocessing.
 \item \code{lav_opts}: The updated lavaan options (baseline, fast-fit options,
 and user overrides applied).
 \item \code{chisq_family}: Named list identifying the chi-square family, as

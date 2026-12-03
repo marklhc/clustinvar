@@ -1,6 +1,11 @@
 #' @rdname cluster_fit
-#' @param cluster Name of the column in `x` identifying cluster membership, or a
-#'   vector (or factor) matching the rows of `x`.
+#' @param cluster Name of the column in `x` identifying cluster membership, or
+#'   a vector matching the rows of `x`. The column or vector must be
+#'   one-dimensional and atomic (factors are supported; complex IDs are not).
+#'   Distinct non-missing IDs must have
+#'   distinct character keys. Empty keys and keys made entirely of ASCII
+#'   spaces, tabs, carriage returns, or line feeds are rejected. Surrounding
+#'   whitespace on otherwise valid keys is preserved for matching.
 #' @param model Model specification string (e.g., lavaan syntax for CFA/SEM), a
 #'   pre-fitted `lavaan` object to use as reference, or `NULL` to let the
 #'   `fit_function` infer the model from data (supported by `lavaan::efa`).
@@ -10,11 +15,20 @@
 #' @param fit_function_args Named list of additional arguments passed to
 #'   `fit_function` for each cluster fit (e.g., `nfactors` and `rotation` for
 #'   `lavaan::efa`). Also used for the pooled reference fit. Arguments in `...`
-#'   take precedence. Defaults to an empty list.
+#'   take precedence. Defaults to an empty list. To select SB-FIML, set
+#'   `test = "fiml.sb"` once, in `...` or in `fit_function_args`. When selected
+#'   in `...`, `fit_function_args` may also explicitly set `test = "standard"`,
+#'   the test used by the underlying lavaan fits.
 #' @details The data-frame method always fits clusters using observations in `x`,
 #'   even when `model` is a reference fit from another dataset. Rows with missing
 #'   cluster IDs are excluded with a warning; listwise deletion follows the
 #'   resolved lavaan missing-data option.
+#'   Clusters with no usable observations after missing-data handling have no
+#'   result row and do not enter pooling. The `omitted_clusters` attribute
+#'   records their IDs, and one warning lists them unless `warn = FALSE` is
+#'   explicitly supplied. This includes whole clusters dropped for missing
+#'   fixed exogenous variables under ordinary FIML (`missing = "ml"`); the
+#'   `missing = "ml.x"` option does not apply that deletion.
 #' @export
 cluster_fit.data.frame <- function(
     x,
@@ -30,20 +44,10 @@ cluster_fit.data.frame <- function(
     ...
 ) {
     constraint <- match.arg(constraint)
-
-    if (is.character(cluster) && length(cluster) == 1) {
-        if (!(cluster %in% names(x))) {
-            stop("cluster '", cluster, "' not found as column in data.")
-        }
-        cluster_vec <- x[[cluster]]
-    } else if (is.vector(cluster) || is.factor(cluster)) {
-        if (length(cluster) != nrow(x)) {
-            stop("cluster vector length (", length(cluster), ") does not match rows of x (", nrow(x), ").")
-        }
-        cluster_vec <- cluster
-    } else {
-        stop("cluster must be a column name or a vector matching the rows of x.")
-    }
+    .validate_logical_flag(swain_correction, "swain_correction")
+    .validate_adjust(adjust)
+    cluster_input <- .raw_cluster_ids(x, cluster)
+    cluster_vec <- cluster_input$ids
 
     dots <- list(...)
 
@@ -73,7 +77,7 @@ cluster_fit.data.frame <- function(
         fit_function_args$output <- "lavaan"
     }
 
-    cluster_col_name <- if (is.character(cluster) && length(cluster) == 1) cluster else NULL
+    cluster_col_name <- cluster_input$column
 
     # Exclude cluster IDs from models that infer observed variables, such as EFA.
     fit_data <- if (!is.null(cluster_col_name)) {
@@ -98,6 +102,7 @@ cluster_fit.data.frame <- function(
     } else {
         utils::modifyList(fit_function_args, dots, keep.null = TRUE)
     }
+    .reject_cluster_weights(explicit)
     if (inherits(model, "lavaan")) {
         ref_fit <- model
     } else {
@@ -113,6 +118,7 @@ cluster_fit.data.frame <- function(
         }
     }
 
+    .reject_cluster_weights(fit = ref_fit)
     if (lavaan::lavInspect(ref_fit, "ngroups") != 1L) {
         stop("Multiple-group reference fits are not supported.")
     }
@@ -125,8 +131,9 @@ cluster_fit.data.frame <- function(
     }
     data <- fit_data[, vars, drop = FALSE]
     input_clusters <- unique(cluster_vec[!is.na(cluster_vec)])
-    input_complete_by_cluster <- stats::setNames(vapply(input_clusters, function(cl) {
-        rows <- !is.na(cluster_vec) & cluster_vec == cl
+    input_groups <- match(cluster_vec, input_clusters)
+    input_complete_by_cluster <- stats::setNames(vapply(seq_along(input_clusters), function(i) {
+        rows <- input_groups == i
         all(stats::complete.cases(data[rows, , drop = FALSE]))
     }, logical(1)), as.character(input_clusters))
 
@@ -146,11 +153,19 @@ cluster_fit.data.frame <- function(
     is_wishart <- resolved$is_wishart
     is_scaled <- resolved$is_scaled
 
-    keep <- if (identical(lav_opts$missing, "listwise")) {
-        stats::complete.cases(data)
-    } else {
-        rowSums(!is.na(data)) > 0L
+    missing_policy <- .cluster_missing_policy(ref_fit, lav_opts,
+                                               use_reference = !inherits(model, "lavaan"))
+    usable <- .usable_cluster_rows(data, missing_policy)
+    omitted_clusters <- setdiff(as.character(input_clusters), as.character(cluster_vec[usable]))
+    if (length(omitted_clusters) && !identical(explicit[["warn"]], FALSE)) {
+        warning("Missing-data handling excluded all usable observations for cluster ID(s): ",
+                paste(omitted_clusters, collapse = ", "), ".", call. = FALSE)
     }
+    # Lavaan still handles partial fixed-exogenous deletion within surviving
+    # clusters. Detect whole-cluster omissions without changing those refits.
+    keep <- if (!length(missing_policy$fixed_exogenous)) usable else
+        .usable_cluster_rows(data, missing_policy, check_fixed_exogenous = FALSE) &
+            !as.character(cluster_vec) %in% omitted_clusters
     data <- data[keep, , drop = FALSE]
     cluster_vec <- cluster_vec[keep]
     if (nrow(data) == 0L) {
@@ -171,7 +186,10 @@ cluster_fit.data.frame <- function(
         n_constrained <- partable_result$n_constrained
     }
 
-    unique_clusters <- sort(unique(cluster_vec))
+    unique_clusters <- unique(cluster_vec)
+    unique_clusters <- if (is.raw(unique_clusters)) {
+        unique_clusters[order(as.integer(unique_clusters))]
+    } else sort(unique_clusters)
     n_clusters <- length(unique_clusters)
 
     # Split row indices once to avoid rescanning the data for each cluster.
@@ -203,11 +221,13 @@ cluster_fit.data.frame <- function(
             fit_function = fit_function,
             chisq_family = chisq_family,
             is_wishart = is_wishart,
-            complete_data = isTRUE(input_complete_by_cluster[[as.character(cl)]])
+            complete_data = isTRUE(input_complete_by_cluster[[as.character(cl)]]),
+            check_swain = swain_enabled
         )
 
         row <- c(list(cluster = cl, n_j = cluster_result$n_j %||% n_j), as.list(cluster_result$fm))
         row$note <- cluster_result$note
+        row$swain_issue <- cluster_result$swain_issue
         row$admissible <- cluster_result$admissible
         row$admissibility_note <- cluster_result$admissibility_note
         result_rows[[i]] <- row
@@ -232,10 +252,12 @@ cluster_fit.data.frame <- function(
         chisq_family = chisq_family,
         P = P,
         adjust = adjust,
-        n_minus = is_wishart
+        n_minus = is_wishart,
+        swain_issue = .collect_swain_issues(result_rows)
     )
+    .report_unavailable_swain_measures(results, resolved$swain_measures)
 
-    new_cluster_fit(
+    out <- new_cluster_fit(
         df = results,
         constraint = constraint,
         fit_measures = fit_measures,
@@ -250,4 +272,7 @@ cluster_fit.data.frame <- function(
         provenance = cluster_provenance,
         test_components = cluster_components
     )
+    attr(out, "omitted_clusters") <- omitted_clusters
+    attr(out, "reference_source") <- if (inherits(model, "lavaan")) "external" else "input"
+    out
 }

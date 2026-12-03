@@ -3,6 +3,35 @@ sb_cluster_fixture <- function() {
     list(data = data, model = "f =~ x1 + x2 + x3 + x4 + x5")
 }
 
+test_that("the SB-FIML selector is separate from the internal standard test", {
+    z <- sb_cluster_fixture()
+    dots_only <- cluster_fit(z$data, "school", z$model, test = "fiml.sb",
+        swain_correction = FALSE, return_lavaan = TRUE)
+    with_standard <- cluster_fit(z$data, "school", z$model, test = "fiml.sb",
+        fit_function_args = list(test = "standard"), swain_correction = FALSE,
+        return_lavaan = TRUE)
+    other_only <- cluster_fit(z$data, "school", z$model,
+        fit_function_args = list(test = "fiml.sb"), swain_correction = FALSE)
+    expect_equal(with_standard$chisq.sb.fiml, dots_only$chisq.sb.fiml)
+    expect_equal(other_only$chisq.sb.fiml, dots_only$chisq.sb.fiml)
+    for (fit in cluster_lavaan_fits(with_standard)) {
+        expect_identical(lavaan::lavInspect(fit, "options")$test, "standard")
+    }
+    swain_columns <- setdiff(.fiml_sb_columns(), .fiml_sb_columns(FALSE))
+    expect_false(any(swain_columns %in% names(with_standard)))
+    expect_warning(explicit_derived <- cluster_fit(z$data, "school", z$model, test = "fiml.sb",
+        fit_measures = c("chisq.sb.fiml", "chisq.sb.fiml.swain"), swain_correction = FALSE),
+        "Swain-derived fit measure")
+    expect_true(all(is.finite(explicit_derived$chisq.sb.fiml)))
+    expect_false("chisq.sb.fiml.swain" %in% names(explicit_derived))
+    for (test in c("standard", "fiml.sb", "yuan.bentler")) {
+        expect_error(cluster_fit(z$data, "school", z$model, test = test,
+            fit_function_args = list(test = "fiml.sb")), "conflicting or duplicated")
+    }
+    expect_error(cluster_fit(z$data, "school", z$model, test = c("fiml.sb", "standard")),
+        "conflicting or duplicated")
+})
+
 test_that("cluster_fit computes and pools the standalone SB-FIML statistic exactly once", {
     z <- sb_cluster_fixture()
     got <- cluster_fit(z$data, "school", z$model, test = "fiml.sb",
@@ -169,6 +198,7 @@ test_that("SB-FIML local failures and Swain scope are reported in rows", {
                          test = "fiml.sb")
     expect_true(all(is.finite(means$chisq.sb.fiml)))
     expect_true(all(is.na(means$c.swain) & is.na(means$chisq.sb.fiml.swain)))
+    expect_false("chisq.swain" %in% names(means))
     # A missing Swain factor is informational: the SB statistic is valid and
     # the fit stays structurally admissible. Only the note records the omission.
     expect_true(all(means$admissible))
@@ -324,8 +354,12 @@ test_that("partially observed SB-FIML uses retained sample sizes and drops empty
     dat[dat$school == schools[1], items] <- NA_real_
     dropped <- cluster_fit(dat, "school", z$model, test = "fiml.sb", warn = FALSE)
     expect_false(schools[1] %in% dropped$cluster)
+    expect_identical(attr(dropped, "omitted_clusters"), as.character(schools[1]))
     expect_equal(nrow(dropped), 1L)
     expect_true(is.finite(dropped$chisq.sb.fiml))
+    pooled <- pool_cluster_chisq(dropped, use_swain = FALSE)
+    expect_identical(attr(pooled, "included_clusters"), as.character(schools[2]))
+    expect_equal(pooled$n_total, dropped$n_j)
 })
 
 

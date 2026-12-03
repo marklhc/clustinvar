@@ -22,7 +22,9 @@
 #' delta-method covariance of all coordinates. The profile method independently
 #' refits each cluster at common loadings and intercepts and refines the
 #' coordinates by damped expected-information scoring. A likelihood-ratio test
-#' against configural fits is reported only after score convergence.
+#' against configural fits is reported only after score convergence. Profiling
+#' verifies a near-zero gradient and the full Wishart discrepancy (covariance
+#' and means) at each configural endpoint, and rejects forced convergence.
 #'
 #' Requires converged, admissible, complete-data configural fits with stored
 #' covariance matrices. The `"profile"` method requires ordinary ML Wishart fits
@@ -52,7 +54,8 @@
 #'   configural-versus-scalar likelihood-ratio test. Negative LR differences
 #'   within a small machine-precision tolerance scaled by the underlying sample
 #'   size are treated as zero; a more negative difference gives a
-#'   `likelihood_ratio_note` instead of a test. `trace` records accepted
+#'   `likelihood_ratio_note` instead of a test. The profile's `likelihood_ratio`
+#'   entry is `NULL` when the test is unavailable. `trace` records accepted
 #'   states. Optional `lavaan_fits` contains conditional fits. Profile
 #'   statuses include `finite_step`, `score_converged`, `maximum_steps`,
 #'   `objective_stalled`, `line_search_failed`, `nuisance_not_converged`,
@@ -71,6 +74,7 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
                            clusters = NULL, max_steps = 10L, control = list(),
                            return_lavaan = FALSE) {
     call <- match.call()
+    .reject_invariance_wrapper(x, "`x`")
     method <- match.arg(method)
     if (!inherits(x, "cluster_fit")) stop("`x` must be a cluster_fit object.", call. = FALSE)
     .reject_fiml_sb_inference(x)
@@ -90,7 +94,7 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
     selected <- .select_cluster_rows(x, clusters)
     if (nrow(selected) < 2L) stop("At least two selected clusters are required.", call. = FALSE)
     controls <- .metric_control(control)
-    collected <- .metric_collect(selected, marker)
+    collected <- .metric_collect(selected, marker, verify_endpoint = method == "profile")
     summaries <- collected$summaries
     covariance_mode <- collected$covariance_mode
     if (method == "profile" && identical(covariance_mode, "robust")) {
@@ -103,7 +107,7 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
     if (!all(vapply(summaries, `[[`, logical(1), "mean_structure"))) {
         stop("`cluster_scalar()` requires a mean structure with freely estimated observed intercepts.", call. = FALSE)
     }
-    fits <- attr(selected, "lavaan_fits")
+    fits <- .stored_cluster_lavaan_fits(selected)
     ids <- collected$ids
     scalar_summaries <- lapply(ids, function(id) {
         fit <- fits[[id]]
@@ -208,7 +212,7 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
         result$diagnostics$profile_failures <- profiling$failures
         result$diagnostics$cluster_profile <- profiling$cluster_diagnostics
         if (isTRUE(return_lavaan) && !is.null(profiling$fits)) result$lavaan_fits <- profiling$fits
-        if (!is.null(profiling$lr)) result$profile$likelihood_ratio <- profiling$lr
+        result$profile["likelihood_ratio"] <- list(profiling$lr)
         if (!is.null(profiling$lr_note)) result$profile$likelihood_ratio_note <- profiling$lr_note
     }
     class(result) <- "cluster_scalar"

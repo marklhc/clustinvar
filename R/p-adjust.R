@@ -61,3 +61,19 @@
 
     results[, col_order, drop = FALSE]
 }
+
+.validate_logical_flag <- function(value, name) {
+    if (!is.logical(value) || length(value) != 1L || is.na(value) ||
+        !is.null(dim(value))) {
+        stop("`", name, "` must be TRUE or FALSE.", call. = FALSE)
+    }
+}
+
+.validate_adjust <- function(adjust) {
+    if (!is.null(adjust) &&
+        (!is.character(adjust) || length(adjust) != 1L || is.na(adjust) ||
+         !is.null(dim(adjust)) || !nzchar(adjust) ||
+         is.na(pmatch(adjust, stats::p.adjust.methods)))) {
+        stop("`adjust` must be NULL or a valid p-value adjustment method.", call. = FALSE)
+    }
+}

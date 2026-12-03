@@ -10,7 +10,8 @@
   chisq_family,
   P,
   adjust,
-  n_minus = FALSE
+  n_minus = FALSE,
+  swain_issue = NULL
 )
 }
 \arguments{
@@ -30,6 +31,9 @@ correction).}
 \item{n_minus}{Logical. If \code{TRUE}, the Swain correction uses \code{n_j - 1} as
 the effective sample size (for coherence with the Wishart likelihood's
 \code{(n_j - 1)}-based reference chi-square). Default \code{FALSE}.}
+
+\item{swain_issue}{Optional character vector of reasons why the ordinary
+correction is unavailable in each row; use \code{""} for rows without an issue.}
 }
 \value{
 The processed results data frame.

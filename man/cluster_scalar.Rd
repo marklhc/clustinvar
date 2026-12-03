@@ -37,7 +37,8 @@ freedom, tail probabilities, covariance, and descriptive contributions.
 configural-versus-scalar likelihood-ratio test. Negative LR differences
 within a small machine-precision tolerance scaled by the underlying sample
 size are treated as zero; a more negative difference gives a
-\code{likelihood_ratio_note} instead of a test. \code{trace} records accepted
+\code{likelihood_ratio_note} instead of a test. The profile's \code{likelihood_ratio}
+entry is \code{NULL} when the test is unavailable. \code{trace} records accepted
 states. Optional \code{lavaan_fits} contains conditional fits. Profile
 statuses include \code{finite_step}, \code{score_converged}, \code{maximum_steps},
 \code{objective_stalled}, \code{line_search_failed}, \code{nuisance_not_converged},
@@ -59,7 +60,9 @@ identification; cluster-specific factor means remain free. MD uses the full
 delta-method covariance of all coordinates. The profile method independently
 refits each cluster at common loadings and intercepts and refines the
 coordinates by damped expected-information scoring. A likelihood-ratio test
-against configural fits is reported only after score convergence.
+against configural fits is reported only after score convergence. Profiling
+verifies a near-zero gradient and the full Wishart discrepancy (covariance
+and means) at each configural endpoint, and rejects forced convergence.
 
 Requires converged, admissible, complete-data configural fits with stored
 covariance matrices. The \code{"profile"} method requires ordinary ML Wishart fits

@@ -80,8 +80,8 @@
         !is.finite(n_constrained) || n_constrained != 0) {
         return(unavailable("RMSEA CI requires a configural fit with n_constrained = 0."))
     }
-    ids <- if ("cluster" %in% names(results)) as.character(results$cluster[rows]) else character()
-    if (!length(ids) || anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids)) {
+    ids <- .pool_cluster_ids(results)[rows]
+    if (!length(ids) || anyNA(ids) || any(!nzchar(trimws(ids))) || anyDuplicated(ids)) {
         return(unavailable("RMSEA CI requires unique known cluster IDs."))
     }
     provenance <- attr(results, "provenance")

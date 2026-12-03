@@ -125,6 +125,7 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
                            return_lavaan = FALSE,
                            admissibility = c("require", "allow")) {
     call <- match.call()
+    .reject_invariance_wrapper(x, "`x`")
     method <- match.arg(method)
     admissibility <- match.arg(admissibility)
     if (method != "profile" && admissibility != "require") {
@@ -331,9 +332,10 @@ summary.cluster_metric <- function(object, ...) object
 }
 
 # Validate retained configural fits and build the per-cluster loading-ratio
-# summaries shared by metric and scalar MD. No fitting happens here.
-.metric_collect <- function(x, marker, profile = FALSE, admissibility = "require") {
-    fits <- attr(x, "lavaan_fits")
+# summaries shared by metric and scalar MD and profiling. No refits happen here.
+.metric_collect <- function(x, marker, profile = FALSE, admissibility = "require",
+                            verify_endpoint = profile) {
+    fits <- .stored_cluster_lavaan_fits(x)
     if (is.null(fits)) {
         stop(
             "No stored lavaan fits. Refit with `return_lavaan = TRUE` and ",
@@ -341,8 +343,8 @@ summary.cluster_metric <- function(object, ...) object
             call. = FALSE
         )
     }
-    ids <- as.character(x$cluster)
-    if (anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids)) {
+    ids <- .pool_cluster_ids(x)
+    if (is.null(ids) || anyNA(ids) || any(!nzchar(trimws(ids))) || anyDuplicated(ids)) {
         stop("Cluster IDs must be unique and non-missing; each selected fit can contribute only once.", call. = FALSE)
     }
     if (any(!ids %in% names(fits))) {
@@ -354,6 +356,12 @@ summary.cluster_metric <- function(object, ...) object
     summaries <- lapply(seq_along(ids), function(i) {
         id <- ids[i]
         fit <- fits[[id]]
+        if (inherits(fit, "lavaan")) {
+            underidentified <- .negative_standard_df_note(fit)
+            if (!is.null(underidentified)) {
+                stop("Cluster '", id, "': ", underidentified, call. = FALSE)
+            }
+        }
         if (!inherits(fit, "lavaan") || !isTRUE(lavaan::lavInspect(fit, "converged"))) {
             if (admissibility == "require") {
                 stop("Cluster '", id, "' is not a converged admissible lavaan fit.", call. = FALSE)
@@ -527,7 +535,8 @@ summary.cluster_metric <- function(object, ...) object
         } else {
             list()
         }
-        profile_inputs <- if (profile) {
+        profile_inputs <- if (verify_endpoint && identical(mode, "model.based")) {
+            if (!profile) .metric_profile_options(opts, id)
             row_note <- x[["admissibility_note"]][i]
             # The moment and separate raw fitters report a failed post-check
             # ahead of unavailable core statistics if both checks fail.
@@ -554,7 +563,7 @@ summary.cluster_metric <- function(object, ...) object
         loadings <- lambda[c(marker, setdiff(canonical_vars, marker))]
         md_inputs <- .metric_ratio_summary(loadings, covload, marker, id, optional = profile)
         if (profile) {
-            profile_inputs$loading_covariance <- if (inherits(covload, "error")) NULL else covload
+            profile_inputs["loading_covariance"] <- list(if (!inherits(covload, "error")) covload)
             profile_inputs$loading_covariance_note <- if (inherits(covload, "error")) conditionMessage(covload)
         }
         c(md_inputs, list(

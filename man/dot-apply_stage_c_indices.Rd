@@ -10,14 +10,15 @@
   fit_indices,
   columns,
   use_swain,
-  is_lrt = FALSE
+  n_constrained,
+  omnibus
 )
 }
 \arguments{
 \item{cluster_results}{The original input (cluster_fit or data frame).}
 
 \item{pooled}{The pooled one-row data frame built so far (its \code{df} already
-includes the caller's n_constrained adjustment for cluster_fit objects).}
+includes the caller's n_constrained adjustment).}
 
 \item{fit_indices}{Character vector of requested optional indices (may be
 NULL or empty).}
@@ -27,8 +28,9 @@ chi-square/df columns.}
 
 \item{use_swain}{Logical as passed to \code{pool_cluster_chisq()}.}
 
-\item{is_lrt}{Logical. TRUE for cluster_lrt inputs (indices are rejected
-earlier; this is a safety net).}
+\item{n_constrained}{Validated number of reused reference parameters.}
+
+\item{omnibus}{Logical mask for the rows contributing to the omnibus.}
 }
 \value{
 The pooled data frame with optional index columns and attributes

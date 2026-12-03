@@ -59,6 +59,14 @@ test_that("cluster_scalar profiles common loadings and intercept contrasts", {
     joint <- lavaan::cfa("f =~ y1+y2+y3+y4", data = dat, group = "cluster",
         group.equal = c("loadings", "intercepts"), meanstructure = TRUE,
         likelihood = "wishart")
+    joint_cfg <- lavaan::cfa("f =~ y1+y2+y3+y4", data = dat, group = "cluster",
+                            meanstructure = TRUE, likelihood = "wishart")
+    joint_lrt <- lavaan::lavTestLRT(joint_cfg, joint)
+    expect_equal(profiled$profile$configural_chisq,
+                 unname(lavaan::fitMeasures(joint_cfg, "chisq")), tolerance = 1e-7)
+    expect_equal(profiled$profile$likelihood_ratio$statistic,
+                 joint_lrt[2, "Chisq diff"], tolerance = 2e-4)
+    expect_equal(profiled$profile$likelihood_ratio$df, joint_lrt[2, "Df diff"])
     expect_equal(profiled$profile$final_chisq,
         unname(lavaan::fitMeasures(joint, "chisq")), tolerance = 2e-4)
     pe <- lavaan::parameterEstimates(joint)
@@ -81,6 +89,35 @@ test_that("cluster_scalar profiles common loadings and intercept contrasts", {
     expect_error(cluster_scalar(cfg, "y1", clusters = 1, method = "md"),
                  "At least two selected clusters")
 
+    cluster1 <- subset(dat, cluster == 1)
+    forced <- lavaan::cfa("f =~ y1+y2+y3+y4", cluster1,
+        likelihood = "wishart", meanstructure = TRUE, se = "standard",
+        information = "expected", store.vcov = TRUE, warn = FALSE,
+        control = list(iter.max = 5L), optim.force.converged = TRUE)
+    loose <- lavaan::cfa("f =~ y1+y2+y3+y4", cluster1,
+        likelihood = "wishart", meanstructure = TRUE, se = "standard",
+        information = "expected", store.vcov = TRUE, warn = FALSE,
+        optim.method = "nlminb0", control = list(rel.tol = .02), optim.dx.tol = .01)
+    for (kind in c("forced", "loose")) {
+        fit <- if (kind == "forced") forced else loose
+        expect_true(lavaan::lavInspect(fit, "converged"))
+        expect_true(lavaan::lavInspect(fit, "post.check"))
+        expect_gt(max(abs(lavaan::lavInspect(fit, "optim.gradient"))), 1e-3)
+        bad <- cfg
+        fits <- cluster_lavaan_fits(bad)
+        fits[["1"]] <- fit
+        attr(bad, "lavaan_fits") <- fits
+        reason <- if (kind == "forced") "convergence was forced" else
+            "no verified near-zero optimizer gradient"
+        expect_error(cluster_scalar(bad, "y1"), paste0("Configural cluster '1': ", reason))
+        expect_true(is.finite(cluster_scalar(bad, "y1", method = "md")$md$Q))
+    }
+
+    finite <- cluster_scalar(cfg, "y1", max_steps = 0)
+    expect_identical(finite$profile$status, "finite_step")
+    expect_true("likelihood_ratio" %in% names(finite$profile))
+    expect_null(finite$profile$likelihood_ratio)
+
     cfg_cov <- cluster_fit(dat, cluster = "cluster",
         model = "f =~ y1+y2+y3+y4\ny2 ~~ y3", constraint = "none",
         estimator = "ML", likelihood = "wishart", meanstructure = TRUE,
@@ -89,6 +126,15 @@ test_that("cluster_scalar profiles common loadings and intercept contrasts", {
         warn = FALSE)
     covariance_profile <- cluster_scalar(cfg_cov, "y1", max_steps = 8)
     expect_identical(covariance_profile$profile$status, "score_converged")
+
+    local_mocked_bindings(.profile_lr_test = function(...) {
+        list(test = NULL, note = "Mocked invalid discrepancy difference.")
+    }, .package = "clustinvar")
+    no_lr <- cluster_scalar(cfg, "y1")
+    expect_identical(no_lr$profile$status, "score_converged")
+    expect_identical(no_lr$profile$likelihood_ratio_note, "Mocked invalid discrepancy difference.")
+    expect_true("likelihood_ratio" %in% names(no_lr$profile))
+    expect_null(no_lr$profile$likelihood_ratio)
 })
 
 test_that("cluster_scalar requires observed intercepts and a mean structure", {

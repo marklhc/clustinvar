@@ -106,22 +106,10 @@
             next
         }
         admissible <- isTRUE(suppressWarnings(lavaan::lavInspect(fit, "post.check")))
-        direct <- tryCatch({
-            implied <- lavaan::lavInspect(fit, "implied")
-            sigma <- implied$cov[indicators, indicators, drop = FALSE]
-            mu <- implied$mean[indicators]
-            k <- chol2inv(chol(sigma))
-            residual <- summary$moments$mean - mu
-            (summary$moments$n - 1) * (
-                .metric_logdet(sigma) + sum(k * summary$moments$covariance) -
-                    summary$moments$log_determinant - length(indicators) +
-                    drop(crossprod(residual, k %*% residual))
-            )
-        }, error = function(e) NA_real_)
-        lavaan_chisq <- tryCatch(unname(lavaan::fitMeasures(fit, "chisq")), error = function(e) NA_real_)
-        discrepancy_error <- abs(direct - lavaan_chisq)
-        if (!is.finite(direct) || !is.finite(discrepancy_error) || discrepancy_error > 1e-5) {
-            failures[[id]] <- paste0("Direct Wishart discrepancy does not match lavaan (absolute error ", signif(discrepancy_error, 4), ").")
+        discrepancy <- tryCatch(.metric_discrepancy(fit, summary$moments, indicators),
+                                error = identity)
+        if (inherits(discrepancy, "error")) {
+            failures[[id]] <- conditionMessage(discrepancy)
             next
         }
         comp <- tryCatch(.scalar_score_components(
@@ -133,8 +121,8 @@
             next
         }
         result_fits[[id]] <- fit
-        components[[id]] <- c(comp, list(chisq = direct,
-            admissible = admissible, discrepancy_error = discrepancy_error))
+        components[[id]] <- c(comp, list(chisq = discrepancy$direct,
+            admissible = admissible, discrepancy_error = discrepancy$error))
     }
     if (length(failures)) return(list(ok = FALSE, failures = failures,
                                       fits = result_fits, components = components))
@@ -153,9 +141,7 @@
 .scalar_run_profile <- function(initial_coordinates, summaries, cfg, max_steps, control,
                                 baseline = TRUE) {
     started <- proc.time()[["elapsed"]]
-    configural_chisq <- sum(vapply(names(summaries), function(id) {
-        unname(lavaan::fitMeasures(attr(cfg, "lavaan_fits")[[id]], "chisq"))
-    }, numeric(1)))
+    configural_chisq <- sum(vapply(summaries, `[[`, numeric(1), "configural_chisq"))
     evaluations <- 1L
     current <- .scalar_profile_once(initial_coordinates, summaries, baseline = baseline)
     failures <- list()
@@ -249,8 +235,9 @@
     if (identical(status, "score_converged") && current$admissible &&
         current$max_nuisance_decrement <= control$nuisance_tolerance) {
         expected_df <- length(initial_coordinates) * (length(summaries) - 1L)
+        configural_fits <- .stored_cluster_lavaan_fits(cfg)
         configural_parameters <- sum(vapply(names(summaries), function(id) {
-            length(lavaan::coef(attr(cfg, "lavaan_fits")[[id]]))
+            length(lavaan::coef(configural_fits[[id]]))
         }, integer(1)))
         conditional_parameters <- sum(vapply(current$fits, function(fit) length(lavaan::coef(fit)), integer(1)))
         df <- configural_parameters - conditional_parameters - length(initial_coordinates)
