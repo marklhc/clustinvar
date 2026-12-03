@@ -113,7 +113,11 @@ explains why; base statistics and admissibility are unchanged.}
 prefix) accepted by \code{\link[stats:p.adjust]{stats::p.adjust()}}.
 Default is \code{"BH"} (Benjamini-Hochberg). Set to \code{"none"} or \code{NULL} to skip
 adjustment. When applied, adjusted p-values are added as new columns with
-an \code{.adj} suffix alongside the original p-value columns.}
+an \code{.adj} suffix alongside the original p-value columns.
+Each p-value column is adjusted separately over its nonmissing values
+using \code{\link[stats:p.adjust]{stats::p.adjust()}} without an explicit \code{n}. Missing entries stay
+missing. Later selection, filtering, or reuse of fitted results does not
+recompute the stored adjustments.}
 
 \item{return_lavaan}{Logical. If \code{TRUE}, stores the per-cluster fitted lavaan
 objects as a \code{"lavaan_fits"} attribute on the result. Access via

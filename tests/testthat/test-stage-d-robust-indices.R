@@ -313,6 +313,20 @@ test_that("robust RMSEA validates n_j and effective sample size per cluster", {
     expect_match(attr(p, "fit_index_notes")[["rmsea.robust"]], "n_j - 1")
 })
 
+test_that("robust indices reject malformed sample size columns", {
+    x <- robust_stage_d_fixture()
+    indices <- c("rmsea.robust", "cfi.robust", "tli.robust")
+    for (bad_n in list(as.complex(x$n_j), matrix(x$n_j, ncol = 1L))) {
+        x$n_j <- bad_n
+        expect_warning(p <- pool_cluster_chisq(x, fit_indices = indices, use_swain = FALSE),
+                       "not constant")
+        for (index in indices) {
+            expect_identical(p[[index]], NA_real_)
+            expect_match(attr(p, "fit_index_notes")[[index]], "n_j")
+        }
+    }
+})
+
 test_that("robust pooled boundary rules preserve negative target excess and TLI", {
     x <- robust_stage_d_fixture()
     # Set target raw T below the target bias by 10; baseline remains positive.

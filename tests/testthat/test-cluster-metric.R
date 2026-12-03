@@ -172,11 +172,93 @@ test_that("cluster_metric computes full-covariance loading-ratio MD", {
     one_step <- cluster_metric(cfg, marker = "y1", method = "profile", max_steps = 1)
     expect_lte(one_step$profile$accepted_updates, 1L)
     expect_true(all(diff(one_step$trace$chisq) <= 1e-10))
-    profiled <- cluster_metric(cfg, marker = "y1", method = "profile", max_steps = 10,
-                               return_lavaan = TRUE)
+    cfa <- lavaan::cfa
+    cold_models <- warm_models <- character()
+    profiled <- with_mocked_bindings(
+        cluster_metric(cfg, marker = "y1", method = "profile", max_steps = 10,
+                       return_lavaan = TRUE),
+        cfa = function(...) {
+            args <- list(...)
+            if (is.null(args$start)) cold_models <<- c(cold_models, typeof(args$model))
+            else warm_models <<- c(warm_models, typeof(args$model))
+            do.call(cfa, args)
+        },
+        .package = "lavaan"
+    )
+    expect_identical(cold_models, rep("character", nrow(cfg)))
+    expect_gt(length(warm_models), 0L)
+    expect_true(all(warm_models == "list"))
     expect_identical(profiled$profile$status, "score_converged")
     expect_lt(profiled$profile$score_decrement, 1e-6)
     expect_true(all(diff(profiled$trace$chisq) <= 1e-10))
+    expect_gt(profiled$profile$accepted_updates, 0L)
+    syntax_only <- with_mocked_bindings(
+        cluster_metric(cfg, marker = "y1", method = "profile", max_steps = 10,
+                       return_lavaan = TRUE),
+        .profile_partable_template = function(fit) NULL, .package = "clustinvar"
+    )
+    without_elapsed <- function(x) {
+        x$trace$elapsed_seconds <- NULL
+        x$profile$elapsed_seconds <- x$profile$total_elapsed_seconds <- NULL
+        x$lavaan_fits <- NULL
+        x
+    }
+    expect_equal(without_elapsed(profiled), without_elapsed(syntax_only), tolerance = 1e-10)
+    template_args <- retry_args <- list()
+    pending_retry <- FALSE
+    retried <- with_mocked_bindings(
+        cluster_metric(cfg, marker = "y1", method = "profile", max_steps = 10,
+                       return_lavaan = TRUE),
+        cfa = function(...) {
+            args <- list(...)
+            if (is.list(args$model)) {
+                template_args[[length(template_args) + 1L]] <<- args
+                pending_retry <<- TRUE
+                stop("Injected reusable partable error")
+            }
+            if (pending_retry) {
+                retry_args[[length(retry_args) + 1L]] <<- args
+                pending_retry <<- FALSE
+            }
+            do.call(cfa, args)
+        },
+        .package = "lavaan"
+    )
+    expect_gt(length(retry_args), 0L)
+    expect_identical(lapply(retry_args, function(x) x[names(x) != "model"]),
+                     lapply(template_args, function(x) x[names(x) != "model"]))
+    expect_true(all(vapply(retry_args, function(x) is.numeric(x$start), logical(1))))
+    expect_equal(without_elapsed(retried), without_elapsed(syntax_only), tolerance = 1e-10)
+    expect_identical(lapply(retried$lavaan_fits, function(x) x@call),
+                     lapply(syntax_only$lavaan_fits, function(x) x@call))
+
+    previous <- profiled$lavaan_fits[1L]
+    failed <- with_mocked_bindings(
+        .metric_profile_once(
+            profiled$common$final, profiled$diagnostics$loading_summaries[names(previous)],
+            previous_fits = previous, templates = lapply(previous, .profile_partable_template)
+        ),
+        cfa = function(model, ...) {
+            if (is.list(model)) stop("Injected reusable partable error")
+            stop("Injected syntax error")
+        },
+        .package = "lavaan"
+    )
+    expect_false(failed$ok)
+    expect_identical(unname(failed$failures), list("Injected syntax error"))
+    for (id in names(profiled$lavaan_fits)) {
+        fit <- profiled$lavaan_fits[[id]]
+        expect_identical(fit@call, syntax_only$lavaan_fits[[id]]@call)
+        expect_equal(lavaan::parameterEstimates(fit),
+                     lavaan::parameterEstimates(syntax_only$lavaan_fits[[id]]), tolerance = 1e-10)
+        expect_equal(lavaan::fitMeasures(fit),
+                     lavaan::fitMeasures(syntax_only$lavaan_fits[[id]]), tolerance = 1e-10)
+    }
+    fit <- profiled$lavaan_fits[[1L]]
+    expect_type(fit@call$model, "character")
+    expect_true(is.numeric(fit@call$start))
+    expect_equal(lavaan::fitMeasures(eval(fit@call)), lavaan::fitMeasures(fit), tolerance = 1e-10)
+
     profile_objective <- function(ratios) {
         state <- clustinvar:::.metric_profile_once(
             ratios, profiled$diagnostics$loading_summaries,

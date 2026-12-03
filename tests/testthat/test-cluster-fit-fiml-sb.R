@@ -204,7 +204,7 @@ test_that("SB-FIML local failures and Swain scope are reported in rows", {
     expect_true(all(means$admissible))
     expect_true(all(grepl("covariance-only", means$note)))
     expect_true(all(!nzchar(means$admissibility_note)))
-    expect_error(pool_cluster_chisq(means), "No clusters have an available Swain factor")
+    expect_error(pool_cluster_chisq(means), "No clusters have a valid Swain-corrected statistic")
     expect_error(pool_cluster_chisq(means), "Grant-White")
     expect_equal(pool_cluster_chisq(means, use_swain = FALSE)$n_clusters, 2)
     means_ref <- lavaan::sem("x1 ~~ x2; x1 ~ 0*1; x2 ~ 1", z$data,
@@ -439,6 +439,8 @@ test_that("plain SB-FIML frames retain nominal labeling and index safeguards", {
     expect_identical(attr(pooled, "p_value_note"),
                      "nominal p-value, not a calibrated joint test")
     expect_equal(pooled$chisq.sb.fiml, 9)
+    expect_identical(attr(pooled, "chisq_source"), "chisq.sb.fiml")
+    expect_match(attr(pooled, "swain_fallback_note"), "pooled the uncorrected statistic")
     expect_named(pooled[c("cfi", "tli")], c("cfi", "tli"))
     expect_true(all(is.na(pooled[c("cfi", "tli")])))
     expect_match(attr(pooled, "fit_index_notes")[["cfi"]], "No matching baseline")

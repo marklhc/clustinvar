@@ -130,12 +130,13 @@ cluster_fit.data.frame <- function(
              paste(setdiff(vars, names(fit_data)), collapse = ", "))
     }
     data <- fit_data[, vars, drop = FALSE]
-    input_clusters <- unique(cluster_vec[!is.na(cluster_vec)])
+    input_clusters <- unique(cluster_vec)
     input_groups <- match(cluster_vec, input_clusters)
-    input_complete_by_cluster <- stats::setNames(vapply(seq_along(input_clusters), function(i) {
-        rows <- input_groups == i
-        all(stats::complete.cases(data[rows, , drop = FALSE]))
-    }, logical(1)), as.character(input_clusters))
+    # Completeness describes the original modeled rows, before missing-data
+    # handling (but after excluding observations without a cluster ID).
+    input_complete <- stats::complete.cases(data)
+    input_complete_by_cluster <-
+        tabulate(input_groups[!input_complete], nbins = length(input_clusters)) == 0L
 
     lav_opts <- .clean_lavaan_options(ref_fit)
 
@@ -155,7 +156,11 @@ cluster_fit.data.frame <- function(
 
     missing_policy <- .cluster_missing_policy(ref_fit, lav_opts,
                                                use_reference = !inherits(model, "lavaan"))
-    usable <- .usable_cluster_rows(data, missing_policy)
+    usable <- if (identical(missing_policy$missing, "listwise")) {
+        input_complete
+    } else {
+        .usable_cluster_rows(data, missing_policy)
+    }
     omitted_clusters <- setdiff(as.character(input_clusters), as.character(cluster_vec[usable]))
     if (length(omitted_clusters) && !identical(explicit[["warn"]], FALSE)) {
         warning("Missing-data handling excluded all usable observations for cluster ID(s): ",
@@ -191,6 +196,7 @@ cluster_fit.data.frame <- function(
         unique_clusters[order(as.integer(unique_clusters))]
     } else sort(unique_clusters)
     n_clusters <- length(unique_clusters)
+    complete_by_cluster <- input_complete_by_cluster[match(unique_clusters, input_clusters)]
 
     # Split row indices once to avoid rescanning the data for each cluster.
     cluster_rows <- split(seq_len(nrow(data)),
@@ -208,6 +214,7 @@ cluster_fit.data.frame <- function(
         cl <- unique_clusters[i]
         data_j <- data[cluster_rows[[i]], , drop = FALSE]
         n_j <- nrow(data_j)
+        complete_data <- isTRUE(complete_by_cluster[[i]])
 
         cluster_result <- .fit_one_cluster(
             data_j = data_j,
@@ -221,7 +228,7 @@ cluster_fit.data.frame <- function(
             fit_function = fit_function,
             chisq_family = chisq_family,
             is_wishart = is_wishart,
-            complete_data = isTRUE(input_complete_by_cluster[[as.character(cl)]]),
+            complete_data = complete_data,
             check_swain = swain_enabled
         )
 
@@ -238,7 +245,7 @@ cluster_fit.data.frame <- function(
                   missing = NA_character_, categorical = NA_character_)
         cluster_components[[i]] <- cluster_result$test_components %||%
             list(component_status = "unavailable",
-                 complete_data = isTRUE(input_complete_by_cluster[[as.character(cl)]]))
+                 complete_data = complete_data)
 
         if (return_lavaan) {
             lavaan_objects[i] <- list(cluster_result$fit)
