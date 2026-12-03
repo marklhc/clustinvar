@@ -65,11 +65,12 @@ Degrees of freedom are unaffected by the Swain correction and come from
 the base \code{df}/\code{df.scaled} column. If \code{FALSE}, pool the uncorrected base
 column when present. If \code{TRUE} but the selected \code{.swain} column is absent,
 fall back to the uncorrected base column, with a warning for SB-FIML
-results. If that Swain column is present but only partly usable, clusters
-with usable base statistics but unavailable Swain corrections are omitted
-with a warning and the omission is recorded (see Details). If the selected
-\code{.swain} column is present but entirely unusable, pooling errors rather
-than falling back.}
+results. If \code{FALSE} and only the corrected column exists, \code{cluster_lrt}
+pooling errors; \code{cluster_fit} and plain data-frame pooling warn and use
+the corrected column. If a selected \code{.swain} column is partly usable,
+unavailable corrections are not replaced with base statistics. Omitting
+clusters that have otherwise usable base statistics is reported (see
+Details). An entirely unusable selected \code{.swain} column is an error.}
 
 \item{chisq_col}{Character. Name of the base chi-square column to pool
 from. One of \code{"chisq"} (unscaled ML), \code{"chisq.scaled"} (e.g., MLR),
@@ -128,7 +129,10 @@ estimator, otherwise \code{NA}
 (see Details)
 \item When \code{rmsea_ci = TRUE}, \code{rmsea.ci.lower} and \code{rmsea.ci.upper}; see
 \code{rmsea_ci_note} for why limits are unavailable.
-\item \code{n_total}: Total sample size across valid clusters (from summing \code{n_j})
+\item \code{n_total}: Total sample size across valid clusters (from summing \code{n_j}).
+In legacy pooling, a missing or malformed \code{n_j} column (not a real
+numeric vector) makes \code{n_total} and \code{rmsea} unavailable without changing
+the omnibus test.
 \item Optional columns requested via \code{fit_indices}: \code{cfi}, \code{tli}, \code{srmr.rms},
 and supported robust indices \code{rmsea.robust}, \code{cfi.robust}, \code{tli.robust}
 (unsupported robust cases are \code{NA} with diagnostics).
@@ -143,9 +147,12 @@ mode, and the result carries \code{pooling = "satterthwaite"},
 }
 
 When called on a \code{cluster_fit} or \code{cluster_lrt} object, the result has class
-\code{"cluster_fit_pooled"} and metadata attributes. For \code{cluster_fit} and plain
-data-frame pooling, \code{included_clusters} identifies omnibus contributors
-when IDs are available. \code{cfi_tli_included_clusters} identifies the cohort
+\code{"cluster_fit_pooled"} and metadata attributes. \code{included_clusters}
+identifies omnibus contributors when IDs are available. Under legacy
+pooling, \code{chisq_source} names the per-cluster column actually used, and
+\code{swain_fallback_note} records any fallback to the other column in the
+selected family. These attributes are printed for pooled objects and
+are also available for plain data-frame results. \code{cfi_tli_included_clusters} identifies the cohort
 used for ordinary CFI/TLI when requested and IDs are available;
 \code{cfi_tli_cohort_note} describes any reduction due to the matching
 requirements. \code{constrained_cohort_note} describes changes to the cohort or
@@ -153,7 +160,8 @@ limits on verifying its alignment with the reference. When \code{fit_indices} ar
 requested, the result also carries \code{fit_index_methods} (how each index was
 computed) and \code{fit_index_notes} (why an unavailable index is \code{NA}) named
 attributes. If a Swain-corrected column is selected but some clusters have an
-unavailable Swain factor, those clusters are omitted from the pooled cohort and
+invalid or unavailable correction and an otherwise poolable base statistic,
+those clusters are omitted from the pooled cohort and
 the result carries a \code{swain_omitted} attribute (the omitted count, their IDs
 when available, the remaining count, and the printed message); a warning names
 the omitted clusters. When base statistics are available but no selected
@@ -209,6 +217,13 @@ omnibus and not a substitute for a robust test. With \code{use_swain = FALSE} it
 pools the uncorrected raw statistics, and with \code{use_swain = TRUE} the
 per-cluster raw-df Swain-corrected \code{chisq.swain} column. Toggling
 \code{use_swain} does not change the family.
+A saturated absolute-fit result with zero chi-square and df can contribute
+to base pooling but be excluded from corrected pooling if its Swain
+correction is unavailable. This changes the contributing cluster count
+and effective sample size even if the omitted statistic was zero.
+Per-cluster Swain calculations can use fractional MLMVS df; neither that
+application nor the extension to robust-adjusted tests has been separately
+validated. This does not make MLMVS eligible for legacy scaled pooling.
 
 Pooling requires finite, nonnegative chi-square and df values. Scaled pooling
 also requires finite, positive \code{chisq.scaling.factor} values, except for
@@ -253,8 +268,8 @@ selected with \code{clusters}.
 Multiple-testing adjustment (legacy mode): in \code{pooling = "legacy"} mode the
 \code{adjust} attribute on the result is forwarded from the input \code{cluster_fit}
 object and records the method (e.g. \code{"BH"}) used to produce the per-cluster
-\code{.adj} p-value columns at fit time. Those per-cluster adjusted p-values are
-computed over the full cohort present when \code{cluster_fit()} was called;
+\code{.adj} p-value columns at fit time. Each column is adjusted separately
+over its nonmissing p-values before any subsequent selection or filtering;
 selecting a subset with \code{clusters} changes the pooled omnibus statistic and
 its p-value (computed fresh over the selected cohort) but does not re-run the
 per-cluster multiple-testing adjustment, which remains stored against the
@@ -282,6 +297,8 @@ example when only some clusters have usable matching baseline statistics.
 The omnibus statistic, df, and sample size are not recomputed on the
 CFI/TLI cohort.
 Raw and scaled target statistics require their respective baseline pairs.
+With scaled statistics, the printed summary labels ordinary \code{cfi} and \code{tli}
+as "scaled statistic" indices, distinct from \code{cfi.robust} and \code{tli.robust}.
 When only the other family's baseline pair is available, CFI/TLI are
 \code{NA} with a diagnostic; omnibus inference is unchanged. \code{srmr.rms} is a
 sample-size-weighted residual summary, \code{sqrt(sum(w_j * srmr_j^2) / sum(w_j))} with \code{w_j = n_j - 1} under Wishart and \code{w_j = n_j} under normal
@@ -312,7 +329,12 @@ count. For \code{cluster_lrt} objects, the corresponding difference in parameter
 counts is subtracted, and direct selection of a proper subset warns when
 reusing a positive adjustment.
 Results with reused reference estimates are approximate because the models
-are fitted separately rather than jointly across clusters. When initial
+are fitted separately rather than jointly across clusters. Legacy scaled
+pooling computes the df-weighted scale from the original per-cluster
+degrees of freedom, then subtracts \code{n_constrained} from the reference df.
+The resulting constrained scaled p-value is a nominal chi-square tail area
+with an approximate reference distribution, not a calibrated joint test.
+When initial
 fitted output IDs are available, the actual omnibus and ordinary CFI/TLI
 contributors are compared with them, including after filtering, row
 subsetting, or selecting \code{clusters}. A changed cohort retains the original
@@ -337,8 +359,10 @@ likelihood, where \code{N} is the total sample size and \code{J} the number of i
 clusters. Plain data frames without a \code{likelihood} attribute use \code{N - J}.
 RMSEA is \code{NA} if any included cluster's sample size is missing, nonfinite,
 or nonpositive, or if pooled df or effective sample size is nonpositive.
-The RMSEA calculation for \code{cluster_lrt} model comparisons is unchanged;
-it does not include the cluster-count multiplier. See the
+For \code{cluster_lrt} model comparisons, the printed "RMSEA (LRT difference)"
+describes the difference statistic rather than absolute fit. It uses the
+same effective sample size convention but without the cluster-count
+multiplier. See the
 \code{vignette("cluster-fit-details", package = "clustinvar")} for formulas.
 
 Requesting \code{rmsea_ci = TRUE} adds \code{rmsea.ci.lower} and \code{rmsea.ci.upper}.

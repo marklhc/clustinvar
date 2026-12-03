@@ -29,7 +29,10 @@ clusters, with an explanation in \code{note}. The lavaan LRT is unchanged.}
 \item{adjust}{\code{NULL} or a single p-value adjustment method (or unambiguous
 prefix) across clusters,
 passed to \code{\link[stats:p.adjust]{stats::p.adjust()}}. Defaults to \code{"BH"} (Benjamini-Hochberg).
-Set to \code{NULL} or \code{"none"} to skip adjustment.}
+Set to \code{NULL} or \code{"none"} to skip adjustment. Each p-value column is
+adjusted separately over its nonmissing values without an explicit \code{n}.
+Missing entries remain missing; selecting or filtering results later
+does not recompute the adjustment.}
 }
 \value{
 A data frame with class \code{"cluster_lrt"} and one row per cluster,
@@ -65,7 +68,8 @@ compatible estimators. For covariance-input fits, sufficient statistics
 Failed or unmatched clusters appear with \code{NA} statistics and a diagnostic
 note. Stored lavaan fits supply df even when it was not requested as a fit
 measure. The result records likelihood and the difference in \code{n_constrained}
-counts for subsequent pooling.
+counts for subsequent pooling. Subsetting with \code{[} retains this fit
+metadata whenever the result is still a \code{cluster_lrt} data frame.
 
 Cluster IDs are matched exactly as character keys and returned as character
 labels. If both inputs have numeric IDs, rows are ordered numerically; if

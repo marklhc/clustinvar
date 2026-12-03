@@ -210,7 +210,50 @@
          psi = psi, theta = theta)
 }
 
-.metric_profile_once <- function(ratios, summaries, previous_fits = NULL, baseline = TRUE) {
+.profile_partable_template <- function(fit) {
+    pt <- lavaan::parTable(fit)
+    # Only carry forward the model specification. Warm starts are supplied
+    # separately, from the most recent accepted fit.
+    pt$start <- pt$est <- pt$se <- NULL
+    pt
+}
+
+.profile_conditional_fit <- function(args, template, factor, loadings, intercepts = NULL) {
+    if (is.null(template)) return(do.call(lavaan::cfa, args))
+
+    loading_rows <- which(template$op == "=~" & template$lhs == factor &
+                          template$free == 0L)
+    loading_values <- loadings[template$rhs[loading_rows]]
+    intercept_rows <- integer()
+    intercept_values <- character()
+    if (!is.null(intercepts)) {
+        intercept_rows <- which(template$op == "~1" & template$free == 0L &
+                                template$lhs %in% names(intercepts))
+        intercept_values <- intercepts[template$lhs[intercept_rows]]
+    }
+    # Use the same decimal values as the syntax would parse. The scalar
+    # factor mean is free and is not an observed-intercept coordinate.
+    values <- suppressWarnings(as.numeric(c(loading_values, intercept_values)))
+    if (length(loading_rows) != length(loadings) || anyDuplicated(names(loading_values)) ||
+        length(intercept_rows) != length(intercepts) || anyDuplicated(names(intercept_values)) ||
+        any(!is.finite(values))) {
+        return(do.call(lavaan::cfa, args))
+    }
+
+    template$ustart[c(loading_rows, intercept_rows)] <- values
+    template_args <- args
+    template_args$model <- template
+    fit <- tryCatch(do.call(lavaan::cfa, template_args), error = function(e) NULL)
+    # Reuse is an optimization; let the original syntax call (and its error,
+    # if any) determine the outcome when fitting the template fails.
+    if (is.null(fit)) return(do.call(lavaan::cfa, args))
+    # Keep the same replayable syntax call as for the cold fit.
+    fit@call$model <- args$model
+    fit
+}
+
+.metric_profile_once <- function(ratios, summaries, previous_fits = NULL, baseline = TRUE,
+                                 templates = NULL) {
     ids <- names(summaries)
     factors <- summaries[[1]]$factor
     indicators <- summaries[[1]]$indicators
@@ -218,7 +261,9 @@
     ratio_items <- setdiff(indicators, marker)
     loadings <- c(1, unname(ratios[ratio_items]))
     names(loadings) <- c(marker, ratio_items)
-    terms <- paste0(formatC(loadings, digits = 17, format = "fg", flag = "#"), "*", names(loadings))
+    fixed_loadings <- stats::setNames(formatC(loadings, digits = 17, format = "fg", flag = "#"),
+                                     names(loadings))
+    terms <- paste0(fixed_loadings, "*", names(loadings))
     load_line <- paste0(factors, " =~ ", paste(terms, collapse = " + "))
     result_fits <- stats::setNames(vector("list", length(ids)), ids)
     components <- stats::setNames(vector("list", length(ids)), ids)
@@ -239,7 +284,8 @@
                       baseline = baseline)
         if (summary$mean_structure) args$sample.mean <- summary$moments$mean
         if (!is.null(previous_fits)) args$start <- lavaan::coef(previous_fits[[id]])
-        fit <- tryCatch(do.call(lavaan::cfa, args), error = function(e) e)
+        fit <- tryCatch(.profile_conditional_fit(args, templates[[id]], factors, fixed_loadings),
+                        error = identity)
         if (inherits(fit, "error")) {
             failures[[id]] <- conditionMessage(fit)
             next
@@ -467,11 +513,14 @@
                 break
             }
             accepted <- FALSE
+            if (iteration == 1L) {
+                templates <- lapply(current$fits, .profile_partable_template)
+            }
             for (backtrack in 0:control$max_backtracks) {
                 alpha <- 2^(-backtrack)
                 candidate_ratios <- current$ratios + alpha * direction
                 candidate <- .metric_profile_once(candidate_ratios, summaries,
-                    previous_fits = current$fits, baseline = baseline)
+                    previous_fits = current$fits, baseline = baseline, templates = templates)
                 evaluations <- evaluations + 1L
                 armijo_bound <- current$chisq - 2 * control$armijo * alpha * predicted_ascent
                  good <- isTRUE(candidate$ok) && eligible(candidate) &&

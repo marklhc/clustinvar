@@ -132,3 +132,11 @@ test_that("correction controls validate before checking results or extracting me
     expect_identical(with_prefix$pvalue.adj, with_prefix$pvalue)
     expect_false("pvalue.adj" %in% names(cluster_fit(ref, swain_correction = FALSE, adjust = "none")))
 })
+
+test_that("BH adjusts each column over its own nonmissing p-values", {
+    x <- data.frame(pvalue = c(.01, NA, .04, NA),
+                    pvalue.swain = c(.02, .05, NA, .10))
+    adjusted <- .adjust_cluster_pvalues(x, "BH")
+    expect_equal(adjusted$pvalue.adj, c(.02, NA, .04, NA))
+    expect_equal(adjusted$pvalue.swain.adj, c(.06, .075, NA, .10))
+})

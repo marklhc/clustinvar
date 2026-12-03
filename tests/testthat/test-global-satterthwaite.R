@@ -181,43 +181,75 @@ test_that("complete-data eligibility uses the original model-variable rows", {
     )
     dat$y1[1] <- NA_real_
     dat$auxiliary[81] <- NA_real_
-    fit <- suppressWarnings(cluster_fit(dat, cluster = "cluster",
+    extra <- dat[rep(1, 2), ]
+    extra$cluster <- c(4L, NA_integer_)
+    extra[paste0("y", 1:4)] <- NA_real_
+    dat <- rbind(dat, extra)
+    dat$cluster <- factor(c("alpha", "zeta", "beta", "omitted")[dat$cluster],
+                          levels = c("zeta", "unused", "beta", "alpha", "omitted"))
+    # First occurrence order is alpha, then beta, then zeta, not factor order.
+    first <- c(1, 161, 81, 242)
+    dat <- dat[c(first, sample(setdiff(seq_len(nrow(dat)), first))), ]
+    run_fit <- function(rows) cluster_fit(rows, cluster = "cluster",
         model = "f =~ y1 + y2 + y3 + y4", estimator = "MLMVS",
-        likelihood = "normal", swain_correction = FALSE))
+        likelihood = "normal", swain_correction = FALSE, warn = FALSE)
+    expect_warning(fit <- run_fit(dat), "Rows with missing cluster IDs are excluded",
+                   fixed = TRUE)
     components <- attr(fit, "test_components")
-    expect_false(components[["1"]]$complete_data)
-    expect_true(components[["2"]]$complete_data)
+    expect_identical(as.character(fit$cluster), c("zeta", "beta", "alpha"))
+    expect_identical(names(components), c("zeta", "beta", "alpha"))
+    expect_identical(attr(fit, "omitted_clusters"), "omitted")
+    expect_identical(fit$n_j, c(80, 80, 79))
+    expect_identical(vapply(components, `[[`, logical(1), "complete_data"),
+                     c(zeta = TRUE, beta = TRUE, alpha = FALSE))
     expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE),
                  "verified complete input data")
     pooled <- pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE,
-                                 clusters = c(2, 3))
+                                 clusters = c("beta", "zeta"))
     expect_equal(pooled$n_clusters, 2L)
+    expect_identical(attr(pooled, "included_clusters"), c("zeta", "beta"))
 
     # An unused auxiliary variable does not affect analysis-variable completeness.
     dat$y1[1] <- eta[1] + rnorm(1, sd = .5)
-    fit_aux <- suppressWarnings(cluster_fit(dat, cluster = "cluster",
-        model = "f =~ y1 + y2 + y3 + y4", estimator = "MLMVS",
-        likelihood = "normal", swain_correction = FALSE))
+    fit_aux <- run_fit(dat[!is.na(dat$cluster), ])
     expect_true(all(vapply(attr(fit_aux, "test_components"), `[[`,
                            logical(1), "complete_data")))
+    pooled_aux <- pool_cluster_chisq(fit_aux, pooling = "satterthwaite", use_swain = FALSE)
+    expect_identical(attr(pooled_aux, "included_clusters"), c("zeta", "beta", "alpha"))
 })
 
 test_that("lavaan-reference fitting detects listwise deletion from norig and nobs", {
     dat <- lavaan::Demo.twolevel[lavaan::Demo.twolevel$cluster <= 5, ]
-    dat$y1[which(dat$cluster == 1)[1L]] <- NA_real_
+    first <- match(c(3, 5, 2, 4, 1), dat$cluster)
+    dat <- dat[c(first, setdiff(seq_len(nrow(dat)), first)), ]
+    ids <- c("rome", "athens", "oslo", "berlin", "zurich")
+    dat$cluster <- factor(ids[dat$cluster],
+                          levels = c("rome", "athens", "zurich", "unused", "berlin", "oslo"))
     model <- "level: 1\n  fw =~ y1 + y2 + y3 + y4\nlevel: 2\n  y1 ~~ y2 + y3 + y4\n  y2 ~~ y3 + y4\n  y3 ~~ y4"
-    reference <- suppressWarnings(lavaan::cfa(
-        model, data = dat, cluster = "cluster", missing = "listwise"
-    ))
-    fit <- suppressWarnings(cluster_fit(
-        reference, estimator = "MLMVS", swain_correction = FALSE
-    ))
+    run_fit <- function(rows) suppressWarnings({
+        reference <- lavaan::cfa(model, data = rows, cluster = "cluster", missing = "listwise")
+        cluster_fit(reference, estimator = "MLMVS", swain_correction = FALSE)
+    })
+    complete <- run_fit(dat)
+    expected <- c("oslo", "zurich", "athens", "berlin", "rome")
+    expect_identical(as.character(complete$cluster), expected)
+    expect_identical(names(attr(complete, "test_components")), expected)
+    expect_true(all(vapply(attr(complete, "test_components"), `[[`,
+                           logical(1), "complete_data")))
+    pooled <- pool_cluster_chisq(complete, pooling = "satterthwaite",
+                                 use_swain = FALSE, clusters = "oslo")
+    expect_identical(attr(pooled, "included_clusters"), "oslo")
+    expect_equal(pooled$n_total, sum(dat$cluster == "oslo"))
+
+    dat$y1[which(dat$cluster == "rome")[2L]] <- NA_real_
+    fit <- run_fit(dat)
+    expect_identical(fit$cluster, complete$cluster)
     expect_true(all(!vapply(attr(fit, "test_components"), `[[`,
                             logical(1), "complete_data")))
     expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE),
                  "admissible fits")
     expect_error(pool_cluster_chisq(fit, pooling = "satterthwaite", use_swain = FALSE,
-                                   clusters = 3),
+                                   clusters = "oslo"),
                  "verified complete input data")
 })
 

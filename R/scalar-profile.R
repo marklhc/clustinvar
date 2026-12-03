@@ -61,7 +61,8 @@
          psi = psi, alpha = alpha, theta = theta)
 }
 
-.scalar_profile_once <- function(coordinates, summaries, previous_fits = NULL, baseline = TRUE) {
+.scalar_profile_once <- function(coordinates, summaries, previous_fits = NULL, baseline = TRUE,
+                                 templates = NULL) {
     ids <- names(summaries)
     first <- summaries[[1L]]
     indicators <- first$indicators
@@ -71,10 +72,13 @@
     loadings <- c(1, unname(ratios))
     intercepts <- c(0, unname(contrasts))
     names(loadings) <- names(intercepts) <- indicators
-    terms <- paste0(formatC(loadings, digits = 17, format = "fg", flag = "#"), "*", indicators)
+    fixed_loadings <- stats::setNames(formatC(loadings, digits = 17, format = "fg", flag = "#"),
+                                     indicators)
+    fixed_intercepts <- stats::setNames(formatC(intercepts, digits = 17, format = "fg", flag = "#"),
+                                       indicators)
+    terms <- paste0(fixed_loadings, "*", indicators)
     load_line <- paste0(first$factor, " =~ ", paste(terms, collapse = " + "))
-    intercept_lines <- paste0(indicators, " ~ ", formatC(intercepts, digits = 17,
-        format = "fg", flag = "#"), "*1")
+    intercept_lines <- paste0(indicators, " ~ ", fixed_intercepts, "*1")
     result_fits <- stats::setNames(vector("list", length(ids)), ids)
     components <- stats::setNames(vector("list", length(ids)), ids)
     failures <- list()
@@ -96,7 +100,8 @@
                       auto.fix.first = FALSE, se = "none", warn = FALSE,
                       baseline = baseline)
         if (!is.null(previous_fits)) args$start <- lavaan::coef(previous_fits[[id]])
-        fit <- tryCatch(do.call(lavaan::cfa, args), error = function(e) e)
+        fit <- tryCatch(.profile_conditional_fit(args, templates[[id]], first$factor,
+            fixed_loadings, fixed_intercepts), error = identity)
         if (inherits(fit, "error")) {
             failures[[id]] <- conditionMessage(fit)
             next
@@ -190,11 +195,14 @@
                 reason = "Scoring direction is not an ascent direction.")
             break
         }
+        if (iteration == 1L) {
+            templates <- lapply(current$fits, .profile_partable_template)
+        }
         for (backtrack in 0:control$max_backtracks) {
             alpha <- 2^(-backtrack)
             candidate_coordinates <- current$coordinates + alpha * direction
             candidate <- .scalar_profile_once(candidate_coordinates, summaries,
-                previous_fits = current$fits, baseline = baseline)
+                previous_fits = current$fits, baseline = baseline, templates = templates)
             evaluations <- evaluations + 1L
             bound <- current$chisq - 2 * control$armijo * alpha * predicted_ascent
             good <- isTRUE(candidate$ok) && isTRUE(candidate$admissible) &&

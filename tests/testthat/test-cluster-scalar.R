@@ -124,8 +124,35 @@ test_that("cluster_scalar profiles common loadings and intercept contrasts", {
         se = "standard", information = "expected", store.vcov = TRUE,
         return_lavaan = TRUE, swain_correction = FALSE, adjust = NULL,
         warn = FALSE)
-    covariance_profile <- cluster_scalar(cfg_cov, "y1", max_steps = 8)
+    covariance_profile <- cluster_scalar(cfg_cov, "y2", max_steps = 8, return_lavaan = TRUE)
     expect_identical(covariance_profile$profile$status, "score_converged")
+    expect_gt(covariance_profile$profile$accepted_updates, 0L)
+    syntax_only <- with_mocked_bindings(
+        cluster_scalar(cfg_cov, "y2", max_steps = 8, return_lavaan = TRUE),
+        .profile_partable_template = function(fit) NULL, .package = "clustinvar"
+    )
+    without_elapsed <- function(x) {
+        x$trace$elapsed_seconds <- x$profile$elapsed_seconds <- NULL
+        x$lavaan_fits <- NULL
+        x
+    }
+    expect_equal(without_elapsed(covariance_profile), without_elapsed(syntax_only), tolerance = 1e-10)
+    for (id in names(covariance_profile$lavaan_fits)) {
+        fit <- covariance_profile$lavaan_fits[[id]]
+        expect_identical(fit@call, syntax_only$lavaan_fits[[id]]@call)
+        expect_equal(lavaan::parameterEstimates(fit),
+                     lavaan::parameterEstimates(syntax_only$lavaan_fits[[id]]), tolerance = 1e-10)
+        expect_equal(lavaan::fitMeasures(fit),
+                     lavaan::fitMeasures(syntax_only$lavaan_fits[[id]]), tolerance = 1e-10)
+    }
+    fit <- covariance_profile$lavaan_fits[[1L]]
+    expect_type(fit@call$model, "character")
+    expect_true(is.numeric(fit@call$start))
+    expect_equal(lavaan::fitMeasures(eval(fit@call)), lavaan::fitMeasures(fit), tolerance = 1e-10)
+    expect_equal(lavaan::coef(stats::update(fit)), lavaan::coef(fit), tolerance = 1e-10)
+    template <- .profile_partable_template(fit)
+    expect_false(any(c("start", "est", "se") %in% names(template)))
+    expect_true(template$free[template$lhs == "f" & template$op == "~1"] > 0L)
 
     local_mocked_bindings(.profile_lr_test = function(...) {
         list(test = NULL, note = "Mocked invalid discrepancy difference.")

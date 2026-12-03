@@ -553,3 +553,173 @@ test_that("Swain omission notes use retained projected IDs", {
     expect_identical(attr(pooled, "swain_omitted")$ids, "2")
     expect_identical(attr(pooled, "included_clusters"), "10")
 })
+
+test_that("Swain omissions report invalid corrections with retained projection IDs", {
+    x <- structure(data.frame(
+        cluster = c("used", "negative", "missing", "base_failed"),
+        chisq = c(7, 9, 10, NA), chisq.swain = c(6, -1, NA, -2), df = 2
+    ), class = c("cluster_fit", "data.frame"))
+    projected <- x[c("chisq", "chisq.swain", "df")]
+    expect_warning(pooled <- pool_cluster_chisq(projected),
+                   "invalid or unavailable Swain corrections.*negative, missing")
+    expect_identical(attr(pooled, "swain_omitted")$ids, c("negative", "missing"))
+    expect_identical(attr(pooled, "included_clusters"), "used")
+    expect_equal(pooled$chisq.swain, 6)
+    expect_equal(pooled$df, 2)
+})
+
+test_that("LRT column projections keep pooling metadata and base drop behavior", {
+    x <- structure(new_cluster_lrt(
+        data.frame(cluster = c("a", "b"), n_j = c(20, 30),
+                   chisq.diff = c(7, 9), df.diff = c(2, 2)),
+        swain_correction = FALSE, adjust = "BH"
+    ), likelihood = "normal", n_constrained = 1L)
+    cols <- c("n_j", "chisq.diff", "df.diff")
+    pooled <- pool_cluster_chisq(x, use_swain = FALSE)
+    expect_equal(pooled$chisq.diff.pooled, 16)
+    expect_equal(pooled$df, 3)
+    expect_equal(pooled$p.value, stats::pchisq(16, 3, lower.tail = FALSE))
+    expect_equal(pooled$rmsea, sqrt((16 - 3) / (3 * 50)))
+    for (subset in list(x[cols], x[, cols])) {
+        expect_s3_class(subset, "cluster_lrt")
+        for (key in c("likelihood", "n_constrained", "swain_correction", "adjust")) {
+            expect_identical(attr(subset, key), attr(x, key))
+        }
+        actual <- pool_cluster_chisq(subset, use_swain = FALSE)
+        for (col in names(pooled)) expect_identical(actual[[col]], pooled[[col]])
+    }
+    expect_identical(x[, "n_j"], c(20, 30))
+    expect_s3_class(x[, "n_j", drop = FALSE], "cluster_lrt")
+    expect_s3_class(x["n_j"], "cluster_lrt")
+})
+
+test_that("malformed legacy size columns do not change omnibus inference", {
+    raw <- data.frame(cluster = c("a", "b"), n_j = c(20, 30),
+                      chisq = c(7, 9), df = c(2, 2))
+    lrt <- new_cluster_lrt(
+        stats::setNames(raw, c("cluster", "n_j", "chisq.diff", "df.diff")),
+        swain_correction = FALSE, adjust = NULL
+    )
+    for (x in list(raw, lrt)) {
+        ok <- pool_cluster_chisq(x, use_swain = FALSE)
+        expect_gt(ok$rmsea, 0)
+        for (bad_n in list(c("20", "30"), c(20 + 1i, 30 + 0i), matrix(c(20, 30), ncol = 1))) {
+            x$n_j <- bad_n
+            expect_silent(bad <- pool_cluster_chisq(x, use_swain = FALSE))
+            expect_identical(bad$rmsea, NA_real_)
+            expect_identical(bad$n_total, NA_real_)
+            expect_identical(as.list(bad)[1:5], as.list(ok)[1:5])
+            expect_identical(attr(bad, "included_clusters"), c("a", "b"))
+        }
+    }
+})
+
+test_that("LRT RMSEA validates only contributing sample sizes, individually", {
+    x <- structure(
+        data.frame(cluster = c("a", "b", "failed"), n_j = c(20, 30, NA_real_),
+                   chisq.diff = c(7, 9, NA_real_), df.diff = c(2, 2, 2)),
+        class = c("cluster_lrt", "data.frame"), likelihood = "wishart"
+    )
+    ok <- pool_cluster_chisq(x, use_swain = FALSE)
+    expect_equal(ok$rmsea, sqrt((16 - 4) / (4 * (50 - 2))))
+    expect_output(print(ok), "RMSEA (LRT difference)", fixed = TRUE)
+    expect_identical(attr(ok, "included_clusters"), c("a", "b"))
+    for (bad_n in c(0, -1, NA_real_, Inf)) {
+        x$n_j[1] <- bad_n
+        bad <- pool_cluster_chisq(x, use_swain = FALSE)
+        expect_identical(bad$rmsea, NA_real_)
+        for (col in c("chisq.diff.pooled", "df", "p.value", "n_clusters")) {
+            expect_identical(bad[[col]], ok[[col]])
+        }
+        expect_identical(attr(bad, "included_clusters"), c("a", "b"))
+    }
+})
+
+test_that("LRT Swain source and fallback do not change the public statistic column", {
+    x <- structure(
+        data.frame(cluster = c("a", "b", "zero-df"), n_j = c(20, 30, 40),
+                   chisq.diff = c(7, 9, 0), df.diff = c(2, 2, 0)),
+        class = c("cluster_lrt", "data.frame")
+    )
+    expect_silent(raw <- pool_cluster_chisq(x))
+    expect_equal(raw$chisq.diff.pooled, 16)
+    expect_identical(attr(raw, "chisq_source"), "chisq.diff")
+    expect_identical(attr(raw, "included_clusters"), c("a", "b"))
+    expect_output(print(raw), "pooled the uncorrected statistic", fixed = TRUE)
+
+    x$chisq.diff.swain <- c(6, NA_real_, NA_real_)
+    expect_warning(corrected <- pool_cluster_chisq(x), "omitted 1 cluster")
+    expect_equal(corrected$chisq.diff.pooled, 6)
+    expect_identical(attr(corrected, "chisq_source"), "chisq.diff.swain")
+    expect_identical(attr(corrected, "included_clusters"), "a")
+    expect_identical(attr(corrected, "swain_omitted")$ids, "b")
+    expect_null(attr(corrected, "swain_fallback_note"))
+    expect_output(print(corrected), "Pooled from `chisq.diff.swain`", fixed = TRUE)
+
+    x$chisq.diff.swain[] <- NA_real_
+    expect_error(pool_cluster_chisq(x), "No clusters have a valid Swain-corrected difference")
+    x$chisq.diff.swain[1] <- 6
+    x$chisq.diff <- NULL
+    expect_error(pool_cluster_chisq(x, use_swain = FALSE), "No chi-square difference")
+    expect_identical(attr(pool_cluster_chisq(x), "chisq_source"), "chisq.diff.swain")
+})
+
+test_that("ordinary Swain fallbacks preserve the saturated-cohort distinction", {
+    x <- structure(
+        data.frame(cluster = c("a", "saturated"), n_j = c(40, 100),
+                   chisq = c(8, 0), df = c(2, 0)),
+        class = c("cluster_fit", "data.frame")
+    )
+    expect_warning(raw <- pool_cluster_chisq(x), "not constant")
+    expect_identical(attr(raw, "chisq_source"), "chisq")
+    expect_identical(attr(raw, "included_clusters"), c("a", "saturated"))
+    expect_output(print(raw), "pooled the uncorrected statistic", fixed = TRUE)
+    expect_silent(pool_cluster_chisq(x[1, ]))
+
+    # Keep the numeric excess identical so the RMSEA change isolates J and N.
+    x$chisq.swain <- c(8, NA_real_)
+    expect_warning(corrected <- pool_cluster_chisq(x), "omitted 1 cluster")
+    expect_equal(corrected$chisq.swain, raw$chisq)
+    expect_equal(corrected$df, raw$df)
+    expect_equal(raw$rmsea, sqrt(2 * 6 / (2 * (140 - 2))))
+    expect_equal(corrected$rmsea, sqrt(6 / (2 * (40 - 1))))
+    expect_identical(attr(corrected, "included_clusters"), "a")
+    expect_identical(attr(corrected, "swain_omitted")$ids, "saturated")
+    expect_null(attr(corrected, "swain_fallback_note"))
+
+    x$chisq.swain[] <- NA_real_
+    expect_error(pool_cluster_chisq(x), "No clusters have a valid Swain-corrected statistic")
+    x$chisq.swain[1] <- 8
+    x$chisq <- NULL
+    expect_warning(fallback <- pool_cluster_chisq(x, use_swain = FALSE), "Uncorrected column")
+    expect_identical(attr(fallback, "chisq_source"), "chisq.swain")
+    expect_identical(attr(fallback, "included_clusters"), "a")
+    expect_output(print(fallback), "pooled the Swain-corrected statistic", fixed = TRUE)
+})
+
+test_that("constrained scaled pooling weights the scale before adjusting the df", {
+    x <- structure(
+        data.frame(cluster = c("a", "b"), n_j = c(40, 60),
+                   chisq.scaled = c(10, 14), df.scaled = c(2, 6),
+                   chisq.scaling.factor = c(1, 2),
+                   baseline.chisq.scaled = c(40, 50), baseline.df.scaled = c(10, 10),
+                   baseline.chisq.scaling.factor = c(1, 1)),
+        class = c("cluster_fit", "data.frame"), constraint = "loadings",
+        n_constrained = 3L
+    )
+    expect_warning(pooled <- pool_cluster_chisq(x, use_swain = FALSE,
+                                                fit_indices = c("cfi", "tli")),
+                   "not constant")
+    scale <- (1 * 2 + 2 * 6) / 8
+    stat <- (10 * 1 + 14 * 2) / scale
+    expect_equal(pooled$scaling.factor, scale)
+    expect_equal(pooled$chisq.scaled, stat)
+    expect_equal(pooled$df, 5)
+    expect_equal(pooled$p.value, pchisq(stat, df = 5, lower.tail = FALSE))
+    expect_equal(pooled$cfi, 1 - (stat - 5) / (90 - 20))
+    expect_equal(pooled$tli, 1 - ((stat - 5) / 5) / ((90 - 20) / 20))
+    expect_output(print(pooled), "nominal p-value", fixed = TRUE)
+    expect_output(print(pooled), "cfi (scaled statistic)", fixed = TRUE)
+    expect_output(print(pooled), "tli (scaled statistic)", fixed = TRUE)
+    expect_false(any(c("cfi.robust", "tli.robust") %in% names(pooled)))
+})

@@ -65,6 +65,10 @@
 #'   Default is `"BH"` (Benjamini-Hochberg). Set to `"none"` or `NULL` to skip
 #'   adjustment. When applied, adjusted p-values are added as new columns with
 #'   an `.adj` suffix alongside the original p-value columns.
+#'   Each p-value column is adjusted separately over its nonmissing values
+#'   using [stats::p.adjust()] without an explicit `n`. Missing entries stay
+#'   missing. Later selection, filtering, or reuse of fitted results does not
+#'   recompute the stored adjustments.
 #' @param return_lavaan Logical. If `TRUE`, stores the per-cluster fitted lavaan
 #'   objects as a `"lavaan_fits"` attribute on the result. Access via
 #'   [cluster_lavaan_fits()] or `attr(x, "lavaan_fits")`. Default is `FALSE`.
@@ -355,11 +359,6 @@ cluster_fit.lavaan <- function(
                 "Their cluster IDs and whether whole clusters were lost are unknown; ",
                 "use the original raw data to diagnose cluster loss.", call. = FALSE)
     }
-    complete_by_cluster <- stats::setNames(vapply(seq_along(clusters), function(i) {
-        rows <- cluster_idx == cluster_positions[[i]]
-        counts_match && !anyNA(data[rows, vars, drop = FALSE])
-    }, logical(1)), as.character(clusters))
-
     # Split row indices once to avoid rescanning the data for each cluster.
     cluster_rows <- split(
         seq_len(nrow(data)),
@@ -378,6 +377,9 @@ cluster_fit.lavaan <- function(
     for (i in seq_along(clusters)) {
         cl <- clusters[i]
         data_j <- data[cluster_rows[[i]], vars, drop = FALSE]
+        # If the reference already lost rows, we cannot verify which
+        # clusters originally had complete inputs.
+        complete_data <- counts_match && !anyNA(data_j)
         if (!any(.usable_cluster_rows(data_j, missing_policy))) {
             data_j <- data_j[FALSE, , drop = FALSE]
         }
@@ -395,7 +397,7 @@ cluster_fit.lavaan <- function(
             fit_function = lavaan::lavaan,
             chisq_family = chisq_family,
             is_wishart = is_wishart,
-            complete_data = isTRUE(complete_by_cluster[[as.character(cl)]]),
+            complete_data = complete_data,
             check_swain = swain_enabled
         )
 
@@ -412,7 +414,7 @@ cluster_fit.lavaan <- function(
                   missing = NA_character_, categorical = NA_character_)
         cluster_components[[i]] <- cluster_result$test_components %||%
             list(component_status = "unavailable",
-                 complete_data = isTRUE(complete_by_cluster[[as.character(cl)]]))
+                 complete_data = complete_data)
 
         if (return_lavaan) {
             lavaan_objects[i] <- list(cluster_result$fit)

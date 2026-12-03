@@ -23,7 +23,10 @@
 #' @param adjust `NULL` or a single p-value adjustment method (or unambiguous
 #'   prefix) across clusters,
 #'   passed to [stats::p.adjust()]. Defaults to `"BH"` (Benjamini-Hochberg).
-#'   Set to `NULL` or `"none"` to skip adjustment.
+#'   Set to `NULL` or `"none"` to skip adjustment. Each p-value column is
+#'   adjusted separately over its nonmissing values without an explicit `n`.
+#'   Missing entries remain missing; selecting or filtering results later
+#'   does not recompute the adjustment.
 #'
 #' @return A data frame with class `"cluster_lrt"` and one row per cluster,
 #'   containing:
@@ -52,7 +55,8 @@
 #'   Failed or unmatched clusters appear with `NA` statistics and a diagnostic
 #'   note. Stored lavaan fits supply df even when it was not requested as a fit
 #'   measure. The result records likelihood and the difference in `n_constrained`
-#'   counts for subsequent pooling.
+#'   counts for subsequent pooling. Subsetting with `[` retains this fit
+#'   metadata whenever the result is still a `cluster_lrt` data frame.
 #'
 #'   Cluster IDs are matched exactly as character keys and returned as character
 #'   labels. If both inputs have numeric IDs, rows are ordered numerically; if
@@ -408,4 +412,15 @@ new_cluster_lrt <- function(df, swain_correction, adjust) {
         swain_correction = swain_correction,
         adjust = adjust
     )
+}
+
+#' @export
+`[.cluster_lrt` <- function(x, i, j, drop) {
+    out <- NextMethod("[")
+    if (!inherits(out, "cluster_lrt")) return(out)
+
+    for (key in c("likelihood", "n_constrained", "swain_correction", "adjust")) {
+        attr(out, key) <- attr(x, key, exact = TRUE)
+    }
+    out
 }
