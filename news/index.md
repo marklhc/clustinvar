@@ -4,6 +4,12 @@
 
 ### Post-review fixes and improvements
 
+- Swain-corrected absolute-fit pooling retains verified saturated
+  configural ordinary-ML fits as zero contributions and reports their
+  cluster IDs. They count toward pooled RMSEA and can contribute
+  matching baselines to CFI/TLI. Printed MLMVS fits identify the
+  fractional-df Swain calculation as a heuristic.
+
 - [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
   optionally reports multigroup RMSEA-D for verified unscaled,
   uncorrected ML comparisons without reused reference estimates

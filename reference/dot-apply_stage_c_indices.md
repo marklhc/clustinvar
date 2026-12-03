@@ -17,7 +17,8 @@ selection, produce NA with a diagnostic.
   columns,
   use_swain,
   n_constrained,
-  omnibus
+  omnibus,
+  swain_saturated
 )
 ```
 
@@ -53,6 +54,11 @@ selection, produce NA with a diagnostic.
 - omnibus:
 
   Logical mask for the rows contributing to the omnibus.
+
+- swain_saturated:
+
+  Logical mask for verified saturated Swain contributors, whose zero-df
+  targets may be matched with their baselines.
 
 ## Value
 

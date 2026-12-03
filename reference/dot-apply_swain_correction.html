@@ -58,7 +58,8 @@ remain available alongside their corrected values.</p>
 <span>  <span class="va">chisq_family</span>,</span>
 <span>  <span class="va">P</span>,</span>
 <span>  n_minus <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  eligible <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="cn">TRUE</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">results</span><span class="op">)</span><span class="op">)</span></span>
+<span>  eligible <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="cn">TRUE</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">results</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  configural_provenance <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -90,6 +91,11 @@ RMSEA use <code>n_j - 1</code> as the effective sample size instead of <code>n_j
 
 <dt id="arg-eligible">eligible<a class="anchor" aria-label="anchor" href="#arg-eligible"></a></dt>
 <dd><p>Logical vector indicating verified covariance-only rows.</p></dd>
+
+
+<dt id="arg-configural-provenance">configural_provenance<a class="anchor" aria-label="anchor" href="#arg-configural-provenance"></a></dt>
+<dd><p>Optional per-row fit provenance for verifying
+saturated zero contributions in configural fits.</p></dd>
 
 </dl></div>
     <div class="section level2">

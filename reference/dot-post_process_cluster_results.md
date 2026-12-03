@@ -17,7 +17,8 @@ adjustment to the assembled results data frame.
   P,
   adjust,
   n_minus = FALSE,
-  swain_issue = NULL
+  swain_issue = NULL,
+  configural_provenance = NULL
 )
 ```
 
@@ -57,6 +58,11 @@ adjustment to the assembled results data frame.
 
   Optional character vector of reasons why the ordinary correction is
   unavailable in each row; use `""` for rows without an issue.
+
+- configural_provenance:
+
+  Optional per-row fit provenance, supplied only for configural fits to
+  verify eligibility for saturated zero contributions.
 
 ## Value
 

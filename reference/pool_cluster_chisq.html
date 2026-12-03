@@ -227,7 +227,9 @@ those clusters are omitted from the pooled cohort and
 the result carries a <code>swain_omitted</code> attribute (the omitted count, their IDs
 when available, the remaining count, and the printed message); a warning names
 the omitted clusters. When base statistics are available but no selected
-Swain-corrected result can be pooled, use <code>use_swain = FALSE</code>.</p>
+Swain-corrected result can be pooled, use <code>use_swain = FALSE</code>.
+<code>swain_saturated_clusters</code> identifies the verified saturated clusters
+retained as zero contributions in Swain-corrected absolute-fit pooling.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -273,13 +275,18 @@ omnibus and not a substitute for a robust test. With <code>use_swain = FALSE</co
 pools the uncorrected raw statistics, and with <code>use_swain = TRUE</code> the
 per-cluster raw-df Swain-corrected <code>chisq.swain</code> column. Toggling
 <code>use_swain</code> does not change the family.
-A saturated absolute-fit result with zero chi-square and df can contribute
-to base pooling but be excluded from corrected pooling if its Swain
-correction is unavailable. This changes the contributing cluster count
-and effective sample size even if the omitted statistic was zero.
+Verified saturated configural ordinary-ML fits contribute zero chi-square
+and df to Swain-corrected absolute-fit pooling, with no local Swain factor,
+p-value, or RMSEA. Only roundoff of up to 100 times machine epsilon times
+the number of observed variables and the effective cluster size is treated
+as zero. Retained blocks count toward the pooled cluster count and sample
+size and can contribute their matching baseline statistics to CFI/TLI.
+When all retained blocks are saturated, pooled p-value and RMSEA are
+undefined. Unverified zero-df rows without a correction remain omitted.
 Per-cluster Swain calculations can use fractional MLMVS df; neither that
 application nor the extension to robust-adjusted tests has been separately
-validated. This does not make MLMVS eligible for legacy scaled pooling.</p>
+validated. Use MLMVS without Swain for robust inference. This does not
+make MLMVS eligible for legacy scaled pooling.</p>
 <p>Pooling requires finite, nonnegative chi-square and df values. Scaled pooling
 also requires finite, positive <code>chisq.scaling.factor</code> values, except for
 saturated clusters with zero chi-square and df. Scaled pooling is unavailable

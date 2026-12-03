@@ -54,7 +54,8 @@ adjustment to the assembled results data frame.</p>
 <span>  <span class="va">P</span>,</span>
 <span>  <span class="va">adjust</span>,</span>
 <span>  n_minus <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  swain_issue <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  swain_issue <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  configural_provenance <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -94,6 +95,11 @@ the effective sample size (for coherence with the Wishart likelihood's
 <dt id="arg-swain-issue">swain_issue<a class="anchor" aria-label="anchor" href="#arg-swain-issue"></a></dt>
 <dd><p>Optional character vector of reasons why the ordinary
 correction is unavailable in each row; use <code>""</code> for rows without an issue.</p></dd>
+
+
+<dt id="arg-configural-provenance">configural_provenance<a class="anchor" aria-label="anchor" href="#arg-configural-provenance"></a></dt>
+<dd><p>Optional per-row fit provenance, supplied only
+for configural fits to verify eligibility for saturated zero contributions.</p></dd>
 
 </dl></div>
     <div class="section level2">

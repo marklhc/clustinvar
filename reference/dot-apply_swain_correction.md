@@ -14,7 +14,8 @@ remain available alongside their corrected values.
   chisq_family,
   P,
   n_minus = FALSE,
-  eligible = rep(TRUE, nrow(results))
+  eligible = rep(TRUE, nrow(results)),
+  configural_provenance = NULL
 )
 ```
 
@@ -47,6 +48,11 @@ remain available alongside their corrected values.
 - eligible:
 
   Logical vector indicating verified covariance-only rows.
+
+- configural_provenance:
+
+  Optional per-row fit provenance for verifying saturated zero
+  contributions in configural fits.
 
 ## Value
 

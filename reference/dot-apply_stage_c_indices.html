@@ -63,7 +63,8 @@ diagnostic.</p>
 <span>  <span class="va">columns</span>,</span>
 <span>  <span class="va">use_swain</span>,</span>
 <span>  <span class="va">n_constrained</span>,</span>
-<span>  <span class="va">omnibus</span></span>
+<span>  <span class="va">omnibus</span>,</span>
+<span>  <span class="va">swain_saturated</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -100,6 +101,11 @@ chi-square/df columns.</p></dd>
 
 <dt id="arg-omnibus">omnibus<a class="anchor" aria-label="anchor" href="#arg-omnibus"></a></dt>
 <dd><p>Logical mask for the rows contributing to the omnibus.</p></dd>
+
+
+<dt id="arg-swain-saturated">swain_saturated<a class="anchor" aria-label="anchor" href="#arg-swain-saturated"></a></dt>
+<dd><p>Logical mask for verified saturated Swain
+contributors, whose zero-df targets may be matched with their baselines.</p></dd>
 
 </dl></div>
     <div class="section level2">
