@@ -106,8 +106,12 @@ present, and sample size) must match. Failed or unmatched clusters
 appear with `NA` statistics and a diagnostic note. Stored lavaan fits
 supply df even when it was not requested as a fit measure. The result
 records likelihood and the difference in `n_constrained` counts for
-subsequent pooling. Subsetting with `[` retains this fit metadata
-whenever the result is still a `cluster_lrt` data frame.
+subsequent pooling. It also verifies provenance for the optional
+multigroup RMSEA-D in
+[`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md).
+Subsetting with `[` retains cluster IDs and this metadata whenever the
+result is still a `cluster_lrt` data frame, even if the `cluster` column
+is dropped.
 
 Cluster IDs are matched exactly as character keys and returned as
 character labels. If both inputs have numeric IDs, rows are ordered

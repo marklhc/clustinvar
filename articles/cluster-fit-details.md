@@ -918,6 +918,21 @@ nonfinite, or nonpositive sample size for any contributing cluster makes
 only RMSEA unavailable; it does not change the statistic, df, or
 p-value.
 
+For independently fitted, standard unscaled ML comparisons with no
+reused reference estimates, request
+`fit_indices = "rmsea.diff.multigroup"` and `use_swain = FALSE` in
+[`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+to also report multigroup RMSEA-D. It multiplies the legacy difference
+RMSEA by `sqrt(J)`, where `J` counts the clusters that actually
+contribute. This is an index based on the pooled difference statistic
+and df, not a subtraction of the endpoint RMSEAs. As above, the
+effective sample size is `N` under normal likelihood and `N - J` under
+Wishart;
+[`lavaan::lavTestLRT()`](https://rdrr.io/pkg/lavaan/man/lavTestLRT.html)
+uses `N` even under Wishart. Unsupported comparisons return `NA` for
+this optional index with a diagnostic. Confidence intervals are not
+provided.
+
 ## Cluster Admissibility and Filtering
 
 ### What admissibility means

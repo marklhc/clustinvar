@@ -132,8 +132,10 @@ compatible estimators. For covariance-input fits, sufficient statistics
 Failed or unmatched clusters appear with <code>NA</code> statistics and a diagnostic
 note. Stored lavaan fits supply df even when it was not requested as a fit
 measure. The result records likelihood and the difference in <code>n_constrained</code>
-counts for subsequent pooling. Subsetting with <code>[</code> retains this fit
-metadata whenever the result is still a <code>cluster_lrt</code> data frame.</p>
+counts for subsequent pooling. It also verifies provenance for the
+optional multigroup RMSEA-D in <code><a href="pool_cluster_chisq.html">pool_cluster_chisq()</a></code>. Subsetting with
+<code>[</code> retains cluster IDs and this metadata whenever the result is still
+a <code>cluster_lrt</code> data frame, even if the <code>cluster</code> column is dropped.</p>
 <p>Cluster IDs are matched exactly as character keys and returned as character
 labels. If both inputs have numeric IDs, rows are ordered numerically; if
 both have factor IDs, rows follow the first input's factor levels, then
