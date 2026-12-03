@@ -49,9 +49,12 @@ test_that("cluster IDs are validated before grouping or looking up named metadat
         function(data, cluster) cluster_invariance(data, cluster, model, swain_correction = FALSE)
     )
     invalid <- list(as.list(dat$school), matrix(dat$school, ncol = 1L),
+        rep(c(1 + 1i, 2 + 0i), length.out = nrow(dat)),
         rep(c("", "B"), length.out = nrow(dat)),
+        factor(rep(c(" \t", "B"), length.out = nrow(dat))),
         rep(c(1, 1 + .Machine$double.eps), length.out = nrow(dat)))
-    messages <- c("one-dimensional atomic", "one-dimensional atomic", "non-empty", "distinct character")
+    messages <- c("one-dimensional atomic", "one-dimensional atomic", "excluding complex",
+                  "non-empty", "non-whitespace", "distinct character")
     for (fit in fitters) {
         for (i in seq_along(invalid)) {
             expect_error(fit(dat, invalid[[i]]), messages[i])
@@ -60,15 +63,18 @@ test_that("cluster IDs are validated before grouping or looking up named metadat
         }
         expect_error(fit(dat, 1:3), "does not match rows")
     }
-    ids <- factor(ifelse(dat$school == "Pasteur", " P ", " "), levels = c(" P ", " ", "unused"))
+    ids <- factor(ifelse(dat$school == "Pasteur", " P ", " G "), levels = c(" P ", " G ", "unused"))
     ids[1] <- NA
     expect_warning(got <- cluster_fit(dat, ids, model, swain_correction = FALSE,
         return_lavaan = TRUE), "missing cluster IDs")
-    expect_identical(got$cluster, factor(c(" P ", " "), levels = levels(ids)))
-    expect_identical(names(cluster_lavaan_fits(got)), c(" P ", " "))
-    expect_warning(invariant <- cluster_invariance(dat, ids, model, clusters = c(" P ", " "),
+    expect_identical(got$cluster, factor(c(" P ", " G "), levels = levels(ids)))
+    expect_identical(names(cluster_lavaan_fits(got)), c(" P ", " G "))
+    expect_warning(invariant <- cluster_invariance(dat, ids, model, clusters = c(" P ", " G "),
         swain_correction = FALSE), "missing cluster IDs")
-    expect_setequal(invariant$configural$cluster, c(" P ", " "))
+    expect_setequal(invariant$configural$cluster, c(" P ", " G "))
+    moments <- list(" " = stats::cov(dat[paste0("x", 1:4)]))
+    expect_error(cluster_fit(model = model, sample.cov = moments, sample.nobs = nrow(dat)),
+                 "whitespace-only")
 
     within <- test_demo_data()
     within$id <- ifelse(within$cluster == 1, "", paste0("cluster-", within$cluster))

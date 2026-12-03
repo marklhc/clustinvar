@@ -131,7 +131,7 @@ pool_cluster_mi <- function(x, op = NULL, admissible = TRUE, adjust = "BH",
     if (admissible && "admissible" %in% names(x)) {
         selected <- !is.na(x$admissible) & x$admissible
     }
-    selected_ids <- unique(as.character(x$cluster[selected]))
+    selected_ids <- unique(.pool_cluster_ids(x)[selected])
     ids <- intersect(selected_ids, names(fits))
     missing_fit_ids <- setdiff(selected_ids, names(fits))
     if (!length(ids)) {

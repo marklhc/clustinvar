@@ -30,12 +30,18 @@ test_that("serialized positional lavaan fits support ID-keyed inference", {
     expect_null(names(attr(legacy, "lavaan_fits", exact = TRUE)))
     projected <- legacy[c(3L, 1L), "n_j", drop = FALSE]
     expect_identical(names(cluster_lavaan_fits(projected)), cfg$cluster[c(3L, 1L)])
+    project <- function(x) x[, setdiff(names(x), "cluster"), drop = FALSE]
+    kept <- names(fits)[-2L]
+    projected <- project(legacy)
 
     for (estimate in list(cluster_metric, cluster_scalar)) {
         md <- estimate(cfg, "y1", method = "md")
         legacy_md <- estimate(legacy, "y1", method = "md")
         expect_identical(legacy_md$cluster, names(fits))
         expect_equal(legacy_md$md, md$md)
+        projected_md <- estimate(projected, "y1", method = "md", clusters = kept)
+        expect_identical(projected_md$cluster, kept)
+        expect_equal(projected_md$md, estimate(cfg, "y1", method = "md", clusters = kept)$md)
         named_profile <- estimate(cfg, "y1", method = "profile", max_steps = 10)
         legacy_profile <- estimate(legacy, "y1", method = "profile", max_steps = 10)
         expect_identical(legacy_profile$profile$status, "score_converged")
@@ -45,14 +51,21 @@ test_that("serialized positional lavaan fits support ID-keyed inference", {
     }
     expect_equal(cluster_lrt(legacy, read_legacy(free), swain_correction = FALSE),
                  cluster_lrt(cfg, free, swain_correction = FALSE))
+    expect_equal(cluster_lrt(projected, project(free), swain_correction = FALSE),
+                 cluster_lrt(cfg, free, swain_correction = FALSE))
     legacy_without_provenance <- legacy
     attr(legacy_without_provenance, "provenance") <- NULL
     reused <- cluster_invariance(legacy_without_provenance, estimator = "ML",
                                  likelihood = "wishart")
     expect_identical(reused$configural$cluster, names(fits))
+    projected_reuse <- cluster_invariance(project(legacy_without_provenance),
+        estimator = "ML", likelihood = "wishart", clusters = kept)
+    expect_identical(names(cluster_lavaan_fits(projected_reuse$configural)), kept)
     mi <- pool_cluster_mi(legacy, op = "~~")
     expect_gt(nrow(mi), 0L)
     expect_equal(mi, pool_cluster_mi(cfg, op = "~~"))
+    expect_equal(pool_cluster_mi(projected, op = "~~", clusters = kept),
+                 pool_cluster_mi(cfg, op = "~~", clusters = kept))
     expect_identical(mi$clusters[[1L]], names(fits))
 
     with_null <- legacy

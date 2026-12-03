@@ -343,8 +343,8 @@ summary.cluster_metric <- function(object, ...) object
             call. = FALSE
         )
     }
-    ids <- as.character(x$cluster)
-    if (anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids)) {
+    ids <- .pool_cluster_ids(x)
+    if (is.null(ids) || anyNA(ids) || any(!nzchar(trimws(ids))) || anyDuplicated(ids)) {
         stop("Cluster IDs must be unique and non-missing; each selected fit can contribute only once.", call. = FALSE)
     }
     if (any(!ids %in% names(fits))) {

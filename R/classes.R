@@ -190,15 +190,15 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
 # input order, not the order of the requested IDs.
 .cluster_selection <- function(ids, clusters) {
     if (is.null(clusters)) return(rep(TRUE, length(ids)))
-    if (!(is.character(clusters) || is.numeric(clusters)) ||
+    if (!(is.character(clusters) || is.numeric(clusters)) || is.complex(clusters) ||
         !is.null(dim(clusters)) ||
         anyNA(clusters) || (is.numeric(clusters) && any(!is.finite(clusters))) ||
-        (is.character(clusters) && any(!nzchar(clusters)))) {
+        (is.character(clusters) && any(!nzchar(trimws(clusters))))) {
         stop("`clusters` must be NULL or a character/numeric vector of cluster IDs.",
              call. = FALSE)
     }
     ids <- as.character(ids)
-    if (anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids)) {
+    if (anyNA(ids) || any(!nzchar(trimws(ids))) || anyDuplicated(ids)) {
         stop("Cluster selection requires unique, non-missing cluster IDs in the input.",
              call. = FALSE)
     }
@@ -213,10 +213,11 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
 # Select cluster rows while keeping cluster-keyed metadata aligned.
 .select_cluster_rows <- function(x, clusters = NULL) {
     if (is.null(clusters)) return(x)
-    if (!"cluster" %in% names(x)) {
-        stop("Cannot select clusters: input has no 'cluster' column.", call. = FALSE)
+    ids <- .pool_cluster_ids(x)
+    if (is.null(ids)) {
+        stop("Cannot select clusters: input has no 'cluster' column or retained cluster IDs.",
+             call. = FALSE)
     }
-    ids <- as.character(x$cluster)
     keep <- .cluster_selection(ids, clusters)
     out <- x[keep, , drop = FALSE]
     rownames(out) <- NULL
@@ -384,7 +385,7 @@ cluster_lavaan_fits <- function(x) {
         return(fits)
     }
     ids <- as.character(ids)
-    if (!anyNA(ids) && all(nzchar(ids)) && !anyDuplicated(ids)) names(fits) <- ids
+    if (!anyNA(ids) && all(nzchar(trimws(ids))) && !anyDuplicated(ids)) names(fits) <- ids
     fits
 }
 

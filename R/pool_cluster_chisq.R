@@ -822,11 +822,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
             )
         ))
     }
-    cluster_ids <- if ("cluster" %in% names(results)) {
-        as.character(results$cluster[rows])
-    } else {
-        NULL
-    }
+    cluster_ids <- .pool_cluster_ids(results)[rows]
     if (is.null(cluster_ids) || anyNA(cluster_ids) ||
         any(!nzchar(trimws(cluster_ids))) || anyDuplicated(cluster_ids)) {
         return(list(eligible = FALSE,
@@ -837,7 +833,6 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         return(list(eligible = FALSE,
                     reason = "Per-cluster robust provenance is missing or incomplete."))
     }
-    cluster_ids <- as.character(results$cluster[rows])
     provenance_names <- names(provenance)
     if (!is.null(provenance_names)) {
         if (anyDuplicated(provenance_names) || !all(cluster_ids %in% provenance_names)) {
@@ -867,7 +862,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
             eligible = FALSE,
             reason = paste0(
                 "Robust provenance is unsupported for cluster '",
-                as.character(results$cluster[rows[bad[1L]]]), "': ", reason, "."
+                cluster_ids[bad[1L]], "': ", reason, "."
             )
         ))
     }
@@ -976,7 +971,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     }
     provenance <- attr(results, "provenance")
     provenance_names <- names(provenance)
-    first_cluster <- as.character(results$cluster[rows[1L]])
+    first_cluster <- .pool_cluster_ids(results)[rows[1L]]
     first_provenance <- if (!is.null(provenance_names) &&
                             first_cluster %in% provenance_names) {
         provenance[[match(first_cluster, provenance_names)]]
@@ -1340,11 +1335,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
             )
         ))
     }
-    cluster_ids <- if ("cluster" %in% names(results)) {
-        as.character(results$cluster[rows])
-    } else {
-        NULL
-    }
+    cluster_ids <- .pool_cluster_ids(results)[rows]
     if (is.null(cluster_ids) || anyNA(cluster_ids) ||
         any(!nzchar(trimws(cluster_ids))) || anyDuplicated(cluster_ids)) {
         return(list(
@@ -1675,8 +1666,10 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     if (!identical(chisq_col, "chisq.scaled")) {
         fail("Global Satterthwaite pooling requires `chisq_col = 'chisq.scaled'` for MLMVS.")
     }
-    ids <- as.character(results$cluster)
-    if (anyNA(ids) || anyDuplicated(ids) || any(!nzchar(ids))) fail("Global Satterthwaite pooling requires unique known cluster IDs.")
+    ids <- .pool_cluster_ids(results)
+    if (is.null(ids) || anyNA(ids) || anyDuplicated(ids) || any(!nzchar(trimws(ids)))) {
+        fail("Global Satterthwaite pooling requires unique known cluster IDs.")
+    }
     if (!"admissible" %in% names(results)) {
         fail("Global Satterthwaite pooling requires per-cluster admissibility diagnostics.")
     }

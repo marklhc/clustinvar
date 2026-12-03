@@ -27,7 +27,7 @@
 #'   threshold. Column priority: `pvalue.sb.fiml.swain` > `pvalue.scaled.swain` >
 #'   `pvalue.swain` > `pvalue.sb.fiml` > `pvalue.scaled` > `pvalue`
 #'   (first found is used). Defaults to `NULL` (no filter).
-#' @param verbose Logical. If `TRUE` (default), prints a brief summary of how
+#' @param verbose A single non-missing logical value. If `TRUE` (default), prints a brief summary of how
 #'   many clusters were retained and dropped, broken down by reason.
 #' @param clusters Optional character or numeric vector of cluster IDs to retain
 #'   before applying admissibility or fit thresholds. IDs are matched exactly
@@ -78,10 +78,8 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
     if (!inherits(x, "cluster_fit")) {
         stop("'x' must be a 'cluster_fit' object produced by cluster_fit().")
     }
-    if (!is.logical(admissible) || !is.null(dim(admissible)) ||
-        length(admissible) != 1L || is.na(admissible)) {
-        stop("`admissible` must be TRUE or FALSE.", call. = FALSE)
-    }
+    .validate_logical_flag(admissible, "admissible")
+    .validate_logical_flag(verbose, "verbose")
     cutoffs <- list(rmsea_cutoff = rmsea_cutoff, p_cutoff = p_cutoff)
     for (arg in names(cutoffs)) {
         cutoff <- cutoffs[[arg]]

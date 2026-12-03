@@ -33,7 +33,7 @@ threshold. Column priority: \code{pvalue.sb.fiml.swain} > \code{pvalue.scaled.sw
 \code{pvalue.swain} > \code{pvalue.sb.fiml} > \code{pvalue.scaled} > \code{pvalue}
 (first found is used). Defaults to \code{NULL} (no filter).}
 
-\item{verbose}{Logical. If \code{TRUE} (default), prints a brief summary of how
+\item{verbose}{A single non-missing logical value. If \code{TRUE} (default), prints a brief summary of how
 many clusters were retained and dropped, broken down by reason.}
 
 \item{...}{Unused, including extra positional arguments.}

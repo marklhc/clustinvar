@@ -1,6 +1,6 @@
 .validate_cluster_ids <- function(ids, n = NULL) {
-    if (!is.atomic(ids) || is.null(ids) || !is.null(dim(ids))) {
-        stop("`cluster` must be a column name or a one-dimensional atomic vector (including factors).",
+    if (!is.atomic(ids) || is.null(ids) || is.complex(ids) || !is.null(dim(ids))) {
+        stop("`cluster` must be a column name or a one-dimensional atomic vector (including factors, excluding complex values).",
              call. = FALSE)
     }
     if (!is.null(n) && length(ids) != n) {
@@ -8,8 +8,9 @@
              ") does not match rows of data (", n, ").", call. = FALSE)
     }
     keys <- as.character(unique(ids[!is.na(ids)]))
-    if (anyNA(keys) || any(!nzchar(keys))) {
-        stop("Non-missing cluster IDs must have non-empty character keys.", call. = FALSE)
+    if (anyNA(keys) || any(!nzchar(trimws(keys)))) {
+        stop("Non-missing cluster IDs must have non-empty character keys with at least one non-whitespace character.",
+             call. = FALSE)
     }
     if (anyDuplicated(keys)) {
         stop("Distinct cluster IDs must have distinct character keys.", call. = FALSE)

@@ -47,6 +47,10 @@ test_that("robust pooled indices match the independent Stage D fixture", {
         x, fit_indices = c("rmsea.robust", "cfi.robust", "tli.robust"),
         use_swain = FALSE
     )
+    projected <- x[setdiff(names(x), "cluster")]
+    expect_equal(pool_cluster_chisq(projected,
+        fit_indices = c("rmsea.robust", "cfi.robust", "tli.robust"),
+        use_swain = FALSE), p)
 
     # Independent arithmetic: target bias 1.2*10 + 1.5*20 = 42;
     # A = (40 + 60) - 42 = 58. Baseline bias = 0.8*30 + 1.1*40 = 68;

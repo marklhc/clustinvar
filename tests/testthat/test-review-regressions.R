@@ -594,6 +594,10 @@ test_that("filter validation is independent of verbosity and precedes masking", 
     }
     expect_identical(filter_clusters(x, rmsea_cutoff = 0.10, p_cutoff = 0.05,
                                      verbose = FALSE)$cluster, 1L)
+    for (bad in list(NULL, NA, c(TRUE, FALSE), 1, "TRUE", matrix(TRUE))) {
+        expect_error(filter_clusters(x, verbose = bad, clusters = "unknown"),
+                     "`verbose` must be TRUE or FALSE")
+    }
     # Legacy objects without the column, and extra positional args, still work.
     legacy <- x[c("cluster", "rmsea", "pvalue")]
     expect_identical(filter_clusters(legacy, TRUE, NULL, NULL, FALSE, "bogus")$cluster, 1:3)

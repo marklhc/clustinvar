@@ -491,8 +491,9 @@ cluster_fit.default <- function(x = NULL, model = NULL, sample.cov = NULL,
     ids <- names(covariances)
     if (is.null(ids) || (!anyNA(ids) && all(!nzchar(ids)))) {
         ids <- as.character(seq_along(covariances))
-    } else if (anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids)) {
-        stop("Names of `sample.cov` must be non-empty and unique.", call. = FALSE)
+    } else if (anyNA(ids) || any(!nzchar(trimws(ids))) || anyDuplicated(ids)) {
+        stop("Names of `sample.cov` must be non-empty and unique and cannot be whitespace-only.",
+             call. = FALSE)
     }
     names(covariances) <- ids
     j <- length(ids)

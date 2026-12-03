@@ -131,8 +131,8 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
              "). Re-fit both with the same estimator and test options.")
     }
 
-    clusters0 <- fit0$cluster
-    clusters1 <- fit1$cluster
+    clusters0 <- .cluster_row_ids(fit0)
+    clusters1 <- .cluster_row_ids(fit1)
 
     all_clusters <- sort(unique(c(clusters0, clusters1)))
 

@@ -299,7 +299,9 @@
         if (nrow(eq)) {
             if (ncol(eq) != ncol(delta)) return(unverified)
             q <- qr(t(eq))
-            tangent <- seq_len(ncol(eq)) > q$rank
+            # The complete basis spans the free-parameter space, including
+            # directions beyond the number of equality rows.
+            tangent <- seq_len(ncol(delta)) > q$rank
             delta <- delta %*% qr.Q(q, complete = TRUE)[, tangent, drop = FALSE]
         }
         rank <- function(x) if (!ncol(x)) 0L else sum(svd(x, nu = 0L, nv = 0L)$d > tol)

@@ -327,7 +327,7 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
 print.cluster_invariance <- function(x, ...) {
     cat("<cluster_invariance>", x$level, "model")
     if (x$level != "configural") cat(";", x$method, "method")
-    cat("; ", length(x$configural$cluster), "clusters\n", sep = "")
+    cat("; ", nrow(x$configural), "clusters\n", sep = "")
     print(x$configural)
     if (!is.null(x$configural_test)) {
         ct <- x$configural_test
@@ -510,7 +510,7 @@ summary.cluster_invariance <- function(object, ...) object
 # Returns NULL for ordinary ML configural fits, where pool_cluster_chisq()
 # already provides the unscaled omnibus.
 .configural_omnibus <- function(configural) {
-    ids <- as.character(configural$cluster)
+    ids <- .pool_cluster_ids(configural)
     robust <- attr(configural, "robust_test")
     provenance <- attr(configural, "provenance")
     fits <- .stored_cluster_lavaan_fits(configural)
@@ -530,7 +530,7 @@ summary.cluster_invariance <- function(object, ...) object
     if (!isTRUE(attr(configural, "is_scaled"))) {
         return(NULL)
     }
-    if (anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids)) {
+    if (is.null(ids) || anyNA(ids) || any(!nzchar(trimws(ids))) || anyDuplicated(ids)) {
         return(unavailable(
             "Cluster IDs must be unique and non-missing for the configural omnibus."
         ))
@@ -811,7 +811,8 @@ summary.cluster_invariance <- function(object, ...) object
 .check_invariance_reuse_settings <- function(configural, estimator = NULL,
                                             likelihood = NULL) {
     if (is.null(estimator) && is.null(likelihood)) return(invisible(NULL))
-    ids <- as.character(configural$cluster)
+    ids <- .pool_cluster_ids(configural)
+    if (is.null(ids)) stop("Cannot verify stored fitting settings without cluster IDs.", call. = FALSE)
     provenance <- attr(configural, "provenance")
     fits <- .stored_cluster_lavaan_fits(configural)
     for (id in ids) {

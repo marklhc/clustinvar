@@ -83,7 +83,11 @@ test_that("Swain eligibility distinguishes mean restrictions from identification
     fit <- function(..., model_input = model) {
         cluster_fit(d, "id", model_input, meanstructure = TRUE, warn = FALSE, ...)
     }
-    tied_cov <- fit(model_input = paste(model, "x1 ~~ v*x1\nx2 ~~ v*x2", sep = "\n"))
+    tied_cov <- fit(model_input = paste(model, "x1 ~~ v*x1\nx2 ~~ v*x2", sep = "\n"),
+                    return_lavaan = TRUE)
+    eq <- lavaan::lavInspect(cluster_lavaan_fits(tied_cov)[[1L]], "constraints")$ceq.jac
+    expect_equal(nrow(eq), 1L)
+    expect_gt(ncol(eq), nrow(eq))
     tied_mean <- fit(model_input = paste(model, "x1 ~ u*1\nx2 ~ u*1", sep = "\n"))
     free_latent_mean <- fit(model_input = paste(fixed_mean, "f ~ NA*1", sep = "\n"))
     expect_equal(tied_cov$df, tied_mean$df)
