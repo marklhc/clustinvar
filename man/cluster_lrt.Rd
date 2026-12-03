@@ -68,8 +68,10 @@ compatible estimators. For covariance-input fits, sufficient statistics
 Failed or unmatched clusters appear with \code{NA} statistics and a diagnostic
 note. Stored lavaan fits supply df even when it was not requested as a fit
 measure. The result records likelihood and the difference in \code{n_constrained}
-counts for subsequent pooling. Subsetting with \code{[} retains this fit
-metadata whenever the result is still a \code{cluster_lrt} data frame.
+counts for subsequent pooling. It also verifies provenance for the
+optional multigroup RMSEA-D in \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}}. Subsetting with
+\code{[} retains cluster IDs and this metadata whenever the result is still
+a \code{cluster_lrt} data frame, even if the \code{cluster} column is dropped.
 
 Cluster IDs are matched exactly as character keys and returned as character
 labels. If both inputs have numeric IDs, rows are ordered numerically; if

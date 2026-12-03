@@ -86,8 +86,8 @@ model-specific baseline Swain factor), and \code{"srmr.rms"} (a sample-size-weig
 RMS summary of per-cluster SRMR). \code{"rmsea.robust"}, \code{"cfi.robust"}, and
 \code{"tli.robust"} are available for the conservative supported provenance
 table; unsupported cases produce \code{NA} with a diagnostic.
-Robust-plus-Swain is unsupported. \code{cluster_lrt} objects reject
-\code{fit_indices} entirely.}
+Robust-plus-Swain is unsupported. \code{cluster_lrt} objects accept only
+\code{"rmsea.diff.multigroup"} (multigroup RMSEA-D; see Details).}
 
 \item{rmsea_ci}{Logical. If \code{TRUE}, request approximate noncentral-
 chi-square confidence limits for pooled RMSEA. Supported only for
@@ -102,9 +102,10 @@ Defaults to \code{0.90}.}
 \item{clusters}{Optional character or numeric vector of cluster IDs to
 consider. IDs are matched exactly after character conversion; duplicates
 are ignored and input row order is retained. Unknown IDs are an error.
-A column subset that retains the \code{cluster_fit} class can use retained IDs
-even without a \code{cluster} column. A plain data frame (including one made
-with \code{as.data.frame()}) needs an explicit \code{cluster} column for selection.}
+A column subset that retains the \code{cluster_fit} or \code{cluster_lrt} class can
+use retained IDs even without a \code{cluster} column. A plain data frame
+(including one made with \code{as.data.frame()}) needs an explicit \code{cluster}
+column for selection.}
 
 \item{pooling}{Pooling algorithm: \code{"legacy"} (default) or experimental
 \code{"satterthwaite"}. The latter is an MLMVS moment-matched global test that
@@ -136,7 +137,8 @@ indices unavailable without changing the omnibus test. SB-FIML pooling
 requires the \code{n_j} column to be present.
 \item Optional columns requested via \code{fit_indices}: \code{cfi}, \code{tli}, \code{srmr.rms},
 and supported robust indices \code{rmsea.robust}, \code{cfi.robust}, \code{tli.robust}
-(unsupported robust cases are \code{NA} with diagnostics).
+(unsupported robust cases are \code{NA} with diagnostics). For \code{cluster_lrt}
+results, the only optional column is \code{rmsea.diff.multigroup}.
 \item For \code{pooling = "satterthwaite"}, the chi-square column is
 \code{chisq.scaled}, alongside \code{raw.chisq} (sum of per-cluster raw
 statistics), \code{df} (global \code{M1^2 / M2} fractional df), \code{structural.df}
@@ -363,8 +365,26 @@ or nonpositive, or if pooled df or effective sample size is nonpositive.
 For \code{cluster_lrt} model comparisons, the printed "RMSEA (LRT difference)"
 describes the difference statistic rather than absolute fit. It uses the
 same effective sample size convention but without the cluster-count
-multiplier. See the
+multiplier. Request \code{fit_indices = "rmsea.diff.multigroup"} to also report
+multigroup RMSEA-D: the legacy \code{rmsea} multiplied by \code{sqrt(J)}, using
+exactly the clusters contributing to the pooled LRT. RMSEA-D is computed
+from the difference statistic and its df, not by subtracting the two
+models' RMSEAs. Unlike \code{\link[lavaan:lavTestLRT]{lavaan::lavTestLRT()}}, which uses \code{N} for both
+likelihoods, this package uses \code{N - J} under Wishart. Neither index changes
+the statistic, df, or p-value. See the
 \code{vignette("cluster-fit-details", package = "clustinvar")} for formulas.
+
+Multigroup RMSEA-D requires a verified standard, unscaled ML difference
+with no Swain correction to the pooled statistic. Use \code{use_swain = FALSE}
+to select the uncorrected column when Swain corrections are available.
+Both endpoint fits must have \code{constraint = "none"} and a recorded count
+of zero reused reference estimates; a zero difference in counts is not
+sufficient. Contributing pairs must have unique known cluster IDs and use
+a matching normal or Wishart likelihood, continuous listwise input,
+one group and level per fit, and no parameter bounds. Models must be
+nested as for \code{\link[=cluster_lrt]{cluster_lrt()}}. Unsupported fits, older LRT objects
+without verification metadata, and unusable sample sizes give \code{NA} with
+a \code{fit_index_notes} diagnostic. No confidence interval is provided.
 
 Requesting \code{rmsea_ci = TRUE} adds \code{rmsea.ci.lower} and \code{rmsea.ci.upper}.
 They are obtained by inverting the noncentral chi-square distribution and
@@ -372,8 +392,8 @@ transforming the noncentrality limits using the pooled RMSEA normalization.
 These are approximate limits, not validated for all designs or finite-sample
 settings. They are unavailable for scaled, Swain-corrected, constrained, or
 provenance-free results. Requesting an interval for a \code{cluster_lrt} object
-errors because its RMSEA uses a different normalization. If the lower limit
-reaches the zero boundary, it is clipped to zero, so exact-fit coverage may
-exceed the nominal level. An exactly zero pooled chi-square returns \code{NA} for
+errors because intervals for difference RMSEA are not supported. If the lower
+limit reaches the zero boundary, it is clipped to zero, so exact-fit coverage
+may exceed the nominal level. An exactly zero pooled chi-square returns \code{NA} for
 both limits with a diagnostic because noncentrality inversion is undefined.
 }

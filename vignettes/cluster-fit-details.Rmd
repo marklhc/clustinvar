@@ -552,6 +552,17 @@ The `cluster_lrt()` function extends the same per-cluster logic to likelihood ra
 
 The optional Swain correction uses the difference in degrees of freedom. This is an approximate extension of the covariance-model correction and applies when `df.diff > 0`, including when the larger model is saturated. Pooled LRTs sum the difference statistics and adjust pooled df for the difference in reused reference-parameter counts. Their printed **RMSEA (LRT difference)** describes the model comparison, rather than overall model fit: it uses the same effective sample size as above but omits the cluster-count multiplier $J$. A missing, nonfinite, or nonpositive sample size for any contributing cluster makes only RMSEA unavailable; it does not change the statistic, df, or p-value.
 
+For independently fitted, standard unscaled ML comparisons with no reused
+reference estimates, request `fit_indices = "rmsea.diff.multigroup"` and
+`use_swain = FALSE` in `pool_cluster_chisq()` to also report multigroup
+RMSEA-D. It multiplies the legacy difference RMSEA by `sqrt(J)`, where `J`
+counts the clusters that actually contribute. This is an index based on the
+pooled difference statistic and df, not a subtraction of the endpoint RMSEAs.
+As above, the effective sample size is `N` under normal likelihood and `N - J`
+under Wishart; `lavaan::lavTestLRT()` uses `N` even under Wishart. Unsupported
+comparisons return `NA` for this optional index with a diagnostic. Confidence
+intervals are not provided.
+
 ## Cluster Admissibility and Filtering
 
 ### What admissibility means

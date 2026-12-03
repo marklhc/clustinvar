@@ -55,8 +55,10 @@
 #'   Failed or unmatched clusters appear with `NA` statistics and a diagnostic
 #'   note. Stored lavaan fits supply df even when it was not requested as a fit
 #'   measure. The result records likelihood and the difference in `n_constrained`
-#'   counts for subsequent pooling. Subsetting with `[` retains this fit
-#'   metadata whenever the result is still a `cluster_lrt` data frame.
+#'   counts for subsequent pooling. It also verifies provenance for the
+#'   optional multigroup RMSEA-D in [pool_cluster_chisq()]. Subsetting with
+#'   `[` retains cluster IDs and this metadata whenever the result is still
+#'   a `cluster_lrt` data frame, even if the `cluster` column is dropped.
 #'
 #'   Cluster IDs are matched exactly as character keys and returned as character
 #'   labels. If both inputs have numeric IDs, rows are ordered numerically; if
@@ -147,6 +149,7 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
 
     keys0 <- as.character(clusters0)
     keys1 <- as.character(clusters1)
+    rmsea_issue <- .lrt_rmsea_endpoint_issue(fit0, fit1, keys0, keys1)
     cluster_names <- union(keys0[!is.na(keys0)], keys1[!is.na(keys1)])
     if (is.factor(clusters0) && is.factor(clusters1)) {
         cluster_names <- intersect(union(levels(clusters0), levels(clusters1)), cluster_names)
@@ -185,6 +188,7 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
     unrestricted_index <- match(cluster_names, names(unrestricted_fits))
     results <- vector("list", length(cluster_names))
     swain_issue <- rep("", length(cluster_names))
+    rmsea_checks <- stats::setNames(vector("list", length(cluster_names)), cluster_names)
     for (i in seq_along(cluster_names)) {
         cl_chr <- cluster_names[i]
 
@@ -269,6 +273,13 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
         df_diff <- as.integer(lrt_row[["Df diff"]])
         pval <- as.numeric(lrt_row[["Pr(>Chisq)"]])
 
+        if (!nzchar(rmsea_issue) && is.finite(df_diff) && df_diff > 0 &&
+            is.finite(chisq_diff) && chisq_diff >= 0) {
+            rmsea_checks[[i]] <- .lrt_rmsea_pair_issue(
+                fit_r, fit_u, likelihood0, chisq_diff, df_diff
+            )
+        }
+
         if (isTRUE(swain_correction) && !is.null(P) &&
             is.finite(df_diff) && df_diff > 0 && is.finite(chisq_diff) && chisq_diff >= 0) {
             swain_issue[i] <- .ordinary_swain_issue(fit_r)
@@ -306,7 +317,61 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
         swain_correction = isTRUE(swain_correction) && !is.null(P), adjust = adjust)
     attr(result, "likelihood") <- likelihood0
     attr(result, "n_constrained") <- n_constrained_diff
+    attr(result, "lrt_rmsea_endpoint_issue") <- rmsea_issue
+    attr(result, "lrt_rmsea_checks") <- rmsea_checks
     result
+}
+
+.lrt_rmsea_endpoint_issue <- function(fit0, fit1, keys0, keys1) {
+    # A zero difference in counts cannot rule out reuse in both models.
+    for (fit in list(fit0, fit1)) {
+        count <- attr(fit, "n_constrained", exact = TRUE)
+        constraint <- attr(fit, "constraint", exact = TRUE)
+        if (isTRUE(count > 0) || (!is.null(constraint) && !identical(constraint, "none"))) {
+            return('Both endpoint fits must use constraint = "none" and no reused reference estimates.')
+        }
+        if (!identical(constraint, "none") || !isTRUE(count == 0) ||
+            !isTRUE(attr(fit, "likelihood", exact = TRUE) %in% c("normal", "wishart"))) {
+            return("Missing endpoint likelihood or reference-constraint provenance; refit both models.")
+        }
+    }
+    valid_keys <- function(keys) length(keys) && !anyNA(keys) &&
+        all(nzchar(trimws(keys))) && !anyDuplicated(keys)
+    if (!valid_keys(keys0) || !valid_keys(keys1)) {
+        return("Both endpoint fits must have unique, known cluster IDs.")
+    }
+    ""
+}
+
+.lrt_rmsea_pair_issue <- function(fit_r, fit_u, likelihood, chisq, df) {
+    # The first-fit signature used for compatibility checks is not evidence
+    # about every pair, and "chisq.diff" can contain a scaled difference.
+    tests <- lapply(list(fit_r, fit_u), function(fit) tryCatch({
+        opts <- lavaan::lavInspect(fit, "options")
+        test <- lavaan::lavInspect(fit, "test")
+        if (!identical(opts$estimator.orig, "ML") || !identical(opts$estimator, "ML") ||
+            !identical(opts$likelihood, likelihood) ||
+            !identical(opts$missing, "listwise") || !identical(opts$categorical, FALSE) ||
+            !identical(opts$bounds, "none") ||
+            !isTRUE(lavaan::lavInspect(fit, "ngroups") == 1L) ||
+            !isTRUE(lavaan::lavInspect(fit, "nlevels") == 1L) ||
+            # lavaan can add its unscaled Browne residual test by default.
+            !all(names(test) %in% c("standard", "browne.residual.nt.model"))) {
+            return(NULL)
+        }
+        test[["standard"]]
+    }, error = function(e) NULL))
+    if (any(vapply(tests, is.null, logical(1)))) {
+        return(paste("Both fits must be verified ordinary unscaled ML fits",
+                     "with matching likelihood, continuous listwise input,",
+                     "one group and level, and no parameter bounds."))
+    }
+    if (!isTRUE(all.equal(chisq, tests[[1L]]$stat - tests[[2L]]$stat,
+                          tolerance = 1e-8)) ||
+        !isTRUE(df == tests[[1L]]$df - tests[[2L]]$df)) {
+        return("The reported LRT does not match the unscaled standard ML difference.")
+    }
+    ""
 }
 
 .lrt_sample_moments <- function(fit, variables) {
@@ -416,11 +481,22 @@ new_cluster_lrt <- function(df, swain_correction, adjust) {
 
 #' @export
 `[.cluster_lrt` <- function(x, i, j, drop) {
+    n_args <- nargs() - !missing(drop)
+    row_subset <- n_args >= 3L && !missing(i)
     out <- NextMethod("[")
     if (!inherits(out, "cluster_lrt")) return(out)
 
-    for (key in c("likelihood", "n_constrained", "swain_correction", "adjust")) {
+    for (key in c("likelihood", "n_constrained", "swain_correction", "adjust",
+                  "lrt_rmsea_endpoint_issue", "lrt_rmsea_checks")) {
         attr(out, key) <- attr(x, key, exact = TRUE)
     }
+    ids <- .cluster_row_ids(x)
+    if (row_subset) {
+        index <- if (is.character(i)) pmatch(i, row.names(x), duplicates.ok = TRUE) else i
+        rows <- seq_len(nrow(x))[index]
+        out <- .align_cluster_metadata(out, as.character(ids), rows, nrow(x))
+        if (!is.null(ids)) ids <- ids[rows]
+    }
+    attr(out, "cluster_row_ids") <- if (!"cluster" %in% names(out)) ids
     out
 }
