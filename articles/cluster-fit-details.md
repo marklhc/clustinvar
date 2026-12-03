@@ -209,6 +209,17 @@ with an `.adj` suffix. Formal FDR control requires valid p-values and
 suitable dependence conditions; adjustment does not correct invalid or
 approximate tests. Set `adjust = NULL` to skip adjustment.
 
+Each p-value column is adjusted separately using
+[`stats::p.adjust()`](https://rdrr.io/r/stats/p.adjust.html) without an
+explicit `n`, so only nonmissing p-values in that column count toward
+its adjustment and missing positions stay missing. This also applies to
+the per-cluster p-values from
+[`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md).
+Subsequent selection or filtering does not adjust the p-values again;
+reusing stored fits in
+[`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+preserves their adjustments.
+
 ## Swain correction in clustinvar
 
 ### The problem it addresses
@@ -307,6 +318,10 @@ not a generally calibrated procedure. It does **not** exactly reproduce
 lavaan’s `rmsea.robust` under `scaled.shifted` tests, which apply an
 additional shift-parameter correction to $`c_{\text{hat}}`$.
 
+Per-cluster Swain calculations can use fractional degrees of freedom
+from MLMVS. Neither the use with fractional df nor the application to
+robust-adjusted test statistics has been separately validated.
+
 ## Pooled chi-square and pooled RMSEA
 
 ### Degrees of freedom adjustment for constrained pooling
@@ -378,9 +393,23 @@ and the pooled degrees of freedom are the sum of cluster dfs:
 df_{\text{pooled}} = \sum_{j=1}^{J} df_j
 ```
 
-If Swain-corrected values are present and `use_swain = TRUE` (default),
-the summation uses the corrected chi-squares, but degrees of freedom
-remain unchanged.
+If the Swain-corrected column is present and `use_swain = TRUE`
+(default), pooling uses its available values and the original df of
+those contributors. There is no substitution of uncorrected values for
+missing corrected rows, and a wholly unusable corrected column is an
+error. A saturated `(0, 0)` absolute-fit result may contribute to
+uncorrected pooling but leave the corrected cohort when its Swain
+correction is unavailable. This can change the count and effective
+sample size even if omitting that zero statistic leaves the pooled
+chi-square and df unchanged.
+
+If the corrected column is absent, pooling uses the uncorrected column
+(with a warning for SB-FIML). If `use_swain = FALSE` but only the
+corrected column exists, ordinary fit pooling warns and uses that
+column; LRT pooling errors. The result records the effective
+`chisq_source`, any `swain_fallback_note`, and the `included_clusters`
+when IDs are available. The printed pooled-fit summary reports the
+source, fallbacks, and any reported Swain omissions.
 
 ### Scaled pooling
 
@@ -404,6 +433,12 @@ The final pooled scaled chi-square is:
 When scaling factors are identical across clusters (a common case), this
 reduces to simple summation and $`c_{\text{pooled}}`$ equals that common
 factor.
+
+For constrained legacy scaled pooling, the scaling factor is calculated
+from the original cluster dfs. Only then is the number of reused
+reference parameters subtracted from the pooled reference df. The
+resulting constrained scaled p-value is a nominal chi-square tail area
+from an approximate reference distribution, not a calibrated joint test.
 
 ### Pooled RMSEA
 
@@ -505,11 +540,13 @@ excess ratio $`(T_0 - D_0)/D_0`$ is nonpositive or undefined, and is not
 truncated to $`[0, 1]`$. For scaled (robust) families the totals follow
 the same df-weighted scaling reconstruction as the pooled omnibus
 statistic, and the baseline uses its own scaling factor — raw and scaled
-families are never mixed. When `use_swain = TRUE`, the target totals
-come from the Swain-corrected columns and a separate, model-specific
-baseline Swain factor (computed from the baseline dfs, the cluster
-sample sizes, and $`P`$) is applied to the baseline statistic; the
-target-model factor is never reused for the baseline.
+families are never mixed. Ordinary CFI/TLI from this scaled statistic
+are labeled as such in the printed summary and are distinct from
+`cfi.robust` and `tli.robust`. When the selected target column is
+Swain-corrected, its totals come from that column and a separate,
+model-specific baseline Swain factor (computed from the baseline dfs,
+the cluster sample sizes, and $`P`$) is applied to the baseline
+statistic; the target-model factor is never reused for the baseline.
 
 The `srmr.rms` index summarizes the per-cluster SRMR values as a
 sample-size-weighted root mean square:
@@ -637,6 +674,8 @@ pooled_idx
 #>  srmr.rms
 #>     0.103
 #> 
+#> Pooled from `chisq.swain`.
+#> 
 #> Fit-index notes:
 #>   - srmr.rms: srmr.rms uses 4 of 5 clusters (excludes missing/nonfinite/invalid srmr or weights).
 ```
@@ -751,6 +790,8 @@ pool_cluster_chisq(config_res)
 #> Pooled chi-square(8) = 7.52, p = 0.481, RMSEA = 0
 #>  n_clusters chisq.swain df scaling.factor p.value rmsea n_total
 #>           4        7.52  8             NA   0.481     0      35
+#> 
+#> Pooled from `chisq.swain`.
 ```
 
 The pooled result combines per-cluster statistics into a single omnibus
@@ -839,6 +880,8 @@ pool_cluster_chisq(robust_res)
 #> Pooled chi-square(8) = 18.4, p = 0.0184, RMSEA (scaled statistic) = 0.41
 #>  n_clusters chisq.scaled.swain df scaling.factor p.value rmsea n_total
 #>           4               18.4  8          0.409  0.0184  0.41      35
+#> 
+#> Pooled from `chisq.scaled.swain`.
 ```
 
 With an MLR estimator, the results include scaled chi-square columns
@@ -867,10 +910,13 @@ The optional Swain correction uses the difference in degrees of freedom.
 This is an approximate extension of the covariance-model correction and
 applies when `df.diff > 0`, including when the larger model is
 saturated. Pooled LRTs sum the difference statistics and adjust pooled
-df for the difference in reused reference-parameter counts. Their RMSEA
-describes the model comparison, rather than overall model fit: it uses
-the same effective sample size as above but omits the cluster-count
-multiplier $`J`$.
+df for the difference in reused reference-parameter counts. Their
+printed **RMSEA (LRT difference)** describes the model comparison,
+rather than overall model fit: it uses the same effective sample size as
+above but omits the cluster-count multiplier $`J`$. A missing,
+nonfinite, or nonpositive sample size for any contributing cluster makes
+only RMSEA unavailable; it does not change the statistic, df, or
+p-value.
 
 ## Cluster Admissibility and Filtering
 

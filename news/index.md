@@ -4,6 +4,20 @@
 
 ### Post-review fixes and improvements
 
+- [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+  records the statistic actually pooled and any Swain fallback without
+  changing fallback rules. Pooled LRT RMSEA now requires finite positive
+  sample sizes for every contributor and is labeled as an LRT
+  difference. Printed ordinary scaled CFI/TLI are distinguished from
+  robust indices, and constrained scaled p-values are labeled nominal.
+
+- Column projections of `cluster_lrt` results retain the likelihood and
+  constraint adjustment used for pooling. Legacy pooling leaves omnibus
+  inference unchanged when a malformed sample-size column makes RMSEA
+  unavailable. Swain omission diagnostics report both invalid and
+  unavailable corrections and use retained cluster IDs after
+  `cluster_fit` column selection.
+
 - `cluster_metric(method = "profile")` supports deterministic alternate
   MD starts via `control$retry_markers`. Retries preserve the
   requested-marker MD test, conditional parameterization, and cluster
@@ -61,7 +75,8 @@
   negative differences due to roundoff and give a diagnostic for
   materially negative differences. Profile fitting avoids an explicit
   Kronecker matrix and skips unused baseline fits when conditional fits
-  are not returned.
+  are not returned. If a reusable parameter table errors, the
+  conditional fit retries with the original model syntax and warm start.
 
 - When both raw and scaled statistics are present, Swain corrections use
   each family’s own df. Inadmissible moment fits now populate `note`.

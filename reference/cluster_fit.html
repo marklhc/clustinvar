@@ -172,7 +172,11 @@ explains why; base statistics and admissibility are unchanged.</p></dd>
 prefix) accepted by <code><a href="https://rdrr.io/r/stats/p.adjust.html" class="external-link">stats::p.adjust()</a></code>.
 Default is <code>"BH"</code> (Benjamini-Hochberg). Set to <code>"none"</code> or <code>NULL</code> to skip
 adjustment. When applied, adjusted p-values are added as new columns with
-an <code>.adj</code> suffix alongside the original p-value columns.</p></dd>
+an <code>.adj</code> suffix alongside the original p-value columns.
+Each p-value column is adjusted separately over its nonmissing values
+using <code><a href="https://rdrr.io/r/stats/p.adjust.html" class="external-link">stats::p.adjust()</a></code> without an explicit <code>n</code>. Missing entries stay
+missing. Later selection, filtering, or reuse of fitted results does not
+recompute the stored adjustments.</p></dd>
 
 
 <dt id="arg-return-lavaan">return_lavaan<a class="anchor" aria-label="anchor" href="#arg-return-lavaan"></a></dt>

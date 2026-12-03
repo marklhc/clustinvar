@@ -49,6 +49,8 @@ summary(efa_1)
 #> Pooled chi-square(1350) = 1416, p = 0.104, RMSEA = 0.059
 #>  n_clusters chisq.swain   df scaling.factor p.value rmsea n_total
 #>         150        1420 1350             NA   0.104 0.059    2250
+#> 
+#> Pooled from `chisq.swain`.
 ```
 
 And the clusters with poor fit (by $`\chi^2`$ test and by RMSEA):
@@ -245,6 +247,8 @@ summary(efa_2)
 #> Pooled chi-square(600) = 531, p = 0.979, RMSEA = 0
 #>  n_clusters chisq.swain  df scaling.factor p.value rmsea n_total
 #>         150         531 600             NA   0.979     0    2250
+#> 
+#> Pooled from `chisq.swain`.
 ```
 
 We can compare the descriptive median RMSEA across clusters. The number

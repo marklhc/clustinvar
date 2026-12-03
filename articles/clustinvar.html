@@ -505,7 +505,9 @@ straightforward:</p>
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">config_results</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Pooled chi-square(18) = 27.9, p = 0.0641, RMSEA = 0.24</span></span>
 <span><span class="co">#&gt;  n_clusters chisq.swain df scaling.factor p.value rmsea n_total</span></span>
-<span><span class="co">#&gt;           9        27.9 18             NA  0.0641  0.24      95</span></span></code></pre></div>
+<span><span class="co">#&gt;           9        27.9 18             NA  0.0641  0.24      95</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Pooled from `chisq.swain`.</span></span></code></pre></div>
 <p>The result includes pooled RMSEA, a summary of approximate misfit
 across clusters. Lower values indicate closer fit. It is calculated from
 the pooled chi-square and degrees of freedom, accounting for the number
@@ -600,7 +602,9 @@ unadjusted chi-squares and reconstructs a global scaled statistic:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">omnibus_result</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Pooled chi-square(18) = 52, p = &lt;0.001, RMSEA (scaled statistic) = 0.445</span></span>
 <span><span class="co">#&gt;  n_clusters chisq.scaled.swain df scaling.factor p.value rmsea n_total</span></span>
-<span><span class="co">#&gt;           9                 52 18          0.536  &lt;0.001 0.445      95</span></span></code></pre></div>
+<span><span class="co">#&gt;           9                 52 18          0.536  &lt;0.001 0.445      95</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Pooled from `chisq.scaled.swain`.</span></span></code></pre></div>
 <p>The output includes:</p>
 <ul>
 <li>

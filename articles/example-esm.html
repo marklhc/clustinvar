@@ -310,7 +310,9 @@ prove that the model fits any particular cluster.</p>
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">config_results</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Pooled chi-square(208) = 704, p = &lt;0.001, RMSEA (scaled statistic) = 0.151</span></span>
 <span><span class="co">#&gt;  n_clusters chisq.scaled.swain  df scaling.factor p.value rmsea n_total</span></span>
-<span><span class="co">#&gt;         104                704 208           1.06  &lt;0.001 0.151   10919</span></span></code></pre></div>
+<span><span class="co">#&gt;         104                704 208           1.06  &lt;0.001 0.151   10919</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Pooled from `chisq.scaled.swain`.</span></span></code></pre></div>
 <p>Here are clusters with the largest corrected chi-square statistics
 and small BH-adjusted per-cluster p-values. Adjustment assumes valid
 input p-values and does not make approximate tests exact:</p>
@@ -613,9 +615,11 @@ for FIML or robust-plus-Swain selection.</p>
 <span><span class="op">)</span></span></code></pre></div>
 <div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">within_cluster_fit</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Pooled chi-square(1102) = 7376, p = &lt;0.001, RMSEA (scaled statistic) = 0.234</span></span>
+<span><span class="co">#&gt; Pooled chi-square(1102) = 7376, p = &lt;0.001 [nominal p-value; approximate reference with reused estimates], RMSEA (scaled statistic) = 0.234</span></span>
 <span><span class="co">#&gt;  n_clusters chisq.scaled.swain   df scaling.factor p.value rmsea n_total</span></span>
 <span><span class="co">#&gt;         111               7380 1100           3.63  &lt;0.001 0.234   11654</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Pooled from `chisq.scaled.swain`.</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; The initial fitted cohort or contributing IDs are unavailable; alignment with the reference cannot be verified.</span></span></code></pre></div>
 <div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
@@ -708,14 +712,14 @@ inspection.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">alignment</span><span class="op">)</span></span>
 <span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
 <span><span class="co">#&gt; sirt 4.2-133 (2025-09-27 12:57:51) </span></span>
-<span><span class="co">#&gt; R version 4.6.2 (2026-10-29) x86_64, linux-gnu | nodename=runnervm5g69j | login=unknown </span></span>
+<span><span class="co">#&gt; R version 4.6.2 (2026-10-29) x86_64, linux-gnu | nodename=runnervm3lb7s | login=unknown </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Call:</span></span>
 <span><span class="co">#&gt; invariance.alignment(lambda = lambda_std, nu = nu, meth = 3)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Date of Analysis: 2026-12-03 06:47:14.794483 </span></span>
-<span><span class="co">#&gt; Time difference of 58.7135 secs</span></span>
-<span><span class="co">#&gt; Computation Time: 58.7135 </span></span>
+<span><span class="co">#&gt; Date of Analysis: 2026-12-03 12:28:10.572927 </span></span>
+<span><span class="co">#&gt; Time difference of 59.49535 secs</span></span>
+<span><span class="co">#&gt; Computation Time: 59.49535 </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
 <span><span class="co">#&gt; Optimization Function Value = 4.176 </span></span>

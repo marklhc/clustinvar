@@ -106,7 +106,9 @@ pre-specified multilevel factor model.</p>
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">efa_1</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Pooled chi-square(1350) = 1416, p = 0.104, RMSEA = 0.059</span></span>
 <span><span class="co">#&gt;  n_clusters chisq.swain   df scaling.factor p.value rmsea n_total</span></span>
-<span><span class="co">#&gt;         150        1420 1350             NA   0.104 0.059    2250</span></span></code></pre></div>
+<span><span class="co">#&gt;         150        1420 1350             NA   0.104 0.059    2250</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Pooled from `chisq.swain`.</span></span></code></pre></div>
 <p>And the clusters with poor fit (by
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>χ</mi><mn>2</mn></msup><annotation encoding="application/x-tex">\chi^2</annotation></semantics></math>
 test and by RMSEA):</p>
@@ -298,7 +300,9 @@ test and by RMSEA):</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">efa_2</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Pooled chi-square(600) = 531, p = 0.979, RMSEA = 0</span></span>
 <span><span class="co">#&gt;  n_clusters chisq.swain  df scaling.factor p.value rmsea n_total</span></span>
-<span><span class="co">#&gt;         150         531 600             NA   0.979     0    2250</span></span></code></pre></div>
+<span><span class="co">#&gt;         150         531 600             NA   0.979     0    2250</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Pooled from `chisq.swain`.</span></span></code></pre></div>
 <p>We can compare the descriptive median RMSEA across clusters. The
 number of clusters with an available RMSEA can differ between models, so
 report it with the medians:</p>

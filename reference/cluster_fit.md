@@ -144,7 +144,12 @@ cluster_fit(
   [`stats::p.adjust()`](https://rdrr.io/r/stats/p.adjust.html). Default
   is `"BH"` (Benjamini-Hochberg). Set to `"none"` or `NULL` to skip
   adjustment. When applied, adjusted p-values are added as new columns
-  with an `.adj` suffix alongside the original p-value columns.
+  with an `.adj` suffix alongside the original p-value columns. Each
+  p-value column is adjusted separately over its nonmissing values using
+  [`stats::p.adjust()`](https://rdrr.io/r/stats/p.adjust.html) without
+  an explicit `n`. Missing entries stay missing. Later selection,
+  filtering, or reuse of fitted results does not recompute the stored
+  adjustments.
 
 - return_lavaan:
 

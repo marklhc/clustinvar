@@ -46,6 +46,9 @@ cluster_lrt(fit0, fit1, swain_correction = TRUE, adjust = "BH")
   across clusters, passed to
   [`stats::p.adjust()`](https://rdrr.io/r/stats/p.adjust.html). Defaults
   to `"BH"` (Benjamini-Hochberg). Set to `NULL` or `"none"` to skip
+  adjustment. Each p-value column is adjusted separately over its
+  nonmissing values without an explicit `n`. Missing entries remain
+  missing; selecting or filtering results later does not recompute the
   adjustment.
 
 ## Value
@@ -103,7 +106,8 @@ present, and sample size) must match. Failed or unmatched clusters
 appear with `NA` statistics and a diagnostic note. Stored lavaan fits
 supply df even when it was not requested as a fit measure. The result
 records likelihood and the difference in `n_constrained` counts for
-subsequent pooling.
+subsequent pooling. Subsetting with `[` retains this fit metadata
+whenever the result is still a `cluster_lrt` data frame.
 
 Cluster IDs are matched exactly as character keys and returned as
 character labels. If both inputs have numeric IDs, rows are ordered

@@ -112,11 +112,12 @@ Degrees of freedom are unaffected by the Swain correction and come from
 the base <code>df</code>/<code>df.scaled</code> column. If <code>FALSE</code>, pool the uncorrected base
 column when present. If <code>TRUE</code> but the selected <code>.swain</code> column is absent,
 fall back to the uncorrected base column, with a warning for SB-FIML
-results. If that Swain column is present but only partly usable, clusters
-with usable base statistics but unavailable Swain corrections are omitted
-with a warning and the omission is recorded (see Details). If the selected
-<code>.swain</code> column is present but entirely unusable, pooling errors rather
-than falling back.</p></dd>
+results. If <code>FALSE</code> and only the corrected column exists, <code>cluster_lrt</code>
+pooling errors; <code>cluster_fit</code> and plain data-frame pooling warn and use
+the corrected column. If a selected <code>.swain</code> column is partly usable,
+unavailable corrections are not replaced with base statistics. Omitting
+clusters that have otherwise usable base statistics is reported (see
+Details). An entirely unusable selected <code>.swain</code> column is an error.</p></dd>
 
 
 <dt id="arg-chisq-col">chisq_col<a class="anchor" aria-label="anchor" href="#arg-chisq-col"></a></dt>
@@ -189,7 +190,11 @@ estimator, otherwise <code>NA</code></p></li>
 (see Details)</p></li>
 <li><p>When <code>rmsea_ci = TRUE</code>, <code>rmsea.ci.lower</code> and <code>rmsea.ci.upper</code>; see
 <code>rmsea_ci_note</code> for why limits are unavailable.</p></li>
-<li><p><code>n_total</code>: Total sample size across valid clusters (from summing <code>n_j</code>)</p></li>
+<li><p><code>n_total</code>: Total sample size across valid clusters (from summing <code>n_j</code>).
+In legacy pooling, a missing or malformed <code>n_j</code> column (not a real
+numeric vector) makes <code>n_total</code>, <code>rmsea</code>, and size-dependent optional
+indices unavailable without changing the omnibus test. SB-FIML pooling
+requires the <code>n_j</code> column to be present.</p></li>
 <li><p>Optional columns requested via <code>fit_indices</code>: <code>cfi</code>, <code>tli</code>, <code>srmr.rms</code>,
 and supported robust indices <code>rmsea.robust</code>, <code>cfi.robust</code>, <code>tli.robust</code>
 (unsupported robust cases are <code>NA</code> with diagnostics).</p></li>
@@ -202,9 +207,12 @@ local Satterthwaite df), <code>scaling.factor</code> (global <code>M2 / M1</code
 mode, and the result carries <code>pooling = "satterthwaite"</code>,
 <code>included_clusters</code>, and a <code>pooling_note</code> attribute.</p></li>
 </ul><p>When called on a <code>cluster_fit</code> or <code>cluster_lrt</code> object, the result has class
-<code>"cluster_fit_pooled"</code> and metadata attributes. For <code>cluster_fit</code> and plain
-data-frame pooling, <code>included_clusters</code> identifies omnibus contributors
-when IDs are available. <code>cfi_tli_included_clusters</code> identifies the cohort
+<code>"cluster_fit_pooled"</code> and metadata attributes. <code>included_clusters</code>
+identifies omnibus contributors when IDs are available. Under legacy
+pooling, <code>chisq_source</code> names the per-cluster column actually used, and
+<code>swain_fallback_note</code> records any fallback to the other column in the
+selected family. These attributes are printed for pooled objects and
+are also available for plain data-frame results. <code>cfi_tli_included_clusters</code> identifies the cohort
 used for ordinary CFI/TLI when requested and IDs are available;
 <code>cfi_tli_cohort_note</code> describes any reduction due to the matching
 requirements. <code>constrained_cohort_note</code> describes changes to the cohort or
@@ -212,7 +220,8 @@ limits on verifying its alignment with the reference. When <code>fit_indices</co
 requested, the result also carries <code>fit_index_methods</code> (how each index was
 computed) and <code>fit_index_notes</code> (why an unavailable index is <code>NA</code>) named
 attributes. If a Swain-corrected column is selected but some clusters have an
-unavailable Swain factor, those clusters are omitted from the pooled cohort and
+invalid or unavailable correction and an otherwise poolable base statistic,
+those clusters are omitted from the pooled cohort and
 the result carries a <code>swain_omitted</code> attribute (the omitted count, their IDs
 when available, the remaining count, and the printed message); a warning names
 the omitted clusters. When base statistics are available but no selected
@@ -261,7 +270,14 @@ scaled. The raw family is not robust-scaled; it is an ordinary chi-square
 omnibus and not a substitute for a robust test. With <code>use_swain = FALSE</code> it
 pools the uncorrected raw statistics, and with <code>use_swain = TRUE</code> the
 per-cluster raw-df Swain-corrected <code>chisq.swain</code> column. Toggling
-<code>use_swain</code> does not change the family.</p>
+<code>use_swain</code> does not change the family.
+A saturated absolute-fit result with zero chi-square and df can contribute
+to base pooling but be excluded from corrected pooling if its Swain
+correction is unavailable. This changes the contributing cluster count
+and effective sample size even if the omitted statistic was zero.
+Per-cluster Swain calculations can use fractional MLMVS df; neither that
+application nor the extension to robust-adjusted tests has been separately
+validated. This does not make MLMVS eligible for legacy scaled pooling.</p>
 <p>Pooling requires finite, nonnegative chi-square and df values. Scaled pooling
 also requires finite, positive <code>chisq.scaling.factor</code> values, except for
 saturated clusters with zero chi-square and df. Scaled pooling is unavailable
@@ -303,8 +319,8 @@ selected with <code>clusters</code>.</p>
 <p>Multiple-testing adjustment (legacy mode): in <code>pooling = "legacy"</code> mode the
 <code>adjust</code> attribute on the result is forwarded from the input <code>cluster_fit</code>
 object and records the method (e.g. <code>"BH"</code>) used to produce the per-cluster
-<code>.adj</code> p-value columns at fit time. Those per-cluster adjusted p-values are
-computed over the full cohort present when <code><a href="cluster_fit.html">cluster_fit()</a></code> was called;
+<code>.adj</code> p-value columns at fit time. Each column is adjusted separately
+over its nonmissing p-values before any subsequent selection or filtering;
 selecting a subset with <code>clusters</code> changes the pooled omnibus statistic and
 its p-value (computed fresh over the selected cohort) but does not re-run the
 per-cluster multiple-testing adjustment, which remains stored against the
@@ -331,6 +347,8 @@ example when only some clusters have usable matching baseline statistics.
 The omnibus statistic, df, and sample size are not recomputed on the
 CFI/TLI cohort.
 Raw and scaled target statistics require their respective baseline pairs.
+With scaled statistics, the printed summary labels ordinary <code>cfi</code> and <code>tli</code>
+as "scaled statistic" indices, distinct from <code>cfi.robust</code> and <code>tli.robust</code>.
 When only the other family's baseline pair is available, CFI/TLI are
 <code>NA</code> with a diagnostic; omnibus inference is unchanged. <code>srmr.rms</code> is a
 sample-size-weighted residual summary, <code>sqrt(sum(w_j * srmr_j^2) / sum(w_j))</code> with <code>w_j = n_j - 1</code> under Wishart and <code>w_j = n_j</code> under normal
@@ -359,7 +377,12 @@ count. For <code>cluster_lrt</code> objects, the corresponding difference in par
 counts is subtracted, and direct selection of a proper subset warns when
 reusing a positive adjustment.
 Results with reused reference estimates are approximate because the models
-are fitted separately rather than jointly across clusters. When initial
+are fitted separately rather than jointly across clusters. Legacy scaled
+pooling computes the df-weighted scale from the original per-cluster
+degrees of freedom, then subtracts <code>n_constrained</code> from the reference df.
+The resulting constrained scaled p-value is a nominal chi-square tail area
+with an approximate reference distribution, not a calibrated joint test.
+When initial
 fitted output IDs are available, the actual omnibus and ordinary CFI/TLI
 contributors are compared with them, including after filtering, row
 subsetting, or selecting <code>clusters</code>. A changed cohort retains the original
@@ -382,8 +405,10 @@ likelihood, where <code>N</code> is the total sample size and <code>J</code> the
 clusters. Plain data frames without a <code>likelihood</code> attribute use <code>N - J</code>.
 RMSEA is <code>NA</code> if any included cluster's sample size is missing, nonfinite,
 or nonpositive, or if pooled df or effective sample size is nonpositive.
-The RMSEA calculation for <code>cluster_lrt</code> model comparisons is unchanged;
-it does not include the cluster-count multiplier. See the
+For <code>cluster_lrt</code> model comparisons, the printed "RMSEA (LRT difference)"
+describes the difference statistic rather than absolute fit. It uses the
+same effective sample size convention but without the cluster-count
+multiplier. See the
 <code><a href="../articles/cluster-fit-details.html">vignette("cluster-fit-details", package = "clustinvar")</a></code> for formulas.</p>
 <p>Requesting <code>rmsea_ci = TRUE</code> adds <code>rmsea.ci.lower</code> and <code>rmsea.ci.upper</code>.
 They are obtained by inverting the noncentral chi-square distribution and

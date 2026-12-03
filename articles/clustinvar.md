@@ -471,6 +471,8 @@ pool_cluster_chisq(config_results)
 #> Pooled chi-square(18) = 27.9, p = 0.0641, RMSEA = 0.24
 #>  n_clusters chisq.swain df scaling.factor p.value rmsea n_total
 #>           9        27.9 18             NA  0.0641  0.24      95
+#> 
+#> Pooled from `chisq.swain`.
 ```
 
 The result includes pooled RMSEA, a summary of approximate misfit across
@@ -576,6 +578,8 @@ print(omnibus_result)
 #> Pooled chi-square(18) = 52, p = <0.001, RMSEA (scaled statistic) = 0.445
 #>  n_clusters chisq.scaled.swain df scaling.factor p.value rmsea n_total
 #>           9                 52 18          0.536  <0.001 0.445      95
+#> 
+#> Pooled from `chisq.scaled.swain`.
 ```
 
 The output includes:

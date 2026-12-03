@@ -284,6 +284,8 @@ pool_cluster_chisq(config_results)
 #> Pooled chi-square(208) = 704, p = <0.001, RMSEA (scaled statistic) = 0.151
 #>  n_clusters chisq.scaled.swain  df scaling.factor p.value rmsea n_total
 #>         104                704 208           1.06  <0.001 0.151   10919
+#> 
+#> Pooled from `chisq.scaled.swain`.
 ```
 
 Here are clusters with the largest corrected chi-square statistics and
@@ -602,9 +604,11 @@ pool_cluster_chisq(
 ``` r
 
 pool_cluster_chisq(within_cluster_fit)
-#> Pooled chi-square(1102) = 7376, p = <0.001, RMSEA (scaled statistic) = 0.234
+#> Pooled chi-square(1102) = 7376, p = <0.001 [nominal p-value; approximate reference with reused estimates], RMSEA (scaled statistic) = 0.234
 #>  n_clusters chisq.scaled.swain   df scaling.factor p.value rmsea n_total
 #>         111               7380 1100           3.63  <0.001 0.234   11654
+#> 
+#> Pooled from `chisq.scaled.swain`.
 #> 
 #> The initial fitted cohort or contributing IDs are unavailable; alignment with the reference cannot be verified.
 ```
@@ -712,14 +716,14 @@ alignment <- invariance.alignment(lambda = lambda_std, nu = nu, meth = 3)
 summary(alignment)
 #> -----------------------------------------------------------------
 #> sirt 4.2-133 (2025-09-27 12:57:51) 
-#> R version 4.6.2 (2026-10-29) x86_64, linux-gnu | nodename=runnervm5g69j | login=unknown 
+#> R version 4.6.2 (2026-10-29) x86_64, linux-gnu | nodename=runnervm3lb7s | login=unknown 
 #> 
 #> Call:
 #> invariance.alignment(lambda = lambda_std, nu = nu, meth = 3)
 #> 
-#> Date of Analysis: 2026-12-03 06:47:14.794483 
-#> Time difference of 58.7135 secs
-#> Computation Time: 58.7135 
+#> Date of Analysis: 2026-12-03 12:28:10.572927 
+#> Time difference of 59.49535 secs
+#> Computation Time: 59.49535 
 #> 
 #> -----------------------------------------------------------------
 #> Optimization Function Value = 4.176 
