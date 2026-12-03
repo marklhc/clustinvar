@@ -131,8 +131,9 @@ estimator, otherwise \code{NA}
 \code{rmsea_ci_note} for why limits are unavailable.
 \item \code{n_total}: Total sample size across valid clusters (from summing \code{n_j}).
 In legacy pooling, a missing or malformed \code{n_j} column (not a real
-numeric vector) makes \code{n_total} and \code{rmsea} unavailable without changing
-the omnibus test.
+numeric vector) makes \code{n_total}, \code{rmsea}, and size-dependent optional
+indices unavailable without changing the omnibus test. SB-FIML pooling
+requires the \code{n_j} column to be present.
 \item Optional columns requested via \code{fit_indices}: \code{cfi}, \code{tli}, \code{srmr.rms},
 and supported robust indices \code{rmsea.robust}, \code{cfi.robust}, \code{tli.robust}
 (unsupported robust cases are \code{NA} with diagnostics).

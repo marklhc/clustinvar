@@ -614,6 +614,32 @@ test_that("malformed legacy size columns do not change omnibus inference", {
     }
 })
 
+test_that("optional legacy indices diagnose missing or malformed sample sizes", {
+    raw <- data.frame(cluster = c("a", "b"), n_j = c(20, 30),
+                      chisq = c(7, 9), df = 2,
+                      baseline.chisq = c(25, 35), baseline.df = 5,
+                      srmr = c(.04, .06))
+    indices <- c("cfi", "tli", "srmr.rms")
+    for (x in list(raw, structure(raw, class = c("cluster_fit", "data.frame")))) {
+        ok <- pool_cluster_chisq(x, use_swain = FALSE, fit_indices = indices)
+        expect_true(all(is.finite(unlist(as.list(ok)[indices]))))
+        for (bad_n in list(NULL, c("20", "30"), list(20, 30),
+                           c(20 + 1i, 30 + 0i), matrix(c(20, 30), ncol = 1))) {
+            x$n_j <- bad_n
+            expect_silent(bad <- pool_cluster_chisq(x, use_swain = FALSE, fit_indices = indices))
+            expect_identical(as.list(bad)[1:5], as.list(ok)[1:5])
+            expect_identical(bad$n_total, NA_real_)
+            expect_identical(bad$rmsea, NA_real_)
+            expect_identical(attr(bad, "included_clusters"), c("a", "b"))
+            expect_identical(attr(bad, "cfi_tli_included_clusters"), character())
+            for (index in indices) {
+                expect_identical(bad[[index]], NA_real_)
+                expect_match(attr(bad, "fit_index_notes")[[index]], "n_j")
+            }
+        }
+    }
+})
+
 test_that("LRT RMSEA validates only contributing sample sizes, individually", {
     x <- structure(
         data.frame(cluster = c("a", "b", "failed"), n_j = c(20, 30, NA_real_),

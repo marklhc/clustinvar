@@ -276,8 +276,9 @@
 #'     `rmsea_ci_note` for why limits are unavailable.
 #'   * `n_total`: Total sample size across valid clusters (from summing `n_j`).
 #'     In legacy pooling, a missing or malformed `n_j` column (not a real
-#'     numeric vector) makes `n_total` and `rmsea` unavailable without changing
-#'     the omnibus test.
+#'     numeric vector) makes `n_total`, `rmsea`, and size-dependent optional
+#'     indices unavailable without changing the omnibus test. SB-FIML pooling
+#'     requires the `n_j` column to be present.
 #'   * Optional columns requested via `fit_indices`: `cfi`, `tli`, `srmr.rms`,
 #'     and supported robust indices `rmsea.robust`, `cfi.robust`, `tli.robust`
 #'     (unsupported robust cases are `NA` with diagnostics).
@@ -551,7 +552,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 }
 
 # Check the column before row selection, which would flatten a matrix.
-.pool_legacy_sizes <- function(results, valid) {
+.pool_legacy_sizes <- function(results, valid = TRUE) {
     n_j <- results[["n_j"]]
     if (!is.numeric(n_j) || is.complex(n_j) || !is.null(dim(n_j))) return(NULL)
     n_j[valid]
@@ -1037,9 +1038,8 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         ))
     }
 
-    x <- results[rows, , drop = FALSE]
-    n_j <- x$n_j
-    if (!is.numeric(n_j) || length(n_j) != nrow(x)) {
+    n_j <- .pool_legacy_sizes(results, rows)
+    if (is.null(n_j)) {
         return(note_all(
             "Robust pooled indices require one numeric n_j value for every included cluster."
         ))
@@ -1050,6 +1050,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
             "Robust pooled indices require finite positive n_j and, under Wishart, finite positive n_j - 1 for every included cluster."
         ))
     }
+    x <- results[rows, , drop = FALSE]
     T <- x$chisq
     d <- x$df
     if (any(!is.finite(T) | T < 0) || any(!is.finite(d) | d < 0)) {
@@ -1508,6 +1509,8 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     likelihood <- tolower(as.character(attr(cluster_results, "likelihood") %||% "wishart"))
     is_wishart <- !identical(likelihood, "normal")
     P <- attr(cluster_results, "P")
+    n_j <- .pool_legacy_sizes(cluster_results)
+    size_note <- "The per-cluster `n_j` column is missing or is not a real numeric vector."
 
     # --- pooled CFI/TLI ---
     if (any(c("cfi", "tli") %in% requested)) {
@@ -1524,7 +1527,16 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         } else {
             all(c("baseline.chisq", "baseline.df") %in% names(cluster_results))
         }
-        if (!has_baseline) {
+        if (is.null(n_j)) {
+            for (idx in intersect(requested, c("cfi", "tli"))) {
+                pooled[[idx]] <- NA_real_
+                notes[[idx]] <- paste("Pooled CFI/TLI unavailable:", size_note)
+            }
+            attr(pooled, "cfi_tli_cohort_note") <- sprintf(
+                "Ordinary CFI/TLI match 0 of %d omnibus contributors; %s",
+                sum(omnibus), size_note
+            )
+        } else if (!has_baseline) {
             note <- paste(
                 "Pooled CFI/TLI unavailable: baseline statistics are missing. ",
                 "Re-run cluster_fit() with fit_measures requesting a ",
@@ -1565,7 +1577,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
                 is.finite(val) & (if (strictly_positive) val > 0 else val >= 0)
             }
             target_ok <- omnibus & valid_measure(selected_target, FALSE) &
-                valid_measure(target_df_col) & valid_measure("n_j")
+                valid_measure(target_df_col) & is.finite(n_j) & n_j > 0
             baseline_ok <- valid_measure(baseline_chisq_col, FALSE) &
                 valid_measure(baseline_df_col)
             matched <- target_ok & baseline_ok
@@ -1624,9 +1636,11 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 
     # --- srmr.rms ---
     if ("srmr.rms" %in% requested) {
-        if ("srmr" %in% names(cluster_results)) {
+        if ("srmr" %in% names(cluster_results) && is.null(n_j)) {
+            pooled$srmr.rms <- NA_real_
+            notes[["srmr.rms"]] <- paste("srmr.rms is NA:", size_note)
+        } else if ("srmr" %in% names(cluster_results)) {
             srmr <- cluster_results[["srmr"]]
-            n_j <- cluster_results[["n_j"]]
             w <- if (is_wishart) n_j - 1 else n_j
             summ <- .srmr_rms_summary(srmr, w)
             pooled$srmr.rms <- summ$value
