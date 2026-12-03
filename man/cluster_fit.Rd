@@ -58,8 +58,11 @@ be supplied directly through \code{sample.cov} and \code{sample.nobs}.}
 
 \item{cluster}{Name of the column in \code{x} identifying cluster membership, or
 a vector matching the rows of \code{x}. The column or vector must be
-one-dimensional and atomic (factors are supported). Distinct non-missing
-IDs must have distinct, non-empty character keys; whitespace is not trimmed.}
+one-dimensional and atomic (factors are supported; complex IDs are not).
+Distinct non-missing IDs must have
+distinct character keys. Empty keys and keys made entirely of ASCII
+spaces, tabs, carriage returns, or line feeds are rejected. Surrounding
+whitespace on otherwise valid keys is preserved for matching.}
 
 \item{model}{For data-frame input, a model syntax string, pre-fitted
 \code{lavaan} reference, or \code{NULL} when the fitting function infers the model.
@@ -203,8 +206,12 @@ to select clusters.
 Subsetting a \code{cluster_fit} result with \code{[} follows data-frame drop rules.
 Subsets that remain data frames retain fit metadata, including the original
 reference parameter count and the initial fitted output IDs (\code{fitted_cohort}),
-and align per-cluster metadata to selected rows. For observation-based
-input, \code{reference_source} distinguishes a reference fitted from the input
+and align per-cluster metadata to selected rows. A subset that retains the
+\code{cluster_fit} class also retains row IDs even if the \code{cluster} column is
+dropped. A plain data frame needs an explicit \code{cluster} column for
+ID-based selection.
+
+For observation-based input, \code{reference_source} distinguishes a reference fitted from the input
 (\code{"input"}), the supplied fitted-lavaan input (\code{"fitted_reference"}), and a
 reference supplied separately from the raw data (\code{"external"}). The fitted
 output IDs do not identify the cohort of an external reference.
@@ -221,6 +228,11 @@ data to diagnose which clusters were excluded.
 The function extracts the within-level parameter table from the MCFA model,
 applies the requested constraint level, and then fits the local model to each
 cluster separately.
+
+With \code{constraint = "all"} and incomplete data fitted by FIML, observed
+means are plugged in from the saturated H1 fit. They need not maximize the
+likelihood at the fixed reference covariance, so the reported fit is a
+plug-in evaluation rather than a conditional likelihood optimum.
 
 With \code{test = "fiml.sb"}, clusters are fitted with the standard ML test,
 normal likelihood, FIML (\code{missing = "ml"}), a mean structure and a

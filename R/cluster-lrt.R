@@ -53,6 +53,13 @@
 #'   note. Stored lavaan fits supply df even when it was not requested as a fit
 #'   measure. The result records likelihood and the difference in `n_constrained`
 #'   counts for subsequent pooling.
+#'
+#'   Cluster IDs are matched exactly as character keys and returned as character
+#'   labels. If both inputs have numeric IDs, rows are ordered numerically; if
+#'   both have factor IDs, rows follow the first input's factor levels, then
+#'   any additional levels from the second. Otherwise rows are ordered by
+#'   character key. Column subsetting that retains the `cluster_fit` class
+#'   preserves the IDs and their type, even if the `cluster` column is dropped.
 #' @importFrom stats median
 #' @importFrom utils tail
 #'
@@ -134,10 +141,21 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
     clusters0 <- .cluster_row_ids(fit0)
     clusters1 <- .cluster_row_ids(fit1)
 
-    all_clusters <- sort(unique(c(clusters0, clusters1)))
+    keys0 <- as.character(clusters0)
+    keys1 <- as.character(clusters1)
+    cluster_names <- union(keys0[!is.na(keys0)], keys1[!is.na(keys1)])
+    if (is.factor(clusters0) && is.factor(clusters1)) {
+        cluster_names <- intersect(union(levels(clusters0), levels(clusters1)), cluster_names)
+    } else if (is.numeric(clusters0) && is.numeric(clusters1) &&
+               !is.complex(clusters0) && !is.complex(clusters1)) {
+        numeric_ids <- c(clusters0, clusters1)[match(cluster_names, c(keys0, keys1))]
+        cluster_names <- cluster_names[order(numeric_ids)]
+    } else {
+        cluster_names <- sort(cluster_names)
+    }
 
-    fits0 <- fits0[as.character(clusters0)]
-    fits1 <- fits1[as.character(clusters1)]
+    fits0 <- fits0[keys0]
+    fits1 <- fits1[keys1]
     fit_df <- function(fit) {
         if (!inherits(fit, "lavaan")) return(NA_real_)
         tryCatch(unname(lavaan::fitMeasures(fit, "df")), error = function(e) NA_real_)
@@ -159,18 +177,16 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
         n_constrained_diff <- -n_constrained_diff
     }
 
-    cluster_names <- as.character(all_clusters)
     restricted_index <- match(cluster_names, names(restricted_fits))
     unrestricted_index <- match(cluster_names, names(unrestricted_fits))
-    results <- vector("list", length(all_clusters))
-    swain_issue <- rep("", length(all_clusters))
-    for (i in seq_along(all_clusters)) {
-        cl <- all_clusters[i]
+    results <- vector("list", length(cluster_names))
+    swain_issue <- rep("", length(cluster_names))
+    for (i in seq_along(cluster_names)) {
         cl_chr <- cluster_names[i]
 
         if (is.na(restricted_index[i]) || is.na(unrestricted_index[i])) {
             results[[i]] <- list(
-                cluster = cl,
+                cluster = cl_chr,
                 n_j = NA_integer_,
                 chisq.diff = NA_real_,
                 df.diff = NA_integer_,
@@ -186,7 +202,7 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
         if (is.null(fit_r) || is.null(fit_u) ||
             inherits(fit_r, "try-error") || inherits(fit_u, "try-error")) {
             results[[i]] <- list(
-                cluster = cl,
+                cluster = cl_chr,
                 n_j = NA_integer_,
                 chisq.diff = NA_real_,
                 df.diff = NA_integer_,
@@ -233,7 +249,7 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
 
         if (is.null(lrt)) {
             results[[i]] <- list(
-                cluster = cl,
+                cluster = cl_chr,
                 n_j = as.integer(n_j),
                 chisq.diff = NA_real_,
                 df.diff = NA_integer_,
@@ -256,7 +272,7 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
         }
 
         results[[i]] <- list(
-            cluster = cl,
+            cluster = cl_chr,
             n_j = as.integer(n_j),
             chisq.diff = chisq_diff,
             df.diff = df_diff,
@@ -270,7 +286,6 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
     }
 
     result_df <- do.call(rbind, lapply(results, function(x) as.data.frame(x, stringsAsFactors = FALSE)))
-    result_df$cluster <- as.character(result_df$cluster)
 
     n_minus <- identical(likelihood0, "wishart")
     if (isTRUE(swain_correction) && !is.null(P)) {

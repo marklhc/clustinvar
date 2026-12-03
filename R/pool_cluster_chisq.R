@@ -57,6 +57,9 @@
 #' @param clusters Optional character or numeric vector of cluster IDs to
 #'   consider. IDs are matched exactly after character conversion; duplicates
 #'   are ignored and input row order is retained. Unknown IDs are an error.
+#'   A column subset that retains the `cluster_fit` class can use retained IDs
+#'   even without a `cluster` column. A plain data frame (including one made
+#'   with `as.data.frame()`) needs an explicit `cluster` column for selection.
 #' @param pooling Pooling algorithm: `"legacy"` (default) or experimental
 #'   `"satterthwaite"`. The latter is an MLMVS moment-matched global test that
 #'   sums the per-cluster trace moments and uses a Satterthwaite fractional-df
@@ -548,11 +551,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     omitted <- base_ok & !is.finite(results[[chisq_col]])
     n <- sum(omitted)
     if (n == 0L) return(NULL)
-    ids <- if ("cluster" %in% names(results)) {
-        as.character(results$cluster[omitted])
-    } else {
-        NULL
-    }
+    ids <- .pool_cluster_ids(results)[omitted]
     included <- sum(valid)
     id_text <- if (!is.null(ids) && length(ids)) {
         shown <- utils::head(ids, 5L)
@@ -1539,6 +1538,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
                     cluster_results, which(matched)
                 )
             }
+            contributed <- FALSE
             if (!eligibility$eligible) {
                 if ("cfi" %in% requested) {
                     pooled$cfi <- NA_real_
@@ -1553,7 +1553,8 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
                     cluster_results, selected_target, matched, use_swain,
                     n_con = n_constrained, P = P, is_wishart = is_wishart
                 )
-                if (length(res$methods)) {
+                contributed <- length(res$methods) > 0L
+                if (contributed) {
                     attr(pooled, "cfi_tli_included_clusters") <- ids[matched]
                 }
                 for (idx in intersect(requested, c("cfi", "tli"))) {
@@ -1562,7 +1563,13 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
                     if (idx %in% names(res$notes)) notes[[idx]] <- res$notes[[idx]]
                 }
             }
-            if (any(omnibus & !matched)) {
+            if (any(matched) && !contributed) {
+                attr(pooled, "cfi_tli_cohort_note") <- sprintf(
+                    paste0("Ordinary CFI/TLI found %d candidate matches among %d omnibus ",
+                           "contributors; none contributed to CFI/TLI."),
+                    sum(matched), sum(omnibus)
+                )
+            } else if (any(omnibus & !matched)) {
                 attr(pooled, "cfi_tli_cohort_note") <- sprintf(
                     paste0("Ordinary CFI/TLI match %d of %d omnibus contributors; ",
                            "%d lacked valid matching baseline statistics."),

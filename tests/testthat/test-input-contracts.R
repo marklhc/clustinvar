@@ -51,7 +51,7 @@ test_that("cluster IDs are validated before grouping or looking up named metadat
     invalid <- list(as.list(dat$school), matrix(dat$school, ncol = 1L),
         rep(c(1 + 1i, 2 + 0i), length.out = nrow(dat)),
         rep(c("", "B"), length.out = nrow(dat)),
-        factor(rep(c(" \t", "B"), length.out = nrow(dat))),
+        factor(rep(c(" \t\r\n", "B"), length.out = nrow(dat))),
         rep(c(1, 1 + .Machine$double.eps), length.out = nrow(dat)))
     messages <- c("one-dimensional atomic", "one-dimensional atomic", "excluding complex",
                   "non-empty", "non-whitespace", "distinct character")
@@ -69,6 +69,7 @@ test_that("cluster IDs are validated before grouping or looking up named metadat
         return_lavaan = TRUE), "missing cluster IDs")
     expect_identical(got$cluster, factor(c(" P ", " G "), levels = levels(ids)))
     expect_identical(names(cluster_lavaan_fits(got)), c(" P ", " G "))
+    expect_no_error(.validate_cluster_ids(c("\u00a0", " G ")))
     expect_warning(invariant <- cluster_invariance(dat, ids, model, clusters = c(" P ", " G "),
         swain_correction = FALSE), "missing cluster IDs")
     expect_setequal(invariant$configural$cluster, c(" P ", " G "))

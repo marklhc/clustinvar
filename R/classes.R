@@ -129,16 +129,12 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
     metadata[c("names", "row.names", "class")] <- NULL
     for (key in names(metadata)) attr(out, key) <- metadata[[key]]
 
-    ids <- if ("cluster" %in% names(x)) {
-        as.character(x[["cluster"]])
-    } else {
-        attr(x, "cluster_row_ids", exact = TRUE)
-    }
+    ids <- .cluster_row_ids(x)
     if (row_subset) {
         # Base data.frame row names support partial matching in two-index `[`.
         index <- if (is.character(i)) pmatch(i, row.names(x), duplicates.ok = TRUE) else i
         rows <- seq_len(nrow(x))[index]
-        out <- .align_cluster_metadata(out, ids, rows, nrow(x))
+        out <- .align_cluster_metadata(out, as.character(ids), rows, nrow(x))
         if (!is.null(ids)) ids <- ids[rows]
     }
     # Keep the keys for later row subsetting even after projecting out cluster.
@@ -237,7 +233,13 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
 }
 
 .cluster_row_ids <- function(x) {
-    x[["cluster"]] %||% attr(x, "cluster_row_ids", exact = TRUE)
+    ids <- x[["cluster"]]
+    if (!is.null(ids)) return(ids)
+    # Base data frames can carry the attribute through a row reorder without
+    # reindexing it. Only cluster_fit subsetting maintains its alignment.
+    if (!inherits(x, "cluster_fit")) return(NULL)
+    ids <- attr(x, "cluster_row_ids", exact = TRUE)
+    if (length(ids) == nrow(x)) ids
 }
 
 .warn_subset_constrained <- function(original_ids, selected, clusters) {

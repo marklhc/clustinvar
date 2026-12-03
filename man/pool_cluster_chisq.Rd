@@ -100,7 +100,10 @@ Defaults to \code{0.90}.}
 
 \item{clusters}{Optional character or numeric vector of cluster IDs to
 consider. IDs are matched exactly after character conversion; duplicates
-are ignored and input row order is retained. Unknown IDs are an error.}
+are ignored and input row order is retained. Unknown IDs are an error.
+A column subset that retains the \code{cluster_fit} class can use retained IDs
+even without a \code{cluster} column. A plain data frame (including one made
+with \code{as.data.frame()}) needs an explicit \code{cluster} column for selection.}
 
 \item{pooling}{Pooling algorithm: \code{"legacy"} (default) or experimental
 \code{"satterthwaite"}. The latter is an MLMVS moment-matched global test that

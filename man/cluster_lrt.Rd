@@ -66,6 +66,13 @@ Failed or unmatched clusters appear with \code{NA} statistics and a diagnostic
 note. Stored lavaan fits supply df even when it was not requested as a fit
 measure. The result records likelihood and the difference in \code{n_constrained}
 counts for subsequent pooling.
+
+Cluster IDs are matched exactly as character keys and returned as character
+labels. If both inputs have numeric IDs, rows are ordered numerically; if
+both have factor IDs, rows follow the first input's factor levels, then
+any additional levels from the second. Otherwise rows are ordered by
+character key. Column subsetting that retains the \code{cluster_fit} class
+preserves the IDs and their type, even if the \code{cluster} column is dropped.
 }
 \examples{
 library(lavaan)

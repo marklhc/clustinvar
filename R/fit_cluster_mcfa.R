@@ -111,8 +111,12 @@
 #' Subsetting a `cluster_fit` result with `[` follows data-frame drop rules.
 #' Subsets that remain data frames retain fit metadata, including the original
 #' reference parameter count and the initial fitted output IDs (`fitted_cohort`),
-#' and align per-cluster metadata to selected rows. For observation-based
-#' input, `reference_source` distinguishes a reference fitted from the input
+#' and align per-cluster metadata to selected rows. A subset that retains the
+#' `cluster_fit` class also retains row IDs even if the `cluster` column is
+#' dropped. A plain data frame needs an explicit `cluster` column for
+#' ID-based selection.
+#'
+#' For observation-based input, `reference_source` distinguishes a reference fitted from the input
 #' (`"input"`), the supplied fitted-lavaan input (`"fitted_reference"`), and a
 #' reference supplied separately from the raw data (`"external"`). The fitted
 #' output IDs do not identify the cohort of an external reference.
@@ -129,6 +133,11 @@
 #' The function extracts the within-level parameter table from the MCFA model,
 #' applies the requested constraint level, and then fits the local model to each
 #' cluster separately.
+#'
+#' With `constraint = "all"` and incomplete data fitted by FIML, observed
+#' means are plugged in from the saturated H1 fit. They need not maximize the
+#' likelihood at the fixed reference covariance, so the reported fit is a
+#' plug-in evaluation rather than a conditional likelihood optimum.
 #'
 #' With `test = "fiml.sb"`, clusters are fitted with the standard ML test,
 #' normal likelihood, FIML (`missing = "ml"`), a mean structure and a

@@ -50,7 +50,7 @@ The `"none"` constraint refits the reference structure while retaining identific
 
 Constraints `"loadings"`, `"lv.variances"`, and `"residuals"` fix selected parameters to their MCFA estimates while freeing others. The function constructs a modified lavaan parameter table (using `partable()`) where fixed parameters have `free = 0` and start values set to the MCFA estimate, while free parameters are renumbered sequentially and left with `NA` start values.
 
-The `"all"` constraint fixes covariance parameters at the reference estimates and sets `do.fit = FALSE`. Local degrees of freedom therefore do not subtract those fixed covariance parameters. Observed intercepts, when present, use cluster-specific means; under FIML these means come from lavaan's unrestricted missing-data model.
+The `"all"` constraint fixes covariance parameters at the reference estimates and sets `do.fit = FALSE`. Local degrees of freedom therefore do not subtract those fixed covariance parameters. Observed intercepts, when present, use cluster-specific means. For incomplete data fitted by FIML, these are plug-in means from lavaan's saturated H1 fit. They need not maximize the likelihood at the fixed reference covariance, so the reported fit is a plug-in evaluation, not a conditional likelihood optimum.
 
 ## Core algorithm
 

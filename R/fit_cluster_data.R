@@ -1,8 +1,11 @@
 #' @rdname cluster_fit
 #' @param cluster Name of the column in `x` identifying cluster membership, or
 #'   a vector matching the rows of `x`. The column or vector must be
-#'   one-dimensional and atomic (factors are supported). Distinct non-missing
-#'   IDs must have distinct, non-empty character keys; whitespace is not trimmed.
+#'   one-dimensional and atomic (factors are supported; complex IDs are not).
+#'   Distinct non-missing IDs must have
+#'   distinct character keys. Empty keys and keys made entirely of ASCII
+#'   spaces, tabs, carriage returns, or line feeds are rejected. Surrounding
+#'   whitespace on otherwise valid keys is preserved for matching.
 #' @param model Model specification string (e.g., lavaan syntax for CFA/SEM), a
 #'   pre-fitted `lavaan` object to use as reference, or `NULL` to let the
 #'   `fit_function` infer the model from data (supported by `lavaan::efa`).

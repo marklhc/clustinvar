@@ -53,6 +53,25 @@ test_that("serialized positional lavaan fits support ID-keyed inference", {
                  cluster_lrt(cfg, free, swain_correction = FALSE))
     expect_equal(cluster_lrt(projected, project(free), swain_correction = FALSE),
                  cluster_lrt(cfg, free, swain_correction = FALSE))
+    # Factor codes must never be mistaken for the cluster labels.
+    relabel <- function(x, ids) {
+        attr(x, "lavaan_fits") <- stats::setNames(cluster_lavaan_fits(x),
+                                                 as.character(ids))
+        x$cluster <- ids
+        x
+    }
+    for (ids in list(factor(c("B", "A", "C"), levels = c("B", "C", "A")),
+                     c(2L, 3L, 10L))) {
+        left <- relabel(cfg, ids)
+        right <- relabel(free, ids)
+        expected <- cluster_lrt(left, right, swain_correction = FALSE)
+        expect_identical(expected$cluster, as.character(sort(ids)))
+        expect_true(all(is.finite(expected$chisq.diff)))
+        expect_equal(cluster_lrt(left, project(right)[3:1, ], swain_correction = FALSE),
+                     expected)
+        expect_equal(cluster_lrt(project(left), project(right), swain_correction = FALSE),
+                     expected)
+    }
     legacy_without_provenance <- legacy
     attr(legacy_without_provenance, "provenance") <- NULL
     reused <- cluster_invariance(legacy_without_provenance, estimator = "ML",
@@ -94,6 +113,25 @@ test_that("serialized positional lavaan fits support ID-keyed inference", {
     attr(absent, "lavaan_fits_extra") <- fits
     expect_error(cluster_lavaan_fits(absent), "No lavaan objects stored")
     expect_error(cluster_lrt(absent, free), "not created with return_lavaan")
+})
+
+test_that("projected IDs are aligned by cluster_fit subsetting, not by base frames", {
+    x <- structure(data.frame(cluster = c("A", "B", "C"), chisq = c(5, 20, 100),
+                              df = 2, n_j = 50),
+                   class = c("cluster_fit", "data.frame"))
+    projected <- x[c("chisq", "df", "n_j")]
+    pooled <- pool_cluster_chisq(projected[3:1, ], clusters = "A")
+    expect_equal(pooled$chisq, 5)
+    expect_identical(attr(pooled, "included_clusters"), "A")
+
+    plain <- as.data.frame(projected)[3:1, ]
+    expect_error(pool_cluster_chisq(plain, clusters = "A"), "no 'cluster' column")
+    expect_null(attr(pool_cluster_chisq(plain), "included_clusters"))
+    plain$cluster <- c("C", "B", "A")
+    expect_equal(pool_cluster_chisq(plain, clusters = "A")$chisq, 5)
+
+    attr(projected, "cluster_row_ids") <- c("A", "B")
+    expect_error(pool_cluster_chisq(projected, clusters = "A"), "no 'cluster' column")
 })
 
 test_that("cluster and pooled print methods tolerate incomplete legacy results", {

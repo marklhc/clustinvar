@@ -136,6 +136,7 @@ test_that("Swain-selected CFI/TLI use separate target and baseline factors", {
 
 test_that("Swain-selected CFI/TLI return NA when P is unavailable", {
     fx <- stageC_fixture()
+    fx <- rbind(fx, transform(fx[1L, ], cluster = "C", baseline.chisq = NA_real_))
     fx$chisq.swain <- fx$chisq * 0.99
     p <- pool_cluster_chisq(fx, fit_indices = c("cfi", "tli"), use_swain = TRUE)
     expect_true(is.na(p$cfi))
@@ -143,6 +144,11 @@ test_that("Swain-selected CFI/TLI return NA when P is unavailable", {
     notes <- attr(p, "fit_index_notes")
     expect_match(notes[["cfi"]], "observed variables \\(P\\)")
     expect_match(notes[["tli"]], "observed variables \\(P\\)")
+    expect_identical(attr(p, "included_clusters"), c("A", "B", "C"))
+    expect_identical(attr(p, "cfi_tli_included_clusters"), character(0))
+    expect_match(attr(p, "cfi_tli_cohort_note"),
+                 "2 candidate matches among 3 omnibus contributors; none contributed",
+                 fixed = TRUE)
 })
 
 test_that("Swain-selected CFI/TLI fall back to uncorrected when no swain target column", {

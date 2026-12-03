@@ -543,3 +543,13 @@ test_that("Swain omission notes use the actual scaled pooling cohorts", {
     expect_equal(attr(pooled, "swain_omitted")$included, pooled$n_clusters)
     expect_identical(attr(pooled, "swain_omitted")$ids, "b")
 })
+
+test_that("Swain omission notes use retained projected IDs", {
+    x <- structure(data.frame(cluster = c(2L, 10L), n_j = 50, df = 2,
+                              chisq = c(5, 8), chisq.swain = c(NA, 7)),
+                   class = c("cluster_fit", "data.frame"))
+    projected <- x[setdiff(names(x), "cluster")]
+    expect_warning(pooled <- pool_cluster_chisq(projected), "cluster IDs: 2")
+    expect_identical(attr(pooled, "swain_omitted")$ids, "2")
+    expect_identical(attr(pooled, "included_clusters"), "10")
+})
