@@ -26,7 +26,7 @@ A multilevel confirmatory factor analysis (MCFA) can fit a common factor structu
 
 `clustinvar` evaluates the model cluster by cluster. This vignette uses the **reference-model workflow**: fit a multilevel CFA once in `lavaan`, then evaluate that model within each cluster under progressively stronger equality constraints. Two functions do most of the work:
 
-- `cluster_fit()`: evaluates the model separately within each cluster, at one of five constraint levels ranging from fully free (configural invariance) to fully fixed to the overall model.
+- `cluster_fit()`: evaluates the model separately within each cluster, either re-estimating its free parameters (configural invariance) or fixing selected measurement, mean, or covariance parameters.
 - `pool_cluster_chisq()`: combines the per-cluster chi-square tests into a single omnibus (pooled) test of fit across clusters.
 
 Two terms recur throughout:
@@ -79,17 +79,21 @@ The overall fit is the starting point. Everything below asks how well this model
 
 ## Step 2: Evaluate Cluster-Specific Fit
 
-`cluster_fit()` evaluates the reference model within each cluster. The `constraint` argument chooses how much of the overall model each cluster must share. The five levels, from loosest to tightest:
+`cluster_fit()` evaluates the reference model within each cluster. The `constraint` argument chooses which reference parameters each cluster must share:
 
 | Constraint | What it means | Use case |
 |-----------|---------------|----------|
 | `"none"` | Re-estimates the reference model's free parameters locally | Initial exploration of cluster-level fit |
 | `"loadings"` | Fixes loadings at the reference estimates; other parameters re-estimated locally | Test whether factor loadings generalize across clusters |
+| `"intercepts"` | Fixes loadings and observed intercepts; latent means can vary by cluster | Test reference-based scalar invariance |
+| `"lv.means"` | Also fixes latent means to the reference values | Test scalar invariance with equal factor locations |
 | `"lv.variances"` | Adds fixed latent variances to the loading constraint | Test latent variance (dispersion) equality beyond metric invariance |
 | `"residuals"` | Adds fixed residual variances to the loading constraint | Test indicator unique variance equality across clusters |
-| `"all"` | Fixes the reference-implied covariance; observed means handled locally when present | Check the estimated reference covariance against each cluster without refitting covariances |
+| `"all"` | Fixes the reference-implied covariance; means handled subject to reference restrictions | Check the estimated reference covariance against each cluster without refitting covariances |
 
-The `"lv.variances"` and `"residuals"` levels are alternative extensions of the metric constraint; use one or the other, not both. The subsections below run each level and show how to read the result.
+The scalar levels require a continuous reference with a mean structure and freely estimated observed intercepts. In the two-level example above, these intercepts are taken from the between level. `"lv.means"` aligns estimated or nonzero between-level latent means to the within-level factor through a shared fixed marker. Use `"intercepts"` for per-cluster diagnostics; pooled inference is unavailable because local latent means can absorb some shared intercept differences. The subsections below illustrate configural, metric, and covariance constraints.
+
+`constraint` takes one value; `"intercepts"` already includes the loading constraint, and `"lv.variances"` and `"residuals"` each extend `"loadings"` rather than forming a ladder. Use `cluster_invariance(cluster.equal = c("loadings", "intercepts"))` to estimate a common scalar pattern from independent fits.
 
 ### Configural invariance (`constraint = "none"`)
 

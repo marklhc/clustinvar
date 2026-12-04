@@ -34,19 +34,27 @@ Multilevel confirmatory factor analysis (MCFA) pools information across clusters
 
 ## What `cluster_fit()` evaluates
 
-The function takes a reference MCFA fit (or fits a pooled single-level reference from a data frame) and evaluates cluster-specific models under five constraint levels. The latent-variance and residual-variance levels are alternative extensions of the loading constraint.
+The function takes a reference MCFA fit (or fits a pooled single-level reference from a data frame) and evaluates cluster-specific models under seven constraint levels.
 
 | Constraint | Parameters re-estimated per cluster | Fixed from MCFA | Inferential question |
 |---|---|---|---|
 | `"none"` | Reference model's free parameters | Identification and original fixed values | Does the model structure hold within each cluster? |
 | `"loadings"` | Latent covariances, residuals | Factor loadings | Is metric invariance tenable per cluster? |
+| `"intercepts"` | Latent means, latent covariances, residuals | Loadings + observed intercepts | Is scalar invariance tenable per cluster? |
+| `"lv.means"` | Latent covariances, residuals | Loadings + observed intercepts + latent means | Are cluster factor locations also equal? |
 | `"lv.variances"` | Latent covariances, residuals | Loadings + latent variances | Does the latent scale stay stable per cluster? |
 | `"residuals"` | Latent variances, covariances | Loadings + residual variances | Is residual variance invariance plausible per cluster? |
-| `"all"` | Observed means, when present | All covariance parameters | What does MCFA imply at the cluster level without refitting covariances? |
+| `"all"` | Eligible local intercepts if the plug-in is unavailable | All covariance parameters | What does MCFA imply at the cluster level without refitting covariances? |
 
-`"none"` refits the reference structure while retaining identification constraints, fixed covariance parameters, and equality labels; it does not free marker loadings. Observed intercepts are estimated locally when a mean structure is present. The constrained levels fix the selected parameters at their MCFA estimates and re-estimate the rest. `"all"` does not re-estimate covariances: it evaluates the reference-implied covariance in each cluster, and its local degrees of freedom do not count the fixed covariance parameters as free. Observed intercepts, when present, use cluster-specific means; for incomplete data fitted by FIML, these are plug-in means from lavaan's saturated H1 fit. They need not maximize the likelihood at the fixed reference covariance, so the reported fit is a plug-in evaluation, not a conditional likelihood optimum.
+`"none"` refits the reference structure while retaining identification constraints, fixed covariance parameters, and equality labels; it does not free marker loadings. When a mean structure is present, free observed intercepts are estimated locally. The constrained levels fix selected parameters at their reference estimates; the remaining parameters are estimated locally where reference restrictions allow.
+
+`"all"` evaluates the reference-implied covariance in each cluster. Local degrees of freedom treat those covariance parameters as fixed. With unrestricted observed means, it plugs in cluster-specific sample means (saturated H1 means under FIML). Under FIML with incomplete data, these means need not maximize the likelihood at the fixed covariance. If mean restrictions prevent the plug-in, fixed intercepts are preserved and only eligible local intercepts are re-estimated.
+
+Supply one `constraint` level. `"lv.variances"` and `"residuals"` each extend `"loadings"` independently of the scalar levels.
 
 For distributed invariance without an MCFA reference, `cluster_metric()` and `cluster_scalar()` estimate common measurement parameters from independent configural fits — without using a joint multigroup fit — offering a minimum-distance (MD) asymptotic equality test and an optional profile method whose likelihood-ratio test is reported only after score convergence. For scalar models, MD uses the joint covariance of loading ratios and intercept contrasts, including their cross-covariances. `cluster_invariance()` runs these from a single entry point; see its help page and the [metric and scalar invariance vignette](metric-scalar-invariance.html).
+
+For the reference-based scalar constraints, fit a continuous reference with `meanstructure = TRUE` and freely estimated observed intercepts. A two-level reference supplies within-level loadings and between-level intercepts. `"intercepts"` frees automatically fixed latent means but retains explicit fixed-mean restrictions. `"lv.means"` uses a shared fixed marker to align estimated or nonzero between-level latent means to the within-level scale. Scalar fits with unverified local identification do not report fit statistics.
 
 ## How a cluster fit proceeds
 
@@ -56,7 +64,7 @@ Each cluster is fitted as a single-level model:
 2. **Build the cluster model.** Selected parameters are fixed at their reference values and the rest are re-estimated, according to `constraint`.
 3. **Split the data.** The data are subset to the cluster's rows, keeping only the observed variables.
 4. **Skip clusters that are too small.** If a cluster has $n_j \leq P$ observations (where $P$ is the number of observed variables), it is skipped because for complete continuous data the sample covariance matrix would be singular. This is a conservative screening rule, applied also under FIML; it is not a general impossibility result for every estimator or missing-data pattern. Skipped clusters appear in the results with `NA` fit values and an informative note.
-5. **Fit or evaluate.** For constraints that require re-estimation (`"none"`, `"loadings"`, `"lv.variances"`, `"residuals"`), lavaan optimizes the likelihood within the cluster; for `"all"`, it evaluates at the reference estimates.
+5. **Fit or evaluate.** For constraints other than `"all"`, lavaan optimizes the likelihood within the cluster. For `"all"`, it evaluates the fixed reference covariance using a mean plug-in where permitted, or re-estimates eligible local intercepts if needed.
 6. **Fall back to expected information if needed.** If the fit fails or yields invalid robust scaling information (e.g., under MLR), it is retried with `information = "expected"`, unless that setting was already used; the expected Fisher information matrix is numerically more stable than the observed version in small samples. A successful retry is flagged in `note`.
 7. **Extract and adjust.** Requested fit measures are extracted, and by default the Swain correction (next section) and Benjamini–Hochberg p-value adjustment are applied.
 
@@ -134,7 +142,7 @@ When `constraint` is `"none"`, each cluster's model is fully independent, so the
 
 $$df_{\text{pooled}} = \sum_{j=1}^{J} df_j$$
 
-For constrained models (`"loadings"`, `"lv.variances"`, `"residuals"`, or `"all"`), the cluster chi-squares condition on parameter estimates from the MCFA reference that are reused across clusters. The package subtracts `q`, the number of distinct pooled within-level free parameters fixed to reference estimates:
+For supported constrained models, the cluster chi-squares condition on estimates from the reference model that are reused across clusters. The package subtracts `q`, the number of distinct reference-free parameters fixed at those estimates. `"intercepts"` is excluded from pooling because local latent means can absorb changes in shared intercepts. For `"lv.means"`, `q` includes freely estimated reference intercepts and latent means fixed locally. Pooling `"lv.means"` is unavailable with explicit reference equality or inequality constraints.
 
 $$df_{\text{pooled}} = \sum_{j=1}^{J} df_j - q$$
 
@@ -144,6 +152,8 @@ where `q` depends on the constraint level:
 |---|---|---|
 | `"none"` | Nothing (all free) | 0 |
 | `"loadings"` | Factor loadings (excluding marker) | 3 |
+| `"intercepts"` | Loadings + observed intercepts | Pooled inference unavailable |
+| `"lv.means"` | Loadings + observed intercepts + latent means | 7 if the reference latent mean is fixed |
 | `"lv.variances"` | Loadings + latent variances | 4 |
 | `"residuals"` | Loadings + residual variances | 7 |
 | `"all"` | All within-level parameters | 8 |

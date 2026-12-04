@@ -19,7 +19,8 @@
   is_wishart = FALSE,
   complete_data = !anyNA(data_j),
   check_swain = FALSE,
-  verify_zero_df = FALSE
+  verify_zero_df = FALSE,
+  check_identification = FALSE
 )
 }
 \arguments{
@@ -68,6 +69,9 @@ using the effective local fit.}
 
 \item{verify_zero_df}{Logical. Whether to check that a zero-df covariance
 model spans the full covariance moment space.}
+
+\item{check_identification}{Logical. Whether to verify local identification
+of the conditional scalar model.}
 }
 \value{
 A list with:

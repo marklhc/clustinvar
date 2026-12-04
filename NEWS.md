@@ -2,6 +2,14 @@
 
 ## Post-review fixes and improvements
 
+* `cluster_fit()` supports reference-based scalar constraints: `"intercepts"`
+  fixes loadings and observed intercepts while allowing local factor means;
+  `"lv.means"` also fixes the factor means. Two-level references supply
+  between-level intercepts and align factor means using a shared marker.
+  Locally unidentified scalar fits do not report fit statistics. Pooled
+  inference is unavailable for `"intercepts"` and for `"lv.means"` with
+  explicit reference equality or inequality constraints.
+
 * `pool_cluster_chisq()` offers experimental `rmsea.robust.swain` and
   `cfi.robust.swain` for supported pure-scaling configural fits when a
   Swain-corrected target is pooled. Both adjust only the target statistic;

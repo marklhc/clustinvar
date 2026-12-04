@@ -189,6 +189,8 @@
 #'   using the effective local fit.
 #' @param verify_zero_df Logical. Whether to check that a zero-df covariance
 #'   model spans the full covariance moment space.
+#' @param check_identification Logical. Whether to verify local identification
+#'   of the conditional scalar model.
 #'
 #' @return A list with:
 #'   * `fm`: Named numeric vector of fit measures (or `NULL` if fitting failed).
@@ -219,7 +221,8 @@
     is_wishart = FALSE,
     complete_data = !anyNA(data_j),
     check_swain = FALSE,
-    verify_zero_df = FALSE
+    verify_zero_df = FALSE,
+    check_identification = FALSE
 ) {
     n_j <- nrow(data_j)
     fiml_sb_test <- identical(chisq_family$family, "fiml.sb")
@@ -318,6 +321,30 @@
             admissibility_note = reason,
             provenance = if (fiml_sb_test) sb_provenance(cluster_result)
         ))
+    }
+
+    if (check_identification) {
+        identified <- tryCatch({
+            delta <- lavaan::lavInspect(cluster_result, "delta")
+            jac <- lavaan::lavInspect(cluster_result, "con.jac")
+            # Only equality restrictions reduce the dimension of the model.
+            eq <- jac[attr(jac, "ceq.idx"), , drop = FALSE]
+            derivative <- rbind(delta, eq)
+            qr(derivative)$rank == ncol(derivative)
+        }, error = function(e) FALSE)
+        if (!identified) {
+            reason <- "Local identification could not be verified for the scalar model"
+            return(list(
+                fm = NULL,
+                fit = cluster_result,
+                n_j = lavaan::lavInspect(cluster_result, "nobs"),
+                note = reason,
+                admissible = FALSE,
+                admissibility_note = reason,
+                provenance = if (fiml_sb_test) sb_provenance(cluster_result) else
+                    .fit_provenance(cluster_result, lav_opts, is_wishart = is_wishart)
+            ))
+        }
     }
 
     lav_measures <- if (fiml_sb_test) setdiff(fit_measures, .fiml_sb_columns()) else fit_measures
