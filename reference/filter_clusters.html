@@ -91,7 +91,10 @@ Defaults to <code>NULL</code> (no filter).</p></dd>
 <dd><p><code>NULL</code> or a single finite real number. If supplied, also require p-value at or above this
 threshold. Column priority: <code>pvalue.sb.fiml.swain</code> &gt; <code>pvalue.scaled.swain</code> &gt;
 <code>pvalue.swain</code> &gt; <code>pvalue.sb.fiml</code> &gt; <code>pvalue.scaled</code> &gt; <code>pvalue</code>
-(first found is used). Defaults to <code>NULL</code> (no filter).</p></dd>
+(first found is used). Missing values in that column are excluded without
+falling back to another column. Multiplicity-adjusted columns are not used
+for filtering, and existing adjustments are retained. Defaults to <code>NULL</code>
+(no filter).</p></dd>
 
 
 <dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>

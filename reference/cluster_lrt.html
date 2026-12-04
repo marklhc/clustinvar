@@ -130,7 +130,9 @@ observed variables, observations or sample moments, likelihood, and
 compatible estimators. For covariance-input fits, sufficient statistics
 (covariance, means when present, and sample size) must match.
 Failed or unmatched clusters appear with <code>NA</code> statistics and a diagnostic
-note. Stored lavaan fits supply df even when it was not requested as a fit
+note. If lavaan's NET check indicates non-nesting, the warning is also
+recorded in <code>note</code> for the affected cluster without changing its results.
+Stored lavaan fits supply df even when it was not requested as a fit
 measure. The result records likelihood and the difference in <code>n_constrained</code>
 counts for subsequent pooling. It also verifies provenance for the
 optional multigroup RMSEA-D in <code><a href="pool_cluster_chisq.html">pool_cluster_chisq()</a></code>. Subsetting with

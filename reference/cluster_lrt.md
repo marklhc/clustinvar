@@ -103,11 +103,13 @@ establish nesting. Models must use the same observed variables,
 observations or sample moments, likelihood, and compatible estimators.
 For covariance-input fits, sufficient statistics (covariance, means when
 present, and sample size) must match. Failed or unmatched clusters
-appear with `NA` statistics and a diagnostic note. Stored lavaan fits
-supply df even when it was not requested as a fit measure. The result
-records likelihood and the difference in `n_constrained` counts for
-subsequent pooling. It also verifies provenance for the optional
-multigroup RMSEA-D in
+appear with `NA` statistics and a diagnostic note. If lavaan's NET check
+indicates non-nesting, the warning is also recorded in `note` for the
+affected cluster without changing its results. Stored lavaan fits supply
+df even when it was not requested as a fit measure. The result records
+likelihood and the difference in `n_constrained` counts for subsequent
+pooling. It also verifies provenance for the optional multigroup RMSEA-D
+in
 [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md).
 Subsetting with `[` retains cluster IDs and this metadata whenever the
 result is still a `cluster_lrt` data frame, even if the `cluster` column

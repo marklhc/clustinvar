@@ -51,7 +51,10 @@ filter_clusters(
   p-value at or above this threshold. Column priority:
   `pvalue.sb.fiml.swain` \> `pvalue.scaled.swain` \> `pvalue.swain` \>
   `pvalue.sb.fiml` \> `pvalue.scaled` \> `pvalue` (first found is used).
-  Defaults to `NULL` (no filter).
+  Missing values in that column are excluded without falling back to
+  another column. Multiplicity-adjusted columns are not used for
+  filtering, and existing adjustments are retained. Defaults to `NULL`
+  (no filter).
 
 - verbose:
 
