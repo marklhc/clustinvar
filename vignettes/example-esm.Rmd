@@ -264,8 +264,9 @@ head(within_cluster_fit)
 
 The plotted `rmsea.robust.swain` values are per-cluster robust Swain
 approximations. The default pooled `rmsea` from scaled statistics is scaled
-RMSEA, not pooled `rmsea.robust`; optional pooled robust indices have narrower
-support and are unavailable for FIML or robust-plus-Swain selection.
+RMSEA, not pooled `rmsea.robust`. The optional pooled robust indices,
+including experimental `rmsea.robust.swain` and `cfi.robust.swain`, are
+unavailable for FIML.
 
 ```{r eval = FALSE}
 pool_cluster_chisq(

@@ -47,7 +47,9 @@
 #'   RMS summary of per-cluster SRMR). `"rmsea.robust"`, `"cfi.robust"`, and
 #'   `"tli.robust"` are available for the conservative supported provenance
 #'   table; unsupported cases produce `NA` with a diagnostic.
-#'   Robust-plus-Swain is unsupported. `cluster_lrt` objects accept only
+#'   `"rmsea.robust.swain"` and `"cfi.robust.swain"` are experimental options
+#'   for that same provenance when a Swain-corrected target is actually
+#'   pooled (see Details). `cluster_lrt` objects accept only
 #'   `"rmsea.diff.multigroup"` (multigroup RMSEA-D; see Details).
 #' @param rmsea_ci Logical. If `TRUE`, request approximate noncentral-
 #'   chi-square confidence limits for pooled RMSEA. Supported only for
@@ -208,11 +210,36 @@
 #' `satorra.bentler`, `yuan.bentler`, or `yuan.bentler.mplus` test, continuous
 #' complete/listwise data, known homogeneous likelihood, and known
 #' `n_constrained = 0`. Other robust paths, constrained fits, mismatched or
-#' unknown provenance, invalid scaling factors, and robust-plus-Swain selection
-#' return `NA` with diagnostics. These are descriptive approximations, not
+#' unknown provenance, and invalid required scaling factors return `NA`
+#' with diagnostics. The uncorrected robust indices also return `NA` when
+#' the selected statistic is Swain-corrected. These are descriptive approximations, not
 #' validated joint multigroup inference or exact finite-sample corrections.
 #' `rmsea.robust` does not need baseline statistics; robust CFI/TLI do, for the
 #' same complete matched cohort.
+#'
+#' Experimental `rmsea.robust.swain` and `cfi.robust.swain` use the exact
+#' Swain omnibus cohort. They require `chisq.swain` or `chisq.scaled.swain`
+#' to be the statistic actually selected; requesting `use_swain = TRUE` is
+#' not enough if pooling falls back to an uncorrected column. The target is
+#' the sum of raw Swain-corrected statistics (for scaled input, each corrected
+#' statistic is multiplied by its own robust scaling factor). With verified
+#' pure scaling, `df.scaled` is the structural df and must agree with `df`
+#' if present. The default scaled `cluster_fit()` measures suffice for RMSEA;
+#' separate uncorrected raw target columns are not required. The mean-bias
+#' term remains `sum(c_j * df_j)`, using the original target degrees of freedom;
+#' RMSEA uses the same multigroup normalization as `rmsea.robust`.
+#' For CFI, Swain adjusts only the target: the baseline uses uncorrected raw
+#' chi-square minus its own summed mean-bias term and must be available for
+#' every contributor. Include a baseline-relative measure such as `"cfi.robust"`
+#' in `cluster_fit(fit_measures = ...)` to collect the baseline inputs.
+#' This does not change ordinary `cfi`, which uses a
+#' separate baseline Swain correction when applicable.
+#'
+#' Use these options descriptively, not as calibrated finite-sample indices.
+#' Herzog and Boomsma (2009, \doi{10.1080/10705510802561279}) recommended
+#' target-only adjustment for ordinary ML, not for robust pooled indices.
+#' An exploratory six-condition pilot favored target-only CFI and found mixed
+#' results for RMSEA; it does not establish general calibration.
 #'
 #' Pooled df subtracts `n_constrained`, the number of reference parameters
 #' reused across clusters, when this attribute is stored on a `cluster_fit`
@@ -308,7 +335,8 @@
 #'     indices unavailable without changing the omnibus test. SB-FIML pooling
 #'     requires the `n_j` column to be present.
 #'   * Optional columns requested via `fit_indices`: `cfi`, `tli`, `srmr.rms`,
-#'     and supported robust indices `rmsea.robust`, `cfi.robust`, `tli.robust`
+#'     and supported robust indices `rmsea.robust`, `cfi.robust`, `tli.robust`,
+#'     `rmsea.robust.swain`, and `cfi.robust.swain`
 #'     (unsupported robust cases are `NA` with diagnostics). For `cluster_lrt`
 #'     results, the only optional column is `rmsea.diff.multigroup`.
 #'   * For `pooling = "satterthwaite"`, the chi-square column is
@@ -765,6 +793,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         "rmsea.robust",
         "cfi", "tli",
         "cfi.robust", "tli.robust",
+        "rmsea.robust.swain", "cfi.robust.swain",
         "srmr.rms"
     )
     if (!is.character(fit_indices) || anyNA(fit_indices) || any(!nzchar(fit_indices))) {
@@ -820,7 +849,10 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 # Stage C: pooled CFI/TLI and weighted-RMS SRMR ----------------------------
 
 # Order fit_indices consistently for column/method/note bookkeeping.
-.stage_c_index_order <- c("rmsea.robust", "cfi", "tli", "cfi.robust", "tli.robust", "srmr.rms")
+.robust_index_names <- c("rmsea.robust", "cfi.robust", "tli.robust")
+.robust_swain_index_names <- c("rmsea.robust.swain", "cfi.robust.swain")
+.stage_c_index_order <- c("rmsea.robust", "cfi", "tli", "cfi.robust", "tli.robust",
+                          "srmr.rms", .robust_swain_index_names)
 
 #' Compute pooled CFI/TLI from pooled target and baseline totals
 #'
@@ -1028,14 +1060,16 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 #' @param rows Integer rows in the selected omnibus cohort.
 #' @param fit_indices Requested robust index names.
 #' @param likelihood Effective likelihood convention.
+#' @param selected_chisq_col Effective selected target statistic column.
+#' @param swain Whether to compute the experimental Swain variant.
 #' @return A list with index values and named `methods`/`notes` vectors.
 #' @keywords internal
 .compute_robust_indices <- function(results, rows, fit_indices, likelihood,
-                                    selected_chisq_col) {
-    requested <- intersect(
-        c("rmsea.robust", "cfi.robust", "tli.robust"),
-        unique(fit_indices)
-    )
+                                    selected_chisq_col, swain = FALSE) {
+    index_names <- if (swain) .robust_swain_index_names else .robust_index_names
+    rmsea_index <- index_names[1L]
+    cfi_index <- index_names[2L]
+    requested <- intersect(index_names, fit_indices)
     values <- stats::setNames(as.list(rep(NA_real_, length(requested))), requested)
     methods <- notes <- character(0)
     if (!length(requested)) {
@@ -1050,11 +1084,15 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         )
     }
 
-    # Robust-plus-Swain has no approved bias composition. Detect the effective
-    # selected target column, including fallback-to-Swain behavior.
-    if (grepl("\\.swain$", selected_chisq_col)) {
+    # Gate on the effective column, not use_swain (which can fall back).
+    if (!swain && endsWith(selected_chisq_col, ".swain")) {
         return(note_all(
-            "Robust-plus-Swain pooled indices are unsupported: request `use_swain = FALSE` and retain raw statistics."
+            "Robust-plus-Swain is not computed under the uncorrected index names: request `use_swain = FALSE` and retain raw statistics."
+        ))
+    }
+    if (swain && !selected_chisq_col %in% c("chisq.swain", "chisq.scaled.swain")) {
+        return(note_all(
+            "Experimental robust-plus-Swain indices require a selected Swain-corrected target statistic; pooling selected an uncorrected column."
         ))
     }
 
@@ -1081,7 +1119,10 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         !identical(likelihood, first_provenance$likelihood)) {
         return(note_all("Robust pooled indices require a known likelihood attribute consistent with per-cluster provenance."))
     }
-    if (!all(c("n_j", "chisq", "df") %in% names(results))) {
+    scaled_swain <- swain && selected_chisq_col == "chisq.scaled.swain"
+    stat_col <- if (swain) selected_chisq_col else "chisq"
+    df_col <- if (scaled_swain && !"df" %in% names(results)) "df.scaled" else "df"
+    if (!swain && !all(c("n_j", stat_col, df_col) %in% names(results))) {
         return(note_all(
             "Robust pooled RMSEA requires raw `chisq`, original `df`, and `n_j`; request them in cluster_fit(fit_measures=...)."
         ))
@@ -1089,6 +1130,11 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 
     n_j <- .pool_legacy_sizes(results, rows)
     if (is.null(n_j)) {
+        if (swain) {
+            return(note_all(
+                "Experimental robust-plus-Swain indices require numeric `n_j` values for every included cluster; retain the `n_j` column from cluster_fit()."
+            ))
+        }
         return(note_all(
             "Robust pooled indices require one numeric n_j value for every included cluster."
         ))
@@ -1100,8 +1146,11 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         ))
     }
     x <- results[rows, , drop = FALSE]
-    T <- x$chisq
-    d <- x$df
+    T <- x[[stat_col]]
+    d <- x[[df_col]]
+    if (scaled_swain && any(!is.finite(d) | x$df.scaled != d)) {
+        return(note_all("Scaled robust-plus-Swain requires the original target df, when present, to equal `df.scaled`. Use those columns from the same cluster_fit() results."))
+    }
     if (any(!is.finite(T) | T < 0) || any(!is.finite(d) | d < 0)) {
         return(note_all(
             "Robust pooled indices require finite nonnegative raw target chi-square and original df for every included cluster."
@@ -1114,7 +1163,33 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     }
     target_bias <- .robust_bias_sum(T, d, target_factor)
     if (is.null(target_bias$bias)) {
+        if (swain && !"chisq.scaling.factor" %in% names(x) && any(d > 0)) {
+            return(note_all(
+                "Experimental robust-plus-Swain indices require `chisq.scaling.factor` for nonsaturated targets; retain it from the scaled cluster_fit() results."
+            ))
+        }
         return(note_all(paste0("Target ", target_bias$reason)))
+    }
+    if (scaled_swain) {
+        # Saturated blocks contribute zero even without an estimable scale.
+        conversion <- replace(target_factor, d == 0, 1)
+        raw_base <- x[["chisq"]]
+        scaled_base <- x[["chisq.scaled"]]
+        if (is.numeric(raw_base) && !is.complex(raw_base) &&
+            is.numeric(scaled_base) && !is.complex(scaled_base)) {
+            both_valid <- is.finite(raw_base) & raw_base >= 0 &
+                is.finite(scaled_base) & scaled_base >= 0
+            raw_base <- raw_base[both_valid]
+            scaled_raw_base <- scaled_base[both_valid] * conversion[both_valid]
+            if (any(!is.finite(scaled_raw_base) |
+                    abs(scaled_raw_base - raw_base) > 1e-7 * pmax(1, raw_base))) {
+                return(note_all("Scaled robust-plus-Swain requires raw chi-square to equal scaled chi-square times the local scaling factor when both base statistics are available."))
+            }
+        }
+        T <- T * conversion
+    }
+    if (swain) {
+        robust_method <- paste("experimental", robust_method, "with target-only Swain correction")
     }
     target_total <- sum(T)
     if (!is.finite(target_total)) {
@@ -1132,26 +1207,31 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     E <- if (identical(likelihood, "wishart")) N - J else N
     D <- sum(d)
 
-    if ("rmsea.robust" %in% requested) {
+    if (rmsea_index %in% requested) {
         if (!is.finite(D) || D <= 0 || !is.finite(E) || E <= 0) {
-            notes[["rmsea.robust"]] <- paste(
-                "rmsea.robust is NA: pooled original df D and effective sample size E must be finite and positive."
+            notes[[rmsea_index]] <- paste0(
+                rmsea_index, " is NA: pooled original df D and effective sample size E must be finite and positive."
             )
         } else {
-            values[["rmsea.robust"]] <- sqrt(J * max(A, 0) / (D * E))
-            methods[["rmsea.robust"]] <- paste(
+            values[[rmsea_index]] <- sqrt(J * max(A, 0) / (D * E))
+            methods[[rmsea_index]] <- paste(
                 robust_method, "using raw target chi-square minus summed c_j*d_j;",
                 "multigroup normalization; E =", if (identical(likelihood, "wishart")) "N-J (Wishart)" else "N (normal)"
             )
         }
     }
 
-    incremental <- intersect(c("cfi.robust", "tli.robust"), requested)
+    incremental <- intersect(c(cfi_index, "tli.robust"), requested)
     if (length(incremental)) {
         baseline_required <- c("baseline.chisq", "baseline.df")
         missing_base <- setdiff(baseline_required, names(results))
         if (length(missing_base)) {
-            note <- paste0(
+            note <- if (swain) paste0(
+                "cfi.robust.swain requires raw baseline chi-square, baseline df, and the baseline scaling factor (missing columns: ",
+                paste(setdiff(c(baseline_required, "baseline.chisq.scaling.factor"), names(results)),
+                      collapse = ", "),
+                "). Refit with `cluster_fit(fit_measures = \"cfi.robust\", swain_correction = TRUE)`."
+            ) else paste0(
                 "Robust CFI/TLI require raw baseline chi-square, baseline df, and baseline overall scaling factor for every included cluster (missing columns: ",
                 paste(missing_base, collapse = ", "), "). Request baseline-relative fit measures in cluster_fit()."
             )
@@ -1167,6 +1247,9 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
             baseline_bias <- .robust_bias_sum(T0, d0, c0)
             if (is.null(baseline_bias$bias)) {
                 note <- paste0("Baseline ", baseline_bias$reason)
+                if (swain) {
+                    note <- paste0(note, " cfi.robust.swain needs a valid baseline for every contributing cluster. Retain the baseline columns from cluster_fit(fit_measures = \"cfi.robust\").")
+                }
                 for (idx in incremental) notes[[idx]] <- note
             } else {
                 baseline_total <- sum(T0)
@@ -1177,10 +1260,10 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
                     for (idx in incremental) notes[[idx]] <- note
                     return(list(values = values, methods = methods, notes = notes))
                 }
-                if ("cfi.robust" %in% incremental) {
+                if (cfi_index %in% incremental) {
                     denom <- max(A, A0, 0)
-                    values[["cfi.robust"]] <- if (denom == 0) 1 else 1 - max(A, 0) / denom
-                    methods[["cfi.robust"]] <- paste(
+                    values[[cfi_index]] <- if (denom == 0) 1 else 1 - max(A, 0) / denom
+                    methods[[cfi_index]] <- paste(
                         robust_method,
                         "using matched raw target/baseline totals and their separate summed c_j*d_j terms"
                     )
@@ -1733,9 +1816,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     }
 
     # --- robust pooled indices (Stage D) ---
-    robust_requested <- intersect(
-        requested, c("rmsea.robust", "cfi.robust", "tli.robust")
-    )
+    robust_requested <- intersect(requested, .robust_index_names)
     if (length(robust_requested)) {
         pool_chisq <- cluster_results[[columns$chisq]]
         pool_df <- cluster_results[[columns$df]]
@@ -1756,6 +1837,21 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         }
         methods <- c(methods, robust_result$methods)
         notes <- c(notes, robust_result$notes)
+    }
+    swain_requested <- intersect(requested, .robust_swain_index_names)
+    if (length(swain_requested)) {
+        # Unlike the uncorrected robust indices, use exactly the selected
+        # Swain omnibus cohort, including any retained saturated blocks.
+        swain_result <- .compute_robust_indices(
+            cluster_results, which(omnibus), swain_requested,
+            likelihood = attr(cluster_results, "likelihood"),
+            selected_chisq_col = columns$chisq, swain = TRUE
+        )
+        for (idx in swain_requested) {
+            pooled[[idx]] <- swain_result$values[[idx]]
+        }
+        methods <- c(methods, swain_result$methods)
+        notes <- c(notes, swain_result$notes)
     }
 
     if (length(methods) > 0L) {
@@ -2201,7 +2297,7 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
     # as "unavailable" in the header; notes are printed after the table).
     index_cols <- intersect(
         c("cfi", "tli", "cfi.robust", "tli.robust", "rmsea.robust", "srmr.rms",
-          "rmsea.diff.multigroup"),
+          .robust_swain_index_names, "rmsea.diff.multigroup"),
         names(x)
     )
     for (idx in index_cols) {

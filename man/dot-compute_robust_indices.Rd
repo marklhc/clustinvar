@@ -9,7 +9,8 @@
   rows,
   fit_indices,
   likelihood,
-  selected_chisq_col
+  selected_chisq_col,
+  swain = FALSE
 )
 }
 \arguments{
@@ -20,6 +21,10 @@
 \item{fit_indices}{Requested robust index names.}
 
 \item{likelihood}{Effective likelihood convention.}
+
+\item{selected_chisq_col}{Effective selected target statistic column.}
+
+\item{swain}{Whether to compute the experimental Swain variant.}
 }
 \value{
 A list with index values and named \code{methods}/\code{notes} vectors.

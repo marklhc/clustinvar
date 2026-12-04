@@ -383,12 +383,18 @@ original estimator `ML`, `MLM`, or `MLR`; one homogeneous `satorra.bentler`,
 `yuan.bentler`, or `yuan.bentler.mplus` test; known homogeneous Wishart/normal
 likelihood; continuous complete/listwise data; and known `n_constrained = 0`.
 Shifted tests, FIML/other missing-data paths, categorical data, constrained or
-unknown-provenance fits, and robust-plus-Swain selection return `NA` with a
+unknown-provenance fits return `NA` with a
 diagnostic. Use `fit_measures` to collect raw `chisq`, original `df`, and
 `chisq.scaling.factor` for robust RMSEA. Robust CFI/TLI additionally require
 baseline raw chi-square, baseline df, and baseline scaling factors from the
-same fits and same matched cohort. Request `use_swain = FALSE` when pooling
-robust indices; Swain and robust bias terms are not combined.
+same fits and same matched cohort. Request `use_swain = FALSE` for these
+uncorrected robust indices.
+
+The experimental `rmsea.robust.swain` and `cfi.robust.swain` instead require
+an actually selected Swain-corrected target, with the same provenance
+requirements and exactly the omnibus cohort. They apply Swain to the raw
+target total, not to its robust mean-bias term or to either baseline term.
+See `?pool_cluster_chisq` for details and limitations.
 
 These are approximate descriptive pooled indices. The mean-bias representation
 is supported for the listed robust test families under their regularity

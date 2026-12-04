@@ -183,8 +183,8 @@
 #'     }
 #'   * \code{Mean_RMSEA_robust_normal_config} and
 #'     \code{Mean_RMSEA_robust_wishart_config}: uncorrected \emph{robust} RMSEA
-#'     means, reported for the configural arms only (pooled robust-plus-Swain is
-#'     unsupported). For a configural fit, per replication,
+#'     means, reported for the configural arms only. These simulations did not
+#'     report pooled robust-plus-Swain RMSEA. For a configural fit, per replication,
 #'     \eqn{rmsea.robust = \sqrt{c}\, rmsea_{scaled}} where \eqn{c} is the
 #'     pooled scaling factor.
 #'   * Four per-combination \code{Valid_Reps_*} columns: the paired-valid
