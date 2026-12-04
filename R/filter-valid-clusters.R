@@ -26,7 +26,10 @@
 #' @param p_cutoff `NULL` or a single finite real number. If supplied, also require p-value at or above this
 #'   threshold. Column priority: `pvalue.sb.fiml.swain` > `pvalue.scaled.swain` >
 #'   `pvalue.swain` > `pvalue.sb.fiml` > `pvalue.scaled` > `pvalue`
-#'   (first found is used). Defaults to `NULL` (no filter).
+#'   (first found is used). Missing values in that column are excluded without
+#'   falling back to another column. Multiplicity-adjusted columns are not used
+#'   for filtering, and existing adjustments are retained. Defaults to `NULL`
+#'   (no filter).
 #' @param verbose A single non-missing logical value. If `TRUE` (default), prints a brief summary of how
 #'   many clusters were retained and dropped, broken down by reason.
 #' @param clusters Optional character or numeric vector of cluster IDs to retain
@@ -145,7 +148,6 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
 
     n_inadmissible <- if (isTRUE(admissible)) sum(!keep_adm) else 0L
     n_rmsea_drop <- if (!is.null(rmsea_cutoff)) sum(keep_adm & !keep_rmsea) else 0L
-    n_p_drop <- if (!is.null(p_cutoff)) sum(keep_adm & keep_rmsea & !keep_p) else 0L
 
     if (verbose) {
         cat(sprintf(
@@ -162,11 +164,21 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
                     n_rmsea_drop, rmsea_cutoff, rmsea_col
                 ))
             }
-            if (n_p_drop > 0) {
-                cat(sprintf(
-                    "  - %d dropped for p < %.4f (%s)\n",
-                    n_p_drop, p_cutoff, p_col
-                ))
+            if (!is.null(p_col)) {
+                p_dropped <- keep_adm & keep_rmsea & !keep_p
+                p_missing <- is.na(x[[p_col]])
+                n_below <- sum(p_dropped & !p_missing)
+                n_missing <- sum(p_dropped & p_missing)
+                if (n_below > 0) {
+                    cat(sprintf(
+                        "  - %d dropped for p < %.4f (%s)\n",
+                        n_below, p_cutoff, p_col
+                    ))
+                }
+                if (n_missing > 0) {
+                    cat(sprintf("  - %d dropped for missing p-values (%s)\n",
+                                n_missing, p_col))
+                }
             }
         }
     }

@@ -31,7 +31,10 @@ Defaults to \code{NULL} (no filter).}
 \item{p_cutoff}{\code{NULL} or a single finite real number. If supplied, also require p-value at or above this
 threshold. Column priority: \code{pvalue.sb.fiml.swain} > \code{pvalue.scaled.swain} >
 \code{pvalue.swain} > \code{pvalue.sb.fiml} > \code{pvalue.scaled} > \code{pvalue}
-(first found is used). Defaults to \code{NULL} (no filter).}
+(first found is used). Missing values in that column are excluded without
+falling back to another column. Multiplicity-adjusted columns are not used
+for filtering, and existing adjustments are retained. Defaults to \code{NULL}
+(no filter).}
 
 \item{verbose}{A single non-missing logical value. If \code{TRUE} (default), prints a brief summary of how
 many clusters were retained and dropped, broken down by reason.}
