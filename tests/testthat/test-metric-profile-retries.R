@@ -89,7 +89,7 @@ test_that("missing MD covariance does not prevent a valid profile in either poli
     }
 })
 
-test_that("alternate MD starts report why loading covariance is unavailable", {
+test_that("alternate starts skip or fall back when loading covariance is unavailable", {
     control <- list(retry_markers = "y2")
     no_se <- metric_sim2_cfg(metric_sim2_data(823100009, J = 8L, T = 60L), se = "none")
     result <- cluster_metric(no_se, "y1", max_steps = 0L, control = control)
@@ -101,19 +101,50 @@ test_that("alternate MD starts report why loading covariance is unavailable", {
     expect_identical(result$md$status, "unavailable")
     expect_null(result$md$Q)
 
-    cfg <- metric_sim2_cfg(metric_sim2_data(823100002))
-    result <- cluster_metric(cfg, "y1", clusters = c(1, 28), max_steps = 0L,
-                             control = control, admissibility = "allow")
-    expect_identical(result$profile$attempts[[1L]]$source, "median")
+    # The same missing covariance under "allow" is not a variance-only
+    # configural failure, so the alternate start still skips.
+    result <- cluster_metric(no_se, "y1", max_steps = 0L, control = control,
+                             admissibility = "allow")
+    retry <- result$profile$attempts[[2L]]
+    expect_identical(retry$status, "skipped_start")
+    expect_match(retry$note, 'se = "standard"', all = TRUE)
+})
+
+test_that("allow supplies a covariance-free alternate median start when configural covariance is withheld", {
+    y <- paste0("y", 1:6)
+    a <- c(1, .7, .8, .65, .75, .6)
+    theta <- diag(c(-.025, rep(.45, 5)))
+    S <- tcrossprod(a) + theta
+    dimnames(S) <- list(y, y)
+    cfg <- suppressWarnings(cluster_fit(model = metric_sim2_model,
+        sample.cov = list(a = S, b = S), sample.nobs = c(a = 300, b = 300),
+        return_lavaan = TRUE, swain_correction = FALSE, adjust = NULL))
+    fits <- cluster_lavaan_fits(cfg)
+    pt <- lavaan::parTable(fits$a)
+    row <- which(pt$op == "=~" & pt$rhs == "y1")
+    # A near-zero requested-marker configural loading makes the requested-marker
+    # median start fail while the alternate marker stays well conditioned.
+    pt$est[row] <- 1e-6
+    fits$a@ParTable <- as.list(pt)
+    attr(cfg, "lavaan_fits") <- fits
+
+    result <- cluster_metric(cfg, "y1", max_steps = 20L,
+        control = list(retry_markers = "y2"), admissibility = "allow")
+    expect_identical(result$md$status, "unavailable")
+    expect_null(result$common$md)
+    expect_identical(result$profile$attempts[[1L]]$status, "initial_profile_failed")
     retry <- result$profile$attempts[[2L]]
     expect_identical(retry$marker, "y2")
-    expect_identical(retry$status, "skipped_start")
-    expect_identical(retry$evaluations, 0L)
-    expect_identical(names(retry$note), "28")
-    expect_match(retry$note, "not admissible for MD")
-    expect_identical(result$md$status, "unavailable")
-    expect_null(result$md$Q)
-    expect_null(result$common$md)
+    expect_identical(retry$source, "median")
+    expect_identical(retry$status, "score_converged")
+    expect_identical(result$profile$selected_attempt, 2L)
+    expect_identical(result$profile$status, "score_converged")
+    expect_identical(result$common$source,
+        "alternate-marker median configural loading-ratio start")
+    lr <- result$profile$likelihood_ratio_unrestricted
+    expect_lt(abs(lr$statistic), 1e-6)
+    expect_equal(lr$df, 5)
+    expect_identical(lr$affected_clusters$configural, c("a", "b"))
 })
 
 test_that("neither policy accepts nonconverged or indefinite likelihood endpoints", {

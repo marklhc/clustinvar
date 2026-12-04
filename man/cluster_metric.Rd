@@ -31,7 +31,10 @@ cluster_metric(
 \code{nuisance_tolerance} (1e-6), and \code{armijo} (1e-4). For metric profiles
 only, \code{retry_markers} is an ordered character vector of alternative
 indicator names (empty by default). Each retry uses that marker's MD
-pattern but refits in the requested marker's coordinates.}
+pattern but refits in the requested marker's coordinates. Under
+\code{admissibility = "allow"}, a variance-only configural failure can
+supply a covariance-free median start for the sensitivity profile; MD
+inference remains unavailable.}
 
 \item{return_lavaan}{Retain final conditional lavaan fits (profile method only).}
 
@@ -107,7 +110,11 @@ MD requires admissible configural fits with usable parameter covariance
 (ordinary ML/Wishart with expected-information standard errors). If MD is
 unavailable in a profile, the initial pattern is the componentwise median of
 usable requested-marker configural ratios, which does not change the fitting
-cohort. Alternative MD starts are skipped if unavailable or if their
+cohort. Alternative starts use the alternate marker's MD pattern when
+available. Under \code{admissibility = "allow"}, a variance-only configural
+failure withholds the MD covariance but permits a covariance-free median
+start for the sensitivity profile; MD inference remains unavailable.
+Alternative starts are otherwise skipped if no start is available or if their
 requested-marker loading is numerically zero. Retries stop at the first
 reportable LR, not the smallest statistic or p-value. They do not change the
 requested-marker MD result. The \code{"md"} method also supports the continuous-data robust
