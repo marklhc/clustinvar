@@ -215,7 +215,7 @@ test_that("constrained or unknown-constraint robust fits are unavailable", {
     expect_match(attr(p2, "fit_index_notes")[["rmsea.robust"]], "configural")
 })
 
-test_that("robust-plus-Swain is unavailable only when Swain is effectively selected", {
+test_that("uncorrected robust indices are unavailable when Swain is effectively selected", {
     x <- robust_stage_d_fixture()
     # Coexisting Swain columns do not prohibit robust indices when disabled.
     x$chisq.swain <- x$chisq * 0.9
@@ -237,6 +237,142 @@ test_that("robust-plus-Swain is unavailable only when Swain is effectively selec
     p_fallback <- pool_cluster_chisq(x, use_swain = TRUE,
                                      fit_indices = "rmsea.robust")
     expect_false(is.na(p_fallback$rmsea.robust))
+})
+
+robust_swain_fixture <- function() {
+    x <- robust_stage_d_fixture()
+    x$chisq.swain <- c(36, 48)
+    x$chisq.scaled.swain <- c(36 / 1.2, 48 / 1.5)
+    attr(x, "swain_correction") <- TRUE
+    x
+}
+
+test_that("pooled robust Swain indices correct only the target on its raw scale", {
+    x <- robust_swain_fixture()
+    indices <- c("rmsea.robust.swain", "cfi.robust.swain")
+    for (col in c("chisq", "chisq.scaled")) {
+        old <- suppressWarnings(pool_cluster_chisq(x, chisq_col = col, fit_indices = "cfi"))
+        p <- suppressWarnings(pool_cluster_chisq(x, chisq_col = col,
+            fit_indices = c("cfi", "rmsea.robust", indices)))
+        # A = 36 + 48 - (1.2*10 + 1.5*20) = 42.
+        # A0 = 120 + 180 - (0.8*30 + 1.1*40) = 232 (no baseline Swain).
+        expect_equal(p$rmsea.robust.swain, sqrt(2 * 42 / (30 * 300)), tolerance = 1e-12)
+        expect_equal(p$cfi.robust.swain, 1 - 42 / 232, tolerance = 1e-12)
+        expect_equal(p[names(old)], old, ignore_attr = TRUE)
+        expect_true(is.na(p$rmsea.robust))
+        expect_match(attr(p, "fit_index_methods")[["cfi.robust.swain"]], "target-only")
+    }
+})
+
+test_that("pooled robust Swain indices use exactly the selected omnibus cohort", {
+    x <- robust_swain_fixture()
+    indices <- c("rmsea.robust.swain", "cfi.robust.swain")
+    x$baseline.chisq[2] <- NA_real_
+    p <- suppressWarnings(pool_cluster_chisq(x, fit_indices = indices))
+    expect_equal(attr(p, "included_clusters"), c("A", "B"))
+    expect_equal(p$rmsea.robust.swain, sqrt(2 * 42 / (30 * 300)))
+    expect_true(is.na(p$cfi.robust.swain))
+    expect_match(attr(p, "fit_index_notes")[["cfi.robust.swain"]], "Baseline")
+
+    x$chisq.scaled.swain[2] <- NA_real_
+    expect_warning(p <- pool_cluster_chisq(x, fit_indices = indices), "omitted 1 cluster")
+    expect_equal(attr(p, "included_clusters"), "A")
+    expect_equal(p$rmsea.robust.swain, sqrt(24 / (10 * 100)))
+    expect_equal(p$cfi.robust.swain, 1 - 24 / 96)
+})
+
+test_that("pooled robust Swain indices require an effective correction and pure scaling", {
+    x <- robust_swain_fixture()
+    index <- "rmsea.robust.swain"
+    p <- suppressWarnings(pool_cluster_chisq(x, fit_indices = index, use_swain = FALSE))
+    expect_true(is.na(p[[index]]))
+    expect_match(attr(p, "fit_index_notes")[[index]], "uncorrected column")
+
+    y <- x
+    y$chisq.scaled.swain <- NULL
+    p <- suppressWarnings(pool_cluster_chisq(y, fit_indices = index, use_swain = TRUE))
+    expect_true(is.na(p[[index]]))
+    expect_match(attr(p, "swain_fallback_note"), "unavailable")
+
+    y <- x[1L, ]
+    y$chisq.scaled <- NULL
+    expect_warning(p <- pool_cluster_chisq(y, fit_indices = index, use_swain = FALSE),
+                   "Defaulting to 'chisq.scaled.swain'")
+    expect_equal(p[[index]], sqrt(24 / (10 * 100)))
+
+    y <- x[1L, ]
+    y$df.scaled <- 9
+    p <- pool_cluster_chisq(y, fit_indices = index)
+    expect_true(is.na(p[[index]]))
+    expect_match(attr(p, "fit_index_notes")[[index]], "original target df")
+    y$df.scaled <- y$df
+    y$chisq.scaled <- y$chisq.scaled + 1
+    p <- pool_cluster_chisq(y, fit_indices = index)
+    expect_true(is.na(p[[index]]))
+    expect_match(attr(p, "fit_index_notes")[[index]], "local scaling factor")
+    y$chisq <- NA_real_
+    p <- pool_cluster_chisq(y, fit_indices = index)
+    expect_equal(p[[index]], sqrt(24 / (10 * 100)))
+
+    y$chisq <- x$chisq[1L]
+    provenance <- attr(y, "provenance")
+    provenance[["A"]]$missing <- "ml"
+    attr(y, "provenance") <- provenance
+    p <- pool_cluster_chisq(y, chisq_col = "chisq", fit_indices = index)
+    expect_true(is.na(p[[index]]))
+    expect_match(attr(p, "fit_index_notes")[[index]], "Missing-data")
+})
+
+test_that("scaled robust Swain pooling retains a saturated zero block without raw columns", {
+    x <- robust_swain_fixture()
+    x$chisq <- x$df <- x$chisq.scaled <- NULL
+    x$df.scaled[2] <- x$chisq.scaled.swain[2] <- 0
+    x$chisq.scaling.factor[2] <- NA_real_
+    index <- "rmsea.robust.swain"
+    p <- suppressWarnings(pool_cluster_chisq(x, fit_indices = index))
+    expect_equal(attr(p, "included_clusters"), c("A", "B"))
+    expect_equal(p[[index]], sqrt(2 * 24 / (10 * 300)))
+})
+
+test_that("real Satorra-Bentler Swain RMSEA agrees with the local one-cluster result", {
+    set.seed(473)
+    n <- 360L
+    f <- rnorm(n)
+    e <- rnorm(n)
+    d <- data.frame(
+        cluster = rep(1:2, each = n / 2),
+        y1 = f + e + rnorm(n, sd = .6),
+        y2 = .8 * f + 1.2 * e + rnorm(n, sd = .6),
+        y3 = .7 * f + rnorm(n),
+        y4 = .9 * f + rnorm(n)
+    )
+    x <- cluster_fit(
+        d, cluster = "cluster", model = "f =~ y1 + y2 + y3 + y4",
+        estimator = "MLM", swain_correction = TRUE,
+        fit_measures = c("rmsea.robust", "cfi.robust"), warn = FALSE
+    )
+    indices <- c("rmsea.robust.swain", "cfi.robust.swain")
+    p <- pool_cluster_chisq(x, clusters = 1, fit_indices = indices)
+    expect_gt(x$rmsea.robust.swain[1], 0)
+    expect_equal(p$rmsea.robust.swain, x$rmsea.robust.swain[1], tolerance = 1e-12)
+    expect_lt(p$rmsea.robust.swain, x$rmsea.robust[1])
+    expect_match(attr(p, "fit_index_methods")[["rmsea.robust.swain"]], "satorra.bentler")
+
+    pooled <- pool_cluster_chisq(x, fit_indices = indices)
+    a <- sum(x$chisq.swain - x$chisq.scaling.factor * x$df)
+    a0 <- sum(x$baseline.chisq - x$baseline.chisq.scaling.factor * x$baseline.df)
+    expect_equal(pooled$cfi.robust.swain, 1 - a / a0, tolerance = 1e-12)
+
+    default <- cluster_fit(
+        d, cluster = "cluster", model = "f =~ y1 + y2 + y3 + y4",
+        estimator = "MLM", swain_correction = TRUE, warn = FALSE
+    )
+    expect_false(any(c("chisq", "df", "baseline.chisq") %in% names(default)))
+    pooled_default <- pool_cluster_chisq(default, fit_indices = indices)
+    expect_equal(pooled_default$rmsea.robust.swain, pooled$rmsea.robust.swain)
+    expect_true(is.na(pooled_default$cfi.robust.swain))
+    expect_match(attr(pooled_default, "fit_index_notes")[["cfi.robust.swain"]],
+                 'fit_measures = "cfi.robust"', fixed = TRUE)
 })
 
 test_that("saturated target and baseline blocks contribute zero bias", {

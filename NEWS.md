@@ -2,6 +2,12 @@
 
 ## Post-review fixes and improvements
 
+* `pool_cluster_chisq()` offers experimental `rmsea.robust.swain` and
+  `cfi.robust.swain` for supported pure-scaling configural fits when a
+  Swain-corrected target is pooled. Both adjust only the target statistic;
+  CFI uses the uncorrected robust baseline over the same clusters. These
+  opt-in descriptive indices do not change defaults or omnibus inference.
+
 * Swain-corrected absolute-fit pooling retains verified saturated configural
   ordinary-ML fits as zero contributions and reports their cluster IDs.
   They count toward pooled RMSEA and can contribute matching baselines to
@@ -251,8 +257,9 @@
   or `yuan.bentler.mplus` test, continuous complete/listwise data, known
   homogeneous likelihood, and a known configural fit with
   `n_constrained = 0`. Shifted tests, FIML/other missing-data paths,
-  categorical data, constrained or incompatible/unknown-provenance fits, and
-  effective robust-plus-Swain selection return `NA` with explicit diagnostics.
+  categorical data, and constrained or incompatible/unknown-provenance fits
+  return `NA` with explicit diagnostics. The uncorrected robust index names
+  also return `NA` when a Swain-corrected statistic is selected.
   Robust RMSEA does not require baseline inputs; robust CFI/TLI require a
   complete matched baseline cohort. These are approximate descriptive indices,
   not exact finite-sample corrections or validated joint multigroup inference.

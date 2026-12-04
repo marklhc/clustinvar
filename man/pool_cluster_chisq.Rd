@@ -86,7 +86,9 @@ model-specific baseline Swain factor), and \code{"srmr.rms"} (a sample-size-weig
 RMS summary of per-cluster SRMR). \code{"rmsea.robust"}, \code{"cfi.robust"}, and
 \code{"tli.robust"} are available for the conservative supported provenance
 table; unsupported cases produce \code{NA} with a diagnostic.
-Robust-plus-Swain is unsupported. \code{cluster_lrt} objects accept only
+\code{"rmsea.robust.swain"} and \code{"cfi.robust.swain"} are experimental options
+for that same provenance when a Swain-corrected target is actually
+pooled (see Details). \code{cluster_lrt} objects accept only
 \code{"rmsea.diff.multigroup"} (multigroup RMSEA-D; see Details).}
 
 \item{rmsea_ci}{Logical. If \code{TRUE}, request approximate noncentral-
@@ -136,7 +138,8 @@ numeric vector) makes \code{n_total}, \code{rmsea}, and size-dependent optional
 indices unavailable without changing the omnibus test. SB-FIML pooling
 requires the \code{n_j} column to be present.
 \item Optional columns requested via \code{fit_indices}: \code{cfi}, \code{tli}, \code{srmr.rms},
-and supported robust indices \code{rmsea.robust}, \code{cfi.robust}, \code{tli.robust}
+and supported robust indices \code{rmsea.robust}, \code{cfi.robust}, \code{tli.robust},
+\code{rmsea.robust.swain}, and \code{cfi.robust.swain}
 (unsupported robust cases are \code{NA} with diagnostics). For \code{cluster_lrt}
 results, the only optional column is \code{rmsea.diff.multigroup}.
 \item For \code{pooling = "satterthwaite"}, the chi-square column is
@@ -326,11 +329,36 @@ ML with homogeneous original ML/MLM/MLR estimators, one homogeneous
 \code{satorra.bentler}, \code{yuan.bentler}, or \code{yuan.bentler.mplus} test, continuous
 complete/listwise data, known homogeneous likelihood, and known
 \code{n_constrained = 0}. Other robust paths, constrained fits, mismatched or
-unknown provenance, invalid scaling factors, and robust-plus-Swain selection
-return \code{NA} with diagnostics. These are descriptive approximations, not
+unknown provenance, and invalid required scaling factors return \code{NA}
+with diagnostics. The uncorrected robust indices also return \code{NA} when
+the selected statistic is Swain-corrected. These are descriptive approximations, not
 validated joint multigroup inference or exact finite-sample corrections.
 \code{rmsea.robust} does not need baseline statistics; robust CFI/TLI do, for the
 same complete matched cohort.
+
+Experimental \code{rmsea.robust.swain} and \code{cfi.robust.swain} use the exact
+Swain omnibus cohort. They require \code{chisq.swain} or \code{chisq.scaled.swain}
+to be the statistic actually selected; requesting \code{use_swain = TRUE} is
+not enough if pooling falls back to an uncorrected column. The target is
+the sum of raw Swain-corrected statistics (for scaled input, each corrected
+statistic is multiplied by its own robust scaling factor). With verified
+pure scaling, \code{df.scaled} is the structural df and must agree with \code{df}
+if present. The default scaled \code{cluster_fit()} measures suffice for RMSEA;
+separate uncorrected raw target columns are not required. The mean-bias
+term remains \code{sum(c_j * df_j)}, using the original target degrees of freedom;
+RMSEA uses the same multigroup normalization as \code{rmsea.robust}.
+For CFI, Swain adjusts only the target: the baseline uses uncorrected raw
+chi-square minus its own summed mean-bias term and must be available for
+every contributor. Include a baseline-relative measure such as \code{"cfi.robust"}
+in \code{cluster_fit(fit_measures = ...)} to collect the baseline inputs.
+This does not change ordinary \code{cfi}, which uses a
+separate baseline Swain correction when applicable.
+
+Use these options descriptively, not as calibrated finite-sample indices.
+Herzog and Boomsma (2009, \doi{10.1080/10705510802561279}) recommended
+target-only adjustment for ordinary ML, not for robust pooled indices.
+An exploratory six-condition pilot favored target-only CFI and found mixed
+results for RMSEA; it does not establish general calibration.
 
 Pooled df subtracts \code{n_constrained}, the number of reference parameters
 reused across clusters, when this attribute is stored on a \code{cluster_fit}
