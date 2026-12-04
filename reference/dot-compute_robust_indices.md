@@ -14,7 +14,8 @@ required only for CFI and TLI, not robust RMSEA.
   rows,
   fit_indices,
   likelihood,
-  selected_chisq_col
+  selected_chisq_col,
+  swain = FALSE
 )
 ```
 
@@ -35,6 +36,14 @@ required only for CFI and TLI, not robust RMSEA.
 - likelihood:
 
   Effective likelihood convention.
+
+- selected_chisq_col:
+
+  Effective selected target statistic column.
+
+- swain:
+
+  Whether to compute the experimental Swain variant.
 
 ## Value
 

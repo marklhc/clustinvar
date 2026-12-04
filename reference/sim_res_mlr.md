@@ -68,9 +68,10 @@ A data frame with 12 rows (one per design condition) and 49 columns:
 
 - `Mean_RMSEA_robust_normal_config` and
   `Mean_RMSEA_robust_wishart_config`: uncorrected *robust* RMSEA means,
-  reported for the configural arms only (pooled robust-plus-Swain is
-  unsupported). For a configural fit, per replication, \\rmsea.robust =
-  \sqrt{c}\\ rmsea\_{scaled}\\ where \\c\\ is the pooled scaling factor.
+  reported for the configural arms only. These simulations did not
+  report pooled robust-plus-Swain RMSEA. For a configural fit, per
+  replication, \\rmsea.robust = \sqrt{c}\\ rmsea\_{scaled}\\ where \\c\\
+  is the pooled scaling factor.
 
 - Four per-combination `Valid_Reps_*` columns: the paired-valid
   proportion (uncorrected and Swain pools valid on the identical cohort)

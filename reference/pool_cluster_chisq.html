@@ -137,7 +137,9 @@ model-specific baseline Swain factor), and <code>"srmr.rms"</code> (a sample-siz
 RMS summary of per-cluster SRMR). <code>"rmsea.robust"</code>, <code>"cfi.robust"</code>, and
 <code>"tli.robust"</code> are available for the conservative supported provenance
 table; unsupported cases produce <code>NA</code> with a diagnostic.
-Robust-plus-Swain is unsupported. <code>cluster_lrt</code> objects accept only
+<code>"rmsea.robust.swain"</code> and <code>"cfi.robust.swain"</code> are experimental options
+for that same provenance when a Swain-corrected target is actually
+pooled (see Details). <code>cluster_lrt</code> objects accept only
 <code>"rmsea.diff.multigroup"</code> (multigroup RMSEA-D; see Details).</p></dd>
 
 
@@ -197,7 +199,8 @@ numeric vector) makes <code>n_total</code>, <code>rmsea</code>, and size-depende
 indices unavailable without changing the omnibus test. SB-FIML pooling
 requires the <code>n_j</code> column to be present.</p></li>
 <li><p>Optional columns requested via <code>fit_indices</code>: <code>cfi</code>, <code>tli</code>, <code>srmr.rms</code>,
-and supported robust indices <code>rmsea.robust</code>, <code>cfi.robust</code>, <code>tli.robust</code>
+and supported robust indices <code>rmsea.robust</code>, <code>cfi.robust</code>, <code>tli.robust</code>,
+<code>rmsea.robust.swain</code>, and <code>cfi.robust.swain</code>
 (unsupported robust cases are <code>NA</code> with diagnostics). For <code>cluster_lrt</code>
 results, the only optional column is <code>rmsea.diff.multigroup</code>.</p></li>
 <li><p>For <code>pooling = "satterthwaite"</code>, the chi-square column is
@@ -374,11 +377,35 @@ ML with homogeneous original ML/MLM/MLR estimators, one homogeneous
 <code>satorra.bentler</code>, <code>yuan.bentler</code>, or <code>yuan.bentler.mplus</code> test, continuous
 complete/listwise data, known homogeneous likelihood, and known
 <code>n_constrained = 0</code>. Other robust paths, constrained fits, mismatched or
-unknown provenance, invalid scaling factors, and robust-plus-Swain selection
-return <code>NA</code> with diagnostics. These are descriptive approximations, not
+unknown provenance, and invalid required scaling factors return <code>NA</code>
+with diagnostics. The uncorrected robust indices also return <code>NA</code> when
+the selected statistic is Swain-corrected. These are descriptive approximations, not
 validated joint multigroup inference or exact finite-sample corrections.
 <code>rmsea.robust</code> does not need baseline statistics; robust CFI/TLI do, for the
 same complete matched cohort.</p>
+<p>Experimental <code>rmsea.robust.swain</code> and <code>cfi.robust.swain</code> use the exact
+Swain omnibus cohort. They require <code>chisq.swain</code> or <code>chisq.scaled.swain</code>
+to be the statistic actually selected; requesting <code>use_swain = TRUE</code> is
+not enough if pooling falls back to an uncorrected column. The target is
+the sum of raw Swain-corrected statistics (for scaled input, each corrected
+statistic is multiplied by its own robust scaling factor). With verified
+pure scaling, <code>df.scaled</code> is the structural df and must agree with <code>df</code>
+if present. The default scaled <code><a href="cluster_fit.html">cluster_fit()</a></code> measures suffice for RMSEA;
+separate uncorrected raw target columns are not required. The mean-bias
+term remains <code>sum(c_j * df_j)</code>, using the original target degrees of freedom;
+RMSEA uses the same multigroup normalization as <code>rmsea.robust</code>.
+For CFI, Swain adjusts only the target: the baseline uses uncorrected raw
+chi-square minus its own summed mean-bias term and must be available for
+every contributor. Include a baseline-relative measure such as <code>"cfi.robust"</code>
+in <code>cluster_fit(fit_measures = ...)</code> to collect the baseline inputs.
+This does not change ordinary <code>cfi</code>, which uses a
+separate baseline Swain correction when applicable.</p>
+<p>Use these options descriptively, not as calibrated finite-sample indices.
+Herzog and Boomsma (2009, <a href="https://doi.org/10.1080/10705510802561279" class="external-link">doi:10.1080/10705510802561279</a>
+) recommended
+target-only adjustment for ordinary ML, not for robust pooled indices.
+An exploratory six-condition pilot favored target-only CFI and found mixed
+results for RMSEA; it does not establish general calibration.</p>
 <p>Pooled df subtracts <code>n_constrained</code>, the number of reference parameters
 reused across clusters, when this attribute is stored on a <code>cluster_fit</code>
 object or plain data frame. Inputs marked as constrained require a valid

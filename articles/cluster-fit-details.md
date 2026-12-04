@@ -611,13 +611,20 @@ homogeneous original estimator `ML`, `MLM`, or `MLR`; one homogeneous
 homogeneous Wishart/normal likelihood; continuous complete/listwise
 data; and known `n_constrained = 0`. Shifted tests, FIML/other
 missing-data paths, categorical data, constrained or unknown-provenance
-fits, and robust-plus-Swain selection return `NA` with a diagnostic. Use
-`fit_measures` to collect raw `chisq`, original `df`, and
-`chisq.scaling.factor` for robust RMSEA. Robust CFI/TLI additionally
-require baseline raw chi-square, baseline df, and baseline scaling
-factors from the same fits and same matched cohort. Request
-`use_swain = FALSE` when pooling robust indices; Swain and robust bias
-terms are not combined.
+fits return `NA` with a diagnostic. Use `fit_measures` to collect raw
+`chisq`, original `df`, and `chisq.scaling.factor` for robust RMSEA.
+Robust CFI/TLI additionally require baseline raw chi-square, baseline
+df, and baseline scaling factors from the same fits and same matched
+cohort. Request `use_swain = FALSE` for these uncorrected robust
+indices.
+
+The experimental `rmsea.robust.swain` and `cfi.robust.swain` instead
+require an actually selected Swain-corrected target, with the same
+provenance requirements and exactly the omnibus cohort. They apply Swain
+to the raw target total, not to its robust mean-bias term or to either
+baseline term. See
+[`?pool_cluster_chisq`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
+for details and limitations.
 
 These are approximate descriptive pooled indices. The mean-bias
 representation is supported for the listed robust test families under
@@ -841,7 +848,7 @@ ref_fit_r <- cfa(
 )
 #> Warning: lavaan->lav_model_vcov():  
 #>    The variance-covariance matrix of the estimated parameters (vcov) does not 
-#>    appear to be positive definite! The smallest eigenvalue (= -1.467478e-15) 
+#>    appear to be positive definite! The smallest eigenvalue (= -2.809088e-15) 
 #>    is smaller than zero. This may be a symptom that the model is not 
 #>    identified.
 
@@ -866,9 +873,9 @@ robust_res
 #>                  NA      NA                 NA            NA                NA
 #>                16.2   0.478               1.33        <0.001            <0.001
 #>  pvalue.scaled.swain pvalue.scaled.swain.adj admissible
-#>                0.790                 0.79007      FALSE
+#>                0.790                 0.79013      FALSE
 #>                0.210                 0.42071      FALSE
-#>                0.737                 0.79007       TRUE
+#>                0.737                 0.79013       TRUE
 #>                   NA                      NA      FALSE
 #>               <0.001                 0.00119      FALSE
 #>                                     admissibility_note

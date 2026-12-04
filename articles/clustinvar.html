@@ -547,7 +547,7 @@ unadjusted chi-squares and reconstructs a global scaled statistic:</p>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; Warning: lavaan-&gt;lav_model_vcov():  </span></span>
 <span><span class="co">#&gt;    The variance-covariance matrix of the estimated parameters (vcov) does not </span></span>
-<span><span class="co">#&gt;    appear to be positive definite! The smallest eigenvalue (= -2.540842e-15) </span></span>
+<span><span class="co">#&gt;    appear to be positive definite! The smallest eigenvalue (= -3.179462e-15) </span></span>
 <span><span class="co">#&gt;    is smaller than zero. This may be a symptom that the model is not </span></span>
 <span><span class="co">#&gt;    identified.</span></span>
 <span></span>
@@ -631,8 +631,10 @@ cluster tests and Swain-corrected statistics do not by themselves
 provide general calibration. The optional pooled
 <code>rmsea.robust</code>, <code>cfi.robust</code>, and
 <code>tli.robust</code> indices have narrower support; in particular,
-they are unavailable for FIML and robust-plus-Swain pooling. See the
-technical vignette for eligibility.</p>
+they are unavailable for FIML or when a Swain-corrected statistic is
+selected. Experimental <code>rmsea.robust.swain</code> and
+<code>cfi.robust.swain</code> can be requested separately for eligible
+Swain pools. See the technical vignette for eligibility.</p>
 <p>This scaled reconstruction does not apply to MLMV or MLMVS. For
 eligible separate-cluster fits with those estimators, see the
 approximate <code>cluster_invariance()$configural_test</code> and, for

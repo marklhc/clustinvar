@@ -522,7 +522,7 @@ fit_robust <- cfa(
 )
 #> Warning: lavaan->lav_model_vcov():  
 #>    The variance-covariance matrix of the estimated parameters (vcov) does not 
-#>    appear to be positive definite! The smallest eigenvalue (= -2.540842e-15) 
+#>    appear to be positive definite! The smallest eigenvalue (= -3.179462e-15) 
 #>    is smaller than zero. This may be a symptom that the model is not 
 #>    identified.
 
@@ -598,7 +598,9 @@ The adjusted p-value is approximate. With robust estimators, ordinary
 cluster tests and Swain-corrected statistics do not by themselves
 provide general calibration. The optional pooled `rmsea.robust`,
 `cfi.robust`, and `tli.robust` indices have narrower support; in
-particular, they are unavailable for FIML and robust-plus-Swain pooling.
+particular, they are unavailable for FIML or when a Swain-corrected
+statistic is selected. Experimental `rmsea.robust.swain` and
+`cfi.robust.swain` can be requested separately for eligible Swain pools.
 See the technical vignette for eligibility.
 
 This scaled reconstruction does not apply to MLMV or MLMVS. For eligible

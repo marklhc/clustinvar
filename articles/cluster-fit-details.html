@@ -745,15 +745,19 @@ nonzero statistic is invalid.</p>
 <code>yuan.bentler.mplus</code> test; known homogeneous Wishart/normal
 likelihood; continuous complete/listwise data; and known
 <code>n_constrained = 0</code>. Shifted tests, FIML/other missing-data
-paths, categorical data, constrained or unknown-provenance fits, and
-robust-plus-Swain selection return <code>NA</code> with a diagnostic.
-Use <code>fit_measures</code> to collect raw <code>chisq</code>,
-original <code>df</code>, and <code>chisq.scaling.factor</code> for
-robust RMSEA. Robust CFI/TLI additionally require baseline raw
-chi-square, baseline df, and baseline scaling factors from the same fits
-and same matched cohort. Request <code>use_swain = FALSE</code> when
-pooling robust indices; Swain and robust bias terms are not
-combined.</p>
+paths, categorical data, constrained or unknown-provenance fits return
+<code>NA</code> with a diagnostic. Use <code>fit_measures</code> to
+collect raw <code>chisq</code>, original <code>df</code>, and
+<code>chisq.scaling.factor</code> for robust RMSEA. Robust CFI/TLI
+additionally require baseline raw chi-square, baseline df, and baseline
+scaling factors from the same fits and same matched cohort. Request
+<code>use_swain = FALSE</code> for these uncorrected robust indices.</p>
+<p>The experimental <code>rmsea.robust.swain</code> and
+<code>cfi.robust.swain</code> instead require an actually selected
+Swain-corrected target, with the same provenance requirements and
+exactly the omnibus cohort. They apply Swain to the raw target total,
+not to its robust mean-bias term or to either baseline term. See
+<code><a href="../reference/pool_cluster_chisq.html">?pool_cluster_chisq</a></code> for details and limitations.</p>
 <p>These are approximate descriptive pooled indices. The mean-bias
 representation is supported for the listed robust test families under
 their regularity conditions; the <code>yuan.bentler.mplus</code>
@@ -947,7 +951,7 @@ difference between <code>sum_of_cluster_df</code> and
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; Warning: lavaan-&gt;lav_model_vcov():  </span></span>
 <span><span class="co">#&gt;    The variance-covariance matrix of the estimated parameters (vcov) does not </span></span>
-<span><span class="co">#&gt;    appear to be positive definite! The smallest eigenvalue (= -1.467478e-15) </span></span>
+<span><span class="co">#&gt;    appear to be positive definite! The smallest eigenvalue (= -2.809088e-15) </span></span>
 <span><span class="co">#&gt;    is smaller than zero. This may be a symptom that the model is not </span></span>
 <span><span class="co">#&gt;    identified.</span></span>
 <span></span>
@@ -972,9 +976,9 @@ difference between <code>sum_of_cluster_df</code> and
 <span><span class="co">#&gt;                  NA      NA                 NA            NA                NA</span></span>
 <span><span class="co">#&gt;                16.2   0.478               1.33        &lt;0.001            &lt;0.001</span></span>
 <span><span class="co">#&gt;  pvalue.scaled.swain pvalue.scaled.swain.adj admissible</span></span>
-<span><span class="co">#&gt;                0.790                 0.79007      FALSE</span></span>
+<span><span class="co">#&gt;                0.790                 0.79013      FALSE</span></span>
 <span><span class="co">#&gt;                0.210                 0.42071      FALSE</span></span>
-<span><span class="co">#&gt;                0.737                 0.79007       TRUE</span></span>
+<span><span class="co">#&gt;                0.737                 0.79013       TRUE</span></span>
 <span><span class="co">#&gt;                   NA                      NA      FALSE</span></span>
 <span><span class="co">#&gt;               &lt;0.001                 0.00119      FALSE</span></span>
 <span><span class="co">#&gt;                                     admissibility_note</span></span>
