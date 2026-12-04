@@ -32,6 +32,7 @@ test_that("multigroup RMSEA-D agrees with nested lavaan ML comparisons", {
         r <- lrt_rmsea_fit(dat, lrt_rmsea_restricted, likelihood)
         u <- lrt_rmsea_fit(dat, lrt_rmsea_model, likelihood)
         lrt <- cluster_lrt(r, u, swain_correction = FALSE)
+        expect_identical(lrt$note, c("", ""))
         pooled <- lrt_rmsea_pool(lrt)
         legacy <- pool_cluster_chisq(lrt)
         expect_false("rmsea.diff.multigroup" %in% names(legacy))
