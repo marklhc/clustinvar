@@ -30,7 +30,9 @@
 #'   `"loadings"` (metric invariance: loadings fixed to MCFA estimates),
 #'   `"lv.variances"` (loadings and latent variances fixed, covariances free),
 #'   `"residuals"` (loadings and residual variances fixed, latent covariances free),
-#'   or `"all"` (implied MCFA fit: use ML estimates directly without re-fitting).
+#'   `"all"` (implied fit: covariance parameters fixed at reference estimates),
+#'   `"intercepts"` (scalar invariance: loadings and observed intercepts fixed),
+#'   or `"lv.means"` (scalar invariance with latent means also fixed).
 #'   Covariance-moment input currently supports only `"none"`.
 #' @param fit_measures Character vector of fit measures to extract. If `NULL`,
 #'   defaults to unscaled measures (`chisq`, `df`, `pvalue`, `rmsea`) for standard
@@ -208,6 +210,23 @@
 #'   restrictions prevent that plug-in, it refits only the local intercepts.
 #'   Ordinal models and restrictions linking local intercepts to parameters
 #'   fixed at the reference estimates are not supported at this level.
+#' * **Scalar (`"intercepts"`)**: Fixes loadings and observed intercepts to
+#'   reference estimates. Automatically fixed latent means are freed so
+#'   clusters can differ in factor location; explicit fixed-mean restrictions
+#'   are retained.
+#' * **Scalar with equal latent means (`"lv.means"`)**: Also fixes latent
+#'   means to their reference values, using zero if a latent mean is absent.
+#'
+#' The two scalar constraints require a continuous reference fitted with a
+#' mean structure (`meanstructure = TRUE`) and freely estimated intercepts for
+#' the modeled observed variables. For two-level references, loadings come
+#' from the within level, but observed intercepts and (for `"lv.means"`) latent
+#' means come from the between level, not the within-level identification
+#' zeros. Factors are matched by name or, if names differ, by a unique
+#' identical set of indicators. `n_constrained`, used in pooled df adjustment,
+#' counts distinct reference-free parameters reused across clusters, including
+#' the observed intercepts and any reference-free latent means fixed by
+#' `"lv.means"`. Fixed reference values do not increase this count.
 #'
 #' For robust estimators (e.g., MLR), the function automatically includes scaled
 #' fit measures and their scaling factors so they can be pooled across clusters.
@@ -288,7 +307,8 @@ cluster_fit.cluster_fit <- function(x, ...) {
 cluster_fit.lavaan <- function(
     x,
     fit_measures = NULL,
-    constraint = c("none", "loadings", "lv.variances", "residuals", "all"),
+    constraint = c("none", "loadings", "lv.variances", "residuals", "all",
+                   "intercepts", "lv.means"),
     swain_correction = TRUE,
     adjust = "BH",
     return_lavaan = FALSE,

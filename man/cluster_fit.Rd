@@ -13,7 +13,8 @@
   model = NULL,
   fit_function = lavaan::cfa,
   fit_measures = NULL,
-  constraint = c("none", "loadings", "lv.variances", "residuals", "all"),
+  constraint = c("none", "loadings", "lv.variances", "residuals", "all", "intercepts",
+    "lv.means"),
   swain_correction = TRUE,
   adjust = "BH",
   return_lavaan = FALSE,
@@ -26,7 +27,8 @@ cluster_fit(x = NULL, ...)
 \method{cluster_fit}{lavaan}(
   x,
   fit_measures = NULL,
-  constraint = c("none", "loadings", "lv.variances", "residuals", "all"),
+  constraint = c("none", "loadings", "lv.variances", "residuals", "all", "intercepts",
+    "lv.means"),
   swain_correction = TRUE,
   adjust = "BH",
   return_lavaan = FALSE,
@@ -88,7 +90,9 @@ or add the base measures.}
 \code{"loadings"} (metric invariance: loadings fixed to MCFA estimates),
 \code{"lv.variances"} (loadings and latent variances fixed, covariances free),
 \code{"residuals"} (loadings and residual variances fixed, latent covariances free),
-or \code{"all"} (implied MCFA fit: use ML estimates directly without re-fitting).
+\code{"all"} (implied fit: covariance parameters fixed at reference estimates),
+\code{"intercepts"} (scalar invariance: loadings and observed intercepts fixed),
+or \code{"lv.means"} (scalar invariance with latent means also fixed).
 Covariance-moment input currently supports only \code{"none"}.}
 
 \item{swain_correction}{A single \code{TRUE} or \code{FALSE}. If \code{TRUE} (default), applies Swain's (1975)
@@ -303,7 +307,24 @@ cluster-specific sample means (saturated H1 means under FIML). If mean
 restrictions prevent that plug-in, it refits only the local intercepts.
 Ordinal models and restrictions linking local intercepts to parameters
 fixed at the reference estimates are not supported at this level.
+\item \strong{Scalar (\code{"intercepts"})}: Fixes loadings and observed intercepts to
+reference estimates. Automatically fixed latent means are freed so
+clusters can differ in factor location; explicit fixed-mean restrictions
+are retained.
+\item \strong{Scalar with equal latent means (\code{"lv.means"})}: Also fixes latent
+means to their reference values, using zero if a latent mean is absent.
 }
+
+The two scalar constraints require a continuous reference fitted with a
+mean structure (\code{meanstructure = TRUE}) and freely estimated intercepts for
+the modeled observed variables. For two-level references, loadings come
+from the within level, but observed intercepts and (for \code{"lv.means"}) latent
+means come from the between level, not the within-level identification
+zeros. Factors are matched by name or, if names differ, by a unique
+identical set of indicators. \code{n_constrained}, used in pooled df adjustment,
+counts distinct reference-free parameters reused across clusters, including
+the observed intercepts and any reference-free latent means fixed by
+\code{"lv.means"}. Fixed reference values do not increase this count.
 
 For robust estimators (e.g., MLR), the function automatically includes scaled
 fit measures and their scaling factors so they can be pooled across clusters.

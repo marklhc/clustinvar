@@ -37,7 +37,7 @@ pak::pak("marklhc/clustinvar")
 
 | Function | What it does |
 |---|---|
-| `cluster_fit()` | Fits MCFA models separately within each cluster at five constraint levels: configural, metric, fixed latent variances, fixed residuals, and implied fit; also accepts lavaan-style `sample.cov`/`sample.mean`/`sample.nobs` moment input |
+| `cluster_fit()` | Fits reference models separately within each cluster under configural, metric, scalar, equal latent means, fixed latent variances, fixed residuals, or implied-fit constraints; also accepts lavaan-style `sample.cov`/`sample.mean`/`sample.nobs` moment input |
 | `cluster_invariance()` | Single entry point for separate-cluster invariance: runs the configural stage and, via `cluster.equal`, the distributed metric and scalar analyses |
 | `pool_cluster_chisq()` | Pools per-cluster chi-square statistics into a single omnibus test, with support for both standard (ML) and robust (MLR) estimators |
 | `cluster_lrt()` | Performs cluster-level likelihood ratio tests comparing two nested models |
@@ -124,15 +124,23 @@ pool_cluster_chisq(config_fit)
 
 ## Constraint Levels
 
-`cluster_fit()` supports five constraint levels. Fixed latent variances and fixed residual variances are alternative extensions of metric invariance:
+`cluster_fit()` supports seven constraint levels:
 
 | Level | Constraints | Typical use |
 |---|---|---|
 | `"none"` | Configural — original free parameters re-estimated | Does the factor structure hold in each cluster? |
 | `"loadings"` | Metric — loadings fixed to MCFA estimates | Are factor loadings generalizable across clusters? |
+| `"intercepts"` | Scalar — loadings and observed intercepts fixed; factor means can vary | Do clusters share the same measurement scale and origin? |
+| `"lv.means"` | Scalar + latent means fixed | Are factor locations also equal across clusters? |
 | `"lv.variances"` | Metric + latent variances fixed | Is the latent variance invariant beyond metric invariance? |
 | `"residuals"` | Metric + residual variances fixed | Are indicator unique variances equal across clusters? |
-| `"all"` | Implied fit — no re-fitting, uses overall solution | Does the assumed homogeneity of covariance hold? |
+| `"all"` | Implied fit — reference covariance, local means | Does the assumed homogeneity of covariance hold? |
+
+The scalar levels require a continuous reference with a mean structure and
+freely estimated observed intercepts. In a two-level reference, the intercepts
+and latent means come from the between level. The pooled df adjustment,
+`n_constrained`, counts only distinct parameters that were free in the
+reference and are fixed to its estimates in the cluster models.
 
 Continuous ML fits default to the Wishart (N−1) convention; use
 `likelihood = "normal"` for N-based statistics. Swain correction adds `.swain`

@@ -15,10 +15,9 @@
 \arguments{
 \item{fit}{A fitted lavaan object.}
 
-\item{constraint}{One of \code{"none"}, \code{"loadings"}, \code{"lv.variances"}, \code{"residuals"}, or \code{"all"} indicating the
-level of invariance to impose. Must already be resolved to a single
-string (e.g. via \code{match.arg()} in the caller); this function does not
-perform argument matching itself.}
+\item{constraint}{One of \code{"none"}, \code{"loadings"}, \code{"lv.variances"},
+\code{"residuals"}, \code{"all"}, \code{"intercepts"}, or \code{"lv.means"}. Must already be
+resolved to a single string (e.g. via \code{match.arg()} in the caller).}
 
 \item{vars}{Character vector of observed variable names.}
 
@@ -41,6 +40,7 @@ reference estimates and reused across clusters (for pooled df adjustment).
 \description{
 Generalized wrapper that works with both
 multilevel MCFA fits and single-level fits. For multilevel references it
-keeps the within-level block.
+keeps the within-level block and uses between-level reference means for
+the scalar constraints.
 }
 \keyword{internal}

@@ -36,7 +36,8 @@ cluster_fit.data.frame <- function(
     model = NULL,
     fit_function = lavaan::cfa,
     fit_measures = NULL,
-    constraint = c("none", "loadings", "lv.variances", "residuals", "all"),
+    constraint = c("none", "loadings", "lv.variances", "residuals", "all",
+                   "intercepts", "lv.means"),
     swain_correction = TRUE,
     adjust = "BH",
     return_lavaan = FALSE,
@@ -65,7 +66,7 @@ cluster_fit.data.frame <- function(
     allowed_functions <- list(lavaan::cfa, lavaan::sem, lavaan::lavaan)
     is_allowed <- any(vapply(allowed_functions, function(f) identical(f, fit_function), logical(1)))
 
-    if (constraint %in% c("loadings", "lv.variances", "residuals", "all") && !is_allowed) {
+    if (constraint != "none" && !is_allowed) {
         stop(
             "constraint = '", constraint, "' is not supported for non-CFA/SEM fit functions ",
             "(e.g., lavaan::efa). Use constraint = 'none' with this fit_function."

@@ -2,13 +2,13 @@
 #'
 #' Generalized wrapper that works with both
 #' multilevel MCFA fits and single-level fits. For multilevel references it
-#' keeps the within-level block.
+#' keeps the within-level block and uses between-level reference means for
+#' the scalar constraints.
 #'
 #' @param fit A fitted lavaan object.
-#' @param constraint One of `"none"`, `"loadings"`, `"lv.variances"`, `"residuals"`, or `"all"` indicating the
-#'   level of invariance to impose. Must already be resolved to a single
-#'   string (e.g. via `match.arg()` in the caller); this function does not
-#'   perform argument matching itself.
+#' @param constraint One of `"none"`, `"loadings"`, `"lv.variances"`,
+#'   `"residuals"`, `"all"`, `"intercepts"`, or `"lv.means"`. Must already be
+#'   resolved to a single string (e.g. via `match.arg()` in the caller).
 #' @param vars Character vector of observed variable names.
 #' @param lv_names Character vector of latent variable names, or `NULL`.
 #' @param fiml_sb_test Whether the local fit requires a mean structure even
@@ -30,8 +30,43 @@
     pta <- lavaan::partable(fit)
     multilevel <- lavaan::lavInspect(fit, "nlevels") > 1L
     categorical <- lavaan::lavNames(fit, "ov.ord")
+    constrain_means <- constraint %in% c("intercepts", "lv.means")
     if (constraint == "all" && length(categorical)) {
         stop('`constraint = "all"` is not supported for ordinal reference models.', call. = FALSE)
+    }
+
+    if (constrain_means) {
+        mean_level <- if (multilevel) pta$level == 2L else TRUE
+        ref_means <- pta[pta$op == "~1" & mean_level, , drop = FALSE]
+        obs_ref <- match(vars, ref_means$lhs)
+        if (!isTRUE(lavaan::lavInspect(fit, "options")$meanstructure) ||
+            !length(vars) || anyNA(obs_ref) ||
+            any(ref_means$free[obs_ref] == 0L | ref_means$exo[obs_ref] != 0L) ||
+            any(!is.finite(ref_means$est[obs_ref])) || length(categorical)) {
+            stop("`constraint = \"", constraint, "\"` requires a continuous reference ",
+                 "with a mean structure and freely estimated ",
+                 if (multilevel) "between-level ",
+                 "observed intercepts for all modeled variables. ",
+                 "Refit the reference with `meanstructure = TRUE` and free those intercepts.",
+                 call. = FALSE)
+        }
+        if (constraint == "lv.means") {
+            lv_ref <- match(lv_names, ref_means$lhs)
+            if (multilevel && anyNA(lv_ref)) {
+                # Lavaan allows different names for the same factor across
+                # levels. Match an otherwise unmatched factor only when its
+                # indicator set identifies a unique between-level factor.
+                between_loads <- which(pta$op == "=~" & pta$level == 2L)
+                indicators <- split(pta$rhs[between_loads], pta$lhs[between_loads])
+                for (i in which(is.na(lv_ref))) {
+                    within <- pta$rhs[pta$op == "=~" & pta$level == 1L &
+                                         pta$lhs == lv_names[i]]
+                    matches <- names(indicators)[vapply(indicators, setequal,
+                                                       logical(1), within)]
+                    if (length(matches) == 1L) lv_ref[i] <- match(matches, ref_means$lhs)
+                }
+            }
+        }
     }
 
     if (multilevel) {
@@ -39,11 +74,15 @@
     }
 
     added_means <- integer(0)
-    if (fiml_sb_test) {
+    if (constrain_means) {
+        missing_obs <- !vars %in% pta$lhs[pta$op == "~1"]
+        pta <- rbind(pta, ref_means[obs_ref[missing_obs], , drop = FALSE])
+    }
+    if (fiml_sb_test || constrain_means) {
         # A parameter table bypasses lavaan's syntax defaults. Supply any
-        # missing intercept rows explicitly when inheriting a covariance-only
-        # reference (or within-level block).
-        missing_means <- setdiff(c(vars, lv_names), pta$lhs[pta$op == "~1"])
+        # missing means for SB-FIML, or missing latent means for scalar fits.
+        mean_names <- if (constrain_means) lv_names else c(vars, lv_names)
+        missing_means <- setdiff(mean_names, pta$lhs[pta$op == "~1"])
         if (length(missing_means)) {
             j <- seq_along(missing_means)
             added_means <- nrow(pta) + j
@@ -62,12 +101,13 @@
     }
 
     orig_free <- pta$free
-    count_parameters <- function(indices) {
-        indices <- indices[orig_free[indices] > 0L]
-        if (length(indices) == 0L) return(0L)
-        keys <- paste0("free:", orig_free[indices])
-        labeled <- nzchar(pta$label[indices])
-        keys[labeled] <- paste0("label:", pta$label[indices][labeled])
+    count_parameters <- function(indices, free = orig_free[indices],
+                                 label = pta$label[indices]) {
+        estimated <- !is.na(free) & free > 0L
+        if (!any(estimated)) return(0L)
+        keys <- paste0("free:", free[estimated])
+        labeled <- nzchar(label[estimated])
+        keys[labeled] <- paste0("label:", label[estimated][labeled])
         length(unique(keys))
     }
 
@@ -75,12 +115,14 @@
     # automatic continuous within-level zeros, or means just added for FIML.
     observed_means <- which(pta$op == "~1" & pta$lhs %in% setdiff(vars, categorical) &
                                 pta$exo == 0L)
-    auto_fixed <- observed_means[
-        pta$free[observed_means] == 0L & pta$user[observed_means] == 0L &
-            (multilevel | observed_means %in% added_means)
-    ]
-    pta$free[auto_fixed] <- max(pta$free) + seq_along(auto_fixed)
-    pta$ustart[auto_fixed] <- NA_real_
+    if (!constrain_means) {
+        auto_fixed <- observed_means[
+            pta$free[observed_means] == 0L & pta$user[observed_means] == 0L &
+                (multilevel | observed_means %in% added_means)
+        ]
+        pta$free[auto_fixed] <- max(pta$free) + seq_along(auto_fixed)
+        pta$ustart[auto_fixed] <- NA_real_
+    }
 
     run_do_fit <- TRUE
     int_idx <- integer(0)
@@ -97,12 +139,35 @@
 
     if (constraint == "none") {
         pta$est <- pta$start <- pta$se <- NULL
-    } else if (constraint == "loadings") {
+    } else if (constraint == "loadings" || constrain_means) {
         load_idx <- which(pta$op == "=~")
         pta$free[load_idx] <- 0
         pta$ustart[load_idx] <- pta$est[load_idx]
 
-        n_constrained <- count_parameters(load_idx)
+        if (constrain_means) {
+            mean_rows <- which(pta$op == "~1")
+            obs_idx <- mean_rows[match(vars, pta$lhs[mean_rows])]
+            pta$free[obs_idx] <- 0L
+            pta$ustart[obs_idx] <- ref_means$est[obs_ref]
+            lv_idx <- mean_rows[match(lv_names, pta$lhs[mean_rows])]
+            ref_idx <- obs_ref
+            if (constraint == "intercepts") {
+                local <- lv_idx[pta$free[lv_idx] == 0L & pta$user[lv_idx] == 0L]
+                pta$free[local] <- max(pta$free) + seq_along(local)
+                pta$ustart[local] <- NA_real_
+            } else {
+                pta$free[lv_idx] <- 0L
+                pta$ustart[lv_idx] <- 0
+                pta$ustart[lv_idx[!is.na(lv_ref)]] <- ref_means$est[lv_ref[!is.na(lv_ref)]]
+                ref_idx <- c(ref_idx, lv_ref)
+            }
+            n_constrained <- count_parameters(
+                load_idx, c(orig_free[load_idx], ref_means$free[ref_idx]),
+                c(pta$label[load_idx], ref_means$label[ref_idx])
+            )
+        } else {
+            n_constrained <- count_parameters(load_idx)
+        }
 
         if (!is.null(lv_names) && length(lv_names) > 0) {
             lv_cov_idx <- which(
@@ -205,7 +270,7 @@
         }
     }
 
-    if (constraint %in% c("loadings", "lv.variances", "residuals")) {
+    if (constraint %in% c("loadings", "lv.variances", "residuals") || constrain_means) {
         # Fixing one member of a simple equality also fixes its tied peers.
         fixed <- which(orig_free > 0L & pta$free == 0L)
         peers <- which(pta$free > 0L & orig_free %in% orig_free[fixed])

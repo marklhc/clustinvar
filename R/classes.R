@@ -50,7 +50,7 @@
 #'
 #' @param df Data frame with one row per cluster.
 #' @param constraint Character. Constraint level used (`"none"`, `"loadings"`,
-#'   `"lv.variances"`, `"residuals"`, or `"all"`).
+#'   `"lv.variances"`, `"residuals"`, `"all"`, `"intercepts"`, or `"lv.means"`).
 #' @param fit_measures Character vector of fit measure names.
 #' @param is_scaled Logical. Whether scaled (robust) fit measures are included.
 #' @param chisq_family Named list with `chisq` and `df` column names.
@@ -274,7 +274,7 @@ print.cluster_fit <- function(x, digits = 3, ...) {
     header <- sprintf("<cluster_fit> %d clusters", nrow(x))
     constraint <- attr(x, "constraint", exact = TRUE)
     if (length(constraint) == 1L && constraint %in%
-        c("none", "loadings", "lv.variances", "residuals", "all")) {
+        c("none", "loadings", "lv.variances", "residuals", "all", "intercepts", "lv.means")) {
         header <- paste0(header, ", constraint = '", constraint, "'")
     }
     likelihood <- attr(x, "likelihood", exact = TRUE)
