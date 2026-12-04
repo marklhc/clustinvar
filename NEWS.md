@@ -35,7 +35,10 @@
   starts via `control$retry_markers`. Retries preserve the requested-marker
   MD test, conditional parameterization, and cluster cohort. If MD is
   unavailable, profiling can start from median configural ratios and reports
-  why the MD test is missing.
+  why the MD test is missing. Under `admissibility = "allow"`, a variance-only
+  configural failure withholds the MD covariance but permits a covariance-free
+  alternate-marker median start for the sensitivity profile; MD inference stays
+  unavailable.
 * Metric profiles can use `admissibility = "allow"` for an unrestricted
   sensitivity analysis with nonpositive variances. Unrelated row and
   post-check failures still block the comparison. Both policies require

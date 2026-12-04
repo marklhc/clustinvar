@@ -382,7 +382,7 @@
     selected_attempt <- NA_integer_
     started <- proc.time()[["elapsed"]]
     for (start_marker in c(marker, setdiff(control$retry_markers, marker))) {
-        source <- "md"
+        source <- if (identical(start_marker, marker)) "md" else "skipped"
         note <- NULL
         if (start_marker == marker) {
             ratios <- md_ratios
@@ -407,10 +407,28 @@
             md <- .metric_md(alternate, covariance_source = NULL, optional = TRUE)
             ratios <- md$ratios
             if (is.null(ratios)) {
-                note <- md$note
+                # A variance-only configural failure withholds the MD
+                # covariance. Under "allow", use a covariance-free median
+                # start for the sensitivity profile. MD inference stays
+                # unavailable because md_ratios is unchanged.
+                source <- "median"
+                usable <- Filter(Negate(is.null), lapply(alternate, `[[`, "ratios"))
+                sensitivity_start <- admissibility == "allow" &&
+                    any(!vapply(summaries, function(z) isTRUE(z$admissible), logical(1)))
+                if (sensitivity_start && length(usable)) {
+                    pattern <- c(stats::setNames(1, start_marker),
+                                 apply(do.call(rbind, usable), 2L, stats::median))
+                    ratios <- .metric_ratios(pattern, marker)
+                    if (is.null(ratios)) {
+                        note <- "Requested marker is zero or numerically weak in the alternate median pattern."
+                    }
+                } else {
+                    note <- md$note
+                }
             } else {
                 pattern <- c(stats::setNames(1, start_marker), ratios)
                 ratios <- .metric_ratios(pattern, marker)
+                source <- "md"
                 if (is.null(ratios)) note <- "Requested marker is zero or numerically weak in the alternate MD pattern."
             }
         }
