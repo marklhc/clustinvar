@@ -134,13 +134,13 @@ pool_cluster_chisq(config_fit)
 | `"lv.means"` | Scalar + latent means fixed | Are factor locations also equal across clusters? |
 | `"lv.variances"` | Metric + latent variances fixed | Is the latent variance invariant beyond metric invariance? |
 | `"residuals"` | Metric + residual variances fixed | Are indicator unique variances equal across clusters? |
-| `"all"` | Implied fit — reference covariance, local means | Does the assumed homogeneity of covariance hold? |
+| `"all"` | Implied fit — reference covariance, means subject to reference restrictions | Does the assumed homogeneity of covariance hold? |
 
-`constraint` takes one value; `"intercepts"` already includes the loading
-constraint. Use `cluster_invariance(cluster.equal = ...)` to estimate a common
-pattern from a vector of equality constraints across clusters. The levels are not a
-single ladder: `"lv.variances"` and `"residuals"` each extend `"loadings"`
-independently of the scalar levels.
+Supply one `constraint` level; `"intercepts"` already includes the loading
+constraint. To estimate a common scalar pattern across clusters, use
+`cluster_invariance(cluster.equal = c("loadings", "intercepts"))`.
+`"lv.variances"` and `"residuals"` each extend `"loadings"` independently of
+the scalar levels.
 
 The scalar levels require a continuous reference with a mean structure and
 freely estimated observed intercepts. In a two-level reference, intercepts come

@@ -32,9 +32,10 @@
 #'   cluster-specific latent means allowed), `"lv.means"` (also fixes latent
 #'   means), `"lv.variances"` (metric plus fixed latent variances),
 #'   `"residuals"` (metric plus fixed residual variances), or `"all"` (implied
-#'   covariance fit with cluster-specific observed means). This argument does not
-#'   accept a vector. Use `cluster_invariance(cluster.equal = ...)` to estimate a
-#'   common metric or scalar pattern across clusters. Covariance-moment input
+#'   covariance fit, with means handled subject to the reference restrictions).
+#'   Supply one level rather than a combination. To estimate a common scalar
+#'   pattern across clusters, use [cluster_invariance()] with
+#'   `cluster.equal = c("loadings", "intercepts")`. Covariance-moment input
 #'   currently supports only `"none"`.
 #' @param fit_measures Character vector of fit measures to extract. If `NULL`,
 #'   defaults to unscaled measures (`chisq`, `df`, `pvalue`, `rmsea`) for standard
@@ -142,10 +143,10 @@
 #' applies the requested constraint level, and then fits the local model to each
 #' cluster separately.
 #'
-#' With `constraint = "all"` and incomplete data fitted by FIML, observed
-#' means are plugged in from the saturated H1 fit. They need not maximize the
-#' likelihood at the fixed reference covariance, so the reported fit is a
-#' plug-in evaluation rather than a conditional likelihood optimum.
+#' With `constraint = "all"` and incomplete data fitted by FIML, when mean
+#' restrictions permit the plug-in, observed means come from the saturated H1
+#' fit. They need not maximize the likelihood at the fixed reference covariance,
+#' so that evaluation need not be a conditional likelihood optimum.
 #'
 #' With `test = "fiml.sb"`, clusters are fitted with the standard ML test,
 #' normal likelihood, FIML (`missing = "ml"`), a mean structure and a
@@ -198,9 +199,9 @@
 #'   labels, and observed-intercept restrictions, including ordinal
 #'   identification. Automatically fixed continuous within-level intercepts
 #'   in multilevel references are released for local estimation.
-#' * **Metric (`"loadings"`)**: Fixes loadings to MCFA estimates while freeing
-#'   factor variances/covariances (necessary because the scale is fixed by the
-#'   MCFA loadings).
+#' * **Metric (`"loadings"`)**: Fixes loadings to reference estimates. Factor
+#'   variances and covariances are estimated locally where reference restrictions
+#'   allow.
 #' * **Scalar (`"intercepts"`)**: Fixes loadings and observed intercepts to
 #'   reference estimates. Automatically fixed latent means are freed so
 #'   clusters can differ in factor location; explicit fixed-mean restrictions
@@ -208,15 +209,16 @@
 #' * **Scalar with equal latent means (`"lv.means"`)**: Also fixes latent
 #'   means to their reference values, using zero if a latent mean is absent.
 #' * **Fixed latent variances (`"lv.variances"`)**: Fixes loadings and latent
-#'   variances to MCFA estimates while freeing latent covariances and residual
-#'   variances. This extends `"loadings"`; it is not a scalar model.
+#'   variances to reference estimates. Latent covariances and residual variances
+#'   remain locally estimable where reference restrictions allow.
 #' * **Fixed residual variances (`"residuals"`)**: Fixes loadings and residual
-#'   (unique) variances to MCFA estimates while freeing latent
-#'   variances/covariances. This extends `"loadings"`; it is not a scalar model.
+#'   (unique) variances to reference estimates. Latent variances and covariances
+#'   remain locally estimable where reference restrictions allow.
 #' * **Implied fit (`"all"`)**: Fixes covariance parameters at the reference
 #'   estimates. With unrestricted observed means, it evaluates the model at the
 #'   cluster-specific sample means (saturated H1 means under FIML). If mean
-#'   restrictions prevent that plug-in, it refits only the local intercepts.
+#'   restrictions prevent that plug-in, it preserves fixed intercepts and
+#'   re-estimates only eligible local intercepts.
 #'   Ordinal models and restrictions linking local intercepts to parameters
 #'   fixed at the reference estimates are not supported at this level.
 #'

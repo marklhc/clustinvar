@@ -92,9 +92,10 @@ fixed), \code{"intercepts"} (scalar: loadings and observed intercepts fixed,
 cluster-specific latent means allowed), \code{"lv.means"} (also fixes latent
 means), \code{"lv.variances"} (metric plus fixed latent variances),
 \code{"residuals"} (metric plus fixed residual variances), or \code{"all"} (implied
-covariance fit with cluster-specific observed means). This argument does not
-accept a vector. Use \code{cluster_invariance(cluster.equal = ...)} to estimate a
-common metric or scalar pattern across clusters. Covariance-moment input
+covariance fit, with means handled subject to the reference restrictions).
+Supply one level rather than a combination. To estimate a common scalar
+pattern across clusters, use \code{\link[=cluster_invariance]{cluster_invariance()}} with
+\code{cluster.equal = c("loadings", "intercepts")}. Covariance-moment input
 currently supports only \code{"none"}.}
 
 \item{swain_correction}{A single \code{TRUE} or \code{FALSE}. If \code{TRUE} (default), applies Swain's (1975)
@@ -239,10 +240,10 @@ The function extracts the within-level parameter table from the MCFA model,
 applies the requested constraint level, and then fits the local model to each
 cluster separately.
 
-With \code{constraint = "all"} and incomplete data fitted by FIML, observed
-means are plugged in from the saturated H1 fit. They need not maximize the
-likelihood at the fixed reference covariance, so the reported fit is a
-plug-in evaluation rather than a conditional likelihood optimum.
+With \code{constraint = "all"} and incomplete data fitted by FIML, when mean
+restrictions permit the plug-in, observed means come from the saturated H1
+fit. They need not maximize the likelihood at the fixed reference covariance,
+so that evaluation need not be a conditional likelihood optimum.
 
 With \code{test = "fiml.sb"}, clusters are fitted with the standard ML test,
 normal likelihood, FIML (\code{missing = "ml"}), a mean structure and a
@@ -295,9 +296,9 @@ retaining its identification constraints, fixed covariance parameters,
 labels, and observed-intercept restrictions, including ordinal
 identification. Automatically fixed continuous within-level intercepts
 in multilevel references are released for local estimation.
-\item \strong{Metric (\code{"loadings"})}: Fixes loadings to MCFA estimates while freeing
-factor variances/covariances (necessary because the scale is fixed by the
-MCFA loadings).
+\item \strong{Metric (\code{"loadings"})}: Fixes loadings to reference estimates. Factor
+variances and covariances are estimated locally where reference restrictions
+allow.
 \item \strong{Scalar (\code{"intercepts"})}: Fixes loadings and observed intercepts to
 reference estimates. Automatically fixed latent means are freed so
 clusters can differ in factor location; explicit fixed-mean restrictions
@@ -305,15 +306,16 @@ are retained.
 \item \strong{Scalar with equal latent means (\code{"lv.means"})}: Also fixes latent
 means to their reference values, using zero if a latent mean is absent.
 \item \strong{Fixed latent variances (\code{"lv.variances"})}: Fixes loadings and latent
-variances to MCFA estimates while freeing latent covariances and residual
-variances. This extends \code{"loadings"}; it is not a scalar model.
+variances to reference estimates. Latent covariances and residual variances
+remain locally estimable where reference restrictions allow.
 \item \strong{Fixed residual variances (\code{"residuals"})}: Fixes loadings and residual
-(unique) variances to MCFA estimates while freeing latent
-variances/covariances. This extends \code{"loadings"}; it is not a scalar model.
+(unique) variances to reference estimates. Latent variances and covariances
+remain locally estimable where reference restrictions allow.
 \item \strong{Implied fit (\code{"all"})}: Fixes covariance parameters at the reference
 estimates. With unrestricted observed means, it evaluates the model at the
 cluster-specific sample means (saturated H1 means under FIML). If mean
-restrictions prevent that plug-in, it refits only the local intercepts.
+restrictions prevent that plug-in, it preserves fixed intercepts and
+re-estimates only eligible local intercepts.
 Ordinal models and restrictions linking local intercepts to parameters
 fixed at the reference estimates are not supported at this level.
 }

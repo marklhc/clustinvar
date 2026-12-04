@@ -232,3 +232,26 @@ test_that("scalar constraints require reference-based CFA or SEM input", {
                      "Covariance-moment input currently supports only")
     }
 })
+
+test_that("constraint presets resolve prefixes and print their canonical names", {
+    data <- test_demo_data()
+    ref <- test_demo_reference(warn = FALSE)
+    fitters <- list(
+        function(...) cluster_fit(data, "cluster", ref, warn = FALSE, ...),
+        function(...) cluster_fit(ref, warn = FALSE, ...)
+    )
+    levels <- c(int = "intercepts", lv.m = "lv.means")
+    for (fit in fitters) {
+        expect_identical(attr(fit(), "constraint"), "none")
+        for (prefix in names(levels)) {
+            result <- fit(constraint = prefix)
+            level <- levels[[prefix]]
+            expect_identical(attr(result, "constraint"), level)
+            expect_match(capture.output(print(result))[1L],
+                         paste0("constraint = '", level, "'"), fixed = TRUE)
+        }
+        expect_error(fit(constraint = "lv."), "'arg' should be one of")
+        expect_error(fit(constraint = c("loadings", "intercepts")),
+                     "must be of length 1")
+    }
+})
