@@ -184,7 +184,12 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
         if (is.null(md_ratio)) {
             selected <- profiling$summary$selected_attempt
             attempt <- if (!is.na(selected)) profiling$summary$attempts[[selected]] else NULL
-            result$common$source <- if (is.null(attempt) || identical(attempt$marker, marker)) {
+            # An alternate start only becomes the reported source when the
+            # selected attempt actually ran; a fully skipped cohort keeps the
+            # generic median label rather than claiming an alternate start.
+            result$common$source <- if (is.null(attempt) ||
+                identical(unname(attempt$marker), unname(marker)) ||
+                identical(attempt$source, "skipped")) {
                 "median configural loading-ratio start"
             } else if (identical(attempt$source, "md")) {
                 "alternate-marker configural loading-ratio MD"
