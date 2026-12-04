@@ -6,8 +6,8 @@
 #' the scalar constraints.
 #'
 #' @param fit A fitted lavaan object.
-#' @param constraint One of `"none"`, `"loadings"`, `"lv.variances"`,
-#'   `"residuals"`, `"all"`, `"intercepts"`, or `"lv.means"`. Must already be
+#' @param constraint One of `"none"`, `"loadings"`, `"intercepts"`,
+#'   `"lv.means"`, `"lv.variances"`, `"residuals"`, or `"all"`. Must already be
 #'   resolved to a single string (e.g. via `match.arg()` in the caller).
 #' @param vars Character vector of observed variable names.
 #' @param lv_names Character vector of latent variable names, or `NULL`.

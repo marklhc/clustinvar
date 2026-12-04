@@ -26,7 +26,7 @@ new_cluster_fit(
 \item{df}{Data frame with one row per cluster.}
 
 \item{constraint}{Character. Constraint level used (\code{"none"}, \code{"loadings"},
-\code{"lv.variances"}, \code{"residuals"}, \code{"all"}, \code{"intercepts"}, or \code{"lv.means"}).}
+\code{"intercepts"}, \code{"lv.means"}, \code{"lv.variances"}, \code{"residuals"}, or \code{"all"}).}
 
 \item{fit_measures}{Character vector of fit measure names.}
 

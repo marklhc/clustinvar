@@ -15,8 +15,8 @@
 \arguments{
 \item{fit}{A fitted lavaan object.}
 
-\item{constraint}{One of \code{"none"}, \code{"loadings"}, \code{"lv.variances"},
-\code{"residuals"}, \code{"all"}, \code{"intercepts"}, or \code{"lv.means"}. Must already be
+\item{constraint}{One of \code{"none"}, \code{"loadings"}, \code{"intercepts"},
+\code{"lv.means"}, \code{"lv.variances"}, \code{"residuals"}, or \code{"all"}. Must already be
 resolved to a single string (e.g. via \code{match.arg()} in the caller).}
 
 \item{vars}{Character vector of observed variable names.}

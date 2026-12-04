@@ -93,6 +93,8 @@ The overall fit is the starting point. Everything below asks how well this model
 
 The scalar levels require a continuous reference with a mean structure and freely estimated observed intercepts. In the two-level example above, these intercepts are taken from the between level. `"lv.means"` aligns estimated or nonzero between-level latent means to the within-level factor through a shared fixed marker. Use `"intercepts"` for per-cluster diagnostics; pooled inference is unavailable because local latent means can absorb some shared intercept differences. The subsections below illustrate configural, metric, and covariance constraints.
 
+`constraint` takes one value; `"intercepts"` already includes the loading constraint, and `"lv.variances"` and `"residuals"` each extend `"loadings"` rather than forming a ladder. Use `cluster_invariance(cluster.equal = c("loadings", "intercepts"))` to estimate a common scalar pattern from independent fits.
+
 ### Configural invariance (`constraint = "none"`)
 
 Each cluster is refit with its free parameters estimated locally, without cross-cluster equality constraints. This is the loosest check: does the factor structure hold within each cluster on its own?

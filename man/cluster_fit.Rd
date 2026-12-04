@@ -13,8 +13,8 @@
   model = NULL,
   fit_function = lavaan::cfa,
   fit_measures = NULL,
-  constraint = c("none", "loadings", "lv.variances", "residuals", "all", "intercepts",
-    "lv.means"),
+  constraint = c("none", "loadings", "intercepts", "lv.means", "lv.variances",
+    "residuals", "all"),
   swain_correction = TRUE,
   adjust = "BH",
   return_lavaan = FALSE,
@@ -27,8 +27,8 @@ cluster_fit(x = NULL, ...)
 \method{cluster_fit}{lavaan}(
   x,
   fit_measures = NULL,
-  constraint = c("none", "loadings", "lv.variances", "residuals", "all", "intercepts",
-    "lv.means"),
+  constraint = c("none", "loadings", "intercepts", "lv.means", "lv.variances",
+    "residuals", "all"),
   swain_correction = TRUE,
   adjust = "BH",
   return_lavaan = FALSE,
@@ -86,14 +86,16 @@ for pooled SRMR. Swain columns are derived from base measures when
 correction is enabled; requesting their names does not enable correction
 or add the base measures.}
 
-\item{constraint}{One of \code{"none"} (configural invariance: no constraints),
-\code{"loadings"} (metric invariance: loadings fixed to MCFA estimates),
-\code{"lv.variances"} (loadings and latent variances fixed, covariances free),
-\code{"residuals"} (loadings and residual variances fixed, latent covariances free),
-\code{"all"} (implied fit: covariance parameters fixed at reference estimates),
-\code{"intercepts"} (scalar invariance: loadings and observed intercepts fixed),
-or \code{"lv.means"} (scalar invariance with latent means also fixed).
-Covariance-moment input currently supports only \code{"none"}.}
+\item{constraint}{A single constraint level: \code{"none"} (configural: no
+parameters fixed to reference estimates), \code{"loadings"} (metric: loadings
+fixed), \code{"intercepts"} (scalar: loadings and observed intercepts fixed,
+cluster-specific latent means allowed), \code{"lv.means"} (also fixes latent
+means), \code{"lv.variances"} (metric plus fixed latent variances),
+\code{"residuals"} (metric plus fixed residual variances), or \code{"all"} (implied
+covariance fit with cluster-specific observed means). This argument does not
+accept a vector. Use \code{cluster_invariance(cluster.equal = ...)} to estimate a
+common metric or scalar pattern across clusters. Covariance-moment input
+currently supports only \code{"none"}.}
 
 \item{swain_correction}{A single \code{TRUE} or \code{FALSE}. If \code{TRUE} (default), applies Swain's (1975)
 small-sample correction to chi-square statistics for each cluster and
@@ -296,24 +298,28 @@ in multilevel references are released for local estimation.
 \item \strong{Metric (\code{"loadings"})}: Fixes loadings to MCFA estimates while freeing
 factor variances/covariances (necessary because the scale is fixed by the
 MCFA loadings).
-\item \strong{Fixed latent variances (\code{"lv.variances"})}: Fixes loadings and latent
-variances to MCFA estimates while freeing latent covariances and residual
-variances.
-\item \strong{Fixed residuals (\code{"residuals"})}: Fixes loadings and residual (unique)
-variances to MCFA estimates while freeing latent variances/covariances.
-\item \strong{Implied fit (\code{"all"})}: Fixes covariance parameters at the reference
-estimates. With unrestricted observed means, it evaluates the model at the
-cluster-specific sample means (saturated H1 means under FIML). If mean
-restrictions prevent that plug-in, it refits only the local intercepts.
-Ordinal models and restrictions linking local intercepts to parameters
-fixed at the reference estimates are not supported at this level.
 \item \strong{Scalar (\code{"intercepts"})}: Fixes loadings and observed intercepts to
 reference estimates. Automatically fixed latent means are freed so
 clusters can differ in factor location; explicit fixed-mean restrictions
 are retained.
 \item \strong{Scalar with equal latent means (\code{"lv.means"})}: Also fixes latent
 means to their reference values, using zero if a latent mean is absent.
+\item \strong{Fixed latent variances (\code{"lv.variances"})}: Fixes loadings and latent
+variances to MCFA estimates while freeing latent covariances and residual
+variances. This extends \code{"loadings"}; it is not a scalar model.
+\item \strong{Fixed residual variances (\code{"residuals"})}: Fixes loadings and residual
+(unique) variances to MCFA estimates while freeing latent
+variances/covariances. This extends \code{"loadings"}; it is not a scalar model.
+\item \strong{Implied fit (\code{"all"})}: Fixes covariance parameters at the reference
+estimates. With unrestricted observed means, it evaluates the model at the
+cluster-specific sample means (saturated H1 means under FIML). If mean
+restrictions prevent that plug-in, it refits only the local intercepts.
+Ordinal models and restrictions linking local intercepts to parameters
+fixed at the reference estimates are not supported at this level.
 }
+
+The levels are not a single ladder: \code{"lv.variances"} and \code{"residuals"} each
+extend \code{"loadings"} independently of the scalar levels.
 
 The two scalar constraints require a continuous reference fitted with a
 mean structure (\code{meanstructure = TRUE}) and freely estimated intercepts for
