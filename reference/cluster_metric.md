@@ -58,7 +58,9 @@ cluster_metric(
   `armijo` (1e-4). For metric profiles only, `retry_markers` is an
   ordered character vector of alternative indicator names (empty by
   default). Each retry uses that marker's MD pattern but refits in the
-  requested marker's coordinates.
+  requested marker's coordinates. Under `admissibility = "allow"`, a
+  variance-only configural failure can supply a covariance-free median
+  start for the sensitivity profile; MD inference remains unavailable.
 
 - return_lavaan:
 
@@ -130,14 +132,18 @@ MD requires admissible configural fits with usable parameter covariance
 (ordinary ML/Wishart with expected-information standard errors). If MD
 is unavailable in a profile, the initial pattern is the componentwise
 median of usable requested-marker configural ratios, which does not
-change the fitting cohort. Alternative MD starts are skipped if
-unavailable or if their requested-marker loading is numerically zero.
-Retries stop at the first reportable LR, not the smallest statistic or
-p-value. They do not change the requested-marker MD result. The `"md"`
-method also supports the continuous-data robust ML aliases `"MLM"`,
-`"MLR"`, `"MLMV"`, and `"MLMVS"`, using the complete delta-method
-covariance built from lavaan's robust parameter covariance. The
-resulting Q statistic remains an asymptotic Wald/minimum-distance
+change the fitting cohort. Alternative starts use the alternate marker's
+MD pattern when available. Under `admissibility = "allow"`, a
+variance-only configural failure withholds the MD covariance but permits
+a covariance-free median start for the sensitivity profile; MD inference
+remains unavailable. Alternative starts are otherwise skipped if no
+start is available or if their requested-marker loading is numerically
+zero. Retries stop at the first reportable LR, not the smallest
+statistic or p-value. They do not change the requested-marker MD result.
+The `"md"` method also supports the continuous-data robust ML aliases
+`"MLM"`, `"MLR"`, `"MLMV"`, and `"MLMVS"`, using the complete
+delta-method covariance built from lavaan's robust parameter covariance.
+The resulting Q statistic remains an asymptotic Wald/minimum-distance
 equality test; it is not a scaled likelihood-ratio test, and no
 configural scaling factor, shift, Swain correction, or multiple-testing
 adjustment is applied to Q. Sampling weights, EFA, extra identification

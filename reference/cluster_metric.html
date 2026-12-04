@@ -107,7 +107,10 @@ see <code><a href="cluster_scalar.html">cluster_scalar()</a></code>.</p>
 <code>nuisance_tolerance</code> (1e-6), and <code>armijo</code> (1e-4). For metric profiles
 only, <code>retry_markers</code> is an ordered character vector of alternative
 indicator names (empty by default). Each retry uses that marker's MD
-pattern but refits in the requested marker's coordinates.</p></dd>
+pattern but refits in the requested marker's coordinates. Under
+<code>admissibility = "allow"</code>, a variance-only configural failure can
+supply a covariance-free median start for the sensitivity profile; MD
+inference remains unavailable.</p></dd>
 
 
 <dt id="arg-return-lavaan">return_lavaan<a class="anchor" aria-label="anchor" href="#arg-return-lavaan"></a></dt>
@@ -176,7 +179,11 @@ configural denominator.</p>
 (ordinary ML/Wishart with expected-information standard errors). If MD is
 unavailable in a profile, the initial pattern is the componentwise median of
 usable requested-marker configural ratios, which does not change the fitting
-cohort. Alternative MD starts are skipped if unavailable or if their
+cohort. Alternative starts use the alternate marker's MD pattern when
+available. Under <code>admissibility = "allow"</code>, a variance-only configural
+failure withholds the MD covariance but permits a covariance-free median
+start for the sensitivity profile; MD inference remains unavailable.
+Alternative starts are otherwise skipped if no start is available or if their
 requested-marker loading is numerically zero. Retries stop at the first
 reportable LR, not the smallest statistic or p-value. They do not change the
 requested-marker MD result. The <code>"md"</code> method also supports the continuous-data robust
