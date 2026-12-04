@@ -20,11 +20,15 @@ library(lavaan)
 library(sirt)
 ```
 
-This vignette displays archived outputs from an earlier package version. The
-unevaluated fitting chunks show how to rerun the analysis; current estimates,
-degrees of freedom, and diagnostics may differ from the archived results.
+This vignette works through an experience-sampling dataset in which 113 participants (the "clusters") answered four affect items — depressed, anxious, stressed, angry — at repeated occasions. The question is whether a one-factor model of negative affect holds within each participant. Cluster-specific fit here answers that person by person, and a sensitivity analysis checks the same question with person-level small-sample and non-normality corrections.
 
-```{r eval = FALSE}
+This vignette displays archived outputs from an earlier package version. The unevaluated fitting chunks show how to rerun the analysis; current estimates, degrees of freedom, and diagnostics may differ from the archived results. The cached tables use internal cluster numbers and retain only the corrected versions of some statistics. Refit from the raw data for participant IDs, uncorrected results, or current likelihood and sample-size bookkeeping.
+
+## Fit the two-level reference model
+
+The four items are rescaled by dividing by 20 to bring them close to the 0–5 range. The reference model is a two-level CFA: a within-person negative-affect factor at Level 1, with item-specific random intercepts at Level 2 whose covariances are all free.
+
+```{r, eval = FALSE}
 westhoff_dat <- openesm::get_dataset("0008_westhoff")$data
 # Drop rows with missing id
 westhoff_dat <- westhoff_dat[!is.na(westhoff_dat$id), ]
@@ -57,10 +61,9 @@ saveRDS(summary(fit, fit.measures = TRUE), "westhoff_fit_summary.rds")
 readRDS("westhoff_fit_summary.rds")
 ```
 
-### Configural Invariance (No Constraints)
+## Configural fit across participants
 
-The Swain correction is applied to chi-square and RMSEA columns by default.
-For robust fits it is a heuristic extension, not a general calibration.
+Next, evaluate the configural model within each participant. The Swain correction is applied to chi-square and RMSEA columns by default; for robust fits it is a heuristic extension, not a general calibration.
 
 ```{r config_fit, message = FALSE, eval = FALSE}
 config_results <- cluster_fit(
@@ -84,9 +87,7 @@ config_results <- readRDS("westhoff_config_results.rds")
 head(config_results)
 ```
 
-In the archived MLR analysis, the sixth internal cluster (person `60256`)
-had an unavailable scaled chi-square with observed information but a finite
-statistic with expected information.
+One archived quirk is worth showing. In the MLR analysis, the sixth internal cluster (person `60256`) had an unavailable scaled chi-square with observed information, but a finite statistic with expected information — an instance of the expected-information fallback described in the [technical vignette](cluster-fit-details.html).
 
 ```{r eval = FALSE}
 config_fit_6 <- cfa(
@@ -111,19 +112,15 @@ config_fit_6 <- cfa(
 config_fit_6
 ```
 
-Before inspecting individual clusters, we can summarize their usable statistics
-with a pooled chi-square. A small p-value is evidence against the joint fit
-null for the contributing clusters under an approximate reference
-distribution; it does not identify which clusters misfit or prove that the
-model fits any particular cluster.
+### Pool the per-participant statistics
+
+Before inspecting individual clusters, summarize their usable statistics with a pooled chi-square. A small p-value is evidence against the joint fit null for the contributing clusters under an approximate reference distribution; it does not identify which clusters misfit or prove that the model fits any particular cluster. Treat it as descriptive here: neither the MLR scaling nor the Swain or BH adjustment accounts for serial dependence across occasions.
 
 ```{r pool_unscaled_example}
 pool_cluster_chisq(config_results)
 ```
 
-Here are clusters with the largest corrected chi-square statistics and small
-BH-adjusted per-cluster p-values. Adjustment assumes valid input p-values and
-does not make approximate tests exact:
+Here are the clusters with the largest corrected chi-square statistics and small BH-adjusted per-cluster p-values. The adjustment assumes valid input p-values and does not make approximate tests exact:
 
 ```{r}
 subset(
@@ -132,43 +129,19 @@ subset(
 )
 ```
 
-As one can see, the one-factor model does not fit well for many clusters/participants.
+The per-cluster results flag possible misfit for many participants.
 
-### Sensitivity Check with Person-Level Corrections
+## Sensitivity check with person-level corrections
 
-All results so far come from the two-level MLR model. As a sensitivity
-check, we can also fit a separate single-level model to each person and
-correct each person's chi-square for small samples. This does not replace
-the multilevel analysis; it asks whether the same substantive conclusion
-holds when each person is analyzed on their own.
+All results so far come from the two-level MLR model. As a sensitivity check, we fit a separate single-level model to each person and correct each person's chi-square for small samples. This does not replace the multilevel analysis; it asks whether the same substantive conclusion holds when each person is analyzed on their own.
 
-Each person contributes relatively few occasions, and the items are not
-perfectly normal, so the usual maximum-likelihood chi-square can be too
-large. The Satorra–Bentler correction rescales it to account for the
-non-normality of the item distributions, and the Swain correction adds a
-further small-sample adjustment. We compute both after fitting with FIML,
-following Savalei and Rosseel (2022, Equations 30, 35–37, and 39,
-[doi:10.1080/10705511.2021.1877548](https://doi.org/10.1080/10705511.2021.1877548)).
-The `test = "fiml.sb"` option uses structured expected information and a
-saturated-model covariance matrix. It is the expected-information
-Yuan–Bentler correction, which agrees with the usual Satorra–Bentler
-correction on complete data when the information options match. Lavaan can
-compute a FIML Yuan–Bentler correction with `test = "yuan.bentler"` and
-explicit information options, but its default FIML settings differ. One
-caveat from the authors' Table 6 is that this expected-information version
-is derived for complete data or data missing completely at random, so it is an
-approximation under more general missingness. A small calibration study in
-`data-raw/sim_fiml_sb_missing.R` illustrates the distinction: under MCAR the
-corrected statistic rejects at close to the nominal rate while the uncorrected
-one over-rejects, and under MAR the corrected rate drifts upward. Combining the
-correction with Swain is an empirical extension, and neither correction accounts
-for serial dependence across occasions.
+Why correct at all? Each person contributes relatively few occasions, and the items are not perfectly normal, so the usual maximum-likelihood chi-square tends to come out too large. Two corrections address the two problems: the Satorra–Bentler correction rescales the chi-square for the non-normality of the item distributions, and the Swain correction adds a further small-sample adjustment. We compute both after fitting with FIML, following Savalei and Rosseel (2022, Equations 30, 35–37, and 39, [doi:10.1080/10705511.2021.1877548](https://doi.org/10.1080/10705511.2021.1877548)).
 
-Using the Westhoff data prepared above, we fit the same one-factor model
-separately for each participant, without requiring the loadings to be equal
-across participants. No multilevel refit is needed. The two pooling calls
-show how much difference the Swain adjustment makes on top of the
-Satorra–Bentler correction.
+The `test = "fiml.sb"` option uses structured expected information and a saturated-model covariance matrix. It is the expected-information Yuan–Bentler correction, which agrees with the usual Satorra–Bentler correction on complete data when the information options match. Lavaan can compute a FIML Yuan–Bentler correction with `test = "yuan.bentler"` and explicit information options, but its default FIML settings differ. One caveat from the authors' Table 6 is that this expected-information version is derived for complete data or data missing completely at random, so it is an approximation under more general missingness. A small calibration study in `data-raw/sim_fiml_sb_missing.R` illustrates the distinction: under MCAR the corrected statistic rejects at close to the nominal rate while the uncorrected one over-rejects, and under MAR the corrected rate drifts upward. Combining the correction with Swain is an empirical extension, and neither correction accounts for serial dependence across occasions.
+
+So what should you conclude from these numbers? The corrections make the per-person chi-squares *smaller*, so they reduce rejections driven by small samples or non-normality rather than genuine misfit. If a participant's chi-square is still large after both corrections, that is harder to dismiss as an artifact. At the same time, the pooled statistic below is a simple sum of the person-level statistics, so its p-value is a nominal reference tail area, not a calibrated test of joint configural fit or invariance across people.
+
+Using the Westhoff data prepared above, we fit the same one-factor model separately for each participant, without requiring the loadings to be equal across participants. No multilevel refit is needed. The two pooling calls show how much difference the Swain adjustment makes on top of the Satorra–Bentler correction.
 
 ```{r fiml_sb_sensitivity, eval = FALSE}
 local_fits <- cluster_fit(
@@ -182,9 +155,7 @@ pool_cluster_chisq(local_fits, chisq_col = "chisq.sb.fiml", use_swain = FALSE)
 pool_cluster_chisq(local_fits, chisq_col = "chisq.sb.fiml", use_swain = TRUE)
 ```
 
-For participant `60256`, who had data on 104 occasions, the chi-square
-decreased from 5.95 before correction to 3.97 with Satorra–Bentler and
-3.89 with both corrections (all with \(df=2\)).
+For participant `60256`, who had data on 104 occasions, the chi-square decreased from 5.95 before correction to 3.97 with Satorra–Bentler and 3.89 with both corrections (all with \(df=2\)).
 
 ```{r fiml_sb_one_person, eval = FALSE}
 local_fits[
@@ -193,51 +164,19 @@ local_fits[
 ]
 ```
 
-In this dataset, whenever an item was missing on an occasion, all four
-items were missing. There were no partial responses for FIML to use. Within
-each participant, FIML therefore reduces to analyzing the occasions that were
-fully observed, and the correction is effectively the complete-data
-Satorra–Bentler correction applied to those occasions. Because the missingness
-never varies within an occasion, this dataset does not exercise the correction's
-FIML-specific machinery; it is still a useful check on the non-normality
-adjustment and on the per-person sample sizes.
+In this dataset, whenever an item was missing on an occasion, all four items were missing. There were no partial responses for FIML to use. Within each participant, FIML therefore reduces to analyzing the occasions that were fully observed, and the correction is effectively the complete-data Satorra–Bentler correction applied to those occasions. Because the missingness never varies within an occasion, this dataset does not exercise the correction's FIML-specific machinery; it is still a useful check on the non-normality adjustment and on the per-person sample sizes.
 
-With lavaan 0.7-3, we obtained a finite statistic after both corrections
-for 103 of the 113 participants. Only 88 of those 103 also had admissible
-fits: a finite chi-square does not mean the fitted model passed all its
-checks. Seven of the 110 fits that converged did not pass the additional
-optimizer or gradient checks needed to compute the correction.
+With lavaan 0.7-3, we obtained a finite statistic after both corrections for 103 of the 113 participants. Only 88 of those 103 also had admissible fits: a finite chi-square does not mean the fitted model passed all its checks. Seven of the 110 fits that converged did not pass the additional optimizer or gradient checks needed to compute the correction.
 
-Summing the 103 finite person-level statistics (including fits flagged
-as inadmissible) gives \(\chi^2=510\) without Swain and \(\chi^2=499\) with it,
-both with \(df=206\) and \(N=9{,}961\) retained observations. The pooled
-RMSEA is .124 without Swain and .121 with it; it uses the package's usual
-pooled formula, which treats each contributing person as a group, and it is
-computed from the mean-scaled statistic, so it is a scaled-statistic RMSEA
-rather than lavaan's robust RMSEA. Per-person RMSEA values, by contrast, are
-computed within each person using that person's own sample size.
+Summing the 103 finite person-level statistics (including fits flagged as inadmissible) gives \(\chi^2=510\) without Swain and \(\chi^2=499\) with it, both with \(df=206\) and \(N=9{,}961\) retained observations. The pooled RMSEA is .124 without Swain and .121 with it; it uses the package's usual pooled formula, which treats each contributing person as a group, and it is computed from the mean-scaled statistic, so it is a scaled-statistic RMSEA rather than lavaan's robust RMSEA. Per-person RMSEA values, by contrast, are computed within each person using that person's own sample size.
 
-Two cautions apply to these pooled numbers. First, the occasions within a
-participant are ordered over time and are not independent, whereas the pooled
-statistic treats the per-person statistics as independent. The nominal p-value
-and the RMSEA therefore describe the observed misfit rather than a calibrated
-test: serial dependence would make the effective information smaller than the
-nominal reference assumes. Second, the archived multilevel MLR pool is a different
-analysis. It used the two-level model, a different correction, and a different
-cohort (113 participants and \(N=10{,}919\), giving \(\chi^2=704\) with
-\(df=208\) and RMSEA .151), whereas the SB-FIML pool uses the 103 participants
-with a finite correction. The two pooled results are best read side by side as
-descriptive sensitivity checks, not as a formal comparison of corrections.
-Because the pooled SB-FIML statistic is
-a simple sum of person statistics, its p-value is a nominal reference tail
-area, not a calibrated test of joint configural fit or of invariance across
-people.
+Two cautions apply to these pooled numbers. First, the occasions within a participant are ordered over time and are not independent, whereas the pooled statistic treats the per-person statistics as independent. The nominal p-value and the RMSEA therefore describe the observed misfit rather than a calibrated test: serial dependence would make the effective information smaller than the nominal reference assumes. Second, the archived multilevel MLR pool is a different analysis. It used the two-level model, a different correction, and a different cohort: 104 of the 113 participants contributed, giving \(\chi^2=704\) with \(df=208\) and RMSEA .151. Its \(N=10{,}919\) is legacy input-row bookkeeping, not the retained-observation count used by the SB-FIML pool, which uses 103 participants with a finite correction. The two pooled results are best read side by side as descriptive sensitivity checks, not as a formal comparison of corrections. Because the pooled SB-FIML statistic is a simple sum of person statistics, its p-value is a nominal reference tail area, not a calibrated test of joint configural fit or of invariance across people.
 
-## Cluster Fit with Full Constraints
+The practical takeaway: both analyses reach the same qualitative conclusion — the one-factor model does not fit many participants well — under different modeling and correction choices. The person-level corrections make it harder to attribute that misfit to small samples or non-normality, but they do not make the pooled p-value a calibrated test, and they do not model serial dependence.
 
-This archived MLR example describes fit when reference covariance
-parameters are reused across persons. Its pooled result is descriptive,
-not a validated joint robust invariance test.
+## Implied fit with all constraints
+
+`constraint = "all"` evaluates the reference model's implied covariance in each participant without refitting any covariance parameters (see the [technical vignette](cluster-fit-details.html)). This archived MLR example describes fit when reference covariance parameters are reused across persons. Its pooled result is descriptive, not a validated joint robust invariance test.
 
 ```{r eval = FALSE}
 within_cluster_fit <- cluster_fit(
@@ -252,7 +191,6 @@ within_cluster_fit <- cluster_fit(
 head(within_cluster_fit)
 ```
 
-
 ```{r eval = FALSE}
 saveRDS(within_cluster_fit, "westhoff_within_cluster_fit.rds")
 ```
@@ -262,11 +200,7 @@ within_cluster_fit <- readRDS("westhoff_within_cluster_fit.rds")
 head(within_cluster_fit)
 ```
 
-The plotted `rmsea.robust.swain` values are per-cluster robust Swain
-approximations. The default pooled `rmsea` from scaled statistics is scaled
-RMSEA, not pooled `rmsea.robust`. The optional pooled robust indices,
-including experimental `rmsea.robust.swain` and `cfi.robust.swain`, are
-unavailable for FIML.
+The plotted `rmsea.robust.swain` values are per-cluster robust Swain approximations. The default pooled `rmsea` from scaled statistics is scaled RMSEA, not pooled `rmsea.robust`. The optional pooled robust indices, including experimental `rmsea.robust.swain` and `cfi.robust.swain`, are unavailable for FIML.
 
 ```{r eval = FALSE}
 pool_cluster_chisq(
@@ -285,16 +219,13 @@ pool_cluster_chisq(within_cluster_fit)
 hist(within_cluster_fit$rmsea.robust.swain, main = "Distribution of RMSEA across clusters", xlab = "RMSEA", breaks = 41)
 ```
 
-The archived results suggest heterogeneous fit across participants. Inspect the
-diagnostic columns before interpreting clusters with unavailable statistics.
+The archived results suggest heterogeneous fit across participants. Inspect the diagnostic columns before interpreting clusters with unavailable statistics.
 
-## Alignment Optimization
+## Alignment optimization
 
-Alignment optimization (Asparouhov & Muthén, 2014) provides an alternative to traditional invariance testing by estimating group-specific factor means and variances under approximate invariance. Unlike stepwise constraint testing, it does not require full metric or scalar invariance — it simply searches for the optimal alignment of loadings and intercepts across groups.
+Alignment optimization (Asparouhov & Muthén, 2014) provides an alternative to traditional invariance testing by estimating group-specific factor means and standard deviations under approximate invariance. Unlike stepwise constraint testing, it does not require full metric or scalar invariance — it simply searches for the optimal alignment of loadings and intercepts across groups.
 
-Here we use `sirt::invariance.alignment` on admissible per-cluster fits with
-corrected RMSEA at or below 0.06. This selects clusters by approximate fit;
-excluded clusters need individual inspection.
+Here we use `sirt::invariance.alignment` on admissible per-cluster fits with corrected RMSEA at or below 0.06. This selects clusters by approximate fit; excluded clusters need individual inspection.
 
 ```{r eval = FALSE}
 config_results2 <- cluster_fit(
@@ -368,22 +299,21 @@ alignment <- invariance.alignment(lambda = lambda_std, nu = nu, meth = 3)
 
 summary(alignment)
 
-# Aligned group-level factor variances (psi_g) and means (alpha_g)
+# Aligned group-level factor standard deviations (psi_g) and means (alpha_g)
 alignment$pars$psi0
 alignment$pars$alpha0
 ```
 
 The alignment output provides:
-- **`psi0`** — aligned group-specific factor variances on the alignment scale.
+- **`psi0`** — aligned group-specific factor standard deviations on the alignment scale; square them for variances.
 - **`alpha0`** — estimated group-specific factor means (location parameters).
 - **Aligned loadings and intercepts** — available as `alignment$lambda.aligned` and `alignment$nu.aligned`, representing the best-compromise parameter values across groups under approximate invariance.
 
-Clusters excluded by admissibility or the RMSEA threshold warrant individual
-inspection. Because this filter uses observed fit, the alignment describes the
-selected subset and should not be generalized automatically to all
-participants. It also does not recompute the adjusted p-values already stored
-in `config_results2`.
+Clusters excluded by admissibility or the RMSEA threshold warrant individual inspection. Because this filter uses observed fit, the alignment describes the selected subset and should not be generalized automatically to all participants. It also does not recompute the adjusted p-values already stored in `config_results2`.
 
-The person-level likelihood treats observations within a person according to
-the fitted model's dependence assumptions. MLR handles certain distributional
-departures; it is not a general correction for serial dependence.
+The person-level likelihood treats observations within a person according to the fitted model's dependence assumptions. MLR handles certain distributional departures; it is not a general correction for serial dependence.
+
+## References
+
+- Asparouhov, T., & Muthén, B. (2014). Multiple-group factor analysis alignment. *Structural Equation Modeling: A Multidisciplinary Journal*, 21(4), 495–508. [doi:10.1080/10705511.2014.919210](https://doi.org/10.1080/10705511.2014.919210)
+- Savalei, V., & Rosseel, Y. (2022). Computational options for standard errors and test statistics with incomplete normal and nonnormal data in SEM. *Structural Equation Modeling: A Multidisciplinary Journal*, 29(2), 163–181. [doi:10.1080/10705511.2021.1877548](https://doi.org/10.1080/10705511.2021.1877548)
