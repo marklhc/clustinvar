@@ -31,8 +31,8 @@ A multilevel confirmatory factor analysis (MCFA) can fit a common factor structu
 
 Two terms recur throughout:
 
-- **Admissibility** — whether a cluster's model converged and produced a valid solution (no Heywood cases, negative variances, or missing fit statistics). It reflects whether estimation *succeeded*, not how well the model *fits*; an admissible cluster can still fit poorly, and an inadmissible cluster has no fit statistics to interpret.
-- **Swain correction** — a small-sample adjustment for clusters with few observations, where raw chi-square values tend to be inflated. It reduces the chi-square, which raises the p-value and lowers RMSEA. `cluster_fit()` requests `*.swain` columns by default and reports them where the correction is eligible; otherwise those columns are missing. Ordinary Swain correction requires a verified covariance-only test, so with a mean structure all observed item means must vary freely at fixed covariance. The correction is an approximation, including for robust tests.
+- **Admissibility** — whether a cluster's model converged and produced a valid solution (no Heywood cases, negative variances, or missing fit statistics). It reflects whether estimation *succeeded*, not how well the model *fits*; an admissible cluster can still fit poorly, and an inadmissible fit can still yield numerical statistics. Inspect its diagnostic before interpreting them.
+- **[Swain correction](cluster-fit-details.html#swain-correction)** — a small-sample adjustment for clusters with few observations, where raw chi-square values tend to be inflated. Where eligible, it reduces or leaves unchanged the selected chi-square and increases or leaves unchanged its reference p-value; RMSEA based on the same formula cannot increase. `cluster_fit()` requests `*.swain` columns by default and reports them where the correction is eligible; otherwise the corrected values are `NA`. Ordinary Swain correction requires a verified covariance-only test, so with a mean structure all observed item means must vary freely at fixed covariance. Unavailable corrections do not change the base statistics or admissibility. The correction is an approximation, including for robust tests.
 
 Related vignettes:
 
@@ -51,7 +51,7 @@ data(Demo.twolevel)
 
 ## Step 1: Fit an Overall MCFA Model
 
-First, fit a random-intercepts CFA with `lavaan::cfa()` and the `cluster` argument. The model has one within-cluster factor, and the level-2 covariances let the item covariances differ across clusters.
+First, fit a random-intercepts CFA with `lavaan::cfa()` and the `cluster` argument. Level 2 models covariance among the cluster-level item intercepts; the reference model uses a common within-cluster covariance structure.
 
 ```{r mcfa_fit, message = FALSE}
 # Use a subset with fewer clusters for faster computation
@@ -83,11 +83,11 @@ The overall fit is the starting point. Everything below asks how well this model
 
 | Constraint | What it means | Use case |
 |-----------|---------------|----------|
-| `"none"` | Configural invariance: each cluster estimate freely | Initial exploration of cluster-level fit |
-| `"loadings"` | Metric invariance: loadings fixed to MCFA estimates | Test whether factor loadings generalize across clusters |
-| `"lv.variances"` | Loadings and latent variances fixed; latent covariances and residual variances free | Test latent variance equality beyond metric invariance |
-| `"residuals"` | Loadings and residual variances fixed; latent variances and covariances free | Test indicator unique variance equality across clusters |
-| `"all"` | Implied fit: no re-fitting, uses ML estimates directly | Evaluate implied fit at the overall solution |
+| `"none"` | Re-estimates the reference model's free parameters locally | Initial exploration of cluster-level fit |
+| `"loadings"` | Fixes loadings at the reference estimates; other parameters re-estimated locally | Test whether factor loadings generalize across clusters |
+| `"lv.variances"` | Adds fixed latent variances to the loading constraint | Test latent variance (dispersion) equality beyond metric invariance |
+| `"residuals"` | Adds fixed residual variances to the loading constraint | Test indicator unique variance equality across clusters |
+| `"all"` | Fixes the reference-implied covariance; observed means handled locally when present | Check the estimated reference covariance against each cluster without refitting covariances |
 
 The `"lv.variances"` and `"residuals"` levels are alternative extensions of the metric constraint; use one or the other, not both. The subsections below run each level and show how to read the result.
 
@@ -164,7 +164,7 @@ head(residuals_results)
 
 ### Homogeneity of implied covariance (`constraint = "all"`)
 
-The tightest level: loadings, latent variances and covariances, and unique variances and covariances are all fixed at the overall-model estimates, and each cluster's data are evaluated against them without refitting covariances. An MCFA without random loadings, variances, or unique variances assumes a homogeneous covariance structure across clusters; this level tests that assumption directly.
+The tightest level: loadings, latent variances and covariances, and unique variances and covariances are all fixed at the overall-model estimates, and each cluster's data are evaluated against them without refitting covariances. An MCFA without random loadings, variances, or unique variances assumes a homogeneous covariance structure across clusters; this level checks each cluster against that estimated reference covariance. It is a descriptive comparison, not a calibrated test of homogeneity.
 
 ```{r homogeneity_fit, message = FALSE}
 homogeneity_results <- cluster_fit(
@@ -186,7 +186,7 @@ subset(homogeneity_results, rmsea.swain < 0.08)
 
 ## Step 3: Pool Chi-Square Statistics
 
-So far the results are one row per cluster. `pool_cluster_chisq()` combines them into a single omnibus statistic: is there evidence of misfit across the clusters as a whole? The pooled chi-square is a sum of cluster discrepancies. It is not a test that the model fits every cluster, and it does not show **where** misfit occurs — for that, use the per-cluster results from Step 2. Only clusters with usable statistics contribute; admissibility alone does not determine inclusion.
+So far the results are one row per cluster. `pool_cluster_chisq()` combines them into a single omnibus statistic. Where the reference distribution is justified, it tests the joint null of adequate fit in all contributing clusters. The pooled chi-square is a sum of cluster discrepancies; rejection does not locate misfit, and nonrejection does not establish good fit in every cluster. For that, use the per-cluster results from Step 2. Only clusters with usable statistics contribute; admissibility alone does not determine inclusion.
 
 ### Standard (unscaled) estimators
 
@@ -211,7 +211,7 @@ For constrained fits (`constraint != "none"`), the pooled degrees of freedom sub
 
 ### Robust (scaled) estimators
 
-With robust estimators such as MLR, each cluster's chi-square is divided by its own scaling factor, so the scaled values cannot be summed directly. `pool_cluster_chisq()` back-calculates the unadjusted chi-squares, sums them, and re-applies a degrees-of-freedom-weighted mean scaling factor.
+With robust estimators such as MLR, each cluster's chi-square is divided by its own scaling factor, so the scaled values cannot be summed directly. `pool_cluster_chisq()` undoes the cluster-specific robust scaling of the selected statistics, retaining Swain if selected, sums them, and re-applies a degrees-of-freedom-weighted mean scaling factor.
 
 ```{r pool_scaled_example}
 # First, re-fit with MLR estimator (using the same subset for speed)
@@ -246,7 +246,7 @@ The output includes:
 - `p.value`: omnibus p-value.
 - `n_constrained`: number of reused reference parameters subtracted from df (stored as an attribute; 0 for `"none"`).
 
-The pooled p-value is a single reference tail area and is approximate; it is not adjusted for multiplicity. BH adjustment applies to the separate per-cluster p-values, not to this pooled result. With robust estimators, ordinary cluster tests and Swain-corrected statistics do not by themselves provide general calibration. The optional pooled `rmsea.robust`, `cfi.robust`, and `tli.robust` indices have narrower support; in particular, they are unavailable for FIML or when a Swain-corrected statistic is selected. Experimental `rmsea.robust.swain` and `cfi.robust.swain` can be requested separately for eligible Swain pools. See the [technical vignette](cluster-fit-details.html) for eligibility.
+Where the reference distribution is justified, the pooled result tests the joint null of adequate fit in all contributing clusters. Rejection does not locate misfit, and nonrejection does not establish good fit in every cluster. This single p-value is not BH-adjusted; BH applies to the separate per-cluster tests. With robust estimators, ordinary cluster tests and Swain-corrected statistics do not by themselves provide general calibration. The optional pooled `rmsea.robust`, `cfi.robust`, and `tli.robust` indices have narrower support; in particular, they are unavailable for FIML or when a Swain-corrected statistic is selected. Experimental `rmsea.robust.swain` and `cfi.robust.swain` can be requested separately for eligible Swain pools. See the [technical vignette](cluster-fit-details.html) for eligibility.
 
 This scaled reconstruction does not apply to MLMV or MLMVS. For eligible separate-cluster fits with those estimators, see the approximate `cluster_invariance()$configural_test` and, for MLMVS only, the experimental Satterthwaite pooling option in the [metric and scalar invariance vignette](metric-scalar-invariance.html).
 
@@ -256,4 +256,5 @@ For continuous data with missing values, `cluster_fit(test = "fiml.sb")` adds a 
 
 ## References
 
-- Ryu, E., & West, S. G. (2009). Level-specific evaluation of model fit in multilevel structural equation modeling. Structural equation modeling, 16(4), 583-601.
+- Ryu, E., & West, S. G. (2009). Level-specific evaluation of model fit in multilevel structural equation modeling. *Structural Equation Modeling*, 16(4), 583–601.
+- Swain, A. J. (1975). *Analysis of parametric structures for variance matrices* [Unpublished doctoral dissertation]. Department of Statistics, University of Adelaide, Australia.

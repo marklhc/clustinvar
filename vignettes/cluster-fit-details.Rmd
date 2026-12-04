@@ -471,3 +471,7 @@ Cluster-specific fit results are diagnostic tools, not definitive verdicts:
 - **RMSEA thresholds should be applied cautiously at small $n_j$.** Even with Swain correction, RMSEA estimates from very small clusters are imprecise and may exceed conventional thresholds (e.g., 0.08) without implying meaningful misfit.
 
 - **Cluster-specific misfit is a starting point, not proof of heterogeneity.** Identifying which clusters show poor fit is a starting point for investigation, not evidence of theoretical heterogeneity. Follow up with modification indices, residual patterns, or alternative model specifications in the affected clusters (see the [modification indices vignette](cluster-modification-indices.html)).
+
+## References
+
+- Swain, A. J. (1975). *Analysis of parametric structures for variance matrices* [Unpublished doctoral dissertation]. Department of Statistics, University of Adelaide, Australia.
