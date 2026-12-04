@@ -171,6 +171,13 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
 .cluster_fit_constraint_count <- function(x) {
     count <- attr(x, "n_constrained", exact = TRUE)
     constraint <- attr(x, "constraint", exact = TRUE)
+    if (identical(constraint, "intercepts")) {
+        stop('Pooled inference for `constraint = "intercepts"` is unavailable: ',
+             "the adjustment for intercept directions absorbed by latent means ",
+             "has not been established.", call. = FALSE)
+    }
+    issue <- attr(x, "reference_df_issue", exact = TRUE)
+    if (!is.null(issue)) stop(issue, call. = FALSE)
     if (is.null(count) && (is.null(constraint) || identical(constraint, "none"))) {
         return(0L)
     }

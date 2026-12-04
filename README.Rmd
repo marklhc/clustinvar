@@ -137,10 +137,10 @@ pool_cluster_chisq(config_fit)
 | `"all"` | Implied fit — reference covariance, local means | Does the assumed homogeneity of covariance hold? |
 
 The scalar levels require a continuous reference with a mean structure and
-freely estimated observed intercepts. In a two-level reference, the intercepts
-and latent means come from the between level. The pooled df adjustment,
-`n_constrained`, counts only distinct parameters that were free in the
-reference and are fixed to its estimates in the cluster models.
+freely estimated observed intercepts. In a two-level reference, intercepts come
+from the between level and estimated or nonzero latent means are aligned using a
+shared fixed marker. Pooled inference is unavailable for `"intercepts"`, and for
+`"lv.means"` when the reference has explicit equality or inequality constraints.
 
 Continuous ML fits default to the Wishart (N−1) convention; use
 `likelihood = "normal"` for N-based statistics. Swain correction adds `.swain`

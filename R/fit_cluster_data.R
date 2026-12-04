@@ -179,6 +179,7 @@ cluster_fit.data.frame <- function(
     }
 
     n_constrained <- 0L
+    reference_df_issue <- NULL
     if (constraint == "none" && !inherits(model, "lavaan")) {
         pta_within <- model
         run_do_fit <- TRUE
@@ -190,6 +191,7 @@ cluster_fit.data.frame <- function(
         run_do_fit <- partable_result$run_do_fit
         int_idx <- partable_result$int_idx
         n_constrained <- partable_result$n_constrained
+        reference_df_issue <- partable_result$reference_df_issue
     }
 
     unique_clusters <- unique(cluster_vec)
@@ -231,7 +233,8 @@ cluster_fit.data.frame <- function(
             is_wishart = is_wishart,
             complete_data = complete_data,
             check_swain = swain_enabled,
-            verify_zero_df = constraint == "none" && !is_scaled
+            verify_zero_df = constraint == "none" && !is_scaled,
+            check_identification = constraint %in% c("intercepts", "lv.means")
         )
 
         row <- c(list(cluster = cl, n_j = cluster_result$n_j %||% n_j), as.list(cluster_result$fm))
@@ -283,6 +286,7 @@ cluster_fit.data.frame <- function(
         test_components = cluster_components
     )
     attr(out, "omitted_clusters") <- omitted_clusters
+    attr(out, "reference_df_issue") <- reference_df_issue
     attr(out, "reference_source") <- if (inherits(model, "lavaan")) "external" else "input"
     out
 }

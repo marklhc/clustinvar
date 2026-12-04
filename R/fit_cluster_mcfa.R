@@ -222,11 +222,18 @@
 #' the modeled observed variables. For two-level references, loadings come
 #' from the within level, but observed intercepts and (for `"lv.means"`) latent
 #' means come from the between level, not the within-level identification
-#' zeros. Factors are matched by name or, if names differ, by a unique
-#' identical set of indicators. `n_constrained`, used in pooled df adjustment,
-#' counts distinct reference-free parameters reused across clusters, including
-#' the observed intercepts and any reference-free latent means fixed by
-#' `"lv.means"`. Fixed reference values do not increase this count.
+#' zeros. Factors must share the same indicators and are matched by name or
+#' by a unique indicator set. Transferring an estimated or nonzero latent
+#' mean requires a shared observed marker with a fixed nonzero loading at
+#' both levels; its loading ratio aligns the factor units and signs.
+#' A factor with no between-level counterpart retains a zero mean.
+#'
+#' The scalar levels check local identification before reporting fit statistics.
+#' `n_constrained` counts distinct reused reference-free parameters. Pooled
+#' inference is unavailable for `"intercepts"` because the count includes
+#' intercept directions that cluster-specific latent means can absorb.
+#' Pooling `"lv.means"` is also unavailable with explicit reference equality or
+#' inequality constraints, which can change the effective parameter count.
 #'
 #' For robust estimators (e.g., MLR), the function automatically includes scaled
 #' fit measures and their scaling factors so they can be pooled across clusters.
@@ -419,7 +426,8 @@ cluster_fit.lavaan <- function(
             is_wishart = is_wishart,
             complete_data = complete_data,
             check_swain = swain_enabled,
-            verify_zero_df = constraint == "none" && !is_scaled
+            verify_zero_df = constraint == "none" && !is_scaled,
+            check_identification = constraint %in% c("intercepts", "lv.means")
         )
 
         row <- c(list(cluster = cl, n_j = cluster_result$n_j %||% n_j), as.list(cluster_result$fm))
@@ -471,6 +479,7 @@ cluster_fit.lavaan <- function(
         test_components = cluster_components
     )
     attr(out, "reference_prior_row_loss") <- prior_row_loss
+    attr(out, "reference_df_issue") <- partable_result$reference_df_issue
     attr(out, "reference_source") <- "fitted_reference"
     out
 }

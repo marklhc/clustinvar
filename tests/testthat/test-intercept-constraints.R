@@ -49,11 +49,12 @@ test_that("single-level scalar constraints agree with direct lavaan fits", {
         }
     }
     expect_equal(equal_means$df, scalar$df + 1)
-    for (result in list(scalar, equal_means)) {
-        expect_identical(attr(result, "n_constrained"), 7L)
-        pooled <- pool_cluster_chisq(result, use_swain = FALSE)
-        expect_equal(pooled$df, sum(result$df) - 7L)
-    }
+    expect_identical(attr(scalar, "n_constrained"), 7L)
+    expect_identical(attr(equal_means, "n_constrained"), 7L)
+    expect_error(pool_cluster_chisq(scalar, use_swain = FALSE),
+                 "intercept directions absorbed by latent means")
+    pooled <- pool_cluster_chisq(equal_means, use_swain = FALSE)
+    expect_equal(pooled$df, sum(equal_means$df) - 7L)
 })
 
 test_that("multilevel scalar constraints take means from the between level", {
@@ -113,15 +114,74 @@ test_that("counts include free latent means and count simple ties once", {
                               swain_correction = FALSE, return_lavaan = TRUE)
         count <- if (level == "intercepts") 6L else 7L
         expect_identical(attr(result, "n_constrained"), count)
-        pooled <- pool_cluster_chisq(result, use_swain = FALSE)
-        expect_equal(pooled$df, sum(result$df) - count)
         local <- lavaan::partable(cluster_lavaan_fits(result)[[1L]])
         latent <- local$op == "~1" & local$lhs == "f"
         expect_identical(local$free[latent] > 0L, level == "intercepts")
         if (level == "lv.means") {
+            pooled <- pool_cluster_chisq(result, use_swain = FALSE)
+            expect_equal(pooled$df, sum(result$df) - count)
             expect_equal(local$est[latent], unname(lavaan::coef(ref)["f~1"]))
         }
     }
+})
+
+test_that("unidentified scalar fits do not report a chi-square or df", {
+    dat <- lavaan::HolzingerSwineford1939
+    model <- "v =~ x1 + x2 + x3
+      t =~ x4 + x5 + x6
+      s =~ x7 + x8 + x9
+      g =~ v + t + s"
+    fit <- function(model) cluster_fit(
+        dat, "school", model, constraint = "intercepts", meanstructure = TRUE,
+        swain_correction = FALSE, return_lavaan = TRUE
+    )
+    unidentified <- fit(model)
+    expect_true(all(!unidentified$admissible))
+    expect_true(all(is.na(unidentified$chisq) & is.na(unidentified$df)))
+    expect_true(all(grepl("Local identification", unidentified$admissibility_note)))
+    identified <- fit(paste(model, "g ~ 0*1", sep = "\n"))
+    expect_true(all(identified$admissible))
+    expect_equal(identified$df, rep(38, 2L))
+})
+
+test_that("between latent means are aligned to the within marker", {
+    dat <- lavaan::Demo.twolevel
+    fit <- function(loadings, mean) {
+        model <- paste0("level: 1\nfw =~ y1 + y2 + y3\nlevel: 2\nfb =~ ",
+                        loadings, "\nfb ~ ", mean, "*1")
+        args <- list(model = model, data = dat, cluster = "cluster", warn = FALSE)
+        test_fixture("intercept-reference", args, function() do.call(lavaan::cfa, args))
+    }
+    local <- function(ref) cluster_fit(
+        dat[dat$cluster %in% c(12, 13), ], "cluster", ref,
+        constraint = "lv.means", swain_correction = FALSE, return_lavaan = TRUE
+    )
+    positive <- fit("1*y1 + y2 + y3", 0.5)
+    negative <- fit("-1*y1 + y2 + y3", -0.5)
+    expect_equal(lavaan::fitted(positive), lavaan::fitted(negative), tolerance = 1e-6)
+    expect_equal(local(positive)$chisq, local(negative)$chisq, tolerance = 1e-6)
+    fit_negative <- cluster_lavaan_fits(local(negative))[[1L]]
+    expect_equal(unname(lavaan::lavInspect(fit_negative, "est")$alpha[1L]), 0.5)
+    expect_error(local(fit("1*y1 + 1*y2\ny3 ~~ y3", 0.5)),
+                 "Cannot match within-level factor")
+    expect_error(local(fit("y2 + y1 + y3", 0.5)),
+                 "Cannot align the between-level latent mean")
+})
+
+test_that("explicit reference equalities do not produce unverified pooled df", {
+    dat <- lavaan::HolzingerSwineford1939
+    fit <- function(restriction) cluster_fit(
+        dat, "school", paste("f =~ x1 + x2 + x3 + x4", restriction, sep = "\n"),
+        constraint = "lv.means", meanstructure = TRUE, swain_correction = FALSE
+    )
+    shared <- fit("x1 + x2 ~ same*1")
+    explicit <- fit("x1 ~ i1*1\nx2 ~ i2*1\ni1 == i2")
+    expect_equal(explicit$chisq, shared$chisq, tolerance = 1e-6)
+    expect_equal(explicit$df, shared$df)
+    expect_equal(pool_cluster_chisq(shared, use_swain = FALSE)$df,
+                 sum(shared$df) - 6L)
+    expect_error(pool_cluster_chisq(explicit, use_swain = FALSE),
+                 "explicit reference equality or inequality")
 })
 
 test_that("scalar constraints require freely estimated observed reference intercepts", {

@@ -35,6 +35,8 @@ A list with:
 sample-mean plug-in when not refitting.
 \item \code{n_constrained}: Integer count of distinct pooled free parameters fixed to
 reference estimates and reused across clusters (for pooled df adjustment).
+\item \code{reference_df_issue}: Reason the reference df adjustment is unavailable,
+or \code{NULL}.
 }
 }
 \description{

@@ -320,11 +320,18 @@ mean structure (\code{meanstructure = TRUE}) and freely estimated intercepts for
 the modeled observed variables. For two-level references, loadings come
 from the within level, but observed intercepts and (for \code{"lv.means"}) latent
 means come from the between level, not the within-level identification
-zeros. Factors are matched by name or, if names differ, by a unique
-identical set of indicators. \code{n_constrained}, used in pooled df adjustment,
-counts distinct reference-free parameters reused across clusters, including
-the observed intercepts and any reference-free latent means fixed by
-\code{"lv.means"}. Fixed reference values do not increase this count.
+zeros. Factors must share the same indicators and are matched by name or
+by a unique indicator set. Transferring an estimated or nonzero latent
+mean requires a shared observed marker with a fixed nonzero loading at
+both levels; its loading ratio aligns the factor units and signs.
+A factor with no between-level counterpart retains a zero mean.
+
+The scalar levels check local identification before reporting fit statistics.
+\code{n_constrained} counts distinct reused reference-free parameters. Pooled
+inference is unavailable for \code{"intercepts"} because the count includes
+intercept directions that cluster-specific latent means can absorb.
+Pooling \code{"lv.means"} is also unavailable with explicit reference equality or
+inequality constraints, which can change the effective parameter count.
 
 For robust estimators (e.g., MLR), the function automatically includes scaled
 fit measures and their scaling factors so they can be pooled across clusters.

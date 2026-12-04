@@ -50,7 +50,7 @@ The function takes a reference MCFA fit (or fits a pooled single-level reference
 
 For distributed invariance without an MCFA reference, `cluster_metric()` and `cluster_scalar()` estimate common measurement parameters from independent configural fits — without using a joint multigroup fit — offering a minimum-distance (MD) asymptotic equality test and an optional profile method whose likelihood-ratio test is reported only after score convergence. For scalar models, MD uses the joint covariance of loading ratios and intercept contrasts, including their cross-covariances. `cluster_invariance()` runs these from a single entry point; see its help page and the [metric and scalar invariance vignette](metric-scalar-invariance.html).
 
-For the reference-based scalar constraints, fit a continuous reference with `meanstructure = TRUE` and freely estimated observed intercepts. A two-level reference supplies within-level loadings and between-level intercepts and latent means. `"intercepts"` frees automatically fixed latent means but retains explicit fixed-mean restrictions; `"lv.means"` fixes them to reference values (zero if absent).
+For the reference-based scalar constraints, fit a continuous reference with `meanstructure = TRUE` and freely estimated observed intercepts. A two-level reference supplies within-level loadings and between-level intercepts. `"intercepts"` frees automatically fixed latent means but retains explicit fixed-mean restrictions. `"lv.means"` uses a shared fixed marker to align estimated or nonzero between-level latent means to the within-level scale. Scalar fits with unverified local identification do not report fit statistics.
 
 ## How a cluster fit proceeds
 
@@ -138,7 +138,7 @@ When `constraint` is `"none"`, each cluster's model is fully independent, so the
 
 $$df_{\text{pooled}} = \sum_{j=1}^{J} df_j$$
 
-For constrained models, the cluster chi-squares condition on estimates from the reference model that are reused across clusters. The package subtracts `q`, the number of distinct reference-free parameters fixed at those estimates. The scalar constraints include any freely estimated reference intercepts and, for `"lv.means"`, any freely estimated reference latent means that are fixed locally. A latent mean already fixed in the reference does not increase `q`.
+For supported constrained models, the cluster chi-squares condition on estimates from the reference model that are reused across clusters. The package subtracts `q`, the number of distinct reference-free parameters fixed at those estimates. `"intercepts"` is excluded from pooling because local latent means can absorb changes in shared intercepts. For `"lv.means"`, `q` includes freely estimated reference intercepts and latent means fixed locally. Pooling `"lv.means"` is unavailable with explicit reference equality or inequality constraints.
 
 $$df_{\text{pooled}} = \sum_{j=1}^{J} df_j - q$$
 
@@ -148,7 +148,7 @@ where `q` depends on the constraint level:
 |---|---|---|
 | `"none"` | Nothing (all free) | 0 |
 | `"loadings"` | Factor loadings (excluding marker) | 3 |
-| `"intercepts"` | Loadings + observed intercepts | 7 |
+| `"intercepts"` | Loadings + observed intercepts | Pooled inference unavailable |
 | `"lv.means"` | Loadings + observed intercepts + latent means | 7 if the reference latent mean is fixed |
 | `"lv.variances"` | Loadings + latent variances | 4 |
 | `"residuals"` | Loadings + residual variances | 7 |

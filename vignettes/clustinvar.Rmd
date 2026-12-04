@@ -91,7 +91,7 @@ The overall fit is the starting point. Everything below asks how well this model
 | `"residuals"` | Adds fixed residual variances to the loading constraint | Test indicator unique variance equality across clusters |
 | `"all"` | Fixes the reference-implied covariance; observed means handled locally when present | Check the estimated reference covariance against each cluster without refitting covariances |
 
-The scalar levels require a continuous reference with a mean structure and freely estimated observed intercepts. In the two-level example above, these intercepts are taken from the between level, not the within-level zeros. `"lv.means"` likewise uses between-level latent means, or zero if absent. The pooled df adjustment (`n_constrained`) counts the distinct reference-free parameters that were fixed, not identification constants. The subsections below illustrate configural, metric, and covariance constraints.
+The scalar levels require a continuous reference with a mean structure and freely estimated observed intercepts. In the two-level example above, these intercepts are taken from the between level. `"lv.means"` aligns estimated or nonzero between-level latent means to the within-level factor through a shared fixed marker. Use `"intercepts"` for per-cluster diagnostics; pooled inference is unavailable because local latent means can absorb some shared intercept differences. The subsections below illustrate configural, metric, and covariance constraints.
 
 ### Configural invariance (`constraint = "none"`)
 

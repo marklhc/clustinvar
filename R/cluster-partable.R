@@ -21,6 +21,8 @@
 #'     sample-mean plug-in when not refitting.
 #'   * `n_constrained`: Integer count of distinct pooled free parameters fixed to
 #'     reference estimates and reused across clusters (for pooled df adjustment).
+#'   * `reference_df_issue`: Reason the reference df adjustment is unavailable,
+#'     or `NULL`.
 #' @keywords internal
 .prepare_cluster_partable <- function(fit, constraint, vars, lv_names = NULL,
                                       fiml_sb_test = FALSE) {
@@ -31,6 +33,7 @@
     multilevel <- lavaan::lavInspect(fit, "nlevels") > 1L
     categorical <- lavaan::lavNames(fit, "ov.ord")
     constrain_means <- constraint %in% c("intercepts", "lv.means")
+    reference_df_issue <- NULL
     if (constraint == "all" && length(categorical)) {
         stop('`constraint = "all"` is not supported for ordinal reference models.', call. = FALSE)
     }
@@ -52,19 +55,20 @@
         }
         if (constraint == "lv.means") {
             lv_ref <- match(lv_names, ref_means$lhs)
-            if (multilevel && anyNA(lv_ref)) {
-                # Lavaan allows different names for the same factor across
-                # levels. Match an otherwise unmatched factor only when its
-                # indicator set identifies a unique between-level factor.
-                between_loads <- which(pta$op == "=~" & pta$level == 2L)
-                indicators <- split(pta$rhs[between_loads], pta$lhs[between_loads])
-                for (i in which(is.na(lv_ref))) {
-                    within <- pta$rhs[pta$op == "=~" & pta$level == 1L &
-                                         pta$lhs == lv_names[i]]
-                    matches <- names(indicators)[vapply(indicators, setequal,
-                                                       logical(1), within)]
-                    if (length(matches) == 1L) lv_ref[i] <- match(matches, ref_means$lhs)
-                }
+            lv_values <- rep(0, length(lv_names))
+            if (multilevel) {
+                aligned <- .align_between_latent_means(pta, lv_names, vars, ref_means)
+                lv_ref <- aligned$index
+                lv_values <- aligned$value
+            } else {
+                present <- !is.na(lv_ref)
+                lv_values[present] <- ref_means$est[lv_ref[present]]
+            }
+            if (any(pta$op %in% c("==", "<", ">") & pta$user == 1L)) {
+                reference_df_issue <- paste(
+                    "Pooled inference for `constraint = \"lv.means\"` is unavailable",
+                    "with explicit reference equality or inequality constraints."
+                )
             }
         }
     }
@@ -157,8 +161,7 @@
                 pta$ustart[local] <- NA_real_
             } else {
                 pta$free[lv_idx] <- 0L
-                pta$ustart[lv_idx] <- 0
-                pta$ustart[lv_idx[!is.na(lv_ref)]] <- ref_means$est[lv_ref[!is.na(lv_ref)]]
+                pta$ustart[lv_idx] <- lv_values
                 ref_idx <- c(ref_idx, lv_ref)
             }
             n_constrained <- count_parameters(
@@ -293,6 +296,56 @@
         pta = pta,
         run_do_fit = run_do_fit,
         int_idx = int_idx,
-        n_constrained = n_constrained
+        n_constrained = n_constrained,
+        reference_df_issue = reference_df_issue
     )
+}
+
+.align_between_latent_means <- function(pta, lv_names, vars, ref_means) {
+    within <- pta[pta$op == "=~" & pta$level == 1L, , drop = FALSE]
+    between <- pta[pta$op == "=~" & pta$level == 2L, , drop = FALSE]
+    indicators <- split(between$rhs, between$lhs)
+    factor_names <- rep(NA_character_, length(lv_names))
+    index <- rep(NA_integer_, length(lv_names))
+    value <- numeric(length(lv_names))
+
+    for (i in seq_along(lv_names)) {
+        loads <- within[within$lhs == lv_names[i], , drop = FALSE]
+        matches <- names(indicators)[vapply(indicators, setequal, logical(1), loads$rhs)]
+        if (lv_names[i] %in% matches) matches <- lv_names[i]
+        if (!length(matches) &&
+            !lv_names[i] %in% names(indicators) &&
+            !any(loads$rhs %in% between$rhs)) next
+        if (length(matches) != 1L || matches %in% factor_names) {
+            stop("Cannot match within-level factor '", lv_names[i],
+                 "' to a unique between-level factor with the same indicators.",
+                 call. = FALSE)
+        }
+        factor_names[i] <- matches
+        index[i] <- match(matches, ref_means$lhs)
+        if (is.na(index[i])) next
+        mean <- ref_means[index[i], , drop = FALSE]
+        if (mean$free == 0L && isTRUE(mean$est == 0)) next
+
+        # A shared, fixed marker puts the between mean in the within factor's
+        # units. Exclude cross-loading indicators as anchors.
+        other <- between[between$lhs == matches, , drop = FALSE]
+        j <- match(loads$rhs, other$rhs)
+        anchor <- which(loads$rhs %in% vars & loads$free == 0L &
+                            other$free[j] == 0L & is.finite(loads$est) &
+                            is.finite(other$est[j]) & loads$est != 0 &
+                            other$est[j] != 0 &
+                            !loads$rhs %in% within$rhs[within$lhs != lv_names[i]] &
+                            !loads$rhs %in% between$rhs[between$lhs != matches])
+        ratios <- other$est[j[anchor]] / loads$est[anchor]
+        if (!length(ratios) || any(!is.finite(ratios)) ||
+            !isTRUE(all.equal(ratios, rep(ratios[1L], length(ratios)))) ||
+            !is.finite(mean$est * ratios[1L])) {
+            stop("Cannot align the between-level latent mean for '", lv_names[i],
+                 "'. Use a shared observed indicator with a fixed nonzero loading ",
+                 "at both levels.", call. = FALSE)
+        }
+        value[i] <- mean$est * ratios[1L]
+    }
+    list(index = index, value = value)
 }
