@@ -132,7 +132,7 @@ head(metric_results)
 
 ### Equal loadings and latent variances (`constraint = "lv.variances"`)
 
-This level adds fixed latent (factor) variances to the metric constraint, while latent covariances and residual variances remain free. It asks whether the factor itself has the same scale in every cluster, beyond metric invariance.
+This level adds fixed latent (factor) variances to the metric constraint, while latent covariances and residual variances remain free. It asks whether the factor has the same variance (dispersion) in every cluster, beyond metric invariance.
 
 ```{r lv_variances_fit, message = FALSE}
 lv_variance_results <- cluster_fit(

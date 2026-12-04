@@ -46,7 +46,7 @@ The function takes a reference MCFA fit (or fits a pooled single-level reference
 
 `"none"` refits the reference structure while retaining identification constraints, fixed covariance parameters, and equality labels; it does not free marker loadings. Observed intercepts are estimated locally when a mean structure is present. The constrained levels fix the selected parameters at their MCFA estimates and re-estimate the rest. `"all"` does not re-estimate covariances: it evaluates the reference-implied covariance in each cluster, and its local degrees of freedom do not count the fixed covariance parameters as free. Observed intercepts, when present, use cluster-specific means; for incomplete data fitted by FIML, these are plug-in means from lavaan's saturated H1 fit. They need not maximize the likelihood at the fixed reference covariance, so the reported fit is a plug-in evaluation, not a conditional likelihood optimum.
 
-For distributed invariance without an MCFA reference, `cluster_metric()` and `cluster_scalar()` estimate common measurement parameters from independent configural fits — without using a joint multigroup fit — offering a minimum-distance (MD) asymptotic equality test and an optional profile method whose likelihood-ratio test is reported only after score convergence. `cluster_invariance()` runs these from a single entry point; see its help page and the [metric and scalar invariance vignette](metric-scalar-invariance.html).
+For distributed invariance without an MCFA reference, `cluster_metric()` and `cluster_scalar()` estimate common measurement parameters from independent configural fits — without using a joint multigroup fit — offering a minimum-distance (MD) asymptotic equality test and an optional profile method whose likelihood-ratio test is reported only after score convergence. For scalar models, MD uses the joint covariance of loading ratios and intercept contrasts, including their cross-covariances. `cluster_invariance()` runs these from a single entry point; see its help page and the [metric and scalar invariance vignette](metric-scalar-invariance.html).
 
 ## How a cluster fit proceeds
 
@@ -99,6 +99,8 @@ For robust estimators that report a scaling factor $c_{\text{hat}}$, the package
 
 $$\text{RMSEA}_{\text{robust, swain}} = \sqrt{\max\left(0, \frac{\chi^2_{\text{raw, swain}} - df \cdot c_{\text{hat}}}{df \cdot n_j}\right)}$$
 
+For pure scaling, this puts the corrected statistic back on the raw scale. For shifted tests the calculation omits the shift and is only a heuristic.
+
 (`rmsea.scaled.swain` instead puts the corrected *scaled* statistic into the standard RMSEA formula.) Swain correction was developed for continuous covariance models; applying it to robust tests is a heuristic extension, not a generally calibrated procedure, and it does **not** exactly reproduce lavaan's `rmsea.robust` under `scaled.shifted` tests, which apply an additional shift-parameter correction to $c_{\text{hat}}$. Neither its use with MLMVS's fractional degrees of freedom nor its application to robust-adjusted test statistics has been separately validated. For MLMVS, report the uncorrected robust statistic and treat its reference distribution as approximate.
 
 Per-cluster fits inherit the reference's estimator, robust test, and information settings, which may differ from the defaults of a fresh lavaan fit after changing likelihood. Wishart scaling does not make a general covariance-model test exact in finite samples, and Swain correction remains an approximation even for ML fits.
@@ -124,7 +126,7 @@ Per-cluster fits inherit the reference's estimator, robust test, and information
 | `rmsea.robust.swain`, `cfi.robust.swain` | experimental |
 | Satterthwaite pooling | experimental; asymptotic moment approximation |
 | SB-FIML pooled p-value | nominal reference tail area (see the [ESM vignette](example-esm.html)) |
-| Pooled LRT and LRT-difference RMSEA | sum of per-cluster difference statistics; the RMSEA describes the comparison, not overall fit |
+| Pooled LRT and LRT-difference RMSEA | sum of per-cluster difference statistics with approximate or nominal reference tails; the RMSEA describes the comparison, not overall fit |
 
 ### Degrees of freedom under constraints
 
@@ -373,7 +375,7 @@ valid_res <- filter_clusters(config_res)
 
 The optional Swain correction uses the difference in degrees of freedom. It is an approximate extension of the covariance-model correction and applies when `df.diff > 0`, including when the larger model is saturated. Swain also requires covariance-only tests at both endpoints; a positive difference in degrees of freedom alone is not enough. Pooled LRTs sum the difference statistics and adjust pooled df for the difference in reused reference-parameter counts. The printed **RMSEA (LRT difference)** describes the model comparison rather than overall model fit: it uses the same effective sample size as pooled RMSEA but omits the cluster-count multiplier $J$. A missing, nonfinite, or nonpositive sample size for any contributing cluster makes only RMSEA unavailable; it does not change the statistic, df, or p-value.
 
-For independently fitted, standard unscaled ML comparisons with no reused reference estimates, verified continuous listwise input, one group and one level, and unbounded parameter spaces, request `fit_indices = "rmsea.diff.multigroup"` and `use_swain = FALSE` in `pool_cluster_chisq()` to also report multigroup RMSEA-D. It multiplies the legacy difference RMSEA by $\sqrt{J}$, where $J$ counts the clusters that actually contribute. This is an index based on the pooled difference statistic and df, not a subtraction of the endpoint RMSEAs. As above, the effective sample size is $N$ under normal likelihood and $N - J$ under Wishart; `lavaan::lavTestLRT()` uses $N$ even under Wishart. Unsupported comparisons return `NA` for this optional index with a diagnostic. Confidence intervals are not provided.
+For independently fitted, standard unscaled ML comparisons where both endpoints are verified `constraint = "none"` fits with zero reused reference parameters (a zero *difference* in reuse counts is not sufficient), verified continuous listwise input, one group and one level, and unbounded parameter spaces, request `fit_indices = "rmsea.diff.multigroup"` and `use_swain = FALSE` in `pool_cluster_chisq()` to also report multigroup RMSEA-D. It multiplies the legacy difference RMSEA by $\sqrt{J}$, where $J$ counts the clusters that actually contribute. This is an index based on the pooled difference statistic and df, not a subtraction of the endpoint RMSEAs. As above, the effective sample size is $N$ under normal likelihood and $N - J$ under Wishart; `lavaan::lavTestLRT()` uses $N$ even under Wishart. Unsupported comparisons return `NA` for this optional index with a diagnostic. Confidence intervals are not provided.
 
 ## Cluster admissibility and filtering
 
@@ -422,9 +424,9 @@ strict_res <- filter_clusters(
 )
 ```
 
-Set `admissible = FALSE` to keep structurally invalid clusters and apply only the fit-quality thresholds. When Swain correction is enabled, the function uses the highest-priority available variant, usually a Swain column such as `rmsea.swain` or `pvalue.swain`; it does not substitute a base statistic when the preferred value is missing. The p-value filter uses unadjusted values, and a missing value in the chosen column fails that filter. `verbose = TRUE` (the default) prints a summary of how many clusters were dropped and why. Filtering a result does not recompute any existing adjusted p-values; the adjustment still refers to the original family of tests.
+Set `admissible = FALSE` to keep structurally invalid clusters and apply only the fit-quality thresholds. When Swain correction is enabled, the function chooses one column for the whole result using a fixed priority order, usually a Swain column such as `rmsea.swain` or `pvalue.swain`; within each correction tier, scaled RMSEA precedes robust RMSEA. It does not fall back to another column when the chosen one has missing values; those rows fail the filter. The p-value filter uses unadjusted values. `verbose = TRUE` (the default) prints a summary of how many clusters were dropped and why. Filtering a result does not recompute any existing adjusted p-values; the adjustment still refers to the original family of tests.
 
-**Recommended practice:** use `filter_clusters()` before pooling when you intend to exclude clusters for structural or fit-quality reasons. Otherwise, `pool_cluster_chisq()` uses clusters with usable statistics regardless of their `admissible` status. For `cluster_lrt()`, filter both input results to the intended comparison set before running the test; its multiplicity adjustment is then calculated over those comparisons.
+**Recommended practice:** use `filter_clusters()` before pooling when you intend to exclude clusters for structural reasons. Filtering on observed fit is also possible, but the pooled result then describes the selected subset; do not interpret the ordinary pooled tail as a post-selection test. Otherwise, `pool_cluster_chisq()` uses clusters with usable statistics regardless of their `admissible` status. For `cluster_lrt()`, filter both input results to the intended comparison set before running the test; its multiplicity adjustment is then calculated over those comparisons.
 
 ### Experimental Satterthwaite pooling
 
@@ -438,7 +440,7 @@ pooled_mlmvs <- pool_cluster_chisq(
 )
 ```
 
-The global scale is `sum(trace2) / sum(trace1)` and the reference df is `sum(trace1)^2 / sum(trace2)`, reported separately as `structural.df` and `local.effective.df`. This mode requires complete continuous data, homogeneous unrounded MLMVS components, and known independent fits. Constraints/reference reuse, shifted tests, FIML, Swain correction, LRTs, RMSEA intervals, and optional fit indices are not supported (RMSEA is reported as unavailable), and unsupported inputs error rather than silently falling back to legacy pooling. This is an asymptotic moment approximation, not a finite-sample calibration guarantee; treat results as experimental and validate the intended design independently. The default `pooling = "legacy"` is unchanged. See the [metric and scalar invariance vignette](metric-scalar-invariance.html) for the surrounding workflow.
+The global scale is `scaling.factor` = `sum(trace2) / sum(trace1)`, and the global reference df is `df` = `sum(trace1)^2 / sum(trace2)`. The output also reports `structural.df` (the sum of per-cluster model dfs) and `local.effective.df` (the sum of per-cluster local Satterthwaite dfs). This mode requires complete continuous data, homogeneous unrounded MLMVS components, and known independent fits. Constraints/reference reuse, shifted tests, FIML, Swain correction, LRTs, RMSEA intervals, and optional fit indices are not supported (RMSEA is reported as unavailable), and unsupported inputs error rather than silently falling back to legacy pooling. This is an asymptotic moment approximation, not a finite-sample calibration guarantee; treat results as experimental and validate the intended design independently. The default `pooling = "legacy"` is unchanged. See the [metric and scalar invariance vignette](metric-scalar-invariance.html) for the surrounding workflow.
 
 ### Summarizing per-cluster fit measures
 
@@ -464,7 +466,7 @@ Cluster-specific fit results are diagnostic tools, not definitive verdicts:
 
 - **A single poorly-fitting cluster does not automatically invalidate the model.** It may reflect a genuinely atypical group, an outlier pattern, or a small-sample artifact. Swain correction mitigates but does not eliminate small-sample bias.
 
-- **Pooled and per-cluster fit answer different questions.** A significant pooled chi-square tells you that misfit exists somewhere across clusters; examining per-cluster results helps locate it. Conversely, non-significant pooled fit does not guarantee all clusters fit well individually.
+- **Pooled and per-cluster fit answer different questions.** For independent configural fits under a supported reference approximation, a small pooled p-value is evidence against joint fit, not proof of misfit in a particular cluster; examining per-cluster results helps locate it. Conversely, non-significant pooled fit does not guarantee all clusters fit well individually.
 
 - **Adjusted p-values address multiplicity, subject to their assumptions.** BH adjustment does not make invalid or approximate p-values valid. If clusters were selected using observed fit, the results describe that selected set and selection may affect inference.
 

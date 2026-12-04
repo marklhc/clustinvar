@@ -53,20 +53,20 @@ efa_1 <- cluster_fit(
 )
 ```
 
-The object carries a pooled summary across the clusters with usable statistics, plus one row per cluster:
+`summary()` pools usable statistics across clusters and returns one row per cluster:
 
 ```{r}
 summary(efa_1)
 ```
 
-Clusters that fail the corrected chi-square test (Swain-corrected, BH-adjusted p-value below .05) or show moderate or greater misfit (Swain-corrected RMSEA above .08):
+Clusters whose corrected chi-square test rejects (Swain-corrected, BH-adjusted p-value below .05) or whose Swain-corrected RMSEA exceeds .08:
 
 ```{r}
 subset(efa_1, pvalue.swain.adj < .05)
 subset(efa_1, rmsea.swain > .08)
 ```
 
-On this simulated dataset the chi-square filter returns no clusters, while the RMSEA filter flags several. The two filters answer different questions and need not agree, and `subset()` silently drops rows where the chosen statistic is missing.
+On this simulated dataset the chi-square filter returns no clusters, while the RMSEA filter flags several. The two filters answer different questions and need not agree, and `subset()` silently drops rows where the chosen statistic is missing. The .08 cutoff is illustrative, not a validated severity boundary, and these counts select on statistic availability rather than admissibility.
 
 ## Two-factor model within each cluster
 
@@ -90,7 +90,7 @@ head(efa_2)
 summary(efa_2)
 ```
 
-We can compare how many clusters show at least moderate misfit. The number of
+We can compare how many clusters exceed the illustrative .08 cutoff. The number of
 clusters with an available RMSEA can differ between models, so report it with
 the counts:
 
@@ -104,9 +104,10 @@ data.frame(
 )
 ```
 
-These summaries are descriptive. They need not use the same clusters, and
-fewer misfitting clusters does not by itself establish that one model is
-preferable.
+These summaries are descriptive. They need not use the same clusters, and fewer
+clusters above the cutoff does not by itself establish that one model is
+preferable. This cutoff does not establish failure or determine the number of
+factors.
 
 ## Exploratory 1-Factor and 2-Factor Comparison
 
@@ -124,7 +125,7 @@ subset(cluster_lrt(efa_1, efa_2), pvalue.adj < 0.05)
 
 ## What you can and cannot conclude
 
-- You can describe how well a **given** factor solution fits each cluster, and locate the clusters where the solution fails.
+- You can describe how well a **given** factor solution fits each cluster, and locate the clusters where the solution fits poorly.
 - You can compare solutions descriptively (median RMSEA, the set of well-fitting clusters), reporting which clusters contribute to each summary.
 - You cannot conclude that one solution is correct from these summaries: the per-cluster likelihood-ratio comparison is not calibrated, and the summaries need not use the same clusters.
 - A cluster that fits both solutions poorly, or that is not admissible, still needs its own diagnosis: fit quality and admissibility are separate questions.

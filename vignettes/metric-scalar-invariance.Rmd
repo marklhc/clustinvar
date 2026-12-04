@@ -42,11 +42,11 @@ table(admissible = configural$admissible)
 summary(configural$chisq)
 ```
 
-How to read this: `admissible = TRUE` means the country's fit produced a valid solution (converged, no Heywood cases or negative variances); countries that fail this check have no fit statistics to interpret. Admissibility is about successful estimation, not about fit quality. `summary(configural$chisq)` shows how the per-country chi-square values vary. Examine country fit before interpreting invariance tests: poor configural fit in several countries limits what the invariance tests can say. For fresh raw or moment input, the countries are selected before BH adjustment; selecting stored fits preserves their existing adjustment.
+How to read this: `admissible = TRUE` means the country's fit produced a valid solution (converged, no Heywood cases or negative variances). Admissibility is about successful estimation, not about fit quality. Inadmissible fits can still return numerical statistics; inspect their diagnostics rather than treating those values as valid inference. `summary(configural$chisq)` shows how the per-country chi-square values vary. Examine country fit before interpreting invariance tests: poor configural fit in several countries limits what the invariance tests can say. For fresh raw or moment input, the countries are selected before BH adjustment; selecting stored fits preserves their existing adjustment.
 
 ## Step 2: Metric and scalar invariance
 
-Metric invariance adds equality of factor loadings across countries: each item's relation to the factor is equally strong everywhere. Scalar invariance adds equality of item intercepts, so item scores are comparable on the same metric across countries.
+Metric invariance adds equality of factor loadings across countries: each item's relation to the factor is equally strong everywhere. Scalar invariance adds equality of item intercepts, allowing comparison of latent means under the model.
 
 Two things to keep in mind:
 
@@ -66,9 +66,9 @@ round(metric$common$final, 3)
 round(scalar$common$final, 3)
 ```
 
-The printed status values tell you whether the likelihood-ratio tests are available; `common$final` holds the shared parameter estimates (the common loadings for metric; common loadings and intercept contrasts for scalar). Scalar `intercept_` values are contrasts relative to the marker, whose intercept is set to zero.
+Check `profile$likelihood_ratio` directly; if it is `NULL`, read `profile$likelihood_ratio_note` for the reason. `common$final` holds the shared parameter estimates (the common loadings for metric; common loadings and intercept contrasts for scalar). Scalar `intercept_` values are contrasts relative to the marker, whose intercept is set to zero.
 
-If a metric profile stalls, `control = list(retry_markers = ...)` tries alternative starts without changing the requested marker, the fitted cohort, or the requested-marker MD test. If a variance-only configural failure is diagnosed and you want a sensitivity analysis, call `cluster_metric(..., admissibility = "allow")` directly. Its `profile$likelihood_ratio_unrestricted` is reported with nominal reference tails, not as a regular LR, and an alternative start does not restore missing MD inference.
+If a metric profile stalls, `control = list(retry_markers = ...)` tries alternative starts without changing the requested marker, the fitted cohort, or the requested-marker MD test. If a variance-only configural failure is diagnosed and you want a sensitivity analysis, call `cluster_metric(..., admissibility = "allow")` directly, using the same selected clusters for both policies. The unrestricted profile's `likelihood_ratio_unrestricted` is reported only when it passes its checks, with nominal reference tails rather than as a regular LR. Retrying does not restore missing MD inference.
 
 ## Compare with multigroup lavaan
 
@@ -132,7 +132,10 @@ A few requirements shape what is eligible: independent clusters; unweighted,
 single-group, single-level fits with effective ML; continuous outcomes with
 listwise handling; and `std.ov = TRUE` is unsupported, because cluster-specific
 observed standardization or centering changes the loading-ratio or
-intercept-contrast target. Listwise inference targets the complete cases, not
+intercept-contrast target. The methods assume regular local identification,
+interior parameters, common observed units and origins, and no bounds or
+inequalities; a successful `post.check` does not establish regularity. Listwise
+inference targets the complete cases, not
 automatically the full population; missingness and cluster selection,
 particularly selection on fit, can change the target and the reference
 distribution. Cohorts that cannot be verified are reported as unavailable
@@ -173,11 +176,12 @@ Q. The ESS example above uses covariance moments, so it remains ordinary ML.
 ## Validation status
 
 The robust methods have been verified with deterministic test cases (R 4.6.2,
-lavaan 0.7.3) that check the parameter transformations and lavaan integration
-across the four robust aliases and both likelihoods. This verifies the
-computations, not the calibration of the robust p-values; a dedicated
-calibration study (Monte Carlo rejection rates and interval coverage over
-unequal cluster sizes and counts, skew and heavy tails, correct and
-misspecified models, local alternatives, and missingness/selection) is
-deferred. Treat the robust omnibus statistic and the robust equality tests as
-uncalibrated approximations until then.
+lavaan 0.7.3) that check the parameter transformations and integration with
+the tested lavaan version across the four robust aliases and both likelihoods.
+These checks do not independently validate lavaan's sandwich covariance, establish
+agreement across lavaan versions, or establish reference-tail calibration. A
+dedicated calibration study (Monte Carlo rejection rates and interval coverage
+over unequal cluster sizes and counts, skew and heavy tails, correct and
+misspecified models, local alternatives, and missingness/selection) is deferred.
+Treat the robust omnibus statistic and the robust equality tests as uncalibrated
+approximations until then.

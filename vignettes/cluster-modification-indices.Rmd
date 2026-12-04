@@ -19,7 +19,7 @@ library(clustinvar)
 library(lavaan)
 ```
 
-Modification indices (MIs) suggest which omitted parameters, if freed, would improve fit the most in a given model. In clustered data, `pool_cluster_mi()` sums those indices across clusters, so you can see which candidates are suggested *consistently* across clusters rather than by one atypical cluster.
+Modification indices (MIs) suggest which omitted parameters, if freed, would improve fit the most in a given model. In clustered data, `pool_cluster_mi()` sums those indices across clusters and ranks candidates by their summed values. Inspect each cluster's contribution and the signs and sizes of expected parameter changes to see whether a candidate has broad support or is driven by a few clusters.
 
 This vignette walks through the practical workflow on the Westhoff experience-sampling data (clusters are participants): fit the per-person configural models, pool candidate residual-covariance indices, inspect one candidate's participant-level contributions, refit with that candidate freed, and compare the pooled fit. Pooled MIs are exploratory leads for follow-up work, not confirmatory tests of the model.
 
