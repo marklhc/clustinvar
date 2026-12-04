@@ -98,6 +98,30 @@ test_that("filter_clusters selects requested IDs before admissibility filtering"
                  "clusters.*character/numeric")
 })
 
+test_that("filter_clusters reports missing p-values separately from low p-values", {
+    x <- structure(
+        data.frame(cluster = 1:6, admissible = c(TRUE, TRUE, TRUE, TRUE, FALSE, TRUE),
+                   rmsea = c(.04, .04, .04, .04, .04, .12),
+                   pvalue = rep(.1, 6),
+                   pvalue.swain = c(.05, .01, NA, NaN, NA, .01),
+                   pvalue.swain.adj = rep(.01, 6)),
+        class = c("cluster_fit", "data.frame")
+    )
+    output <- capture.output(result <- filter_clusters(x, rmsea_cutoff = .10,
+                                                       p_cutoff = .05))
+    expect_identical(output, c(
+        "filter_clusters: 1 of 6 clusters retained",
+        "  - 1 dropped for inadmissibility",
+        "  - 1 dropped for RMSEA > 0.100 (rmsea)",
+        "  - 1 dropped for p < 0.0500 (pvalue.swain)",
+        "  - 2 dropped for missing p-values (pvalue.swain)"
+    ))
+    expect_identical(result$cluster, 1L)
+    expect_identical(result$pvalue.swain.adj, .01)
+    expect_identical(result, filter_clusters(x, rmsea_cutoff = .10, p_cutoff = .05,
+                                             verbose = FALSE))
+})
+
 test_that("post-check marks clusters with Heywood cases as inadmissible", {
     result <- test_tiny_cluster_fit()
     heywood <- grepl("Post-check", result$admissibility_note, fixed = TRUE)

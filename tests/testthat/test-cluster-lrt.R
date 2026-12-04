@@ -337,7 +337,7 @@ test_that("cluster_lrt positive control and estimator/test guards", {
     )
 })
 
-test_that("cluster_lrt reports all clusters valid when both fits cover them", {
+test_that("cluster_lrt preserves statistics when both fits cover all clusters", {
     skip_if_not_installed("lavaan")
     library(lavaan)
 
@@ -355,9 +355,6 @@ test_that("cluster_lrt reports all clusters valid when both fits cover them", {
     for (col in valid_cols) {
         expect_false(anyNA(lrt[[col]]), label = paste0("anyNA(", col, ")"))
     }
-
-    # No diagnostics: note is the empty string on every row
-    expect_equal(lrt$note, rep("", 5))
 })
 
 test_that("cluster_lrt swain_correction = FALSE drops .swain columns", {

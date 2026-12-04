@@ -32,6 +32,7 @@ test_that("multigroup RMSEA-D agrees with nested lavaan ML comparisons", {
         r <- lrt_rmsea_fit(dat, lrt_rmsea_restricted, likelihood)
         u <- lrt_rmsea_fit(dat, lrt_rmsea_model, likelihood)
         lrt <- cluster_lrt(r, u, swain_correction = FALSE)
+        expect_identical(lrt$note, c("", ""))
         pooled <- lrt_rmsea_pool(lrt)
         legacy <- pool_cluster_chisq(lrt)
         expect_false("rmsea.diff.multigroup" %in% names(legacy))
@@ -179,7 +180,7 @@ test_that("multigroup RMSEA-D excludes explicit bounds and inequality constraint
     }
 })
 
-test_that("an explicit NET non-nesting warning excludes only multigroup RMSEA-D", {
+test_that("explicit NET non-nesting is recorded without changing legacy LRT results", {
     dat <- lrt_rmsea_data()
     r <- lrt_rmsea_fit(dat, paste(lrt_rmsea_restricted, "y2 ~~ y3", sep = "\n"))
     u <- lrt_rmsea_fit(dat, paste(lrt_rmsea_model, "y3 ~~ y4", sep = "\n"))
@@ -190,6 +191,23 @@ test_that("an explicit NET non-nesting warning excludes only multigroup RMSEA-D"
             invokeRestart("muffleWarning")
         })
     expect_true(any(grepl("NET check", warnings, fixed = TRUE)))
+    fits_r <- cluster_lavaan_fits(r)
+    fits_u <- cluster_lavaan_fits(u)
+    for (i in seq_len(nrow(lrt))) {
+        id <- lrt$cluster[i]
+        direct_warnings <- character()
+        direct <- withCallingHandlers(lavaan::lavTestLRT(fits_r[[id]], fits_u[[id]]),
+            warning = function(w) {
+                direct_warnings <<- c(direct_warnings, conditionMessage(w))
+                invokeRestart("muffleWarning")
+            })
+        net_failed <- any(grepl("NET check", direct_warnings, fixed = TRUE))
+        expect_identical(grepl("NET check.*not nested", lrt$note[i]), net_failed)
+        expect_equal(lrt$chisq.diff[i], tail(direct[["Chisq diff"]], 1))
+        expect_equal(lrt$df.diff[i], tail(direct[["Df diff"]], 1))
+        expect_equal(lrt$pvalue[i], tail(direct[["Pr(>Chisq)"]], 1))
+    }
+    expect_equal(lrt$pvalue.adj, stats::p.adjust(lrt$pvalue, "BH"))
     pooled <- lrt_rmsea_pool(lrt)
     legacy <- pool_cluster_chisq(lrt, use_swain = FALSE)
     expect_true(is.finite(legacy$rmsea))

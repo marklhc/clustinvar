@@ -53,7 +53,9 @@
 #'   compatible estimators. For covariance-input fits, sufficient statistics
 #'   (covariance, means when present, and sample size) must match.
 #'   Failed or unmatched clusters appear with `NA` statistics and a diagnostic
-#'   note. Stored lavaan fits supply df even when it was not requested as a fit
+#'   note. If lavaan's NET check indicates non-nesting, the warning is also
+#'   recorded in `note` for the affected cluster without changing its results.
+#'   Stored lavaan fits supply df even when it was not requested as a fit
 #'   measure. The result records likelihood and the difference in `n_constrained`
 #'   counts for subsequent pooling. It also verifies provenance for the
 #'   optional multigroup RMSEA-D in [pool_cluster_chisq()]. Subsetting with
@@ -250,12 +252,14 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
             error = function(e) NA_integer_
         )
 
-        net_failed <- FALSE
+        net_note <- ""
         lrt <- tryCatch(
             withCallingHandlers(lavaan::lavTestLRT(fit_r, fit_u), warning = function(w) {
                 # Record the diagnostic without suppressing lavaan's warning.
-                if (grepl("NET check", conditionMessage(w), fixed = TRUE)) {
-                    net_failed <<- TRUE
+                message <- conditionMessage(w)
+                if (grepl("NET check", message, fixed = TRUE) &&
+                    grepl("does not appear to be nested", message, fixed = TRUE)) {
+                    net_note <<- "Lavaan's NET check indicates the endpoint models are not nested."
                 }
             }),
             error = function(e) NULL
@@ -268,7 +272,7 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
                 chisq.diff = NA_real_,
                 df.diff = NA_integer_,
                 pvalue = NA_real_,
-                note = "lavTestLRT failed"
+                note = .append_fit_note("lavTestLRT failed", net_note)
             )
             next
         }
@@ -284,9 +288,7 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
             issue <- .lrt_rmsea_pair_issue(
                 fit_r, fit_u, likelihood0, chisq_diff, df_diff
             )
-            if (!nzchar(issue) && net_failed) {
-                issue <- "Lavaan's NET check indicates the endpoint models are not nested."
-            }
+            if (!nzchar(issue)) issue <- net_note
             rmsea_checks[[i]] <- list(
                 issue = issue,
                 values = c(chisq_diff, df_diff, as.integer(n_j))
@@ -299,17 +301,18 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
             if (!nzchar(swain_issue[i])) swain_issue[i] <- .ordinary_swain_issue(fit_u)
         }
 
+        note <- if (!is.finite(df_diff) || df_diff <= 0) {
+            "No positive difference degrees of freedom"
+        } else if (!is.finite(chisq_diff) || chisq_diff < 0) {
+            "Invalid chi-square difference"
+        } else ""
         results[[i]] <- list(
             cluster = cl_chr,
             n_j = as.integer(n_j),
             chisq.diff = chisq_diff,
             df.diff = df_diff,
             pvalue = pval,
-            note = if (!is.finite(df_diff) || df_diff <= 0) {
-                "No positive difference degrees of freedom"
-            } else if (!is.finite(chisq_diff) || chisq_diff < 0) {
-                "Invalid chi-square difference"
-            } else ""
+            note = .append_fit_note(note, net_note)
         )
     }
 
