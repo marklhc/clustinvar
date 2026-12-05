@@ -133,7 +133,7 @@ Per-cluster fits inherit the reference's estimator, robust test, and information
 | Robust pooled indices (`rmsea.robust`, `cfi.robust`, `tli.robust`) | approximate; support limited to listed estimator/test families |
 | `rmsea.robust.swain`, `cfi.robust.swain` | experimental |
 | Satterthwaite pooling | experimental; asymptotic moment approximation |
-| SB-FIML pooled p-value | nominal reference tail area (see the [ESM vignette](example-esm.html)) |
+| SB-FIML pooled p-value | nominal reference tail area |
 | Pooled LRT and LRT-difference RMSEA | sum of per-cluster difference statistics with approximate or nominal reference tails; the RMSEA describes the comparison, not overall fit |
 
 ### Degrees of freedom under constraints

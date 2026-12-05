@@ -22,7 +22,7 @@ knitr::opts_chunk$set(
 
 ## Introduction
 
-How many factors do the items measure, and does the answer hold in every cluster? This vignette fits one-factor and two-factor exploratory models within each cluster of `Demo.twolevel`, a simulated dataset with continuous indicators and a clustering variable, and compares the per-cluster results. The comparisons are descriptive: they show how well a given factor solution fits each cluster, but they do not provide a calibrated test of which solution is correct (see the last section).
+How many factors do the items measure, and does that answer hold in every cluster? We fit one- and two-factor exploratory models within each cluster of `Demo.twolevel` and compare the results descriptively; these summaries do not provide a calibrated test of which solution is correct.
 
 ## Setup
 
@@ -36,7 +36,7 @@ data(Demo.twolevel)
 
 ## One-factor model within each cluster
 
-`cluster_fit()` fits confirmatory factor analysis (CFA) by default, which requires a pre-specified factor model. Here the number of factors is itself the question, so we pass `fit_function = lavaan::efa` and fit each cluster with one-factor exploratory factor analysis (EFA) instead; no pre-specified within-cluster model is needed.
+`cluster_fit()` fits confirmatory factor analysis (CFA) by default, so we pass `fit_function = lavaan::efa` to fit a one-factor exploratory factor analysis (EFA) in each cluster without a pre-specified within-cluster model.
 
 ```{r efa_1factor, message = FALSE}
 efa_1 <- cluster_fit(
@@ -53,20 +53,21 @@ efa_1 <- cluster_fit(
 )
 ```
 
-`summary()` pools usable statistics across clusters and returns one row per cluster:
+`summary()` pools usable statistics into a one-row summary; `efa_1` itself has one row per cluster:
 
 ```{r}
 summary(efa_1)
 ```
 
-Clusters whose corrected chi-square test rejects (Swain-corrected, BH-adjusted p-value below .05) or whose Swain-corrected RMSEA exceeds .08:
+Clusters with a BH-adjusted Swain *p*-value below .05, or a Swain RMSEA above .08:
 
 ```{r}
+# Note: `subset()` drops rows with a missing statistic
 subset(efa_1, pvalue.swain.adj < .05)
 subset(efa_1, rmsea.swain > .08)
 ```
 
-On this simulated dataset the chi-square filter returns no clusters, while the RMSEA filter flags several. The two filters answer different questions and need not agree, and `subset()` silently drops rows where the chosen statistic is missing. The .08 cutoff is illustrative, not a validated severity boundary, and these counts select on statistic availability rather than admissibility.
+On this simulated dataset the chi-square filter returns no clusters and the RMSEA filter flags several. The filters answer different questions and need not agree; The .08 cutoff is illustrative.
 
 ## Two-factor model within each cluster
 
@@ -90,9 +91,7 @@ head(efa_2)
 summary(efa_2)
 ```
 
-We can compare how many clusters exceed the illustrative .08 cutoff. The number of
-clusters with an available RMSEA can differ between models, so report it with
-the counts:
+We compare how many clusters exceed the illustrative .08 cutoff. The number of clusters with an available RMSEA can differ between models.
 
 ```{r efa_compare}
 data.frame(
@@ -104,28 +103,34 @@ data.frame(
 )
 ```
 
-These summaries are descriptive. They need not use the same clusters, and fewer
-clusters above the cutoff does not by itself establish that one model is
-preferable. This cutoff does not establish failure or determine the number of
-factors.
+Fewer clusters exceed .08 under the two-factor model, but the models need not use the same clusters, and the cutoff does not determine the number of factors.
 
 ## Exploratory 1-Factor and 2-Factor Comparison
 
-An ordinary likelihood-ratio chi-square test is not generally calibrated for
-choosing the number of factors: under the lower-dimensional null, the added
-factor is not identified. The code below shows how the package constructs
-cluster-level comparisons, but its p-values should not be treated as a formal
-factor-number test. BH adjustment and Swain correction do not resolve this
-nonregularity. Use a separately justified factor-retention method for
-inferential conclusions.
+The one-factor null is a boundary case of the two-factor model, so the usual
+chi-square reference does not generally apply. We use the Swain-corrected,
+BH-adjusted .05 cutoff as an exploratory screen.
 
-```{r eval = FALSE}
-subset(cluster_lrt(efa_1, efa_2), pvalue.adj < 0.05)
+```{r efa_lrt, eval = FALSE}
+efa_lrt <- cluster_lrt(efa_1, efa_2, swain_correction = TRUE, adjust = "BH")
+efa_lrt <- as.data.frame(efa_lrt)[
+  , c("cluster", "chisq.diff.swain", "df.diff", "pvalue.swain.adj")
+]
 ```
 
-## What you can and cannot conclude
+```{r efa_lrt_save, eval = FALSE, include = FALSE}
+saveRDS(efa_lrt, "dimensionality-lrt.rds")
+```
 
-- You can describe how well a **given** factor solution fits each cluster, and locate the clusters where the solution fits poorly.
-- You can compare solutions descriptively (median RMSEA, the set of well-fitting clusters), reporting which clusters contribute to each summary.
-- You cannot conclude that one solution is correct from these summaries: the per-cluster likelihood-ratio comparison is not calibrated, and the summaries need not use the same clusters.
-- A cluster that fits both solutions poorly, or that is not admissible, still needs its own diagnosis: fit quality and admissibility are separate questions.
+```{r efa_lrt_load, include = FALSE}
+efa_lrt <- readRDS("dimensionality-lrt.rds")
+```
+
+```{r efa_lrt_screen}
+head(efa_lrt)
+flagged_lrt <- subset(efa_lrt, pvalue.swain.adj < .05)
+flagged_lrt
+```
+
+`r nrow(flagged_lrt)` of `r sum(!is.na(efa_lrt$pvalue.swain.adj))` clusters with
+available adjusted p-values fell below .05.
