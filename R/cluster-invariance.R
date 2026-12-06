@@ -113,7 +113,7 @@
 #' with interior parameters, and common observed units and origins. Retained
 #' `std.ov = TRUE` is unsupported: cluster-specific standardization/centering
 #' can alter loading ratios and intercept contrasts. Robust inference requires
-#' effective ML, continuous outcomes, listwise handling, unweighted single-group
+#' effective ML, continuous outcomes, unweighted single-group
 #' single-level fits without inequalities or parameter bounds. A successful
 #' `post.check` is not proof of regular identification or interiority. Listwise
 #' inference targets the complete-case population; missingness and selection of
@@ -125,6 +125,11 @@
 #' lavaan's robust parameter covariance and reports an asymptotic Wald-type
 #' equality test. It does not apply configural scaling factors, shifts, Swain, or
 #' multiple-testing corrections to Q.
+#' Robust MD accepts listwise fits or eligible retained normal-likelihood MLR
+#' FIML fits (see [cluster_metric()] for settings). Supply the latter as
+#' `cluster_fit` input; the raw-data interface still uses listwise handling.
+#' For retained FIML fits, `configural_test` remains unavailable separately
+#' from the metric or scalar Wald result.
 #'
 #' Metric and scalar estimation uses the distributed estimators documented in
 #' [cluster_metric()] and [cluster_scalar()]: MD combines cluster estimates

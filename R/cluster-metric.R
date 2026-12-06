@@ -40,7 +40,7 @@
 #' test is included only at score convergence. Profile standard errors use the
 #' inverse expected efficient information and are not robust to misspecification.
 #'
-#' Both methods require converged, listwise configural fits with stored lavaan
+#' Both methods require converged configural fits with stored lavaan
 #' objects. Profiles require ordinary continuous ML/Wishart with the standard
 #' test, finite discrepancies, and positive-definite implied observed
 #' covariances under either policy. Both policies reject forced configural
@@ -93,6 +93,20 @@
 #' with `store.vcov = TRUE` and `return_lavaan = TRUE`. This method is distinct
 #' from `cluster_fit(..., constraint = "loadings")`, which fixes loadings to a
 #' previously fitted multilevel reference.
+#'
+#' Robust MD ordinarily uses listwise handling. It also accepts retained
+#' continuous-indicator MLR fits using normal-likelihood FIML
+#' (`missing = "ml"` or `"fiml"`), with observed-Hessian, first-order HC0
+#' Huber–White covariance. For example, fit with `cluster_fit()` using
+#' `constraint = "none"`, `estimator = "MLR"`, `likelihood = "normal"`,
+#' `missing = "fiml"`, `meanstructure = TRUE`, `se = "robust.huber.white"`,
+#' `information = "observed"`, `store.vcov = TRUE`, `return_lavaan = TRUE`,
+#' and `swain_correction = FALSE`. Do not mix FIML and listwise fits among the
+#' selected clusters. Other FIML estimators, missing-data modes, and the
+#' separate `test = "fiml.sb"` are not supported. FIML inference assumes
+#' ignorable missingness (MCAR or MAR under the modeled likelihood); robust
+#' covariance does not correct bias from a misspecified likelihood or MNAR.
+#' Only profile fitting uses retained sample moments.
 #' @examples
 #' \dontrun{
 #' cfg <- cluster_fit(dat, cluster = "country", model = model,
@@ -324,8 +338,32 @@ summary.cluster_metric <- function(object, ...) object
             call. = FALSE
         )
     }
+    if (identical(estimator, "MLR") && identical(opts$missing, "ml")) {
+        if (!identical(opts$likelihood, "normal") ||
+            !identical(opts$meanstructure, TRUE) ||
+            !identical(opts$conditional.x, FALSE)) {
+            stop(prefix, "MLR FIML MD requires normal likelihood, an unconditional model, ",
+                 "and a mean structure.", call. = FALSE)
+        }
+        # The robust test and the parameter covariance are separate lavaan
+        # calculations. Verify the actual sandwich, including options that
+        # can override the nominal information setting.
+        if (!identical(opts$se, "robust.huber.white") ||
+            !identical(opts$information, rep("observed", 2L)) ||
+            !identical(opts$observed.information, rep("hessian", 2L)) ||
+            !(identical(opts$information.bread, "default") ||
+              identical(opts$information.bread, "observed")) ||
+            !identical(opts$information.meat, "first.order") ||
+            !identical(opts$h1.information.meat, "structured") ||
+            !identical(opts$information.meat.hc, "HC0")) {
+            stop(prefix, "MLR FIML MD requires Huber-White covariance with observed ",
+                 "Hessian bread and first-order HC0 meat.", call. = FALSE)
+        }
+        return("robust")
+    }
     if (!identical(opts$missing, "listwise")) {
-        stop(prefix, "robust MD requires listwise complete observations.", call. = FALSE)
+        stop(prefix, "robust MD requires listwise handling or MLR with `missing = \"ml\"`.",
+             call. = FALSE)
     }
     if (!is.character(opts$likelihood) || length(opts$likelihood) != 1L ||
         !opts$likelihood %in% c("normal", "wishart")) {
@@ -419,10 +457,15 @@ summary.cluster_metric <- function(object, ...) object
             )
         }
         if (identical(mode, "robust")) {
+            if (identical(opts$missing, "ml") && !identical(fit@Data@data.type, "full")) {
+                stop("Cluster '", id, "': MLR FIML MD requires a fit to raw observations.",
+                     call. = FALSE)
+            }
             signature <- list(
                 estimator = opts$estimator.orig %||% opts$estimator,
                 test = sort(unique(opts$test)),
                 likelihood = opts$likelihood,
+                missing = opts$missing,
                 se = opts$se,
                 information = opts$information,
                 observed.information = opts$observed.information,
@@ -434,8 +477,8 @@ summary.cluster_metric <- function(object, ...) object
             } else if (!identical(robust_signature, signature)) {
                 stop(
                     "Cluster '", id, "' has a different robust estimator, test, likelihood, ",
-                    "or covariance configuration; MD inference requires one homogeneous ",
-                    "covariance configuration.",
+                    "missing-data mode, or covariance configuration; ",
+                    "MD inference requires one homogeneous covariance configuration.",
                     call. = FALSE
                 )
             }
@@ -539,26 +582,25 @@ summary.cluster_metric <- function(object, ...) object
         if (nrow(factor_intercepts) && (any(factor_intercepts$free > 0L) || any(abs(factor_intercepts$est) > 1e-10))) {
             stop("Factor means must be fixed to zero.", call. = FALSE)
         }
-        sampstat <- lavaan::lavInspect(fit, "sampstat")
-        sample_cov <- sampstat$cov
-        sample_cov <- sample_cov[canonical_vars, canonical_vars, drop = FALSE]
-        n_obs <- as.numeric(lavaan::lavInspect(fit, "nobs"))[1]
-        sample_mean <- if (mean_structure) sampstat$mean[canonical_vars] else NULL
-        if (!is.finite(n_obs) || n_obs < 2 || any(!is.finite(sample_cov)) ||
-            (mean_structure && (is.null(sample_mean) || any(!is.finite(sample_mean))))) {
-            stop("Usable retained sample moments are unavailable for cluster '", id, "'.", call. = FALSE)
-        }
-        moments <- list(
-            covariance = sample_cov, mean = sample_mean, n = n_obs,
-            log_determinant = .metric_logdet(sample_cov)
-        )
         residual_pair_names <- if (nrow(residual_pairs)) {
             lapply(seq_len(nrow(residual_pairs)), function(k) as.character(residual_pairs[k, c("lhs", "rhs")]))
         } else {
             list()
         }
+        # MD uses estimates and their parameter covariance, not sample moments.
+        moments <- NULL
         profile_inputs <- if (verify_endpoint && identical(mode, "model.based")) {
             if (!profile) .metric_profile_options(opts, id)
+            sampstat <- lavaan::lavInspect(fit, "sampstat")
+            sample_cov <- sampstat$cov[canonical_vars, canonical_vars, drop = FALSE]
+            n_obs <- as.numeric(lavaan::lavInspect(fit, "nobs"))[1]
+            sample_mean <- if (mean_structure) sampstat$mean[canonical_vars] else NULL
+            if (!is.finite(n_obs) || n_obs < 2 || any(!is.finite(sample_cov)) ||
+                (mean_structure && (is.null(sample_mean) || any(!is.finite(sample_mean))))) {
+                stop("Usable retained sample moments are unavailable for cluster '", id, "'.", call. = FALSE)
+            }
+            moments <- list(covariance = sample_cov, mean = sample_mean, n = n_obs,
+                            log_determinant = .metric_logdet(sample_cov))
             row_note <- x[["admissibility_note"]][i]
             # The moment and separate raw fitters report a failed post-check
             # ahead of unavailable core statistics if both checks fail.

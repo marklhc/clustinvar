@@ -234,6 +234,158 @@ test_that("robust scalar MD uses the full joint covariance", {
     expect_false(isTRUE(all.equal(full$statistic, drop$statistic)))
 })
 
+retained_fiml_fixture <- function(dat, missing = "fiml", se = "robust.huber.white",
+                                  estimator = "MLR") {
+    cluster_fit(dat, cluster = "cluster", model = "f =~ y1 + y2 + y3 + y4",
+        constraint = "none", estimator = estimator, likelihood = "normal",
+        missing = missing, meanstructure = TRUE, std.lv = TRUE, se = se,
+        information = "observed", store.vcov = TRUE, return_lavaan = TRUE,
+        swain_correction = FALSE, adjust = NULL, warn = FALSE)
+}
+
+fiml_md_reference <- function(fit) {
+    theta <- lavaan::coef(fit)
+    n <- lavaan::lavInspect(fit, "nobs")
+    scores <- lavaan::lavScores(fit)
+    expect_equal(nrow(scores), as.integer(n))
+    expect_identical(colnames(scores), names(theta))
+    inv_info <- solve(lavaan::lavInspect(fit, "information.observed"))
+    sandwich <- inv_info %*% crossprod(scores / n) %*% t(inv_info)
+    expect_equal(unname(sandwich), unname(lavaan::vcov(fit)), tolerance = 1e-8)
+
+    transform <- function(b) {
+        names(b) <- names(theta)
+        items <- paste0("y", c(2, 1, 3, 4))
+        load <- b[paste0("f=~", items)]
+        intercept <- b[paste0(items, "~1")]
+        ratio <- load[-1L] / load[1L]
+        c(ratio, intercept[-1L] - ratio * intercept[1L])
+    }
+    jac <- vapply(seq_along(theta), function(k) {
+        step <- replace(numeric(length(theta)), k, 1e-5)
+        (transform(theta + step) - transform(theta - step)) / 2e-5
+    }, numeric(6L))
+    list(est = unname(transform(theta)), covariance = jac %*% sandwich %*% t(jac))
+}
+
+expect_fiml_md <- function(ans, refs, coord) {
+    p <- length(coord)
+    j <- length(refs)
+    z <- unlist(lapply(refs, function(x) x$est[coord]), use.names = FALSE)
+    covs <- lapply(refs, function(x) x$covariance[coord, coord, drop = FALSE])
+    v <- block_diag_base(covs)
+    design <- kronecker(matrix(1, j, 1L), diag(p))
+    contrasts <- kronecker(cbind(-1, diag(j - 1L)), diag(p))
+    d <- drop(contrasts %*% z)
+    q <- drop(crossprod(d, solve(contrasts %*% v %*% t(contrasts), d)))
+    df <- p * (j - 1L)
+    cov_common <- solve(crossprod(design, solve(v, design)))
+    common <- drop(cov_common %*% crossprod(design, solve(v, z)))
+    expect_equal(ans$md$Q, q, tolerance = 1e-6)
+    expect_equal(ans$md$df, df)
+    expect_equal(ans$md$p_value, pchisq(q, df, lower.tail = FALSE), tolerance = 1e-6)
+    expect_equal(unname(ans$md$covariance), cov_common, tolerance = 1e-6)
+    expect_equal(unname(ans$common$md), common, tolerance = 1e-6)
+    for (i in seq_along(refs)) {
+        summary <- ans$diagnostics$loading_summaries[[i]]
+        expect_equal(unname(summary$covariance), unname(covs[[i]]), tolerance = 1e-6)
+        expect_null(summary$moments)
+    }
+}
+
+test_that("retained MLR FIML MD uses the observed-data sandwich under MCAR and MAR", {
+    complete <- robust_invariance_data(n_j = c(290, 330, 370))
+    complete$y3[complete$cluster == "c3"] <- 1.2 * complete$y3[complete$cluster == "c3"]
+    for (mar in c(FALSE, TRUE)) {
+        set.seed(104)
+        dat <- complete
+        lp <- -1 + 0.4 * match(dat$cluster, c("c1", "c2", "c3")) +
+            if (mar) 0.8 * dat$y1 else 0
+        dat$y3[runif(nrow(dat)) < plogis(lp)] <- NA
+        dat$y4[runif(nrow(dat)) < 0.15] <- NA
+        dat <- rbind(dat, data.frame(cluster = "c1", y1 = NA, y2 = NA, y3 = NA, y4 = NA))
+        cfg <- retained_fiml_fixture(dat)
+        expect_true(all(cfg$admissible))
+        expect_equal(cfg$n_j, c(290, 330, 370))
+        expect_gt(sum(cfg$n_j), sum(complete.cases(dat)))
+
+        direct <- lapply(split(dat, dat$cluster), function(d) lavaan::cfa(
+            "f =~ y1 + y2 + y3 + y4", data = d, estimator = "MLR",
+            missing = "ml", likelihood = "normal", meanstructure = TRUE,
+            std.lv = TRUE, warn = FALSE))
+        retained <- cluster_lavaan_fits(cfg)
+        for (id in names(direct)) {
+            expect_equal(lavaan::coef(retained[[id]]), lavaan::coef(direct[[id]]))
+            expect_equal(lavaan::vcov(retained[[id]]), lavaan::vcov(direct[[id]]))
+        }
+        refs <- lapply(direct, fiml_md_reference)
+        metric <- cluster_metric(cfg, marker = "y2", method = "md")
+        scalar <- cluster_scalar(cfg, marker = "y2", method = "md")
+        expect_fiml_md(metric, refs, 1:3)
+        expect_fiml_md(scalar, refs, 1:6)
+        expect_gt(abs(scalar$md$Q - independent_scalar_md(cfg, "y2", keep_cross = FALSE)$statistic),
+                  1e-4)
+
+        reused <- cluster_invariance(cfg, cluster.equal = c("loadings", "intercepts"),
+            marker = "y2", method = "md")
+        expect_identical(reused$configural_test$status, "unavailable")
+        expect_match(reused$configural_test$reason, "Missing-data handling")
+        expect_equal(reused$result$md, scalar$md)
+    }
+})
+
+test_that("complete-data FIML and normal listwise MLR give the same MD results", {
+    dat <- robust_invariance_data(n_j = c(270, 310, 350))
+    fiml <- retained_fiml_fixture(dat)
+    listwise <- retained_fiml_fixture(dat, missing = "listwise")
+    for (id in fiml$cluster) {
+        f <- cluster_lavaan_fits(fiml)[[id]]
+        l <- cluster_lavaan_fits(listwise)[[id]]
+        expect_equal(lavaan::coef(f), lavaan::coef(l), tolerance = 1e-6)
+        expect_equal(lavaan::vcov(f), lavaan::vcov(l), tolerance = 1e-6)
+    }
+    for (fit_md in list(cluster_metric, cluster_scalar)) {
+        f <- fit_md(fiml, marker = "y2", method = "md")
+        l <- fit_md(listwise, marker = "y2", method = "md")
+        expect_equal(f$common, l$common, tolerance = 1e-6)
+        expect_equal(f$md, l$md, tolerance = 1e-6)
+    }
+
+    fits <- attr(fiml, "lavaan_fits")
+    fits[["c2"]] <- cluster_lavaan_fits(listwise)[["c2"]]
+    attr(fiml, "lavaan_fits") <- fits
+    expect_error(cluster_metric(fiml, "y2", method = "md"), "c2.*missing-data mode")
+    expect_s3_class(cluster_scalar(fiml, "y2", method = "md", clusters = c("c1", "c3")),
+        "cluster_scalar")
+})
+
+test_that("retained FIML MD rejects other covariance methods and missing modes", {
+    dat <- robust_invariance_data(n_j = c(200, 230, 260))
+    dat$y3[seq(1L, nrow(dat), by = 5L)] <- NA
+    good <- retained_fiml_fixture(dat)
+    wrong_se <- retained_fiml_fixture(dat, se = "standard")
+    wrong_missing <- retained_fiml_fixture(dat, missing = "ml.x")
+    ordinary <- retained_fiml_fixture(dat, estimator = "ML", se = "standard")
+    expect_error(cluster_metric(wrong_se, "y2", method = "md"), "HC0")
+    expect_error(cluster_scalar(wrong_missing, "y2", method = "md"), "requires listwise")
+    expect_error(cluster_scalar(ordinary, "y2", method = "md"), "ordinary ML requires Wishart")
+    for (fit_profile in list(cluster_metric, cluster_scalar)) {
+        expect_error(fit_profile(good, "y2", method = "profile"), 'method = "md"')
+    }
+    expect_error(cluster_invariance(dat, "cluster", "f =~ y1 + y2 + y3 + y4",
+        estimator = "MLR", missing = "fiml"), "Unknown arguments: `missing`")
+
+    # Check lavaan's resolved overrides even if the basic MLR options match.
+    opts <- lavaan::lavInspect(cluster_lavaan_fits(good)[[1L]], "options")
+    for (override in list(list(information.bread = "expected"),
+                          list(information.meat = "expected"),
+                          list(information.meat.hc = "HC1"),
+                          list(observed.information = rep("h1", 2L)))) {
+        expect_error(clustinvar:::.md_covariance_mode(utils::modifyList(opts, override)),
+            "Hessian bread")
+    }
+})
+
 test_that("ordinary ML invariance is unchanged by robust support", {
     dat <- robust_invariance_data()
     model <- "f =~ y1 + y2 + y3 + y4"

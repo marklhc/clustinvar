@@ -109,9 +109,10 @@ small-sample calibration.
 
 ## Robust estimators
 
-The robust ML aliases (`"MLM"`, `"MLR"`, `"MLMV"`, and `"MLMVS"`) require raw
-continuous data with listwise handling, so they do not apply to the moment-based
-example above. For these models the normal likelihood is the default, and Swain
+When fitting from raw continuous data, `cluster_invariance()` uses listwise
+deletion with the robust ML aliases (`"MLM"`, `"MLR"`, `"MLMV"`, and `"MLMVS"`).
+These aliases do not apply to the moment-based example above. The normal
+likelihood is the default, and Swain
 correction is not available. With raw data, `cluster_invariance()` returns a
 `configural_test`: an exploratory omnibus formed by summing the independent
 per-cluster corrected statistics and their reported degrees of freedom. It is
@@ -129,8 +130,8 @@ profile (likelihood-ratio) method remains ordinary-ML Wishart machinery and
 rejects robust input.
 
 A few requirements shape what is eligible: independent clusters; unweighted,
-single-group, single-level fits with effective ML; continuous outcomes with
-listwise handling; and `std.ov = TRUE` is unsupported, because cluster-specific
+single-group, single-level fits with effective ML; and continuous outcomes.
+`std.ov = TRUE` is unsupported because cluster-specific
 observed standardization or centering changes the loading-ratio or
 intercept-contrast target. The methods assume regular local identification,
 interior parameters, common observed units and origins, and no bounds or
@@ -173,15 +174,38 @@ tests; they are not scaled likelihood-ratio tests, and no configural scaling
 factor, shift, Swain correction, or multiple-testing adjustment is applied to
 Q. The ESS example above uses covariance moments, so it remains ordinary ML.
 
+### MLR with missing data
+
+For metric or scalar MD with FIML, first fit each cluster with `cluster_fit()`
+and retain the fits. Use normal-likelihood MLR with its default observed-Hessian
+Huber–White covariance. All selected fits must be admissible and use the same
+missing-data handling. For scalar MD, include a mean structure.
+
+```{r robust-fiml, eval=FALSE}
+cfg_fiml <- cluster_fit(dat, cluster = "country", model = model,
+  constraint = "none", estimator = "MLR", likelihood = "normal",
+  missing = "fiml", meanstructure = TRUE,
+  se = "robust.huber.white", information = "observed", return_lavaan = TRUE,
+  store.vcov = TRUE, swain_correction = FALSE)
+
+scalar_fiml <- cluster_invariance(cfg_fiml,
+  cluster.equal = c("loadings", "intercepts"), marker = "trstprl",
+  method = "md")
+scalar_fiml$result$md
+```
+
+Use `cluster.equal = "loadings"` for metric MD. The configural omnibus remains
+unavailable with FIML. The Wald test uses the FIML estimates and their robust
+covariance; that covariance does not correct bias from a misspecified
+missing-data model.
+
 ## Validation status
 
 The robust methods have been verified with deterministic test cases (R 4.6.2,
 lavaan 0.7.3) that check the parameter transformations and integration with
 the tested lavaan version across the four robust aliases and both likelihoods.
-These checks do not independently validate lavaan's sandwich covariance, establish
-agreement across lavaan versions, or establish reference-tail calibration. A
-dedicated calibration study (Monte Carlo rejection rates and interval coverage
-over unequal cluster sizes and counts, skew and heavy tails, correct and
-misspecified models, local alternatives, and missingness/selection) is deferred.
-Treat the robust omnibus statistic and the robust equality tests as uncalibrated
-approximations until then.
+For MLR with FIML, deterministic checks also reconstruct the sandwich covariance
+and both Wald statistics under MCAR and MAR, and verify agreement with listwise
+MLR on complete data. These checks do not establish agreement across lavaan
+versions or reference-tail calibration. The robust omnibus and Wald tests
+remain approximations.

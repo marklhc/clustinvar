@@ -258,6 +258,9 @@ This scaled reconstruction does not apply to MLMV or MLMVS. For eligible separat
 
 For continuous data with missing values, `cluster_fit(test = "fiml.sb")` adds a Satorra–Bentler FIML statistic without replacing the raw ML results. It requires raw observations and uses normal-ML FIML; it is not available for covariance moments, `constraint = "all"`, nested LRTs, or the independent-cluster invariance workflow. For configural fits, `pool_cluster_chisq(..., chisq_col = "chisq.sb.fiml")` sums the corrected statistics. The pooled p-value is a nominal reference tail area, not a calibrated joint test. Pooling is unavailable if the cluster fits reuse estimated reference parameters.
 
+For metric or scalar invariance with retained MLR/FIML fits, see the
+[independent-cluster vignette](metric-scalar-invariance.html#mlr-with-missing-data).
+
 ## References
 
 - Ryu, E., & West, S. G. (2009). Level-specific evaluation of model fit in multilevel structural equation modeling. *Structural Equation Modeling*, 16(4), 583–601.
