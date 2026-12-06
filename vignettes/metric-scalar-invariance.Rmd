@@ -13,13 +13,13 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 
 ## The independent-cluster workflow
 
-`clustinvar` has two workflows. The [main vignette](clustinvar.html) starts from a fitted multilevel reference model and evaluates it within each cluster. This vignette uses the other one: each cluster is fitted **separately**, and the invariance conclusions come from comparing those independent fits. Use this workflow when the clusters were collected as separate samples (as here, one per country) rather than as a single multilevel dataset.
+`clustinvar` has two workflows. The [main vignette](clustinvar.html) starts from a fitted multilevel reference model and evaluates it within each cluster. This vignette uses the other one: each cluster is fitted **separately**, and the invariance conclusions come from comparing those independent fits.
 
-Do the five political trust items measure the same factor in all 28 countries? The example uses unweighted, complete-case sample moments from 28 countries in the European Social Survey (ESS) Round 4 (edition 4.5). The model follows Ruelens, Meuleman, and Nicaise (2018); see `?ess4_trust_moments` for sample and source details. This is an illustration, not a survey-weighted analysis.
+This example uses unweighted, complete-case sample moments of five political trust items from 28 countries in the European Social Survey (ESS) Round 4 (edition 4.5). The model follows Ruelens, Meuleman, and Nicaise (2018); see `?ess4_trust_moments` for sample and source details. This is an illustration, not a survey-weighted analysis.
 
 ## Step 1: Fit each country's configural model
 
-Configural invariance means the same factor structure in every country — one trust factor, the same five items — with factor loadings free to differ. Each country supplies an unbiased covariance matrix, item means, and sample size. `cluster_invariance()` accepts these in the same form as lavaan's `sample.cov`, `sample.mean`, and `sample.nobs` arguments; `model` is still required. You need at least two countries, and moment input for scalar models must include means. Retain the configural fits (`return_lavaan = TRUE`) if you plan metric or scalar tests.
+Configural invariance means the same factor structure in every country — one trust factor, the same five items — with factor loadings free to differ. Each country supplies an unbiased covariance matrix, item means, and sample size. `cluster_invariance()` accepts these in the same form as lavaan's `sample.cov`, `sample.mean`, and `sample.nobs` arguments; `model` is still required. You need at least two countries, and moment input for scalar models must include means. Retain the configural fits (`return_lavaan = TRUE`) for later metric or scalar tests.
 
 ```{r configural, message=FALSE}
 library(clustinvar)
@@ -43,11 +43,11 @@ table(admissible = configural$admissible)
 summary(configural$chisq)
 ```
 
-How to read this: `admissible = TRUE` means the country's fit produced a valid solution (converged, no Heywood cases or negative variances). Admissibility is about successful estimation, not about fit quality. Inadmissible fits can still return numerical statistics; inspect their diagnostics rather than treating those values as valid inference. `summary(configural$chisq)` shows how the per-country chi-square values vary. Examine country fit before interpreting invariance tests: poor configural fit in several countries limits what the invariance tests can say. For fresh raw or moment input, the countries are selected before BH adjustment; selecting stored fits preserves their existing adjustment.
+How to read this: `admissible = TRUE` means the country's fit produced a valid solution (converged, no Heywood cases or negative variances). Admissibility is about successful estimation, not about fit quality. Inadmissible fits can still return numerical statistics; inspect their diagnostics rather than treating those values as valid inference. `summary(configural$chisq)` shows how the per-country chi-square values vary. Examine country fit before interpreting invariance tests: poor configural fit in several countries limits what the invariance tests can say.
 
 ## Step 2: Metric and scalar invariance
 
-Metric invariance adds equality of factor loadings across countries: each item's relation to the factor is equally strong everywhere. Scalar invariance adds equality of item intercepts, allowing comparison of latent means under the model.
+Metric invariance adds equality of factor loadings across countries: each item's slope on the factor is the same everywhere. Scalar invariance adds equality of item intercepts, allowing comparison of latent means under the model.
 
 Two things to keep in mind:
 
@@ -64,8 +64,17 @@ scalar_fit <- cluster_invariance(configural,
   max_steps = 30)
 metric <- metric_fit$result
 scalar <- scalar_fit$result
+# "score_converged": the optimizer found little room for further improvement.
+# This does not tell us whether the model fits well.
 c(metric = metric$profile$status, scalar = scalar$profile$status)
+
+# Each loading is relative to trust in parliament (trstprl), fixed at 1.
+# For example, trstlgl is the relative loading for trust in the legal system.
 round(metric$common$final, 3)
+
+# ratio_trstlgl is the legal-system loading relative to parliament.
+# intercept_trstlgl is its shared intercept on the scale where the
+# parliament item's intercept is fixed at 0.
 round(scalar$common$final, 3)
 ```
 
