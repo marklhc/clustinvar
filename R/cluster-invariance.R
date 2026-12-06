@@ -54,13 +54,12 @@
 #' @param sample.cov.rescale Logical passed with lavaan-style moment input;
 #'   see [cluster_fit()].
 #' @param swain_correction,adjust Applied to the configural-stage results; for
-#'   moment input they are passed to [cluster_fit()]. `swain_correction = TRUE` is
-#'   the effective default only for fresh ordinary-ML fits and applies only to
-#'   verified covariance-only tests. For robust estimators
-#'   the Swain correction is not applied: omission means off, and explicitly
-#'   requesting it is an error. Reused `cluster_fit` input is never refitted or
-#'   readjusted, so these arguments cannot change stored results; an explicit
-#'   `swain_correction = TRUE` with a reused robust configural fit errors.
+#'   moment input they are passed to [cluster_fit()]. Swain is on by default
+#'   for fresh ordinary-ML fits and off by default for fresh robust fits.
+#'   Set `swain_correction = TRUE` to add per-cluster sensitivity diagnostics
+#'   for a fresh robust fit. Reused `cluster_fit` input is never refitted or
+#'   readjusted: existing Swain columns are preserved even with `FALSE`, and
+#'   explicit `TRUE` requires a stored `chisq.scaled.swain` column for robust fits.
 #' @param estimator Optional estimator for raw-data configural fits. `NULL`
 #'   (ordinary ML) preserves the current behavior. Supported robust aliases are
 #'   `"MLM"`, `"MLR"`, `"MLMV"`, and `"MLMVS"`. Robust fitting requires raw
@@ -108,6 +107,23 @@
 #' used by [pool_cluster_chisq()] with `pooling = "satterthwaite"`, even when
 #' `return_lavaan = FALSE`. That separate procedure requires verified complete
 #' input for all selected clusters, not just a listwise fit.
+#'
+#' Local Swain diagnostics in `$configural` use the same calculation as
+#' [cluster_fit()]. They require a verified covariance-only test: with a mean
+#' structure, all observed means must vary freely at fixed covariance. The raw
+#' and scaled statistics each use their own reported df; `c.swain` records the
+#' active family's factor. For MLMV the factor multiplies the already shifted
+#' statistic; for MLMVS it uses the fractional reference df. These are
+#' unvalidated heuristic extensions, not calibrated robust p-values. Unavailable
+#' corrections leave base statistics and admissibility unchanged. Adjustment
+#' (BH by default) is applied separately to each p-value column, including
+#' the `.swain` columns.
+#'
+#' Swain does not change `configural_test`, the MD statistic, profile LR tests,
+#' or `anova()`. If you separately pass `$configural` to [pool_cluster_chisq()]
+#' or [filter_clusters()] with fit thresholds, their usual column-selection
+#' rules apply. Use `use_swain = FALSE` to pool the base statistics where
+#' eligible; legacy scaled pooling still excludes MLMV and MLMVS.
 #'
 #' Inference assumes independent clusters, regular locally identified models
 #' with interior parameters, and common observed units and origins. Retained
@@ -275,8 +291,8 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         }
         .cluster_invariance_configural(data = data, cluster = cluster,
             model = model, clusters = clusters, return_lavaan = return_lavaan,
-            swain_correction = swain_correction, resolved = resolved,
-            swain_requested = swain_requested,
+            swain_correction = if (resolved$robust) swain_requested else swain_correction,
+            resolved = resolved,
             adjust = adjust, call = call)
     }
 
@@ -288,11 +304,12 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         )
     }
     if (inherits(data, "cluster_fit") && swain_requested &&
-        isTRUE(attr(configural, "is_scaled"))) {
+        isTRUE(attr(configural, "is_scaled")) &&
+        !"chisq.scaled.swain" %in% names(configural)) {
         stop(
-            "Swain correction is not available for robust configural fits; the ",
-            "stored robust statistics are already corrected. Omit ",
-            "`swain_correction` or set it to FALSE.",
+            "Stored robust configural fits do not contain `chisq.scaled.swain`. ",
+            "Omit `swain_correction` to reuse them as stored, or regenerate the ",
+            "configural input with `swain_correction = TRUE`.",
             call. = FALSE
         )
     }
@@ -631,20 +648,11 @@ anova.cluster_invariance <- function(object, ...) {
 # structure so these fits can also be reused for scalar analysis.
 .cluster_invariance_configural <- function(data, cluster, model, clusters,
                                             resolved,
-                                            swain_requested = FALSE,
                                             return_lavaan = TRUE,
                                             swain_correction = TRUE,
                                             adjust = "BH",
                                             call = match.call()) {
     is_robust <- resolved$robust
-    if (is_robust && isTRUE(swain_requested)) {
-        stop(
-            "Swain correction is not available for robust estimators; lavaan's ",
-            "robust test statistics are already corrected. Omit ",
-            "`swain_correction` or set it to FALSE.",
-            call. = FALSE
-        )
-    }
 
     if (is.null(data) || is.null(cluster) || is.null(model)) {
         stop("Provide either `data` with `cluster` and `model`, or moment arguments.", call. = FALSE)
@@ -675,7 +683,7 @@ anova.cluster_invariance <- function(object, ...) {
         chisq_family <- as.list(stats::setNames(scaled_measures, measures))
         measures <- c(measures, scaled_measures, "chisq.scaling.factor")
     }
-    swain_enabled <- !is_robust && swain_correction
+    swain_enabled <- swain_correction
     keep_components <- identical(resolved$estimator, "MLMVS")
     cluster_list <- function() stats::setNames(vector("list", length(ids)), ids)
     fits <- if (return_lavaan) cluster_list() else NULL

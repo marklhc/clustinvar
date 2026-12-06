@@ -2,6 +2,11 @@
 
 ## Post-review fixes and improvements
 
+* `cluster_invariance()` accepts `swain_correction = TRUE` for fresh robust
+  configural fits (MLM, MLR, MLMV, and MLMVS). This opt-in sensitivity analysis
+  adds per-cluster diagnostics using the `cluster_fit()` heuristic without
+  changing the configural omnibus or invariance tests.
+
 * `anova()` compares nested `cluster_invariance()` results using unrounded
   ML Wishart profile discrepancies. Compare metric and scalar models directly
   to test the added intercept constraints, or include the configural model

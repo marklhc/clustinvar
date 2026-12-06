@@ -194,20 +194,123 @@ test_that("robust configural rejects profile and moment input", {
     model <- "f =~ y1 + y2 + y3 + y4"
     expect_error(
         cluster_invariance(dat, cluster = "cluster", model = model,
-            cluster.equal = "loadings", marker = "y1", estimator = "MLM"),
+            cluster.equal = "loadings", marker = "y1", estimator = "MLM",
+            swain_correction = TRUE),
         "method = \"md\""
     )
     covs <- lapply(split(dat, dat$cluster), function(d) cov(d[, -1]))
     sizes <- vapply(split(dat, dat$cluster), nrow, numeric(1))
     expect_error(
         cluster_invariance(model = model, sample.cov = covs,
-            sample.nobs = sizes, estimator = "MLM"),
+            sample.nobs = sizes, estimator = "MLM", swain_correction = TRUE),
         "Robust estimators require raw data"
     )
+})
+
+test_that("fresh robust Swain matches cluster_fit for each reported test family", {
+    dat <- robust_invariance_data()
+    model <- "f =~ y1 + y2 + y3 + y4"
+    measures <- c("chisq", "df", "pvalue", "rmsea", "chisq.scaled", "df.scaled",
+        "pvalue.scaled", "rmsea.scaled", "chisq.scaling.factor")
+    for (est in c("MLM", "MLR", "MLMV", "MLMVS")) {
+        plain <- robust_configural_fixture(est, return_lavaan = FALSE)
+        opt_in <- robust_configural_fixture(est, return_lavaan = FALSE,
+            swain_correction = TRUE)
+        cfg <- opt_in$configural
+        ref <- cluster_fit(dat, "cluster", model, constraint = "none",
+            estimator = est, likelihood = "normal", meanstructure = TRUE,
+            fit_measures = measures, swain_correction = TRUE, warn = FALSE)
+        corrected <- c("c.swain", "chisq.scaled.swain", "pvalue.scaled.swain",
+            "rmsea.scaled.swain", "chisq.swain", "pvalue.swain", "rmsea.swain",
+            "pvalue.swain.adj", "pvalue.scaled.swain.adj")
+        expect_true(all(corrected %in% names(cfg)))
+        expect_true(all(is.finite(as.matrix(cfg[corrected]))))
+        expect_identical(cfg$cluster, ref$cluster)
+        expect_equal(unname(as.matrix(cfg[c(measures, corrected)])),
+            unname(as.matrix(ref[c(measures, corrected)])), tolerance = 1e-8)
+        expect_equal(lapply(names(plain$configural), function(nm) cfg[[nm]]),
+            lapply(names(plain$configural), function(nm) plain$configural[[nm]]))
+        expect_false(any(corrected %in% names(plain$configural)))
+        expect_false(attr(plain$configural, "swain_correction"))
+        expect_true(attr(cfg, "swain_correction"))
+        expect_false(any(c("df.swain", "df.scaled.swain", "rmsea.robust.swain") %in% names(cfg)))
+        expect_null(attr(cfg, "lavaan_fits"))
+        expect_identical(attr(cfg, "robust_test"), attr(plain$configural, "robust_test"))
+        expect_identical(attr(cfg, "test_components"), attr(plain$configural, "test_components"))
+        expect_identical(opt_in$configural_test, plain$configural_test)
+        expect_equal(cfg$chisq.scaled.swain, cfg$chisq.scaled * cfg$c.swain)
+        expect_equal(cfg$pvalue.scaled.swain,
+            pchisq(cfg$chisq.scaled.swain, cfg$df.scaled, lower.tail = FALSE))
+        if (est == "MLMV") {
+            shifts <- vapply(attr(cfg, "robust_test"), `[[`, numeric(1), "shift_parameter")
+            expect_true(any(abs(shifts) > 1e-6))
+        }
+        if (est == "MLMVS") {
+            expect_true(any(abs(cfg$df.scaled - round(cfg$df.scaled)) > 1e-6))
+            expect_true(any(abs(cfg$chisq.swain - cfg$chisq * cfg$c.swain) > 1e-6))
+            expect_error(pool_cluster_chisq(cfg, pooling = "satterthwaite"), "use_swain = FALSE")
+            pool <- function(x) pool_cluster_chisq(x, use_swain = FALSE, pooling = "satterthwaite")
+            expect_equal(pool(cfg), pool(plain$configural))
+        }
+        if (est %in% c("MLMV", "MLMVS")) {
+            expect_error(pool_cluster_chisq(cfg), "Scaled pooling is not supported")
+        } else {
+            expect_identical(attr(pool_cluster_chisq(cfg), "chisq_col"), "chisq.scaled.swain")
+            expect_identical(attr(pool_cluster_chisq(cfg, use_swain = FALSE), "chisq_col"),
+                "chisq.scaled")
+        }
+    }
+})
+
+test_that("robust Swain uses fitted sample sizes and the likelihood convention", {
+    dat <- robust_invariance_data()
+    dat$y1[1L] <- NA_real_
+    for (lik in c("normal", "wishart")) {
+        cfg <- robust_configural_fixture("MLR", data = dat, likelihood = lik,
+            return_lavaan = FALSE, swain_correction = TRUE, adjust = "none")$configural
+        expect_equal(cfg$n_j, c(79, 90, 100))
+        expect_equal(cfg$c.swain,
+            .swain_correction_factor(cfg$df.scaled, cfg$n_j, p = 4, n_minus = lik == "wishart"))
+        expect_false(any(grepl("\\.adj$", names(cfg))))
+    }
+})
+
+test_that("restricted observed means withhold robust Swain, not fit inference", {
+    model <- "f =~ y1 + y2 + y3 + y4\n y1 ~ 0*1"
+    plain <- robust_configural_fixture("MLR", model = model, return_lavaan = FALSE)
+    opt_in <- robust_configural_fixture("MLR", model = model, return_lavaan = FALSE,
+        swain_correction = TRUE)
+    cfg <- opt_in$configural
+    expect_true(all(cfg$admissible))
+    expect_true(all(is.finite(cfg$chisq.scaled)))
+    expect_true(all(grepl("restrictions on the observed means", cfg$note)))
+    expect_true(all(is.na(as.matrix(cfg[grep("\\.swain($|\\.adj$)", names(cfg))]))))
+    expect_identical(cfg$admissibility_note, plain$configural$admissibility_note)
+    expect_identical(opt_in$configural_test, plain$configural_test)
+    expect_identical(cluster_invariance(cfg, swain_correction = TRUE)$configural, cfg)
+})
+
+test_that("robust Swain adjusts fresh selections and preserves stored diagnostics", {
+    full <- robust_configural_fixture("MLR", return_lavaan = FALSE, swain_correction = TRUE)
+    ids <- c("c3", "c1")
+    fresh <- robust_configural_fixture("MLR", return_lavaan = FALSE,
+        clusters = ids, swain_correction = TRUE)
+    stored <- cluster_invariance(full$configural, clusters = ids)$configural
+    expect_identical(fresh$configural$cluster, stored$cluster)
+    for (col in c("pvalue", "pvalue.scaled", "pvalue.swain", "pvalue.scaled.swain")) {
+        adj <- paste0(col, ".adj")
+        expect_equal(fresh$configural[[adj]], p.adjust(fresh$configural[[col]], "BH"))
+        expect_equal(stored[[adj]], full$configural[[adj]][full$configural$cluster %in% ids])
+    }
+    expect_identical(cluster_invariance(full$configural, clusters = ids,
+        swain_correction = FALSE, adjust = NULL)$configural, stored)
+    expect_identical(cluster_invariance(full$configural, clusters = ids,
+        swain_correction = TRUE, adjust = NULL)$configural, stored)
+    projected <- stored[, setdiff(names(stored), "chisq.scaled.swain")]
+    expect_true(attr(projected, "swain_correction"))
     expect_error(
-        cluster_invariance(dat, cluster = "cluster", model = model,
-            estimator = "MLM", swain_correction = TRUE),
-        "Swain correction is not available"
+        cluster_invariance(projected, swain_correction = TRUE),
+        "do not contain.*chisq.scaled.swain"
     )
 })
 
@@ -235,12 +338,12 @@ test_that("robust scalar MD uses the full joint covariance", {
 })
 
 retained_fiml_fixture <- function(dat, missing = "fiml", se = "robust.huber.white",
-                                  estimator = "MLR") {
+                                  estimator = "MLR", swain_correction = FALSE) {
     cluster_fit(dat, cluster = "cluster", model = "f =~ y1 + y2 + y3 + y4",
         constraint = "none", estimator = estimator, likelihood = "normal",
         missing = missing, meanstructure = TRUE, std.lv = TRUE, se = se,
         information = "observed", store.vcov = TRUE, return_lavaan = TRUE,
-        swain_correction = FALSE, adjust = NULL, warn = FALSE)
+        swain_correction = swain_correction, adjust = NULL, warn = FALSE)
 }
 
 fiml_md_reference <- function(fit) {
@@ -304,7 +407,7 @@ test_that("retained MLR FIML MD uses the observed-data sandwich under MCAR and M
         dat$y3[runif(nrow(dat)) < plogis(lp)] <- NA
         dat$y4[runif(nrow(dat)) < 0.15] <- NA
         dat <- rbind(dat, data.frame(cluster = "c1", y1 = NA, y2 = NA, y3 = NA, y4 = NA))
-        cfg <- retained_fiml_fixture(dat)
+        cfg <- retained_fiml_fixture(dat, swain_correction = mar)
         expect_true(all(cfg$admissible))
         expect_equal(cfg$n_j, c(290, 330, 370))
         expect_gt(sum(cfg$n_j), sum(complete.cases(dat)))
@@ -327,7 +430,9 @@ test_that("retained MLR FIML MD uses the observed-data sandwich under MCAR and M
                   1e-4)
 
         reused <- cluster_invariance(cfg, cluster.equal = c("loadings", "intercepts"),
-            marker = "y2", method = "md")
+            marker = "y2", method = "md", swain_correction = mar)
+        expect_identical(reused$configural, cfg)
+        if (mar) expect_true(all(is.finite(cfg$chisq.scaled.swain)))
         expect_identical(reused$configural_test$status, "unavailable")
         expect_match(reused$configural_test$reason, "Missing-data handling")
         expect_equal(reused$result$md, scalar$md)
@@ -823,11 +928,14 @@ test_that("reused robust MD matches direct metric MD", {
     # Keep one raw wrapper dispatch check per level; Wald oracles above
     # deliberately use the retained configural fit instead of refitting.
     raw_metric <- cluster_invariance(dat, cluster = "cluster", model = model,
-        cluster.equal = "loadings", marker = "y1", method = "md", estimator = "MLM")
+        cluster.equal = "loadings", marker = "y1", method = "md", estimator = "MLM",
+        swain_correction = TRUE)
     expect_equal(raw_metric$result$md$Q, direct$md$Q, tolerance = 1e-10)
+    expect_true(all(is.finite(raw_metric$configural$chisq.scaled.swain)))
+    expect_identical(raw_metric$configural_test, cfg$configural_test)
     raw_scalar <- cluster_invariance(dat, cluster = "cluster", model = model,
         cluster.equal = c("loadings", "intercepts"), marker = "y1",
-        method = "md", estimator = "MLM")
+        method = "md", estimator = "MLM", swain_correction = TRUE)
     direct_scalar <- cluster_scalar(cfg$configural, marker = "y1", method = "md")
     expect_equal(raw_scalar$result$md$Q, direct_scalar$md$Q, tolerance = 1e-10)
 })
@@ -861,15 +969,20 @@ test_that("retained robust settings can be verified or rejected", {
     )
     expect_error(
         cluster_invariance(cfg$configural, swain_correction = TRUE),
-        "Swain correction is not available"
+        "do not contain.*chisq.scaled.swain"
     )
 })
 
 test_that("reused robust Swain omission matches explicit FALSE", {
     dat <- robust_invariance_data()
     model <- "f =~ y1 + y2 + y3 + y4"
-    cfg <- cluster_invariance(dat, cluster = "cluster", model = model,
-        estimator = "MLM", return_lavaan = TRUE)$configural
+    cfg <- robust_configural_fixture("MLM")$configural
+    fresh_false <- cluster_invariance(dat, cluster = "cluster", model = model,
+        estimator = "MLM", swain_correction = FALSE)$configural
+    expect_identical(names(fresh_false), names(cfg))
+    expect_identical(lapply(names(cfg), function(nm) fresh_false[[nm]]),
+        lapply(names(cfg), function(nm) cfg[[nm]]))
+    expect_false(attr(fresh_false, "swain_correction"))
     metric_default <- cluster_invariance(cfg, cluster.equal = "loadings",
         marker = "y1", method = "md")
     metric_false <- cluster_invariance(cfg, cluster.equal = "loadings",
@@ -889,7 +1002,7 @@ test_that("reused robust Swain omission matches explicit FALSE", {
     expect_error(
         cluster_invariance(cfg, cluster.equal = "loadings", marker = "y1",
             method = "md", swain_correction = TRUE),
-        "Swain correction is not available"
+        "do not contain.*chisq.scaled.swain"
     )
 })
 
@@ -1107,10 +1220,12 @@ test_that("all robust aliases retain the verified likelihood conventions", {
 test_that("a real all-saturated robust cohort is not testable", {
     dat <- robust_invariance_data(n_j = c(250, 300, 350))
     cfg <- cluster_invariance(dat, cluster = "cluster",
-        model = "f =~ y1 + y2 + y3", estimator = "MLM")
+        model = "f =~ y1 + y2 + y3", estimator = "MLM", swain_correction = TRUE)
     expect_identical(cfg$configural_test$status, "not_testable")
     expect_equal(cfg$configural_test$statistic, 0)
     expect_equal(cfg$configural_test$df, 0)
     expect_true(is.na(cfg$configural_test$p_value))
+    expect_true(all(is.na(cfg$configural$chisq.scaled.swain)))
+    expect_null(attr(cfg$configural, "swain_saturated"))
     expect_output(print(cfg), "not_testable")
 })

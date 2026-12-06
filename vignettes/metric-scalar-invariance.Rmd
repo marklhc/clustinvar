@@ -126,10 +126,19 @@ small-sample calibration.
 When fitting from raw continuous data, `cluster_invariance()` uses listwise
 deletion with the robust ML aliases (`"MLM"`, `"MLR"`, `"MLMV"`, and `"MLMVS"`).
 These aliases do not apply to the moment-based example above. The normal
-likelihood is the default, and Swain
-correction is not available. With raw data, `cluster_invariance()` returns a
+likelihood is the default. Swain is off by default for these aliases; set
+`swain_correction = TRUE` to compare the base and Swain-adjusted per-cluster
+diagnostics in `$configural`. As in `cluster_fit()`, Swain requires a verified
+covariance-only test (any observed means must be unrestricted at fixed
+covariance). It multiplies the reported statistic using its own reference df,
+including the already shifted MLMV statistic and the fractional MLMVS df.
+This is an unvalidated sensitivity analysis, not a calibration of robust
+p-values. Reusing a configural fit preserves its stored columns and adjustments.
+
+With raw data, `cluster_invariance()` returns a
 `configural_test`: an exploratory omnibus formed by summing the independent
-per-cluster corrected statistics and their reported degrees of freedom. It is
+per-cluster robust statistics and their reported degrees of freedom, without
+Swain. It is
 not a joint multigroup test, and its tails are approximations, not calibrated
 joint p-values: the MLM/SB and MLR sums are mean-matched only (their chi-square
 tails may be miscalibrated even asymptotically), and the MLMV scaled/shifted and
@@ -167,10 +176,18 @@ discrepancies, rather than summing the locally corrected statistics as
 `configural_test` does. The necessary components are stored even if the lavaan
 fits are not retained.
 
+To run the following examples, supply your own raw-data frame `dat` with a
+`country` column and the observed items named in `model`. The ESS sample
+moments used above cannot serve as `dat`.
+
 ```{r robust, eval=FALSE}
 cfg <- cluster_invariance(dat, cluster = "country", model = model,
   estimator = "MLM")
 cfg$configural_test
+
+cfg_mlr <- cluster_invariance(dat, cluster = "country", model = model,
+  estimator = "MLR", swain_correction = TRUE)
+cfg_mlr$configural[c("cluster", "pvalue.scaled", "pvalue.scaled.swain")]
 
 cfg_mlmvs <- cluster_invariance(dat, cluster = "country", model = model,
   estimator = "MLMVS", return_lavaan = FALSE)

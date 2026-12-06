@@ -86,13 +86,12 @@ position otherwise.}
 see \code{\link[=cluster_fit]{cluster_fit()}}.}
 
 \item{swain_correction, adjust}{Applied to the configural-stage results; for
-moment input they are passed to \code{\link[=cluster_fit]{cluster_fit()}}. \code{swain_correction = TRUE} is
-the effective default only for fresh ordinary-ML fits and applies only to
-verified covariance-only tests. For robust estimators
-the Swain correction is not applied: omission means off, and explicitly
-requesting it is an error. Reused \code{cluster_fit} input is never refitted or
-readjusted, so these arguments cannot change stored results; an explicit
-\code{swain_correction = TRUE} with a reused robust configural fit errors.}
+moment input they are passed to \code{\link[=cluster_fit]{cluster_fit()}}. Swain is on by default
+for fresh ordinary-ML fits and off by default for fresh robust fits.
+Set \code{swain_correction = TRUE} to add per-cluster sensitivity diagnostics
+for a fresh robust fit. Reused \code{cluster_fit} input is never refitted or
+readjusted: existing Swain columns are preserved even with \code{FALSE}, and
+explicit \code{TRUE} requires a stored \code{chisq.scaled.swain} column for robust fits.}
 
 \item{...}{Reserved; additional arguments are not accepted. Use
 \code{cluster.equal}, not lavaan's \code{group.equal}, to select the invariance level.}
@@ -161,6 +160,23 @@ Fresh raw MLMVS fits also store the unrounded test components
 used by \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}} with \code{pooling = "satterthwaite"}, even when
 \code{return_lavaan = FALSE}. That separate procedure requires verified complete
 input for all selected clusters, not just a listwise fit.
+
+Local Swain diagnostics in \verb{$configural} use the same calculation as
+\code{\link[=cluster_fit]{cluster_fit()}}. They require a verified covariance-only test: with a mean
+structure, all observed means must vary freely at fixed covariance. The raw
+and scaled statistics each use their own reported df; \code{c.swain} records the
+active family's factor. For MLMV the factor multiplies the already shifted
+statistic; for MLMVS it uses the fractional reference df. These are
+unvalidated heuristic extensions, not calibrated robust p-values. Unavailable
+corrections leave base statistics and admissibility unchanged. Adjustment
+(BH by default) is applied separately to each p-value column, including
+the \code{.swain} columns.
+
+Swain does not change \code{configural_test}, the MD statistic, profile LR tests,
+or \code{anova()}. If you separately pass \verb{$configural} to \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}}
+or \code{\link[=filter_clusters]{filter_clusters()}} with fit thresholds, their usual column-selection
+rules apply. Use \code{use_swain = FALSE} to pool the base statistics where
+eligible; legacy scaled pooling still excludes MLMV and MLMVS.
 
 Inference assumes independent clusters, regular locally identified models
 with interior parameters, and common observed units and origins. Retained
