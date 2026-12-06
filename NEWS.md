@@ -2,6 +2,24 @@
 
 ## Post-review fixes and improvements
 
+* `cluster_invariance()` accepts `swain_correction = TRUE` for fresh robust
+  configural fits (MLM, MLR, MLMV, and MLMVS). This opt-in sensitivity analysis
+  adds per-cluster diagnostics using the `cluster_fit()` heuristic without
+  changing the configural omnibus or invariance tests.
+
+* `anova()` compares nested `cluster_invariance()` results using unrounded
+  ML Wishart profile discrepancies. Compare metric and scalar models directly
+  to test the added intercept constraints, or include the configural model
+  for sequential tests.
+
+* `cluster_fit()` supports reference-based scalar constraints: `"intercepts"`
+  fixes loadings and observed intercepts while allowing local factor means;
+  `"lv.means"` also fixes the factor means. Two-level references supply
+  between-level intercepts and align factor means using a shared marker.
+  Locally unidentified scalar fits do not report fit statistics. Pooled
+  inference is unavailable for `"intercepts"` and for `"lv.means"` with
+  explicit reference equality or inequality constraints.
+
 * `pool_cluster_chisq()` offers experimental `rmsea.robust.swain` and
   `cfi.robust.swain` for supported pure-scaling configural fits when a
   Swain-corrected target is pooled. Both adjust only the target statistic;

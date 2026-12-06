@@ -273,7 +273,9 @@
             evaluations = evaluations,
             elapsed_seconds = proc.time()[["elapsed"]] - started,
             max_nuisance_decrement = current$max_nuisance_decrement,
-            admissible = current$admissible),
+            admissible = current$admissible,
+            interior = current$admissible &&
+                all(vapply(current$fits, .profile_fit_interior, logical(1)))),
         trace = trace, failures = failures, cluster_diagnostics = diagnostics,
          fits = current$fits, lr = lr, lr_note = lr_note)
 }

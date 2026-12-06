@@ -152,6 +152,81 @@ test_that("cluster_invariance metric and scalar match multigroup lavaan", {
         "moment and raw-data inputs")
 })
 
+test_that("ANOVA uses global profile discrepancies and sequential degrees of freedom", {
+    dat <- invariance_profile_data()
+    model <- "f =~ y1 + y2 + y3"
+    metric <- invariance_raw_profile(dat, model, "loadings")
+    scalar <- invariance_raw_profile(dat, model, c("loadings", "intercepts"))
+    cfg <- cluster_invariance(scalar$configural, clusters = c("c3", "c1", "c2"))
+
+    table <- stats::anova(cfg, metric, scalar)
+    expect_s3_class(table, "anova")
+    expect_identical(rownames(table), c("configural", "metric", "scalar"))
+    expect_equal(table$Df, c(0, 4, 8))
+    expect_equal(table[["Df diff"]], c(NA, 4, 4))
+    expect_equal(table$Chisq[-1L], c(metric$result$profile$final_chisq,
+                                   scalar$result$profile$final_chisq), tolerance = 0)
+    for (pair in list(stats::anova(metric, scalar), stats::anova(cfg, metric))) {
+        expect_true(is.na(pair[["Chisq diff"]][1L]))
+        expect_equal(pair[["Chisq diff"]][2L],
+                     table[rownames(pair)[2L], "Chisq diff"], tolerance = 0)
+    }
+    expect_equal(stats::anova(cfg, scalar)[["Chisq diff"]][2L],
+                 scalar$result$profile$likelihood_ratio$statistic, tolerance = 1e-12)
+
+    mg <- function(equal) lavaan::cfa(model, data = dat, group = "country",
+        group.equal = equal, likelihood = "wishart", meanstructure = TRUE,
+        warn = FALSE)
+    joint <- lavaan::lavTestLRT(mg(NULL), mg("loadings"), mg(c("loadings", "intercepts")))
+    expect_equal(table[["Chisq diff"]], joint[["Chisq diff"]], tolerance = 1e-4)
+    expect_equal(table[["Pr(>Chisq)"]], joint[["Pr(>Chisq)"]], tolerance = 1e-4)
+    expect_error(stats::anova(scalar, metric), "increasing restriction")
+    expect_error(stats::anova(cfg, scalar$result), "cluster_invariance")
+})
+
+test_that("ANOVA verifies retained baselines rather than comparing displayed fit", {
+    dat <- invariance_profile_data()
+    model <- "f =~ y1 + y2 + y3"
+    metric <- invariance_raw_profile(dat, model, "loadings")
+
+    # Reflect observations about each cluster mean. This keeps the sample
+    # moments (and model fit) the same but changes the actual observations.
+    reflected <- dat
+    for (v in c("y1", "y2", "y3")) {
+        reflected[[v]] <- 2 * ave(dat[[v]], dat$country) - dat[[v]]
+    }
+    cfg <- cluster_invariance(reflected, "country", model)
+    expect_equal(cfg$configural$chisq, metric$configural$chisq, tolerance = 1e-8)
+    expect_error(stats::anova(cfg, metric), "different observations")
+
+    cfg <- cluster_invariance(dat, "country", model, return_lavaan = FALSE)
+    expect_error(stats::anova(cfg, metric), "retained configural lavaan fits")
+    cfg <- cluster_invariance(metric$configural, clusters = c("c1", "c2"))
+    expect_error(stats::anova(cfg, metric), "same cohort")
+    md <- cluster_invariance(metric$configural, cluster.equal = "loadings",
+                            marker = "y1", method = "md")
+    expect_error(stats::anova(md, invariance_raw_profile(dat, model,
+                                 c("loadings", "intercepts"))), "MD is not supported")
+})
+
+test_that("ANOVA checks achieved convergence and ignores marker names", {
+    dat <- invariance_profile_data()
+    model <- "f =~ y1 + y2 + y3"
+    metric <- invariance_raw_profile(dat, model, "loadings")
+    scalar <- invariance_raw_profile(dat, model, c("loadings", "intercepts"))
+    named_scalar <- cluster_invariance(metric$configural,
+        cluster.equal = c("loadings", "intercepts"), marker = c(item = "y1"))
+    expect_equal(stats::anova(metric, named_scalar), stats::anova(metric, scalar),
+                 tolerance = 1e-10)
+
+    loose_scalar <- cluster_invariance(metric$configural,
+        cluster.equal = c("loadings", "intercepts"), marker = "y1", max_steps = 0,
+        control = list(score_tolerance = 1e10))
+    expect_identical(loose_scalar$result$profile$status, "score_converged")
+    expect_type(loose_scalar$result$profile$likelihood_ratio, "list")
+    expect_error(stats::anova(metric, loose_scalar), "default profile score and nuisance tolerances")
+})
+
 test_that("cluster_invariance moment input matches raw-data results", {
     dat <- invariance_profile_data()
     model <- "f =~ y1 + y2 + y3"
@@ -177,6 +252,13 @@ test_that("cluster_invariance moment input matches raw-data results", {
         max_steps = 10)
     expect_equal(moment_scalar$result$profile$likelihood_ratio$statistic,
         raw_scalar$result$profile$likelihood_ratio$statistic, tolerance = 1e-6)
+    alternate <- cluster_invariance(moment_scalar$configural, clusters = rev(names(covs)),
+        cluster.equal = c("loadings", "intercepts"), marker = "y2",
+        return_lavaan = FALSE)
+    expect_null(alternate$result$lavaan_fits)
+    expect_equal(stats::anova(moment_metric, alternate)[2L, "Chisq diff"],
+        stats::anova(raw_metric, raw_scalar)[2L, "Chisq diff"], tolerance = 1e-5)
+    expect_error(stats::anova(raw_metric, moment_scalar), "data/sample moments differ")
 
     # Configural-only moment input works without means.
     moment_cfg <- cluster_invariance(model = model, sample.cov = covs,

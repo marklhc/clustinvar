@@ -64,7 +64,7 @@ against configural fits is reported only after score convergence. Profiling
 verifies a near-zero gradient and the full Wishart discrepancy (covariance
 and means) at each configural endpoint, and rejects forced convergence.
 
-Requires converged, admissible, complete-data configural fits with stored
+Requires converged, admissible configural fits with stored
 covariance matrices. The \code{"profile"} method requires ordinary ML Wishart fits
 with expected-information standard errors. The \code{"md"} method additionally
 supports the continuous-data robust ML aliases \code{"MLM"}, \code{"MLR"}, \code{"MLMV"}, and
@@ -80,8 +80,11 @@ rejected. The procedure estimates a cluster-common scalar pattern; it does not
 impose equal latent means or variances.
 Regular local identification, interior parameters, independent clusters, and
 common observed units/origins are assumed; \code{std.ov = TRUE} is rejected.
-Robust fits require effective ML, continuous outcomes, listwise handling,
-unweighted single-group single-level structure. Complete-case and cluster
+Robust fits require effective ML, continuous outcomes, and unweighted
+single-group single-level structure. MD accepts listwise fits or retained
+MLR fits with normal-likelihood FIML and observed-Hessian, first-order HC0
+Huber–White covariance. See \code{\link[=cluster_metric]{cluster_metric()}} for the FIML fit settings
+and assumptions. Do not mix listwise and FIML fits. Complete-case and cluster
 selection can change the inferential target; \code{post.check} is not proof of
 regularity. See \code{\link[=cluster_invariance]{cluster_invariance()}} for these assumptions in detail.
 }

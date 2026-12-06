@@ -50,7 +50,7 @@
 #'
 #' @param df Data frame with one row per cluster.
 #' @param constraint Character. Constraint level used (`"none"`, `"loadings"`,
-#'   `"lv.variances"`, `"residuals"`, or `"all"`).
+#'   `"intercepts"`, `"lv.means"`, `"lv.variances"`, `"residuals"`, or `"all"`).
 #' @param fit_measures Character vector of fit measure names.
 #' @param is_scaled Logical. Whether scaled (robust) fit measures are included.
 #' @param chisq_family Named list with `chisq` and `df` column names.
@@ -171,6 +171,13 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
 .cluster_fit_constraint_count <- function(x) {
     count <- attr(x, "n_constrained", exact = TRUE)
     constraint <- attr(x, "constraint", exact = TRUE)
+    if (identical(constraint, "intercepts")) {
+        stop('Pooled inference for `constraint = "intercepts"` is unavailable: ',
+             "the adjustment for intercept directions absorbed by latent means ",
+             "has not been established.", call. = FALSE)
+    }
+    issue <- attr(x, "reference_df_issue", exact = TRUE)
+    if (!is.null(issue)) stop(issue, call. = FALSE)
     if (is.null(count) && (is.null(constraint) || identical(constraint, "none"))) {
         return(0L)
     }
@@ -274,7 +281,8 @@ print.cluster_fit <- function(x, digits = 3, ...) {
     header <- sprintf("<cluster_fit> %d clusters", nrow(x))
     constraint <- attr(x, "constraint", exact = TRUE)
     if (length(constraint) == 1L && constraint %in%
-        c("none", "loadings", "lv.variances", "residuals", "all")) {
+        c("none", "loadings", "intercepts", "lv.means", "lv.variances",
+          "residuals", "all")) {
         header <- paste0(header, ", constraint = '", constraint, "'")
     }
     likelihood <- attr(x, "likelihood", exact = TRUE)

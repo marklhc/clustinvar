@@ -34,7 +34,7 @@ dev/                      # Developer scratch scripts (not part of package)
 
 - **`cluster_fit(x, constraint, fit_measures, swain_correction, adjust, return_lavaan, ...)`**
   - `x` can be a fitted `lavaan` object (from `lavaan::cfa()` with `cluster=`) or a `data.frame`
-  - `constraint`: `"none"` (configural), `"loadings"` (metric), `"lv.variances"`, `"residuals"`, `"all"`
+  - `constraint`: `"none"` (configural), `"loadings"` (metric), `"intercepts"` (scalar), `"lv.means"` (scalar with fixed latent means), `"lv.variances"`, `"residuals"`, `"all"`
   - Returns a `cluster_fit` S3 object (inherits `data.frame`) with one row per cluster
   - Columns: `cluster`, `n_j`, fit measure columns (e.g. `chisq`, `df`, `pvalue`), and optionally Swain-corrected columns (`.swain` suffix) and BH-adjusted p-values (`.adj` suffix)
   - `return_lavaan = TRUE` stores per-cluster lavaan objects in `attr(result, "lavaan_fits")`; access via `cluster_lavaan_fits(result)`

@@ -27,6 +27,17 @@
                estimate = pt$est[rows])
 }
 
+# The post-check alone can accept zero variances or singular residual
+# covariance. Record strict interiority separately from existing profile LR
+# eligibility, including when the conditional fits will not be retained.
+.profile_fit_interior <- function(fit) {
+    estimates <- lavaan::lavInspect(fit, "est")
+    all(vapply(estimates[c("theta", "psi")], function(mat) {
+        is.matrix(mat) && length(mat) > 0L && all(is.finite(mat)) &&
+            !inherits(try(chol(mat), silent = TRUE), "try-error")
+    }, logical(1)))
+}
+
 # lavaan skips theta's PSD check when an observed variance is negative.
 # Check for independent defects at the zero-variance boundary: change only
 # negative diagonals, never covariances. In the supported single-factor model
@@ -630,7 +641,9 @@
             accepted_updates = accepted_updates, evaluations = evaluations,
             elapsed_seconds = proc.time()[["elapsed"]] - started,
             max_nuisance_decrement = current$max_nuisance_decrement,
-            admissible = current$admissible),
+            admissible = current$admissible,
+            interior = current$admissible &&
+                all(vapply(current$fits, .profile_fit_interior, logical(1)))),
         trace = trace, failures = trial_failures, initial_failure = NULL,
         cluster_diagnostics = cluster_diagnostics,
         fits = current$fits, lr = lr, lr_note = lr_note)

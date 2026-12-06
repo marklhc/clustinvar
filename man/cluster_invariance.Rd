@@ -86,13 +86,12 @@ position otherwise.}
 see \code{\link[=cluster_fit]{cluster_fit()}}.}
 
 \item{swain_correction, adjust}{Applied to the configural-stage results; for
-moment input they are passed to \code{\link[=cluster_fit]{cluster_fit()}}. \code{swain_correction = TRUE} is
-the effective default only for fresh ordinary-ML fits and applies only to
-verified covariance-only tests. For robust estimators
-the Swain correction is not applied: omission means off, and explicitly
-requesting it is an error. Reused \code{cluster_fit} input is never refitted or
-readjusted, so these arguments cannot change stored results; an explicit
-\code{swain_correction = TRUE} with a reused robust configural fit errors.}
+moment input they are passed to \code{\link[=cluster_fit]{cluster_fit()}}. Swain is on by default
+for fresh ordinary-ML fits and off by default for fresh robust fits.
+Set \code{swain_correction = TRUE} to add per-cluster sensitivity diagnostics
+for a fresh robust fit. Reused \code{cluster_fit} input is never refitted or
+readjusted: existing Swain columns are preserved even with \code{FALSE}, and
+explicit \code{TRUE} requires a stored \code{chisq.scaled.swain} column for robust fits.}
 
 \item{...}{Reserved; additional arguments are not accepted. Use
 \code{cluster.equal}, not lavaan's \code{group.equal}, to select the invariance level.}
@@ -162,11 +161,28 @@ used by \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}} with \code{pooli
 \code{return_lavaan = FALSE}. That separate procedure requires verified complete
 input for all selected clusters, not just a listwise fit.
 
+Local Swain diagnostics in \verb{$configural} use the same calculation as
+\code{\link[=cluster_fit]{cluster_fit()}}. They require a verified covariance-only test: with a mean
+structure, all observed means must vary freely at fixed covariance. The raw
+and scaled statistics each use their own reported df; \code{c.swain} records the
+active family's factor. For MLMV the factor multiplies the already shifted
+statistic; for MLMVS it uses the fractional reference df. These are
+unvalidated heuristic extensions, not calibrated robust p-values. Unavailable
+corrections leave base statistics and admissibility unchanged. Adjustment
+(BH by default) is applied separately to each p-value column, including
+the \code{.swain} columns.
+
+Swain does not change \code{configural_test}, the MD statistic, profile LR tests,
+or \code{anova()}. If you separately pass \verb{$configural} to \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}}
+or \code{\link[=filter_clusters]{filter_clusters()}} with fit thresholds, their usual column-selection
+rules apply. Use \code{use_swain = FALSE} to pool the base statistics where
+eligible; legacy scaled pooling still excludes MLMV and MLMVS.
+
 Inference assumes independent clusters, regular locally identified models
 with interior parameters, and common observed units and origins. Retained
 \code{std.ov = TRUE} is unsupported: cluster-specific standardization/centering
 can alter loading ratios and intercept contrasts. Robust inference requires
-effective ML, continuous outcomes, listwise handling, unweighted single-group
+effective ML, continuous outcomes, unweighted single-group
 single-level fits without inequalities or parameter bounds. A successful
 \code{post.check} is not proof of regular identification or interiority. Listwise
 inference targets the complete-case population; missingness and selection of
@@ -178,12 +194,19 @@ Wishart machinery. Robust MD uses the complete delta-method covariance from
 lavaan's robust parameter covariance and reports an asymptotic Wald-type
 equality test. It does not apply configural scaling factors, shifts, Swain, or
 multiple-testing corrections to Q.
+Robust MD accepts listwise fits or eligible retained normal-likelihood MLR
+FIML fits (see \code{\link[=cluster_metric]{cluster_metric()}} for settings). Supply the latter as
+\code{cluster_fit} input; the raw-data interface still uses listwise handling.
+For retained FIML fits, \code{configural_test} remains unavailable separately
+from the metric or scalar Wald result.
 
 Metric and scalar estimation uses the distributed estimators documented in
 \code{\link[=cluster_metric]{cluster_metric()}} and \code{\link[=cluster_scalar]{cluster_scalar()}}: MD combines cluster estimates
 with their delta-method covariances (Wald-type equality test), and profile
-refits each cluster conditionally at common coordinates. LR tests compare
-the constrained model with the configural model, not metric versus scalar.
+refits each cluster conditionally at common coordinates. Each profile's
+stored LR test compares it with the configural model. Use
+\code{\link[=anova.cluster_invariance]{anova.cluster_invariance()}} to compare nested models, including metric
+versus scalar.
 }
 \examples{
 \dontrun{
@@ -192,6 +215,8 @@ metric <- cluster_invariance(cfg$configural,
   cluster.equal = "loadings", marker = "item1")
 scalar <- cluster_invariance(dat, cluster = "country", model = model,
   cluster.equal = c("loadings", "intercepts"), marker = "item1")
+anova(metric, scalar)
+anova(cfg, metric, scalar)
 # Covariance-moment input
 moment_fit <- cluster_invariance(model = model,
   sample.cov = covariances, sample.mean = means, sample.nobs = sizes,

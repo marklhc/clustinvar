@@ -26,12 +26,17 @@
 #'   Defaults to `FALSE`, appropriate for unbiased sample covariances and the
 #'   package's default Wishart likelihood. When `TRUE`, lavaan rescales each
 #'   covariance as documented for `lavaan::cfa()`.
-#' @param constraint One of `"none"` (configural invariance: no constraints),
-#'   `"loadings"` (metric invariance: loadings fixed to MCFA estimates),
-#'   `"lv.variances"` (loadings and latent variances fixed, covariances free),
-#'   `"residuals"` (loadings and residual variances fixed, latent covariances free),
-#'   or `"all"` (implied MCFA fit: use ML estimates directly without re-fitting).
-#'   Covariance-moment input currently supports only `"none"`.
+#' @param constraint A single constraint level: `"none"` (configural: no
+#'   parameters fixed to reference estimates), `"loadings"` (metric: loadings
+#'   fixed), `"intercepts"` (scalar: loadings and observed intercepts fixed,
+#'   cluster-specific latent means allowed), `"lv.means"` (also fixes latent
+#'   means), `"lv.variances"` (metric plus fixed latent variances),
+#'   `"residuals"` (metric plus fixed residual variances), or `"all"` (implied
+#'   covariance fit, with means handled subject to the reference restrictions).
+#'   Supply one level rather than a combination. To estimate a common scalar
+#'   pattern across clusters, use [cluster_invariance()] with
+#'   `cluster.equal = c("loadings", "intercepts")`. Covariance-moment input
+#'   currently supports only `"none"`.
 #' @param fit_measures Character vector of fit measures to extract. If `NULL`,
 #'   defaults to unscaled measures (`chisq`, `df`, `pvalue`, `rmsea`) for standard
 #'   estimators, or scaled measures (`chisq.scaled`, `df.scaled`, `pvalue.scaled`,
@@ -138,10 +143,10 @@
 #' applies the requested constraint level, and then fits the local model to each
 #' cluster separately.
 #'
-#' With `constraint = "all"` and incomplete data fitted by FIML, observed
-#' means are plugged in from the saturated H1 fit. They need not maximize the
-#' likelihood at the fixed reference covariance, so the reported fit is a
-#' plug-in evaluation rather than a conditional likelihood optimum.
+#' With `constraint = "all"` and incomplete data fitted by FIML, when mean
+#' restrictions permit the plug-in, observed means come from the saturated H1
+#' fit. They need not maximize the likelihood at the fixed reference covariance,
+#' so that evaluation need not be a conditional likelihood optimum.
 #'
 #' With `test = "fiml.sb"`, clusters are fitted with the standard ML test,
 #' normal likelihood, FIML (`missing = "ml"`), a mean structure and a
@@ -194,20 +199,49 @@
 #'   labels, and observed-intercept restrictions, including ordinal
 #'   identification. Automatically fixed continuous within-level intercepts
 #'   in multilevel references are released for local estimation.
-#' * **Metric (`"loadings"`)**: Fixes loadings to MCFA estimates while freeing
-#'   factor variances/covariances (necessary because the scale is fixed by the
-#'   MCFA loadings).
+#' * **Metric (`"loadings"`)**: Fixes loadings to reference estimates. Factor
+#'   variances and covariances are estimated locally where reference restrictions
+#'   allow.
+#' * **Scalar (`"intercepts"`)**: Fixes loadings and observed intercepts to
+#'   reference estimates. Automatically fixed latent means are freed so
+#'   clusters can differ in factor location; explicit fixed-mean restrictions
+#'   are retained.
+#' * **Scalar with equal latent means (`"lv.means"`)**: Also fixes latent
+#'   means to their reference values, using zero if a latent mean is absent.
 #' * **Fixed latent variances (`"lv.variances"`)**: Fixes loadings and latent
-#'   variances to MCFA estimates while freeing latent covariances and residual
-#'   variances.
-#' * **Fixed residuals (`"residuals"`)**: Fixes loadings and residual (unique)
-#'   variances to MCFA estimates while freeing latent variances/covariances.
+#'   variances to reference estimates. Latent covariances and residual variances
+#'   remain locally estimable where reference restrictions allow.
+#' * **Fixed residual variances (`"residuals"`)**: Fixes loadings and residual
+#'   (unique) variances to reference estimates. Latent variances and covariances
+#'   remain locally estimable where reference restrictions allow.
 #' * **Implied fit (`"all"`)**: Fixes covariance parameters at the reference
 #'   estimates. With unrestricted observed means, it evaluates the model at the
 #'   cluster-specific sample means (saturated H1 means under FIML). If mean
-#'   restrictions prevent that plug-in, it refits only the local intercepts.
+#'   restrictions prevent that plug-in, it preserves fixed intercepts and
+#'   re-estimates only eligible local intercepts.
 #'   Ordinal models and restrictions linking local intercepts to parameters
 #'   fixed at the reference estimates are not supported at this level.
+#'
+#' The levels are not a single ladder: `"lv.variances"` and `"residuals"` each
+#' extend `"loadings"` independently of the scalar levels.
+#'
+#' The two scalar constraints require a continuous reference fitted with a
+#' mean structure (`meanstructure = TRUE`) and freely estimated intercepts for
+#' the modeled observed variables. For two-level references, loadings come
+#' from the within level, but observed intercepts and (for `"lv.means"`) latent
+#' means come from the between level, not the within-level identification
+#' zeros. Factors must share the same indicators and are matched by name or
+#' by a unique indicator set. Transferring an estimated or nonzero latent
+#' mean requires a shared observed marker with a fixed nonzero loading at
+#' both levels; its loading ratio aligns the factor units and signs.
+#' A factor with no between-level counterpart retains a zero mean.
+#'
+#' The scalar levels check local identification before reporting fit statistics.
+#' `n_constrained` counts distinct reused reference-free parameters. Pooled
+#' inference is unavailable for `"intercepts"` because the count includes
+#' intercept directions that cluster-specific latent means can absorb.
+#' Pooling `"lv.means"` is also unavailable with explicit reference equality or
+#' inequality constraints, which can change the effective parameter count.
 #'
 #' For robust estimators (e.g., MLR), the function automatically includes scaled
 #' fit measures and their scaling factors so they can be pooled across clusters.
@@ -288,7 +322,8 @@ cluster_fit.cluster_fit <- function(x, ...) {
 cluster_fit.lavaan <- function(
     x,
     fit_measures = NULL,
-    constraint = c("none", "loadings", "lv.variances", "residuals", "all"),
+    constraint = c("none", "loadings", "intercepts", "lv.means",
+                   "lv.variances", "residuals", "all"),
     swain_correction = TRUE,
     adjust = "BH",
     return_lavaan = FALSE,
@@ -399,7 +434,8 @@ cluster_fit.lavaan <- function(
             is_wishart = is_wishart,
             complete_data = complete_data,
             check_swain = swain_enabled,
-            verify_zero_df = constraint == "none" && !is_scaled
+            verify_zero_df = constraint == "none" && !is_scaled,
+            check_identification = constraint %in% c("intercepts", "lv.means")
         )
 
         row <- c(list(cluster = cl, n_j = cluster_result$n_j %||% n_j), as.list(cluster_result$fm))
@@ -451,6 +487,7 @@ cluster_fit.lavaan <- function(
         test_components = cluster_components
     )
     attr(out, "reference_prior_row_loss") <- prior_row_loss
+    attr(out, "reference_df_issue") <- partable_result$reference_df_issue
     attr(out, "reference_source") <- "fitted_reference"
     out
 }
