@@ -30,14 +30,15 @@ model <- '
   trstlgl ~~ trstplc
   trstplt ~~ trstprt
 '
-configural <- cluster_invariance(
+configural_fit <- cluster_invariance(
   model = model,
   sample.cov = lapply(ess4_trust_moments, `[[`, "covariance"),
   sample.mean = lapply(ess4_trust_moments, `[[`, "mean"),
   sample.nobs = vapply(ess4_trust_moments, `[[`, numeric(1), "n"),
   sample.cov.rescale = FALSE, return_lavaan = TRUE,
   swain_correction = FALSE, adjust = NULL
-)$configural
+)
+configural <- configural_fit$configural
 table(admissible = configural$admissible)
 summary(configural$chisq)
 ```
@@ -50,23 +51,34 @@ Metric invariance adds equality of factor loadings across countries: each item's
 
 Two things to keep in mind:
 
-- Each test compares its constrained model against the **configural** model — the scalar test is **not** scalar versus metric.
+- The built-in profile likelihood-ratio tests use the **configural** model as the baseline. The scalar profile test therefore assesses loading and intercept equality jointly.
 - The tests are likelihood-ratio comparisons, reported only after the profile reaches `"score_converged"`, the configural and conditional endpoints pass their checks, and the discrepancy difference is valid. Metric profiles also require valid global expected information. If `profile$likelihood_ratio` is `NULL`, read `profile$likelihood_ratio_note` before tabulating a test.
 
 Both models use `trstprl` (trust in parliament) to set the factor scale, and factor variances may differ across countries. Metric models estimate country-specific item intercepts and fix factor means to zero; scalar models instead allow country factor means to differ. Passing the stored `configural` result, as below, avoids refitting it; calls based on raw data or moment input refit the configural stage for the requested `cluster.equal` level.
 
 ```{r invariance}
-metric <- cluster_invariance(configural, cluster.equal = "loadings",
-  marker = "trstprl")$result
-scalar <- cluster_invariance(configural,
+metric_fit <- cluster_invariance(configural, cluster.equal = "loadings",
+  marker = "trstprl")
+scalar_fit <- cluster_invariance(configural,
   cluster.equal = c("loadings", "intercepts"), marker = "trstprl",
-  max_steps = 30)$result
+  max_steps = 30)
+metric <- metric_fit$result
+scalar <- scalar_fit$result
 c(metric = metric$profile$status, scalar = scalar$profile$status)
 round(metric$common$final, 3)
 round(scalar$common$final, 3)
 ```
 
 Check `profile$likelihood_ratio` directly; if it is `NULL`, read `profile$likelihood_ratio_note` for the reason. `common$final` holds the shared parameter estimates (the common loadings for metric; common loadings and intercept contrasts for scalar). Scalar `intercept_` values are contrasts relative to the marker, whose intercept is set to zero.
+
+To test whether equal intercepts worsen fit after imposing equal loadings, pass the full fits to `anova()`:
+
+```{r incremental-test}
+incremental <- stats::anova(metric_fit, scalar_fit)
+incremental
+```
+
+`stats::anova(configural_fit, metric_fit, scalar_fit)` reports both sequential comparisons: metric versus configural and scalar versus metric. Use the same data and countries for all fits. The comparison requires converged, admissible ML Wishart profiles.
 
 If a metric profile stalls, `control = list(retry_markers = ...)` tries alternative starts without changing the requested marker, the fitted cohort, or the requested-marker MD test. If a variance-only configural failure is diagnosed and you want a sensitivity analysis, call `cluster_metric(..., admissibility = "allow")` directly, using the same selected clusters for both policies. The unrestricted profile's `likelihood_ratio_unrestricted` is reported only when it passes its checks, with nominal reference tails rather than as a regular LR. Retrying does not restore missing MD inference.
 
@@ -89,17 +101,19 @@ joint_metric <- joint_fit("loadings")
 joint_scalar <- joint_fit(c("loadings", "intercepts"))
 
 config_chisq <- unname(fitMeasures(joint_configural, "chisq"))
+metric_chisq <- unname(fitMeasures(joint_metric, "chisq"))
+scalar_chisq <- unname(fitMeasures(joint_scalar, "chisq"))
 data.frame(
-  comparison = c("Metric vs configural", "Scalar vs configural"),
+  comparison = c("Metric vs configural", "Scalar vs configural", "Scalar vs metric"),
   clustinvar = c(metric$profile$likelihood_ratio$statistic,
-                 scalar$profile$likelihood_ratio$statistic),
-  lavaan = c(unname(fitMeasures(joint_metric, "chisq")) - config_chisq,
-             unname(fitMeasures(joint_scalar, "chisq")) - config_chisq),
-  df = c(metric$profile$likelihood_ratio$df, scalar$profile$likelihood_ratio$df)
+                 scalar$profile$likelihood_ratio$statistic,
+                 incremental["scalar", "Chisq diff"]),
+  lavaan = c(metric_chisq - config_chisq, scalar_chisq - config_chisq,
+             scalar_chisq - metric_chisq),
+  df = c(metric$profile$likelihood_ratio$df, scalar$profile$likelihood_ratio$df,
+         incremental["scalar", "Df diff"])
 )
 ```
-
-The row labels make the comparisons explicit: each invariance test is a constrained model versus configural, never scalar versus metric.
 
 Both models also offer `method = "md"` for the initial minimum-distance
 estimate and its approximate equality test (`result$md`). These analyses use

@@ -187,8 +187,10 @@ from the metric or scalar Wald result.
 Metric and scalar estimation uses the distributed estimators documented in
 \code{\link[=cluster_metric]{cluster_metric()}} and \code{\link[=cluster_scalar]{cluster_scalar()}}: MD combines cluster estimates
 with their delta-method covariances (Wald-type equality test), and profile
-refits each cluster conditionally at common coordinates. LR tests compare
-the constrained model with the configural model, not metric versus scalar.
+refits each cluster conditionally at common coordinates. Each profile's
+stored LR test compares it with the configural model. Use
+\code{\link[=anova.cluster_invariance]{anova.cluster_invariance()}} to compare nested models, including metric
+versus scalar.
 }
 \examples{
 \dontrun{
@@ -197,6 +199,8 @@ metric <- cluster_invariance(cfg$configural,
   cluster.equal = "loadings", marker = "item1")
 scalar <- cluster_invariance(dat, cluster = "country", model = model,
   cluster.equal = c("loadings", "intercepts"), marker = "item1")
+anova(metric, scalar)
+anova(cfg, metric, scalar)
 # Covariance-moment input
 moment_fit <- cluster_invariance(model = model,
   sample.cov = covariances, sample.mean = means, sample.nobs = sizes,

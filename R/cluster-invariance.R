@@ -134,8 +134,10 @@
 #' Metric and scalar estimation uses the distributed estimators documented in
 #' [cluster_metric()] and [cluster_scalar()]: MD combines cluster estimates
 #' with their delta-method covariances (Wald-type equality test), and profile
-#' refits each cluster conditionally at common coordinates. LR tests compare
-#' the constrained model with the configural model, not metric versus scalar.
+#' refits each cluster conditionally at common coordinates. Each profile's
+#' stored LR test compares it with the configural model. Use
+#' [anova.cluster_invariance()] to compare nested models, including metric
+#' versus scalar.
 #'
 #' @return A list of class `cluster_invariance` with elements `call` (the
 #'   matched call), `level` (the requested model: `"configural"`, `"metric"`,
@@ -153,6 +155,8 @@
 #'   cluster.equal = "loadings", marker = "item1")
 #' scalar <- cluster_invariance(dat, cluster = "country", model = model,
 #'   cluster.equal = c("loadings", "intercepts"), marker = "item1")
+#' anova(metric, scalar)
+#' anova(cfg, metric, scalar)
 #' # Covariance-moment input
 #' moment_fit <- cluster_invariance(model = model,
 #'   sample.cov = covariances, sample.mean = means, sample.nobs = sizes,
@@ -358,6 +362,255 @@ print.cluster_invariance <- function(x, ...) {
 #'   its elements (`configural`, `result`).
 #' @export
 summary.cluster_invariance <- function(object, ...) object
+
+#' Compare nested cluster invariance models
+#'
+#' @param object The least restricted [cluster_invariance()] result.
+#' @param ... One or two more `cluster_invariance` results, in order of
+#'   increasing restriction: configural, metric, scalar. Levels may be
+#'   skipped, so configural versus scalar is also supported.
+#'
+#' @details All endpoints must have retained, admissible ordinary ML
+#'   Wishart configural fits for the same cluster IDs, supported single-factor
+#'   model and mean structure. Within each cluster, the modeled values of the
+#'   retained complete cases must match for raw inputs, or the effective
+#'   covariance, means (if used) and sample size must match for moment inputs.
+#'   Raw and moment inputs cannot be mixed. Cluster and observation order do
+#'   not matter. Constrained endpoints must be regular, admissible,
+#'   score-converged `method = "profile"` fits with verified LR tests. Their
+#'   final common and nuisance score decrements must satisfy the default
+#'   profile tolerances, even if looser controls were used for fitting.
+#'   MD, robust ML, and unrestricted sensitivity profiles are not supported.
+#'   Conditional fits need not be retained for
+#'   profiles that recorded final-fit interiority. Different normalization
+#'   markers are allowed if both fitted loading patterns can be expressed
+#'   stably using either marker.
+#'
+#'   The test subtracts consecutive unrounded global discrepancies and
+#'   degrees of freedom, counting common parameters just once. In particular,
+#'   metric versus scalar tests the additional intercept restrictions, not
+#'   the scalar model against the configural model. It does not compare
+#'   conditional lavaan fits as joint models or use Swain corrections or
+#'   adjusted p-values. The chi-square reference is asymptotic and assumes
+#'   independent clusters and regular, locally identified interior solutions.
+#'
+#' @return An `anova` data frame with one row per model, global `Df` and
+#'   `Chisq`, and the sequential `Chisq diff`, `Df diff`, and `Pr(>Chisq)`.
+#'   Difference columns are `NA` for the first model.
+#' @exportS3Method stats::anova
+anova.cluster_invariance <- function(object, ...) {
+    models <- c(list(object), list(...))
+    if (length(models) < 2L || length(models) > 3L ||
+        !all(vapply(models, inherits, logical(1), "cluster_invariance"))) {
+        stop("Supply two or three `cluster_invariance` results.", call. = FALSE)
+    }
+    levels <- vapply(models, function(x) x$level %||% "", character(1))
+    ranks <- match(levels, c("configural", "metric", "scalar"))
+    if (anyNA(ranks) || any(diff(ranks) <= 0L)) {
+        stop("Supply nested models in increasing restriction: configural, metric, scalar.",
+             call. = FALSE)
+    }
+    ids <- lapply(models, function(x) .pool_cluster_ids(x$configural))
+    if (any(vapply(ids, function(z) {
+        length(z) < 2L || anyNA(z) || any(!nzchar(trimws(z))) || anyDuplicated(z) > 0L
+    }, logical(1))) || !all(vapply(ids, setequal, logical(1), ids[[1L]]))) {
+        stop("Models must have the same cohort of unique cluster IDs.", call. = FALSE)
+    }
+    ids <- ids[[1L]]
+    # A configural fit has no profile marker: use the next model's marker to
+    # validate its supported base model without needing an MD covariance.
+    endpoints <- lapply(seq_along(models), function(i) {
+        marker <- if (levels[i] == "configural") models[[i + 1L]]$result$marker else
+            models[[i]]$result$marker
+        .invariance_anova_endpoint(models[[i]], ids, marker)
+    })
+    tab <- data.frame(
+        Df = vapply(endpoints, `[[`, numeric(1), "df"),
+        Chisq = vapply(endpoints, `[[`, numeric(1), "chisq"),
+        "Chisq diff" = NA_real_, "Df diff" = NA_real_, "Pr(>Chisq)" = NA_real_,
+        check.names = FALSE, row.names = levels
+    )
+    for (i in seq.int(2L, length(models))) {
+        less <- endpoints[[i - 1L]]
+        more <- endpoints[[i]]
+        .invariance_anova_compatible(less, more, ids)
+        df <- more$df - less$df
+        if (df <= 0) stop("Nested models must have increasing degrees of freedom.", call. = FALSE)
+        checked <- .profile_lr_test(more$chisq, less$chisq, df, less$error_scale)
+        if (is.null(checked$test)) stop(checked$note, call. = FALSE)
+        tab[i, 3:5] <- checked$test[c("statistic", "df", "p_value")]
+    }
+    structure(tab, class = c("anova", "data.frame"),
+              heading = "Cluster invariance likelihood-ratio tests (ML Wishart)\n")
+}
+
+.invariance_anova_endpoint <- function(x, ids, marker) {
+    marker <- unname(marker)
+    cfg <- x$configural
+    r <- x$result
+    p <- r$profile
+    lr <- p[["likelihood_ratio"]]
+    fail_profile <- function() {
+        stop("The ", x$level, " endpoint requires a regular, admissible, ",
+             "score-converged ML Wishart profile with a verified likelihood-ratio test.",
+             call. = FALSE)
+    }
+    constrained <- x$level != "configural"
+    if (constrained && (!identical(x$method, "profile") ||
+        !inherits(r, paste0("cluster_", x$level)) || !identical(r$method, "profile"))) {
+        stop("Constrained endpoints require `method = \"profile\"`; MD is not supported.",
+             call. = FALSE)
+    }
+    if (constrained && (!identical(p$status, "score_converged") ||
+        !isTRUE(p$admissible) || is.null(lr) ||
+        (x$level == "metric" && !identical(p$admissibility, "require")) ||
+        !setequal(r$cluster, ids))) fail_profile()
+    if (constrained) {
+        tolerances <- .metric_control(list())
+        if (!isTRUE(p$score_decrement >= 0 && p$score_decrement <= tolerances$score_tolerance &&
+            p$max_nuisance_decrement >= 0 &&
+            p$max_nuisance_decrement <= tolerances$nuisance_tolerance)) {
+            stop("The ", x$level, " endpoint does not satisfy the default profile ",
+                 "score and nuisance tolerances required for ANOVA.", call. = FALSE)
+        }
+    }
+
+    if (!inherits(cfg, "cluster_fit") || !identical(attr(cfg, "constraint"), "none") ||
+        !is.null(x$configural_test) || isTRUE(attr(cfg, "is_scaled"))) {
+        stop("ANOVA requires independent ordinary ML Wishart configural fits.", call. = FALSE)
+    }
+    fits <- .stored_cluster_lavaan_fits(cfg)
+    if (!all(ids %in% names(fits))) {
+        stop("ANOVA needs retained configural lavaan fits for every cluster; ",
+             "use `return_lavaan = TRUE` for the configural stage.", call. = FALSE)
+    }
+    if (!is.character(marker) || length(marker) != 1L || is.na(marker) ||
+        !all(vapply(fits[ids], function(fit) {
+            inherits(fit, "lavaan") && marker %in% lavaan::lavNames(fit, "ov")
+        }, logical(1)))) {
+        stop("The endpoints do not have compatible indicators and marker.", call. = FALSE)
+    }
+    summaries <- .metric_collect(cfg, marker, profile = TRUE)$summaries[ids]
+    dfs <- vapply(ids, function(id) {
+        fit <- fits[[id]]
+        z <- summaries[[id]]
+        npar <- length(lavaan::coef(fit))
+        st <- lavaan::lavInspect(fit, "test")[["standard"]]
+        nvar <- length(z$indicators)
+        expected_df <- nvar * (nvar + 1) / 2 + nvar * z$mean_structure - npar
+        if (!isTRUE(st$df == expected_df) || !.profile_fit_interior(fit) ||
+            !.invariance_anova_information(lavaan::lavInspect(fit, "information.expected"),
+                                          npar)) {
+            stop("Cannot verify a regular, interior configural endpoint for cluster '",
+                 id, "'.", call. = FALSE)
+        }
+        expected_df
+    }, numeric(1))
+    baseline <- sum(vapply(summaries, `[[`, numeric(1), "configural_chisq"))
+    error_scale <- sum(vapply(summaries, function(z) z$moments$n - 1, numeric(1)))
+    endpoint <- list(chisq = baseline, df = sum(dfs), summaries = summaries,
+                     fits = fits[ids], error_scale = error_scale)
+    if (!constrained) return(endpoint)
+
+    interior <- p[["interior"]]
+    if (is.null(interior)) {
+        # Older profiles are verifiable if they retained their conditional fits.
+        interior <- all(ids %in% names(r$lavaan_fits)) &&
+            all(vapply(r$lavaan_fits[ids], .profile_fit_interior, logical(1)))
+    }
+    ncommon <- length(r$indicators) - 1L
+    if (x$level == "scalar") ncommon <- 2L * ncommon
+    pattern <- r$common$final
+    if (!isTRUE(interior) || !identical(unname(r$indicators[1L]), marker) ||
+        !setequal(r$indicators, summaries[[1L]]$indicators) ||
+        length(pattern) != ncommon ||
+        any(!is.finite(pattern)) ||
+        !.invariance_anova_information(p$expected_profile_information, ncommon) ||
+        !isTRUE(lr$df == ncommon * (length(ids) - 1L)) ||
+        !isTRUE(all.equal(p$configural_chisq, baseline, tolerance = 1e-12)) ||
+        !isTRUE(is.finite(p$final_chisq))) fail_profile()
+    checked <- .profile_lr_test(p$final_chisq, baseline, lr$df, error_scale)
+    if (is.null(checked$test) ||
+        !isTRUE(all.equal(checked$test$statistic, lr$statistic, tolerance = 1e-12))) {
+        fail_profile()
+    }
+    original <- r$diagnostics$loading_summaries
+    if (!all(vapply(ids, function(id) {
+        .invariance_anova_spec(summaries[[id]], original[[id]])
+    }, logical(1)))) fail_profile()
+
+    endpoint$chisq <- p$final_chisq
+    # Both profile optimizers already verify this difference against the
+    # conditional free counts plus the common parameters, counted once.
+    endpoint$df <- endpoint$df + lr$df
+    endpoint$marker <- marker
+    endpoint$loading <- stats::setNames(c(1, pattern[seq_len(length(r$indicators) - 1L)]),
+                                        r$indicators)
+    endpoint
+}
+
+.invariance_anova_information <- function(mat, npar) {
+    is.matrix(mat) && npar > 0L && all(dim(mat) == npar) &&
+        all(is.finite(mat)) && !inherits(try(chol(mat), silent = TRUE), "try-error")
+}
+
+.invariance_anova_spec <- function(a, b) {
+    if (is.null(b) || !identical(a$factor, b$factor) ||
+        !setequal(a$indicators, b$indicators) ||
+        !identical(a$residual_pairs, b$residual_pairs) ||
+        !identical(a$mean_structure, b$mean_structure)) return(FALSE)
+    vars <- a$indicators
+    same_moments <- isTRUE(a$moments$n == b$moments$n) &&
+        isTRUE(all.equal(a$moments$covariance,
+            b$moments$covariance[vars, vars, drop = FALSE], tolerance = 1e-12)) &&
+        isTRUE(all.equal(a$moments$mean, b$moments$mean[vars], tolerance = 1e-12))
+    if (!same_moments) return(FALSE)
+    # Check the unrounded configural endpoints as well as inputs, to catch
+    # separate configural fits that landed at different objective values.
+    lo <- min(a$configural_chisq, b$configural_chisq)
+    hi <- max(a$configural_chisq, b$configural_chisq)
+    !is.null(.profile_lr_test(lo, hi, 1, a$moments$n - 1)$test)
+}
+
+.invariance_anova_compatible <- function(less, more, ids) {
+    for (id in ids) {
+        a <- less$summaries[[id]]
+        b <- more$summaries[[id]]
+        fit_a <- less$fits[[id]]
+        fit_b <- more$fits[[id]]
+        type <- fit_a@Data@data.type
+        if (!.invariance_anova_spec(a, b) || !type %in% c("full", "moment") ||
+            !identical(type, fit_b@Data@data.type)) {
+            stop("Incompatible configural baselines for cluster '", id,
+                 "': model, mean structure, or data/sample moments differ.", call. = FALSE)
+        }
+        if (type == "full" && !identical(fit_a, fit_b)) {
+            vars <- a$indicators
+            values <- function(fit) {
+                m <- lavaan::lavInspect(fit, "data")[, vars, drop = FALSE]
+                if (nrow(m) != a$moments$n || any(!is.finite(m))) return(NULL)
+                # Compare exact values, allowing different observation order.
+                idx <- do.call(order, c(unname(as.list(as.data.frame(m))), method = "radix"))
+                unname(m[idx, , drop = FALSE])
+            }
+            u <- values(fit_a)
+            v <- values(fit_b)
+            if (is.null(u) || is.null(v) || !identical(u, v)) {
+                stop("Configural fits use different observations for cluster '", id, "'.",
+                     call. = FALSE)
+            }
+        }
+    }
+    if (!is.null(less$marker) && !identical(less$marker, more$marker)) {
+        # Reparameterization is harmless only where both marker charts are
+        # valid at the fitted models.
+        if (is.null(.metric_ratios(less$loading, more$marker)) ||
+            is.null(.metric_ratios(more$loading, less$marker))) {
+            stop("The fitted models do not have compatible normalization markers.",
+                 call. = FALSE)
+        }
+    }
+}
 
 .check_invariance_cluster_count <- function(n, clusters) {
     if (n < 2L) {

@@ -2,6 +2,11 @@
 
 ## Post-review fixes and improvements
 
+* `anova()` compares nested `cluster_invariance()` results using unrounded
+  ML Wishart profile discrepancies. Compare metric and scalar models directly
+  to test the added intercept constraints, or include the configural model
+  for sequential tests.
+
 * `cluster_fit()` supports reference-based scalar constraints: `"intercepts"`
   fixes loadings and observed intercepts while allowing local factor means;
   `"lv.means"` also fixes the factor means. Two-level references supply
