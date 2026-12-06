@@ -54,7 +54,7 @@
       <h1>Cluster-Level Measurement Invariance with clustinvar</h1>
                         <h4 data-toc-skip class="author">Mark Lai</h4>
             
-            <h4 data-toc-skip class="date">2026-12-04</h4>
+            <h4 data-toc-skip class="date">2026-12-06</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/vignettes/clustinvar.Rmd" class="external-link"><code>vignettes/clustinvar.Rmd</code></a></small>
       <div class="d-none name"><code>clustinvar.Rmd</code></div>
@@ -65,56 +65,70 @@
 <div class="section level2">
 <h2 id="introduction">Introduction<a class="anchor" aria-label="anchor" href="#introduction"></a>
 </h2>
-<p>Multilevel confirmatory factor analysis (MCFA) is a common approach
-for evaluating measurement invariance across clusters (e.g., schools,
-clinics, time points). MCFA provides an overall test of fit, but that
-test does not show whether the model fits each cluster well. Pooled
-covariance information can obscure cluster differences, so examining
-cluster-specific results can be useful.</p>
-<p>This vignette focuses on two functions for evaluating
-cluster-specific fit with an MCFA reference:</p>
+<p>A multilevel confirmatory factor analysis (MCFA) can fit a common
+factor structure to data with a clustering variable — students nested in
+schools, patients nested in clinics, respondents nested in countries.
+Its overall fit test reports how well the model fits the data in
+aggregate. It does not tell you whether the model fits
+<strong>each</strong> cluster: misfit in a few clusters can be hidden by
+good fit in many others.</p>
+<p><code>clustinvar</code> evaluates the model cluster by cluster. This
+vignette uses the <strong>reference-model workflow</strong>: fit a
+multilevel CFA once in <code>lavaan</code>, then evaluate that model
+within each cluster under progressively stronger equality constraints.
+Two functions do most of the work:</p>
 <ul>
 <li>
-<code><a href="../reference/cluster_fit.html">cluster_fit()</a></code>: Fits the same MCFA model separately
-within each cluster, supporting five constraint levels: configural
-(<code>"none"</code>), metric (<code>"loadings"</code>), equal latent
-variances + loadings (<code>"lv.variances"</code>), equal
-residual/unique variances + loadings (<code>"residuals"</code>), and
-homogeneity of implied covariance (<code>"all"</code>).</li>
+<code><a href="../reference/cluster_fit.html">cluster_fit()</a></code>: evaluates the model separately within
+each cluster, either re-estimating its free parameters (configural
+invariance) or fixing selected measurement, mean, or covariance
+parameters.</li>
 <li>
-<code><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code>: Combines usable per-cluster
-chi-square statistics into an omnibus summary for standard and robust
-(e.g., MLR/Yuan-Bentler) estimators.</li>
+<code><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code>: combines the per-cluster
+chi-square tests into a single omnibus (pooled) test of fit across
+clusters.</li>
 </ul>
-<p>For configural, metric, or scalar invariance without an MCFA
-reference, see the <a href="metric-scalar-invariance.html">metric and
-scalar invariance vignette</a>, which uses
-<code><a href="../reference/cluster_invariance.html">cluster_invariance()</a></code> to fit clusters separately.</p>
-<p>Because cluster sizes can be small, <code><a href="../reference/cluster_fit.html">cluster_fit()</a></code> adds
-Swain-corrected chi-square, p-value, and RMSEA columns by default.
-Optional pooled CFI/TLI can also use separately corrected target and
-baseline statistics. Swain correction is an approximation, including for
-robust tests.</p>
-<p>For continuous ML models, the default Wishart convention uses
-unbiased sample covariances and an N−1 chi-square multiplier. Use
-<code>likelihood = "normal"</code> to switch to the N-based convention.
-The chi-square reference distribution remains approximate in finite
-samples.</p>
-<p>Robust fits inherit estimator, test, and information settings from
-the reference model. Their results may differ from a fresh lavaan call
-using different information defaults. Swain correction is a small-sample
-approximation, including for unscaled tests.</p>
-<p>Use <code>clusters</code> in <code><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code>,
-<code><a href="../reference/pool_cluster_mi.html">pool_cluster_mi()</a></code>, or <code><a href="../reference/filter_clusters.html">filter_clusters()</a></code> to
-select cluster IDs from an existing result. IDs are matched exactly, not
-treated as row numbers. Pooling may use fewer clusters than requested
-when statistics or modification indices are unavailable. Selection does
-not refit the reference model; constrained subset pooling retains the
-original reference estimates and df adjustment.</p>
-<p>For details on the reasoning behind <code>clustinvar</code>’s
-algorithmic choices and the statistical formulas used (Swain correction,
-pooled chi-square reconstruction, pooled RMSEA), see the <a href="cluster-fit-details.html">How clustinvar Computes Cluster-Specific
-Fit</a> vignette.</p>
+<p>Two terms recur throughout:</p>
+<ul>
+<li>
+<strong>Admissibility</strong> — whether a cluster’s model converged
+and produced a valid solution (no Heywood cases, negative variances, or
+missing fit statistics). It reflects whether estimation
+<em>succeeded</em>, not how well the model <em>fits</em>; an admissible
+cluster can still fit poorly, and an inadmissible fit can still yield
+numerical statistics. Inspect its diagnostic before interpreting
+them.</li>
+<li>
+<strong><a href="cluster-fit-details.html#swain-correction">Swain
+correction</a></strong> — a small-sample adjustment for clusters with
+few observations, where raw chi-square values tend to be inflated. Where
+eligible, it reduces or leaves unchanged the selected chi-square and
+increases or leaves unchanged its reference p-value; RMSEA based on the
+same formula cannot increase. <code><a href="../reference/cluster_fit.html">cluster_fit()</a></code> requests
+<code>*.swain</code> columns by default and reports them where the
+correction is eligible; otherwise the corrected values are
+<code>NA</code>. Ordinary Swain correction requires a verified
+covariance-only test, so with a mean structure all observed item means
+must vary freely at fixed covariance. Unavailable corrections do not
+change the base statistics or admissibility. The correction is an
+approximation, including for robust tests.</li>
+</ul>
+<p>Related vignettes:</p>
+<ul>
+<li>
+<a href="metric-scalar-invariance.html">Metric and scalar invariance
+across independent clusters</a>: use this workflow instead when you have
+no multilevel reference model and want to fit each cluster
+separately.</li>
+<li>
+<a href="cluster-fit-details.html">How clustinvar Computes
+Cluster-Specific Fit</a>: the formulas behind the Swain correction,
+pooled chi-square, and pooled RMSEA, plus conventions such as the
+default Wishart likelihood’s N−1 chi-square multiplier (pass
+<code>likelihood = "normal"</code> for the N-based one) and the fact
+that cluster fits inherit the reference model’s estimator and test
+settings.</li>
+</ul>
 </div>
 <div class="section level2">
 <h2 id="setup">Setup<a class="anchor" aria-label="anchor" href="#setup"></a>
@@ -129,8 +143,10 @@ Fit</a> vignette.</p>
 <div class="section level2">
 <h2 id="step-1-fit-an-overall-mcfa-model">Step 1: Fit an Overall MCFA Model<a class="anchor" aria-label="anchor" href="#step-1-fit-an-overall-mcfa-model"></a>
 </h2>
-<p>First, fit a random-intercepts CFA model using
-<code><a href="https://rdrr.io/pkg/lavaan/man/cfa.html" class="external-link">lavaan::cfa()</a></code> with the <code>cluster</code> argument.</p>
+<p>First, fit a random-intercepts CFA with <code><a href="https://rdrr.io/pkg/lavaan/man/cfa.html" class="external-link">lavaan::cfa()</a></code>
+and the <code>cluster</code> argument. Level 2 models covariance among
+the cluster-level item intercepts; the reference model uses a common
+within-cluster covariance structure.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Use a subset with fewer clusters for faster computation</span></span>
 <span><span class="va">demo_subset</span> <span class="op">&lt;-</span> <span class="va">Demo.twolevel</span><span class="op">[</span><span class="va">Demo.twolevel</span><span class="op">$</span><span class="va">cluster</span> <span class="op">&lt;=</span> <span class="fl">10</span>, <span class="op">]</span></span>
@@ -156,7 +172,7 @@ Fit</a> vignette.</p>
 <span><span class="co">#&gt;    identified.</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit</span>, fit.measures <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="co">#&gt; lavaan 0.7-3 ended normally after 18 iterations</span></span>
+<span><span class="co">#&gt; lavaan 0.7-4 ended normally after 18 iterations</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;   Estimator                                         ML</span></span>
 <span><span class="co">#&gt;   Optimization method                           NLMINB</span></span>
@@ -170,6 +186,11 @@ Fit</a> vignette.</p>
 <span><span class="co">#&gt;   Test statistic                                 1.210</span></span>
 <span><span class="co">#&gt;   Degrees of freedom                                 2</span></span>
 <span><span class="co">#&gt;   P-value (Chi-square)                           0.546</span></span>
+<span><span class="co">#&gt;                                                       </span></span>
+<span><span class="co">#&gt;   Browne's residual (NT model-based) test             </span></span>
+<span><span class="co">#&gt;   Test statistic                                 1.162</span></span>
+<span><span class="co">#&gt;   Degrees of freedom                                 2</span></span>
+<span><span class="co">#&gt;   P-value (Chi-square)                           0.559</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Model Test Baseline Model:</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -207,7 +228,7 @@ Fit</a> vignette.</p>
 <span><span class="co">#&gt; Goodness of Fit Index:</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;   Goodness of Fit Index (GFI)                    1.000</span></span>
-<span><span class="co">#&gt;   90 Percent confidence interval - lower         0.975</span></span>
+<span><span class="co">#&gt;   90 Percent confidence interval - lower         0.976</span></span>
 <span><span class="co">#&gt;   90 Percent confidence interval - upper         1.000</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Level-specific Fit Measures (other level saturated):</span></span>
@@ -274,15 +295,90 @@ Fit</a> vignette.</p>
 <span><span class="co">#&gt;    .y2                0.529    0.325    1.629    0.103</span></span>
 <span><span class="co">#&gt;    .y3                0.639    0.388    1.646    0.100</span></span>
 <span><span class="co">#&gt;    .y4                0.682    0.426    1.601    0.109</span></span></code></pre></div>
+<p>The overall fit is the starting point. Everything below asks how well
+this model holds within each individual cluster.</p>
 </div>
 <div class="section level2">
 <h2 id="step-2-evaluate-cluster-specific-fit">Step 2: Evaluate Cluster-Specific Fit<a class="anchor" aria-label="anchor" href="#step-2-evaluate-cluster-specific-fit"></a>
 </h2>
+<p><code><a href="../reference/cluster_fit.html">cluster_fit()</a></code> evaluates the reference model within each
+cluster. The <code>constraint</code> argument chooses which reference
+parameters each cluster must share:</p>
+<table class="table">
+<colgroup>
+<col width="30%">
+<col width="41%">
+<col width="27%">
+</colgroup>
+<thead><tr class="header">
+<th>Constraint</th>
+<th>What it means</th>
+<th>Use case</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>"none"</code></td>
+<td>Re-estimates the reference model’s free parameters locally</td>
+<td>Initial exploration of cluster-level fit</td>
+</tr>
+<tr class="even">
+<td><code>"loadings"</code></td>
+<td>Fixes loadings at the reference estimates; other parameters
+re-estimated locally</td>
+<td>Test whether factor loadings generalize across clusters</td>
+</tr>
+<tr class="odd">
+<td><code>"intercepts"</code></td>
+<td>Fixes loadings and observed intercepts; latent means can vary by
+cluster</td>
+<td>Test reference-based scalar invariance</td>
+</tr>
+<tr class="even">
+<td><code>"lv.means"</code></td>
+<td>Also fixes latent means to the reference values</td>
+<td>Test scalar invariance with equal factor locations</td>
+</tr>
+<tr class="odd">
+<td><code>"lv.variances"</code></td>
+<td>Adds fixed latent variances to the loading constraint</td>
+<td>Test latent variance (dispersion) equality beyond metric
+invariance</td>
+</tr>
+<tr class="even">
+<td><code>"residuals"</code></td>
+<td>Adds fixed residual variances to the loading constraint</td>
+<td>Test indicator unique variance equality across clusters</td>
+</tr>
+<tr class="odd">
+<td><code>"all"</code></td>
+<td>Fixes the reference-implied covariance; means handled subject to
+reference restrictions</td>
+<td>Check the estimated reference covariance against each cluster
+without refitting covariances</td>
+</tr>
+</tbody>
+</table>
+<p>The scalar levels require a continuous reference with a mean
+structure and freely estimated observed intercepts. In the two-level
+example above, these intercepts are taken from the between level.
+<code>"lv.means"</code> aligns estimated or nonzero between-level latent
+means to the within-level factor through a shared fixed marker. Use
+<code>"intercepts"</code> for per-cluster diagnostics; pooled inference
+is unavailable because local latent means can absorb some shared
+intercept differences. The subsections below illustrate configural,
+metric, and covariance constraints.</p>
+<p><code>constraint</code> takes one value; <code>"intercepts"</code>
+already includes the loading constraint, and <code>"lv.variances"</code>
+and <code>"residuals"</code> each extend <code>"loadings"</code> rather
+than forming a ladder. Use
+<code>cluster_invariance(cluster.equal = c("loadings", "intercepts"))</code>
+to estimate a common scalar pattern from independent fits.</p>
 <div class="section level3">
-<h3 id="configural-invariance-no-constraints">Configural Invariance (No Constraints)<a class="anchor" aria-label="anchor" href="#configural-invariance-no-constraints"></a>
+<h3 id="configural-invariance-constraint-none">Configural invariance (<code>constraint = "none"</code>)<a class="anchor" aria-label="anchor" href="#configural-invariance-constraint-none"></a>
 </h3>
-<p>By default, the Swain correction for small sample is applied to the
-chi-square statistic.</p>
+<p>Each cluster is refit with its free parameters estimated locally,
+without cross-cluster equality constraints. This is the loosest check:
+does the factor structure hold within each cluster on its own?</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">config_results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span>
 <span>  <span class="va">fit</span>,</span>
@@ -322,15 +418,30 @@ chi-square statistic.</p>
 <span><span class="co">#&gt;  Fit failed, did not converge, or produced an invalid robust scaling factor</span></span>
 <span><span class="co">#&gt;                                                                            </span></span>
 <span><span class="co">#&gt; </span></span></code></pre></div>
-<p>The returned data frame contains: - <code>cluster</code>: Cluster
-identifier - <code>n_j</code>: Sample size in that cluster - Fit measure
-columns (e.g., <code>chisq</code>, <code>df</code>, <code>pvalue</code>)
-- <code>note</code>: Warnings (e.g., <code>"n_j &lt;= P"</code> for
-clusters too small to estimate the model)</p>
+<p>The result has one row per cluster:</p>
+<ul>
+<li>
+<code>cluster</code> and <code>n_j</code>: the cluster ID and its
+sample size.</li>
+<li>The requested fit measures (<code>chisq</code>, <code>df</code>,
+<code>pvalue</code>, <code>rmsea</code>, <code>cfi</code>,
+<code>srmr</code>). The chi-square-based measures (<code>chisq</code>,
+<code>pvalue</code>, <code>rmsea</code>) each also have a
+<code>*.swain</code> counterpart.</li>
+<li>
+<code>admissible</code>: whether the cluster’s fit is a valid
+solution (see Introduction).</li>
+<li>
+<code>note</code>: warnings, e.g., <code>"n_j &lt;= P"</code> for
+clusters too small to estimate the model.</li>
+</ul>
 </div>
 <div class="section level3">
-<h3 id="metric-invariance-loadings-fixed">Metric Invariance (Loadings Fixed)<a class="anchor" aria-label="anchor" href="#metric-invariance-loadings-fixed"></a>
+<h3 id="metric-invariance-constraint-loadings">Metric invariance (<code>constraint = "loadings"</code>)<a class="anchor" aria-label="anchor" href="#metric-invariance-constraint-loadings"></a>
 </h3>
+<p>Factor loadings are fixed at the overall-model estimates; everything
+else is refit per cluster. This asks whether each indicator relates to
+the factor equally strongly in every cluster.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">metric_results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span>
 <span>  <span class="va">fit</span>,</span>
@@ -365,13 +476,13 @@ clusters too small to estimate the model)</p>
 <span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)</span></span></code></pre></div>
 </div>
 <div class="section level3">
-<h3 id="equal-loadings-and-equal-latent-variances">Equal Loadings and Equal Latent Variances<a class="anchor" aria-label="anchor" href="#equal-loadings-and-equal-latent-variances"></a>
+<h3 id="equal-loadings-and-latent-variances-constraint-lv-variances">Equal loadings and latent variances
+(<code>constraint = "lv.variances"</code>)<a class="anchor" aria-label="anchor" href="#equal-loadings-and-latent-variances-constraint-lv-variances"></a>
 </h3>
-<p>This constraint level fixes both factor loadings and latent variances
-to the MCFA estimates, while allowing latent covariances and residual
-variances to vary freely across clusters. This is useful for testing
-whether the variance of the latent factor is invariant across clusters,
-beyond metric invariance.</p>
+<p>This level adds fixed latent (factor) variances to the metric
+constraint, while latent covariances and residual variances remain free.
+It asks whether the factor has the same variance (dispersion) in every
+cluster, beyond metric invariance.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">lv_variance_results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span>
 <span>  <span class="va">fit</span>,</span>
@@ -406,13 +517,13 @@ beyond metric invariance.</p>
 <span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)</span></span></code></pre></div>
 </div>
 <div class="section level3">
-<h3 id="equal-loadings-and-equal-residual-variances">Equal Loadings and Equal Residual Variances<a class="anchor" aria-label="anchor" href="#equal-loadings-and-equal-residual-variances"></a>
+<h3 id="equal-loadings-and-residual-variances-constraint-residuals">Equal loadings and residual variances
+(<code>constraint = "residuals"</code>)<a class="anchor" aria-label="anchor" href="#equal-loadings-and-residual-variances-constraint-residuals"></a>
 </h3>
-<p>This constraint level fixes both factor loadings and residual
-(unique) variances to the MCFA estimates, while allowing latent
-variances and covariances to vary freely across clusters. This is useful
-for testing whether the unique variance of each indicator is invariant
-across clusters.</p>
+<p>This level adds fixed residual (unique) variances to the metric
+constraint, while latent variances and covariances remain free. It asks
+whether each indicator’s unexplained variance is the same in every
+cluster.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">residuals_results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span>
 <span>  <span class="va">fit</span>,</span>
@@ -440,15 +551,17 @@ across clusters.</p>
 <span><span class="co">#&gt;       0.621        0.748            0.748       TRUE</span></span></code></pre></div>
 </div>
 <div class="section level3">
-<h3 id="homogeneity-of-covariance">Homogeneity of Covariance<a class="anchor" aria-label="anchor" href="#homogeneity-of-covariance"></a>
+<h3 id="homogeneity-of-implied-covariance-constraint-all">Homogeneity of implied covariance
+(<code>constraint = "all"</code>)<a class="anchor" aria-label="anchor" href="#homogeneity-of-implied-covariance-constraint-all"></a>
 </h3>
-<p>The MCFA model, without random loadings, random latent variances, or
-random unique variances, places a very strong assumption that the
-covariance structure is homogeneous across clusters. This is achieved
-when the loadings, latent variances (and covariances), and unique
-variances (and covariances) are constrained to be equal across clusters.
-The <code>constraint = "all"</code> option evaluates the implied fit of
-the overall model to each cluster.</p>
+<p>The tightest level: loadings, latent variances and covariances, and
+unique variances and covariances are all fixed at the overall-model
+estimates, and each cluster’s data are evaluated against them without
+refitting covariances. An MCFA without random loadings, variances, or
+unique variances assumes a homogeneous covariance structure across
+clusters; this level checks each cluster against that estimated
+reference covariance. It is a descriptive comparison, not a calibrated
+test of homogeneity.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">homogeneity_results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span>
 <span>  <span class="va">fit</span>,</span>
@@ -493,14 +606,20 @@ the overall model to each cluster.</p>
 <div class="section level2">
 <h2 id="step-3-pool-chi-square-statistics">Step 3: Pool Chi-Square Statistics<a class="anchor" aria-label="anchor" href="#step-3-pool-chi-square-statistics"></a>
 </h2>
-<p>For robust estimators such as MLR, per-cluster chi-square statistics
-are scaled. <code><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> handles both scaled and
-unscaled cases.</p>
+<p>So far the results are one row per cluster.
+<code><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> combines them into a single omnibus
+statistic. Where the reference distribution is justified, it tests the
+joint null of adequate fit in all contributing clusters. The pooled
+chi-square is a sum of cluster discrepancies; rejection does not locate
+misfit, and nonrejection does not establish good fit in every cluster.
+For that, use the per-cluster results from Step 2. Only clusters with
+usable statistics contribute; admissibility alone does not determine
+inclusion.</p>
 <div class="section level3">
-<h3 id="unscaled-estimator-example">Unscaled Estimator Example<a class="anchor" aria-label="anchor" href="#unscaled-estimator-example"></a>
+<h3 id="standard-unscaled-estimators">Standard (unscaled) estimators<a class="anchor" aria-label="anchor" href="#standard-unscaled-estimators"></a>
 </h3>
-<p>If you used a standard maximum likelihood estimator, pooling is
-straightforward:</p>
+<p>With ordinary maximum likelihood, pooling sums the cluster
+chi-squares and degrees of freedom:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">config_results</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Pooled chi-square(18) = 27.9, p = 0.0641, RMSEA = 0.24</span></span>
@@ -508,23 +627,23 @@ straightforward:</p>
 <span><span class="co">#&gt;           9        27.9 18             NA  0.0641  0.24      95</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Pooled from `chisq.swain`.</span></span></code></pre></div>
-<p>The result includes pooled RMSEA, a summary of approximate misfit
-across clusters. Lower values indicate closer fit. It is calculated from
-the pooled chi-square and degrees of freedom, accounting for the number
-of clusters, rather than by averaging cluster-specific RMSEA values.
-Inspect individual clusters too, because a single summary cannot show
-where misfit occurs.</p>
-<p>The pooled chi-square is a sum of cluster discrepancies, not a test
-that a model fits every cluster or a measure of average fit. Only
-clusters with usable statistics contribute; admissibility alone does not
-determine inclusion.</p>
-<p>To select cluster IDs, pass <code>clusters</code> directly. The
-request is applied before statistic-validity checks, so the actual
-contributing set may be smaller:</p>
+<p>The result includes a pooled RMSEA, a summary of approximate misfit
+across clusters. It is calculated from the pooled chi-square and degrees
+of freedom, accounting for the number of clusters, rather than by
+averaging cluster-specific RMSEA values. Inspect individual clusters
+too, because a single summary cannot show where misfit occurs.</p>
+<p>To pool only some clusters, pass their IDs with
+<code>clusters</code>. IDs are matched exactly, not treated as row
+numbers. The request is applied before statistic-validity checks, so the
+contributing set may be smaller than requested. Selection does not refit
+the reference model.</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">config_results</span>, clusters <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">5</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/filter_clusters.html">filter_clusters</a></span><span class="op">(</span><span class="va">config_results</span>, clusters <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">5</span><span class="op">)</span>, admissible <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
-<p>For constrained fits (<code>constraint != "none"</code>), pooled
+<p><code><a href="../reference/filter_clusters.html">filter_clusters()</a></code> keeps only the requested rows. Setting
+<code>admissible = FALSE</code> skips its admissibility filter, so this
+call selects the three IDs without requiring an admissible fit.</p>
+<p>For constrained fits (<code>constraint != "none"</code>), the pooled
 degrees of freedom subtract the number of reused reference parameters.
 This is the package’s df adjustment, not a guarantee that the pooled
 p-value is calibrated. Treat constrained pooled RMSEA as descriptive,
@@ -533,10 +652,14 @@ the <a href="cluster-fit-details.html">technical vignette</a> for
 details.</p>
 </div>
 <div class="section level3">
-<h3 id="scaled-estimator-example">Scaled Estimator Example<a class="anchor" aria-label="anchor" href="#scaled-estimator-example"></a>
+<h3 id="robust-scaled-estimators">Robust (scaled) estimators<a class="anchor" aria-label="anchor" href="#robust-scaled-estimators"></a>
 </h3>
-<p>For MLR (robust) fits, the function automatically back-calculates
-unadjusted chi-squares and reconstructs a global scaled statistic:</p>
+<p>With robust estimators such as MLR, each cluster’s chi-square is
+divided by its own scaling factor, so the scaled values cannot be summed
+directly. <code><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> undoes the cluster-specific
+robust scaling of the selected statistics, retaining Swain if selected,
+sums them, and re-applies a degrees-of-freedom-weighted mean scaling
+factor.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># First, re-fit with MLR estimator (using the same subset for speed)</span></span>
 <span><span class="va">fit_robust</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/lavaan/man/cfa.html" class="external-link">cfa</a></span><span class="op">(</span></span>
@@ -576,12 +699,12 @@ unadjusted chi-squares and reconstructs a global scaled statistic:</p>
 <span><span class="co">#&gt;                16.2   0.478               1.33        &lt;0.001            &lt;0.001</span></span>
 <span><span class="co">#&gt;               0.384   0.768                  0         0.779             0.779</span></span>
 <span><span class="co">#&gt;  pvalue.scaled.swain pvalue.scaled.swain.adj admissible</span></span>
-<span><span class="co">#&gt;                0.790                 0.82530      FALSE</span></span>
+<span><span class="co">#&gt;                0.790                 0.82529      FALSE</span></span>
 <span><span class="co">#&gt;                0.210                 0.37863      FALSE</span></span>
-<span><span class="co">#&gt;                0.737                 0.82530       TRUE</span></span>
+<span><span class="co">#&gt;                0.737                 0.82529       TRUE</span></span>
 <span><span class="co">#&gt;                   NA                      NA      FALSE</span></span>
 <span><span class="co">#&gt;               &lt;0.001                 0.00209      FALSE</span></span>
-<span><span class="co">#&gt;                0.825                 0.82530      FALSE</span></span>
+<span><span class="co">#&gt;                0.825                 0.82529      FALSE</span></span>
 <span><span class="co">#&gt;                                     admissibility_note</span></span>
 <span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)</span></span>
 <span><span class="co">#&gt;  Post-check failed (negative variance or Heywood case)</span></span>
@@ -608,33 +731,37 @@ unadjusted chi-squares and reconstructs a global scaled statistic:</p>
 <p>The output includes:</p>
 <ul>
 <li>
-<code>n_clusters</code>: Number of valid clusters used in
-pooling</li>
+<code>n_clusters</code>: number of clusters used in pooling.</li>
 <li>
-<code>chisq.scaled.swain</code>: Pooled scaled chi-square statistic
-with Swain correction (the default)</li>
+<code>chisq.scaled.swain</code>: pooled scaled chi-square with Swain
+correction (the default).</li>
 <li>
-<code>df</code>: Total degrees of freedom (summed across clusters,
-adjusted downward by <code>n_constrained</code> for constrained
-fits)</li>
+<code>df</code>: total degrees of freedom, adjusted downward by
+<code>n_constrained</code> for constrained fits.</li>
 <li>
-<code>scaling.factor</code>: Degrees-of-freedom-weighted mean
-scaling factor</li>
+<code>scaling.factor</code>: degrees-of-freedom-weighted mean
+scaling factor.</li>
 <li>
-<code>p.value</code>: Omnibus p-value</li>
+<code>p.value</code>: omnibus p-value.</li>
 <li>
-<code>n_constrained</code>: Number of pooled parameters subtracted
-from df (stored as attribute; 0 for <code>"none"</code>)</li>
+<code>n_constrained</code>: number of reused reference parameters
+subtracted from df (stored as an attribute; 0 for
+<code>"none"</code>).</li>
 </ul>
-<p>The adjusted p-value is approximate. With robust estimators, ordinary
-cluster tests and Swain-corrected statistics do not by themselves
-provide general calibration. The optional pooled
+<p>Where the reference distribution is justified, the pooled result
+tests the joint null of adequate fit in all contributing clusters.
+Rejection does not locate misfit, and nonrejection does not establish
+good fit in every cluster. This single p-value is not BH-adjusted; BH
+applies to the separate per-cluster tests. With robust estimators,
+ordinary cluster tests and Swain-corrected statistics do not by
+themselves provide general calibration. The optional pooled
 <code>rmsea.robust</code>, <code>cfi.robust</code>, and
 <code>tli.robust</code> indices have narrower support; in particular,
 they are unavailable for FIML or when a Swain-corrected statistic is
 selected. Experimental <code>rmsea.robust.swain</code> and
 <code>cfi.robust.swain</code> can be requested separately for eligible
-Swain pools. See the technical vignette for eligibility.</p>
+Swain pools. See the <a href="cluster-fit-details.html">technical
+vignette</a> for eligibility.</p>
 <p>This scaled reconstruction does not apply to MLMV or MLMVS. For
 eligible separate-cluster fits with those estimators, see the
 approximate <code>cluster_invariance()$configural_test</code> and, for
@@ -642,68 +769,33 @@ MLMVS only, the experimental Satterthwaite pooling option in the <a href="metric
 vignette</a>.</p>
 </div>
 <div class="section level3">
-<h3 id="fiml-with-missing-data">FIML with Missing Data<a class="anchor" aria-label="anchor" href="#fiml-with-missing-data"></a>
+<h3 id="missing-data-fiml">Missing data (FIML)<a class="anchor" aria-label="anchor" href="#missing-data-fiml"></a>
 </h3>
 <p>For continuous data with missing values,
 <code>cluster_fit(test = "fiml.sb")</code> adds a Satorra–Bentler FIML
-statistic without replacing the raw ML results. For configural fits,
+statistic without replacing the raw ML results. It requires raw
+observations and uses normal-ML FIML; it is not available for covariance
+moments, <code>constraint = "all"</code>, nested LRTs, or the
+independent-cluster invariance workflow. For configural fits,
 <code>pool_cluster_chisq(..., chisq_col = "chisq.sb.fiml")</code> sums
 the corrected statistics. The pooled p-value is a nominal reference tail
 area, not a calibrated joint test. Pooling is unavailable if the cluster
-fits reuse estimated reference parameters. See the <a href="example-esm.html">ESM vignette</a> for a worked example and
-missing-data caveats.</p>
+fits reuse estimated reference parameters.</p>
+<p>For metric or scalar invariance with retained MLR/FIML fits, see the
+<a href="metric-scalar-invariance.html#mlr-with-missing-data">independent-cluster
+vignette</a>.</p>
 </div>
-</div>
-<div class="section level2">
-<h2 id="notes-on-constraint-levels">Notes on Constraint Levels<a class="anchor" aria-label="anchor" href="#notes-on-constraint-levels"></a>
-</h2>
-<table class="table">
-<colgroup>
-<col width="30%">
-<col width="41%">
-<col width="27%">
-</colgroup>
-<thead><tr class="header">
-<th>Constraint</th>
-<th>What it means</th>
-<th>Use case</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td><code>"none"</code></td>
-<td>Configural invariance: each cluster estimate freely</td>
-<td>Initial exploration of cluster-level fit</td>
-</tr>
-<tr class="even">
-<td><code>"loadings"</code></td>
-<td>Metric invariance: loadings fixed to MCFA estimates</td>
-<td>Test whether factor loadings generalize across clusters</td>
-</tr>
-<tr class="odd">
-<td><code>"lv.variances"</code></td>
-<td>Loadings and latent variances fixed, covariances free</td>
-<td>Test latent variance equality beyond metric invariance</td>
-</tr>
-<tr class="even">
-<td><code>"residuals"</code></td>
-<td>Loadings and residual variances fixed, latents free</td>
-<td>Test indicator unique variance equality across clusters</td>
-</tr>
-<tr class="odd">
-<td><code>"all"</code></td>
-<td>Implied fit: no re-fitting, uses ML estimates directly</td>
-<td>Evaluate implied fit at the overall solution</td>
-</tr>
-</tbody>
-</table>
 </div>
 <div class="section level2">
 <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>
 </h2>
 <ul>
 <li>Ryu, E., &amp; West, S. G. (2009). Level-specific evaluation of
-model fit in multilevel structural equation modeling. Structural
-equation modeling, 16(4), 583-601.</li>
+model fit in multilevel structural equation modeling. <em>Structural
+Equation Modeling</em>, 16(4), 583–601.</li>
+<li>Swain, A. J. (1975). <em>Analysis of parametric structures for
+variance matrices</em> [Unpublished doctoral dissertation]. Department
+of Statistics, University of Adelaide, Australia.</li>
 </ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

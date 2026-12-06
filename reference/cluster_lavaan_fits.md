@@ -57,7 +57,7 @@ fit <- lavaan::cfa(
 cf <- cluster_fit(fit, return_lavaan = TRUE)
 cluster_lavaan_fits(cf)
 #> $`1`
-#> lavaan 0.7-3 ended normally after 81 iterations
+#> lavaan 0.7-4 ended normally after 81 iterations
 #> 
 #>   Estimator                                         ML
 #>   Optimization method                           NLMINB
@@ -70,9 +70,14 @@ cluster_lavaan_fits(cf)
 #>   Test statistic                                 0.253
 #>   Degrees of freedom                                 2
 #>   P-value (Chi-square)                           0.881
+#>                                                       
+#>   Browne's residual (NT model-based) test             
+#>   Test statistic                                 0.250
+#>   Degrees of freedom                                 2
+#>   P-value (Chi-square)                           0.883
 #> 
 #> $`2`
-#> lavaan 0.7-3 ended normally after 34 iterations
+#> lavaan 0.7-4 ended normally after 34 iterations
 #> 
 #>   Estimator                                         ML
 #>   Optimization method                           NLMINB
@@ -85,9 +90,14 @@ cluster_lavaan_fits(cf)
 #>   Test statistic                                 2.744
 #>   Degrees of freedom                                 2
 #>   P-value (Chi-square)                           0.254
+#>                                                       
+#>   Browne's residual (NT model-based) test             
+#>   Test statistic                                 2.063
+#>   Degrees of freedom                                 2
+#>   P-value (Chi-square)                           0.356
 #> 
 #> $`3`
-#> lavaan 0.7-3 ended normally after 20 iterations
+#> lavaan 0.7-4 ended normally after 20 iterations
 #> 
 #>   Estimator                                         ML
 #>   Optimization method                           NLMINB
@@ -100,12 +110,17 @@ cluster_lavaan_fits(cf)
 #>   Test statistic                                 0.281
 #>   Degrees of freedom                                 2
 #>   P-value (Chi-square)                           0.869
+#>                                                       
+#>   Browne's residual (NT model-based) test             
+#>   Test statistic                                 0.266
+#>   Degrees of freedom                                 2
+#>   P-value (Chi-square)                           0.875
 #> 
 #> $`4`
 #> NULL
 #> 
 #> $`5`
-#> lavaan 0.7-3 ended normally after 24 iterations
+#> lavaan 0.7-4 ended normally after 24 iterations
 #> 
 #>   Estimator                                         ML
 #>   Optimization method                           NLMINB
@@ -118,5 +133,10 @@ cluster_lavaan_fits(cf)
 #>   Test statistic                                10.564
 #>   Degrees of freedom                                 2
 #>   P-value (Chi-square)                           0.005
+#>                                                       
+#>   Browne's residual (NT model-based) test             
+#>   Test statistic                                 3.778
+#>   Degrees of freedom                                 2
+#>   P-value (Chi-square)                           0.151
 #> 
 ```

@@ -72,7 +72,7 @@ dev/                      # Developer scratch scripts (not part of package)</cod
 <code>x</code> can be a fitted <code>lavaan</code> object (from <code><a href="https://rdrr.io/pkg/lavaan/man/cfa.html" class="external-link">lavaan::cfa()</a></code> with <code>cluster=</code>) or a <code>data.frame</code>
 </li>
 <li>
-<code>constraint</code>: <code>"none"</code> (configural), <code>"loadings"</code> (metric), <code>"lv.variances"</code>, <code>"residuals"</code>, <code>"all"</code>
+<code>constraint</code>: <code>"none"</code> (configural), <code>"loadings"</code> (metric), <code>"intercepts"</code> (scalar), <code>"lv.means"</code> (scalar with fixed latent means), <code>"lv.variances"</code>, <code>"residuals"</code>, <code>"all"</code>
 </li>
 <li>Returns a <code>cluster_fit</code> S3 object (inherits <code>data.frame</code>) with one row per cluster</li>
 <li>Columns: <code>cluster</code>, <code>n_j</code>, fit measure columns (e.g. <code>chisq</code>, <code>df</code>, <code>pvalue</code>), and optionally Swain-corrected columns (<code>.swain</code> suffix) and BH-adjusted p-values (<code>.adj</code> suffix)</li>

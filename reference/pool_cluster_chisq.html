@@ -406,6 +406,10 @@ Herzog and Boomsma (2009, <a href="https://doi.org/10.1080/10705510802561279" cl
 target-only adjustment for ordinary ML, not for robust pooled indices.
 An exploratory six-condition pilot favored target-only CFI and found mixed
 results for RMSEA; it does not establish general calibration.</p>
+<p>Pooled inference is unavailable for scalar <code>constraint = "intercepts"</code>
+because local latent means can absorb shared intercept directions. For
+<code>constraint = "lv.means"</code>, explicit reference equality or inequality
+constraints also prevent verification of the pooled df adjustment.</p>
 <p>Pooled df subtracts <code>n_constrained</code>, the number of reference parameters
 reused across clusters, when this attribute is stored on a <code>cluster_fit</code>
 object or plain data frame. Inputs marked as constrained require a valid

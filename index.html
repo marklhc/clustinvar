@@ -76,7 +76,7 @@
 <tbody>
 <tr>
 <td><code><a href="reference/cluster_fit.html">cluster_fit()</a></code></td>
-<td>Fits MCFA models separately within each cluster at five constraint levels: configural, metric, fixed latent variances, fixed residuals, and implied fit; also accepts lavaan-style <code>sample.cov</code>/<code>sample.mean</code>/<code>sample.nobs</code> moment input</td>
+<td>Fits reference models separately within each cluster under configural, metric, scalar, equal latent means, fixed latent variances, fixed residuals, or implied-fit constraints; also accepts lavaan-style <code>sample.cov</code>/<code>sample.mean</code>/<code>sample.nobs</code> moment input</td>
 </tr>
 <tr>
 <td><code><a href="reference/cluster_invariance.html">cluster_invariance()</a></code></td>
@@ -243,7 +243,7 @@
 <div class="section level2">
 <h2 id="constraint-levels">Constraint Levels<a class="anchor" aria-label="anchor" href="#constraint-levels"></a>
 </h2>
-<p><code><a href="reference/cluster_fit.html">cluster_fit()</a></code> supports five constraint levels. Fixed latent variances and fixed residual variances are alternative extensions of metric invariance:</p>
+<p><code><a href="reference/cluster_fit.html">cluster_fit()</a></code> supports seven constraint levels:</p>
 <table class="table">
 <colgroup>
 <col width="33%">
@@ -267,6 +267,16 @@
 <td>Are factor loadings generalizable across clusters?</td>
 </tr>
 <tr>
+<td><code>"intercepts"</code></td>
+<td>Scalar — loadings and observed intercepts fixed; factor means can vary</td>
+<td>Do clusters share the same measurement scale and origin?</td>
+</tr>
+<tr>
+<td><code>"lv.means"</code></td>
+<td>Scalar + latent means fixed</td>
+<td>Are factor locations also equal across clusters?</td>
+</tr>
+<tr>
 <td><code>"lv.variances"</code></td>
 <td>Metric + latent variances fixed</td>
 <td>Is the latent variance invariant beyond metric invariance?</td>
@@ -278,11 +288,13 @@
 </tr>
 <tr>
 <td><code>"all"</code></td>
-<td>Implied fit — no re-fitting, uses overall solution</td>
+<td>Implied fit — reference covariance, means subject to reference restrictions</td>
 <td>Does the assumed homogeneity of covariance hold?</td>
 </tr>
 </tbody>
 </table>
+<p>Supply one <code>constraint</code> level; <code>"intercepts"</code> already includes the loading constraint. To estimate a common scalar pattern across clusters, use <code>cluster_invariance(cluster.equal = c("loadings", "intercepts"))</code>. <code>"lv.variances"</code> and <code>"residuals"</code> each extend <code>"loadings"</code> independently of the scalar levels.</p>
+<p>The scalar levels require a continuous reference with a mean structure and freely estimated observed intercepts. In a two-level reference, intercepts come from the between level and estimated or nonzero latent means are aligned using a shared fixed marker. Pooled inference is unavailable for <code>"intercepts"</code>, and for <code>"lv.means"</code> when the reference has explicit equality or inequality constraints.</p>
 <p>Continuous ML fits default to the Wishart (N−1) convention; use <code>likelihood = "normal"</code> for N-based statistics. Swain correction adds <code>.swain</code> columns alongside the base statistics. Both test references are approximate in finite samples. Use <code><a href="reference/filter_clusters.html">filter_clusters()</a></code> to exclude inadmissible fits explicitly; pooling otherwise uses all clusters with usable test statistics.</p>
 <p><code><a href="reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> chooses the chi-square family (<code>chisq_col</code>) and the Swain correction (<code>use_swain</code>) independently: each family carries its own Swain-corrected column, corrected with that family’s own degrees of freedom, so the raw (unscaled/Wishart) family can be pooled under the fitted likelihood convention. The raw family is not a robust-scaled test. The per-cluster multiple-testing adjustment (default Benjamini-Hochberg) is applied over the cohort present at fit time; selecting a subset of clusters for pooling recomputes the pooled omnibus p-value over that subset but does not re-run the per-cluster adjustment, which stays stored against the original cohort. An experimental <code>pooling = "satterthwaite"</code> mode offers an MLMVS moment-matched global omnibus for independently fitted configural clusters; it is approximate and requires admissible, unbounded fits with complete continuous data and <code>use_swain = FALSE</code>.</p>
 <p>For continuous data with missing values, <code>cluster_fit(test = "fiml.sb")</code> adds a Satorra–Bentler FIML statistic alongside the raw ML results. For configural fits, <code>pool_cluster_chisq(..., chisq_col = "chisq.sb.fiml")</code> sums the corrected statistics; its p-value is a nominal reference tail area, not a calibrated joint test. See the <a href="vignettes/example-esm.Rmd">ESM vignette</a> for a worked example and missing-data caveats.</p>

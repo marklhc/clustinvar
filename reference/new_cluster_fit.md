@@ -34,7 +34,8 @@ new_cluster_fit(
 - constraint:
 
   Character. Constraint level used (`"none"`, `"loadings"`,
-  `"lv.variances"`, `"residuals"`, or `"all"`).
+  `"intercepts"`, `"lv.means"`, `"lv.variances"`, `"residuals"`, or
+  `"all"`).
 
 - fit_measures:
 

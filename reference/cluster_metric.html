@@ -161,7 +161,7 @@ expected-information scoring. Finite-step profile discrepancies are
 optimization approximations; the metric-versus-configural likelihood-ratio
 test is included only at score convergence. Profile standard errors use the
 inverse expected efficient information and are not robust to misspecification.</p>
-<p>Both methods require converged, listwise configural fits with stored lavaan
+<p>Both methods require converged configural fits with stored lavaan
 objects. Profiles require ordinary continuous ML/Wishart with the standard
 test, finite discrepancies, and positive-definite implied observed
 covariances under either policy. Both policies reject forced configural
@@ -213,6 +213,19 @@ estimator-specific robust standard errors and information settings (for example,
 with <code>store.vcov = TRUE</code> and <code>return_lavaan = TRUE</code>. This method is distinct
 from <code>cluster_fit(..., constraint = "loadings")</code>, which fixes loadings to a
 previously fitted multilevel reference.</p>
+<p>Robust MD ordinarily uses listwise handling. It also accepts retained
+continuous-indicator MLR fits using normal-likelihood FIML
+(<code>missing = "ml"</code> or <code>"fiml"</code>), with observed-Hessian, first-order HC0
+Huber–White covariance. For example, fit with <code><a href="cluster_fit.html">cluster_fit()</a></code> using
+<code>constraint = "none"</code>, <code>estimator = "MLR"</code>, <code>likelihood = "normal"</code>,
+<code>missing = "fiml"</code>, <code>meanstructure = TRUE</code>, <code>se = "robust.huber.white"</code>,
+<code>information = "observed"</code>, <code>store.vcov = TRUE</code>, <code>return_lavaan = TRUE</code>,
+and <code>swain_correction = FALSE</code>. Do not mix FIML and listwise fits among the
+selected clusters. Other FIML estimators, missing-data modes, and the
+separate <code>test = "fiml.sb"</code> are not supported. FIML inference assumes
+ignorable missingness (MCAR or MAR under the modeled likelihood); robust
+covariance does not correct bias from a misspecified likelihood or MNAR.
+Only profile fitting uses retained sample moments.</p>
     </div>
 
     <div class="section level2">

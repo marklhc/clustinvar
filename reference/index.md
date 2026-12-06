@@ -2,6 +2,9 @@
 
 ## All functions
 
+- [`anova(`*`<cluster_invariance>`*`)`](https://marklhc.github.io/clustinvar/reference/anova.cluster_invariance.md)
+  : Compare nested cluster invariance models
+
 - [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
   : Evaluate Cluster-Specific Fit with Optional Constraint Levels
 

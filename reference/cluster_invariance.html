@@ -167,13 +167,12 @@ see <code><a href="cluster_fit.html">cluster_fit()</a></code>.</p></dd>
 
 <dt id="arg-swain-correction-adjust">swain_correction, adjust<a class="anchor" aria-label="anchor" href="#arg-swain-correction-adjust"></a></dt>
 <dd><p>Applied to the configural-stage results; for
-moment input they are passed to <code><a href="cluster_fit.html">cluster_fit()</a></code>. <code>swain_correction = TRUE</code> is
-the effective default only for fresh ordinary-ML fits and applies only to
-verified covariance-only tests. For robust estimators
-the Swain correction is not applied: omission means off, and explicitly
-requesting it is an error. Reused <code>cluster_fit</code> input is never refitted or
-readjusted, so these arguments cannot change stored results; an explicit
-<code>swain_correction = TRUE</code> with a reused robust configural fit errors.</p></dd>
+moment input they are passed to <code><a href="cluster_fit.html">cluster_fit()</a></code>. Swain is on by default
+for fresh ordinary-ML fits and off by default for fresh robust fits.
+Set <code>swain_correction = TRUE</code> to add per-cluster sensitivity diagnostics
+for a fresh robust fit. Reused <code>cluster_fit</code> input is never refitted or
+readjusted: existing Swain columns are preserved even with <code>FALSE</code>, and
+explicit <code>TRUE</code> requires a stored <code>chisq.scaled.swain</code> column for robust fits.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -242,11 +241,26 @@ Fresh raw MLMVS fits also store the unrounded test components
 used by <code><a href="pool_cluster_chisq.html">pool_cluster_chisq()</a></code> with <code>pooling = "satterthwaite"</code>, even when
 <code>return_lavaan = FALSE</code>. That separate procedure requires verified complete
 input for all selected clusters, not just a listwise fit.</p>
+<p>Local Swain diagnostics in <code>$configural</code> use the same calculation as
+<code><a href="cluster_fit.html">cluster_fit()</a></code>. They require a verified covariance-only test: with a mean
+structure, all observed means must vary freely at fixed covariance. The raw
+and scaled statistics each use their own reported df; <code>c.swain</code> records the
+active family's factor. For MLMV the factor multiplies the already shifted
+statistic; for MLMVS it uses the fractional reference df. These are
+unvalidated heuristic extensions, not calibrated robust p-values. Unavailable
+corrections leave base statistics and admissibility unchanged. Adjustment
+(BH by default) is applied separately to each p-value column, including
+the <code>.swain</code> columns.</p>
+<p>Swain does not change <code>configural_test</code>, the MD statistic, profile LR tests,
+or <code><a href="https://rdrr.io/r/stats/anova.html" class="external-link">anova()</a></code>. If you separately pass <code>$configural</code> to <code><a href="pool_cluster_chisq.html">pool_cluster_chisq()</a></code>
+or <code><a href="filter_clusters.html">filter_clusters()</a></code> with fit thresholds, their usual column-selection
+rules apply. Use <code>use_swain = FALSE</code> to pool the base statistics where
+eligible; legacy scaled pooling still excludes MLMV and MLMVS.</p>
 <p>Inference assumes independent clusters, regular locally identified models
 with interior parameters, and common observed units and origins. Retained
 <code>std.ov = TRUE</code> is unsupported: cluster-specific standardization/centering
 can alter loading ratios and intercept contrasts. Robust inference requires
-effective ML, continuous outcomes, listwise handling, unweighted single-group
+effective ML, continuous outcomes, unweighted single-group
 single-level fits without inequalities or parameter bounds. A successful
 <code>post.check</code> is not proof of regular identification or interiority. Listwise
 inference targets the complete-case population; missingness and selection of
@@ -257,12 +271,19 @@ only with <code>method = "md"</code>; the profile optimizer remains ordinary-ML
 Wishart machinery. Robust MD uses the complete delta-method covariance from
 lavaan's robust parameter covariance and reports an asymptotic Wald-type
 equality test. It does not apply configural scaling factors, shifts, Swain, or
-multiple-testing corrections to Q.</p>
+multiple-testing corrections to Q.
+Robust MD accepts listwise fits or eligible retained normal-likelihood MLR
+FIML fits (see <code><a href="cluster_metric.html">cluster_metric()</a></code> for settings). Supply the latter as
+<code>cluster_fit</code> input; the raw-data interface still uses listwise handling.
+For retained FIML fits, <code>configural_test</code> remains unavailable separately
+from the metric or scalar Wald result.</p>
 <p>Metric and scalar estimation uses the distributed estimators documented in
 <code><a href="cluster_metric.html">cluster_metric()</a></code> and <code><a href="cluster_scalar.html">cluster_scalar()</a></code>: MD combines cluster estimates
 with their delta-method covariances (Wald-type equality test), and profile
-refits each cluster conditionally at common coordinates. LR tests compare
-the constrained model with the configural model, not metric versus scalar.</p>
+refits each cluster conditionally at common coordinates. Each profile's
+stored LR test compares it with the configural model. Use
+<code><a href="anova.cluster_invariance.html">anova.cluster_invariance()</a></code> to compare nested models, including metric
+versus scalar.</p>
     </div>
 
     <div class="section level2">
@@ -273,6 +294,8 @@ the constrained model with the configural model, not metric versus scalar.</p>
 <span class="r-in"><span>  cluster.equal <span class="op">=</span> <span class="st">"loadings"</span>, marker <span class="op">=</span> <span class="st">"item1"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">scalar</span> <span class="op">&lt;-</span> <span class="fu">cluster_invariance</span><span class="op">(</span><span class="va">dat</span>, cluster <span class="op">=</span> <span class="st">"country"</span>, model <span class="op">=</span> <span class="va">model</span>,</span></span>
 <span class="r-in"><span>  cluster.equal <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"loadings"</span>, <span class="st">"intercepts"</span><span class="op">)</span>, marker <span class="op">=</span> <span class="st">"item1"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/stats/anova.html" class="external-link">anova</a></span><span class="op">(</span><span class="va">metric</span>, <span class="va">scalar</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/stats/anova.html" class="external-link">anova</a></span><span class="op">(</span><span class="va">cfg</span>, <span class="va">metric</span>, <span class="va">scalar</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="co"># Covariance-moment input</span></span></span>
 <span class="r-in"><span><span class="va">moment_fit</span> <span class="op">&lt;-</span> <span class="fu">cluster_invariance</span><span class="op">(</span>model <span class="op">=</span> <span class="va">model</span>,</span></span>
 <span class="r-in"><span>  sample.cov <span class="op">=</span> <span class="va">covariances</span>, sample.mean <span class="op">=</span> <span class="va">means</span>, sample.nobs <span class="op">=</span> <span class="va">sizes</span>,</span></span>

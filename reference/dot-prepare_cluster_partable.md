@@ -2,7 +2,7 @@
 
 Generalized wrapper that works with both multilevel MCFA fits and
 single-level fits. For multilevel references it keeps the within-level
-block.
+block and uses between-level reference means for the scalar constraints.
 
 ## Usage
 
@@ -24,11 +24,10 @@ block.
 
 - constraint:
 
-  One of `"none"`, `"loadings"`, `"lv.variances"`, `"residuals"`, or
-  `"all"` indicating the level of invariance to impose. Must already be
-  resolved to a single string (e.g. via
-  [`match.arg()`](https://rdrr.io/r/base/match.arg.html) in the caller);
-  this function does not perform argument matching itself.
+  One of `"none"`, `"loadings"`, `"intercepts"`, `"lv.means"`,
+  `"lv.variances"`, `"residuals"`, or `"all"`. Must already be resolved
+  to a single string (e.g. via
+  [`match.arg()`](https://rdrr.io/r/base/match.arg.html) in the caller).
 
 - vars:
 
@@ -58,3 +57,6 @@ A list with:
 - `n_constrained`: Integer count of distinct pooled free parameters
   fixed to reference estimates and reused across clusters (for pooled df
   adjustment).
+
+- `reference_df_issue`: Reason the reference df adjustment is
+  unavailable, or `NULL`.

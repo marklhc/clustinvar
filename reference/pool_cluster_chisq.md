@@ -412,6 +412,11 @@ pooled indices. An exploratory six-condition pilot favored target-only
 CFI and found mixed results for RMSEA; it does not establish general
 calibration.
 
+Pooled inference is unavailable for scalar `constraint = "intercepts"`
+because local latent means can absorb shared intercept directions. For
+`constraint = "lv.means"`, explicit reference equality or inequality
+constraints also prevent verification of the pooled df adjustment.
+
 Pooled df subtracts `n_constrained`, the number of reference parameters
 reused across clusters, when this attribute is stored on a `cluster_fit`
 object or plain data frame. Inputs marked as constrained require a valid

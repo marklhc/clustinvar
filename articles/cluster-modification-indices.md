@@ -6,15 +6,32 @@ library(clustinvar)
 library(lavaan)
 ```
 
+Modification indices (MIs) suggest which omitted parameters, if freed,
+would improve fit the most in a given model. In clustered data,
+[`pool_cluster_mi()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_mi.md)
+sums those indices across clusters and ranks candidates by their summed
+values. Inspect each cluster’s contribution and the signs and sizes of
+expected parameter changes to see whether a candidate has broad support
+or is driven by a few clusters.
+
+This vignette walks through the practical workflow on the Westhoff
+experience-sampling data (clusters are participants): fit the per-person
+configural models, pool candidate residual-covariance indices, inspect
+one candidate’s participant-level contributions, refit with that
+candidate freed, and compare the pooled fit. Pooled MIs are exploratory
+leads for follow-up work, not confirmatory tests of the model.
+
 This vignette displays archived outputs from an earlier package version.
 The unevaluated fitting chunks show how to rerun the analysis; current
 estimates may differ from the archived results.
 
-## Prepare the Westhoff data and fit participant models
+## 1. Fit the reference model and per-person configural fits
 
-The four affect items are divided by 20. The model estimates a
+The four affect items are divided by 20. The reference model estimates a
 within-person factor and allows covariances among the between-person
-components of the items.
+components of the items. Each participant then gets a configural fit
+with the lavaan object retained (`return_lavaan = TRUE`), which is what
+the pooling and inspection steps need.
 
 ``` r
 
@@ -57,7 +74,7 @@ saveRDS(config_results, "westhoff_config_results2.rds")
     #> FALSE  TRUE 
     #>    25    88
 
-## Pool residual-covariance modification indices
+## 2. Pool the candidate modification indices
 
 One loading is fixed as a marker; residual covariances are among the
 omitted within-person parameters. Restricting `op` to `"~~"` focuses on
@@ -89,28 +106,33 @@ pooled_mi[, c(
 #> 6 4.893222e-09     -0.06799393    102               0.4607843
 ```
 
-`mi.pooled` sums the finite cluster MIs; `df.pooled` counts the
-contributing clusters for that candidate. The default
-`admissible = TRUE` keeps only admissible clusters; here `FALSE` asks
-the function to try every stored fit. Clusters without finite MIs still
-do not contribute. Under the joint null that the candidate covariance is
-zero in each contributing cluster, independent, valid one-df score tests
-have an approximate chi-square reference with `df.pooled` degrees of
-freedom. BH adjustment is computed across the returned candidates, but
-it does not validate the reference distribution or undo selection of a
-candidate based on these same data.
+How to read the table:
 
-`median_sepc.all` is the median finite fully standardized EPC; `n_sepc`
-counts those values. `proportion_epc_positive` is the proportion of
-finite unstandardized EPCs above zero. These denominators may differ
-from `n_clusters`.
+- `mi.pooled` sums the finite cluster MIs for that candidate;
+  `df.pooled` counts the contributing clusters. The default
+  `admissible = TRUE` keeps only admissible clusters; here `FALSE` asks
+  the function to try every stored fit. Clusters without finite MIs
+  still do not contribute.
+- Under the joint null that the candidate covariance is zero in each
+  contributing cluster, independent, valid one-df score tests have an
+  approximate chi-square reference with `df.pooled` degrees of freedom.
+  The reference is approximate: BH adjustment (`p.value.adj`) is
+  computed across the returned candidates, but it does not validate the
+  reference distribution or undo selection of a candidate based on these
+  same data.
+- `median_sepc.all` is the median finite fully standardized expected
+  parameter change (EPC); `n_sepc` counts those values.
+  `proportion_epc_positive` is the proportion of finite unstandardized
+  EPCs above zero. These denominators may differ from `n_clusters`.
 
-Use `clusters` to request specific IDs; values are cluster IDs, not row
-positions. Numeric and character forms match exactly after conversion to
-character, repeated IDs are ignored, and unknown IDs error. The
-requested set is filtered by admissibility (unless `admissible = FALSE`)
-and then by MI availability, so each candidate can have its own
-contributing clusters.
+You can restrict the pool to specific IDs with `clusters`; values are
+cluster IDs, not row positions. Numeric and character forms match
+exactly after conversion to character, repeated IDs are ignored, and
+unknown IDs error. The requested set is filtered by admissibility
+(unless `admissible = FALSE`) and then by MI availability, so each
+candidate can have its own contributing clusters.
+
+## 3. Inspect one candidate in detail
 
 For this archived example, inspect the candidate `anxious ~~ stressed`
 and summarize its participant-level contributions. The candidate is
@@ -126,6 +148,10 @@ candidate_index <- which(
 stopifnot(length(candidate_index) == 1L)
 top_candidate <- pooled_mi[candidate_index, c("lhs", "op", "rhs")]
 ```
+
+The `stopifnot` guards the rest of the workflow: it fails loudly if the
+candidate is missing from the pooled table, which would happen if the
+archived data or code changed.
 
 ``` r
 
@@ -163,14 +189,14 @@ old_par <- par(mfrow = c(2, 1))
 participant_id <- as.numeric(as.character(participant_mi$cluster))
 plot(
   participant_id, participant_mi$mi,
-  xlab = "Participant (cluster ID)", ylab = "Modification index",
+  xlab = "Archived cluster number", ylab = "Modification index",
   main = paste(top_candidate$lhs, top_candidate$op, top_candidate$rhs),
   type = "h", col = "steelblue"
 )
 points(participant_id, participant_mi$mi, pch = 1, col = "steelblue")
 plot(
   participant_id, participant_mi$sepc.all,
-  xlab = "Participant (cluster ID)", ylab = "Standardized EPC",
+  xlab = "Archived cluster number", ylab = "Standardized EPC",
   type = "h", col = "darkorange"
 )
 points(participant_id, participant_mi$sepc.all, pch = 1, col = "darkorange")
@@ -186,7 +212,7 @@ par(old_par)
 The plot is descriptive: MI magnitude also reflects participant sample
 size and information, and does not test effect heterogeneity.
 
-## Refit after freeing a suggested path
+## 4. Refit after freeing the suggested path
 
 Refit the model with the candidate covariance free, then pool each model
 over all clusters with usable fit statistics. The cached refit frees
@@ -229,6 +255,8 @@ westhoff_freed <- cluster_fit(
 )
 ```
 
+## 5. Compare the pooled fit
+
 ``` r
 
 stopifnot(identical(
@@ -257,18 +285,21 @@ rbind(
 #> 2 0.1227424    9361
 ```
 
-This is a side-by-side comparison of pooled absolute fit, not a
-likelihood-ratio test. Because each model uses all clusters with usable
-statistics, their contributing cohorts can differ; changes cannot be
-attributed to freeing the path alone. The path and refit are
-exploratory. The archived baseline counts input rows rather than
-retained observations in `n_j`, which also affects the sample-size-based
-Swain correction and RMSEA.
+The `stopifnot` pins the refit to the archived candidate, so the
+comparison stays reproducible. The comparison is a side-by-side look at
+pooled absolute fit, not a likelihood-ratio test. Because each model
+uses all clusters with usable statistics, their contributing cohorts can
+differ; changes cannot be attributed to freeing the path alone. The
+archived baseline counts input rows rather than retained observations in
+`n_j`, and the two archived pools also differ in likelihood and RMSEA
+normalization. Their pooled RMSEAs are therefore not a like-for-like
+estimate of the effect of freeing the path.
 
-## Inspect unavailable indices
+## 6. Check which indices were unavailable
 
-Unavailable candidate MIs are omitted from pooling and recorded in
-`mi_failures`:
+Only finite MIs enter the pool. `mi_failures` records missing fits,
+calculation failures, and reportable nonfinite indices; it is not a
+complete inventory of every missing cluster–candidate combination:
 
 ``` r
 
@@ -288,10 +319,11 @@ attr(pooled_mi, "mi_failures")
 #> 12      85   anxious   ~~ stressed Modification index unavailable (non-finite)
 ```
 
-MIs are one-at-a-time diagnostics, not joint tests of adding several
-paths. They do not test whether effects differ across participants.
-Unmodeled serial dependence can invalidate participant-level score
-tests; MLR does not robustly scale ordinary MIs. BH adjustment and
-admissibility checks do not fix invalid tests. Treat these results as
-exploratory and interpret each candidate for its own contributing subset
-only.
+A final word on interpretation. MIs are one-at-a-time diagnostics, not
+joint tests of adding several paths. They do not test whether effects
+differ across participants. Unmodeled serial dependence can invalidate
+participant-level score tests; MLR does not robustly scale ordinary MIs.
+BH adjustment and admissibility checks do not fix invalid tests. Treat
+the pooled results as exploratory leads that narrow the list of
+candidates worth investigating, and interpret each candidate for its own
+contributing subset only.

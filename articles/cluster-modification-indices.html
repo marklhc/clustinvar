@@ -63,15 +63,31 @@
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/marklhc/clustinvar" class="external-link">clustinvar</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://lavaan.ugent.be" class="external-link">lavaan</a></span><span class="op">)</span></span></code></pre></div>
+<p>Modification indices (MIs) suggest which omitted parameters, if
+freed, would improve fit the most in a given model. In clustered data,
+<code><a href="../reference/pool_cluster_mi.html">pool_cluster_mi()</a></code> sums those indices across clusters and
+ranks candidates by their summed values. Inspect each cluster’s
+contribution and the signs and sizes of expected parameter changes to
+see whether a candidate has broad support or is driven by a few
+clusters.</p>
+<p>This vignette walks through the practical workflow on the Westhoff
+experience-sampling data (clusters are participants): fit the per-person
+configural models, pool candidate residual-covariance indices, inspect
+one candidate’s participant-level contributions, refit with that
+candidate freed, and compare the pooled fit. Pooled MIs are exploratory
+leads for follow-up work, not confirmatory tests of the model.</p>
 <p>This vignette displays archived outputs from an earlier package
 version. The unevaluated fitting chunks show how to rerun the analysis;
 current estimates may differ from the archived results.</p>
 <div class="section level2">
-<h2 id="prepare-the-westhoff-data-and-fit-participant-models">Prepare the Westhoff data and fit participant models<a class="anchor" aria-label="anchor" href="#prepare-the-westhoff-data-and-fit-participant-models"></a>
+<h2 id="fit-the-reference-model-and-per-person-configural-fits">1. Fit the reference model and per-person configural fits<a class="anchor" aria-label="anchor" href="#fit-the-reference-model-and-per-person-configural-fits"></a>
 </h2>
-<p>The four affect items are divided by 20. The model estimates a
-within-person factor and allows covariances among the between-person
-components of the items.</p>
+<p>The four affect items are divided by 20. The reference model
+estimates a within-person factor and allows covariances among the
+between-person components of the items. Each participant then gets a
+configural fit with the lavaan object retained
+(<code>return_lavaan = TRUE</code>), which is what the pooling and
+inspection steps need.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">westhoff_dat</span> <span class="op">&lt;-</span> <span class="fu">openesm</span><span class="fu">::</span><span class="fu">get_dataset</span><span class="op">(</span><span class="st">"0008_westhoff"</span><span class="op">)</span><span class="op">$</span><span class="va">data</span></span>
 <span><span class="co"># Drop rows with missing id</span></span>
@@ -105,7 +121,7 @@ components of the items.</p>
 <span><span class="co">#&gt;    25    88</span></span></code></pre>
 </div>
 <div class="section level2">
-<h2 id="pool-residual-covariance-modification-indices">Pool residual-covariance modification indices<a class="anchor" aria-label="anchor" href="#pool-residual-covariance-modification-indices"></a>
+<h2 id="pool-the-candidate-modification-indices">2. Pool the candidate modification indices<a class="anchor" aria-label="anchor" href="#pool-the-candidate-modification-indices"></a>
 </h2>
 <p>One loading is fixed as a marker; residual covariances are among the
 omitted within-person parameters. Restricting <code>op</code> to
@@ -133,28 +149,38 @@ omitted within-person parameters. Restricting <code>op</code> to
 <span><span class="co">#&gt; 4 1.909562e-12     -0.15891445    104               0.3461538</span></span>
 <span><span class="co">#&gt; 5 4.783793e-09     -0.02450067    104               0.4615385</span></span>
 <span><span class="co">#&gt; 6 4.893222e-09     -0.06799393    102               0.4607843</span></span></code></pre></div>
-<p><code>mi.pooled</code> sums the finite cluster MIs;
-<code>df.pooled</code> counts the contributing clusters for that
-candidate. The default <code>admissible = TRUE</code> keeps only
-admissible clusters; here <code>FALSE</code> asks the function to try
-every stored fit. Clusters without finite MIs still do not contribute.
-Under the joint null that the candidate covariance is zero in each
+<p>How to read the table:</p>
+<ul>
+<li>
+<code>mi.pooled</code> sums the finite cluster MIs for that
+candidate; <code>df.pooled</code> counts the contributing clusters. The
+default <code>admissible = TRUE</code> keeps only admissible clusters;
+here <code>FALSE</code> asks the function to try every stored fit.
+Clusters without finite MIs still do not contribute.</li>
+<li>Under the joint null that the candidate covariance is zero in each
 contributing cluster, independent, valid one-df score tests have an
 approximate chi-square reference with <code>df.pooled</code> degrees of
-freedom. BH adjustment is computed across the returned candidates, but
-it does not validate the reference distribution or undo selection of a
-candidate based on these same data.</p>
-<p><code>median_sepc.all</code> is the median finite fully standardized
-EPC; <code>n_sepc</code> counts those values.
-<code>proportion_epc_positive</code> is the proportion of finite
+freedom. The reference is approximate: BH adjustment
+(<code>p.value.adj</code>) is computed across the returned candidates,
+but it does not validate the reference distribution or undo selection of
+a candidate based on these same data.</li>
+<li>
+<code>median_sepc.all</code> is the median finite fully standardized
+expected parameter change (EPC); <code>n_sepc</code> counts those
+values. <code>proportion_epc_positive</code> is the proportion of finite
 unstandardized EPCs above zero. These denominators may differ from
-<code>n_clusters</code>.</p>
-<p>Use <code>clusters</code> to request specific IDs; values are cluster
-IDs, not row positions. Numeric and character forms match exactly after
-conversion to character, repeated IDs are ignored, and unknown IDs
-error. The requested set is filtered by admissibility (unless
-<code>admissible = FALSE</code>) and then by MI availability, so each
-candidate can have its own contributing clusters.</p>
+<code>n_clusters</code>.</li>
+</ul>
+<p>You can restrict the pool to specific IDs with <code>clusters</code>;
+values are cluster IDs, not row positions. Numeric and character forms
+match exactly after conversion to character, repeated IDs are ignored,
+and unknown IDs error. The requested set is filtered by admissibility
+(unless <code>admissible = FALSE</code>) and then by MI availability, so
+each candidate can have its own contributing clusters.</p>
+</div>
+<div class="section level2">
+<h2 id="inspect-one-candidate-in-detail">3. Inspect one candidate in detail<a class="anchor" aria-label="anchor" href="#inspect-one-candidate-in-detail"></a>
+</h2>
 <p>For this archived example, inspect the candidate
 <code>anxious ~~ stressed</code> and summarize its participant-level
 contributions. The candidate is fixed here for reproducibility; it is
@@ -166,6 +192,9 @@ not selected dynamically from the current ranking.</p>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html" class="external-link">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">candidate_index</span><span class="op">)</span> <span class="op">==</span> <span class="fl">1L</span><span class="op">)</span></span>
 <span><span class="va">top_candidate</span> <span class="op">&lt;-</span> <span class="va">pooled_mi</span><span class="op">[</span><span class="va">candidate_index</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"lhs"</span>, <span class="st">"op"</span>, <span class="st">"rhs"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
+<p>The <code>stopifnot</code> guards the rest of the workflow: it fails
+loudly if the candidate is missing from the pooled table, which would
+happen if the archived data or code changed.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_lavaan_fits.html">cluster_lavaan_fits</a></span><span class="op">(</span><span class="va">config_results</span><span class="op">)</span></span>
 <span><span class="va">contributing_clusters</span> <span class="op">&lt;-</span> <span class="va">pooled_mi</span><span class="op">$</span><span class="va">clusters</span><span class="op">[[</span><span class="va">candidate_index</span><span class="op">]</span><span class="op">]</span></span>
@@ -198,14 +227,14 @@ not selected dynamically from the current ranking.</p>
 <span><span class="va">participant_id</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">participant_mi</span><span class="op">$</span><span class="va">cluster</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span></span>
 <span>  <span class="va">participant_id</span>, <span class="va">participant_mi</span><span class="op">$</span><span class="va">mi</span>,</span>
-<span>  xlab <span class="op">=</span> <span class="st">"Participant (cluster ID)"</span>, ylab <span class="op">=</span> <span class="st">"Modification index"</span>,</span>
+<span>  xlab <span class="op">=</span> <span class="st">"Archived cluster number"</span>, ylab <span class="op">=</span> <span class="st">"Modification index"</span>,</span>
 <span>  main <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="va">top_candidate</span><span class="op">$</span><span class="va">lhs</span>, <span class="va">top_candidate</span><span class="op">$</span><span class="va">op</span>, <span class="va">top_candidate</span><span class="op">$</span><span class="va">rhs</span><span class="op">)</span>,</span>
 <span>  type <span class="op">=</span> <span class="st">"h"</span>, col <span class="op">=</span> <span class="st">"steelblue"</span></span>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/points.html" class="external-link">points</a></span><span class="op">(</span><span class="va">participant_id</span>, <span class="va">participant_mi</span><span class="op">$</span><span class="va">mi</span>, pch <span class="op">=</span> <span class="fl">1</span>, col <span class="op">=</span> <span class="st">"steelblue"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span></span>
 <span>  <span class="va">participant_id</span>, <span class="va">participant_mi</span><span class="op">$</span><span class="va">sepc.all</span>,</span>
-<span>  xlab <span class="op">=</span> <span class="st">"Participant (cluster ID)"</span>, ylab <span class="op">=</span> <span class="st">"Standardized EPC"</span>,</span>
+<span>  xlab <span class="op">=</span> <span class="st">"Archived cluster number"</span>, ylab <span class="op">=</span> <span class="st">"Standardized EPC"</span>,</span>
 <span>  type <span class="op">=</span> <span class="st">"h"</span>, col <span class="op">=</span> <span class="st">"darkorange"</span></span>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/points.html" class="external-link">points</a></span><span class="op">(</span><span class="va">participant_id</span>, <span class="va">participant_mi</span><span class="op">$</span><span class="va">sepc.all</span>, pch <span class="op">=</span> <span class="fl">1</span>, col <span class="op">=</span> <span class="st">"darkorange"</span><span class="op">)</span></span></code></pre></div>
@@ -216,7 +245,7 @@ not selected dynamically from the current ranking.</p>
 sample size and information, and does not test effect heterogeneity.</p>
 </div>
 <div class="section level2">
-<h2 id="refit-after-freeing-a-suggested-path">Refit after freeing a suggested path<a class="anchor" aria-label="anchor" href="#refit-after-freeing-a-suggested-path"></a>
+<h2 id="refit-after-freeing-the-suggested-path">4. Refit after freeing the suggested path<a class="anchor" aria-label="anchor" href="#refit-after-freeing-the-suggested-path"></a>
 </h2>
 <p>Refit the model with the candidate covariance free, then pool each
 model over all clusters with usable fit statistics. The cached refit
@@ -255,6 +284,10 @@ calibrated inference.</p>
 <span>  warn <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  check.gradient <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="compare-the-pooled-fit">5. Compare the pooled fit<a class="anchor" aria-label="anchor" href="#compare-the-pooled-fit"></a>
+</h2>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html" class="external-link">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="va">top_candidate</span><span class="op">$</span><span class="va">lhs</span>, <span class="va">top_candidate</span><span class="op">$</span><span class="va">op</span>, <span class="va">top_candidate</span><span class="op">$</span><span class="va">rhs</span><span class="op">)</span>,</span>
@@ -280,19 +313,23 @@ calibrated inference.</p>
 <span><span class="co">#&gt;       rmsea n_total</span></span>
 <span><span class="co">#&gt; 1 0.1514908   10919</span></span>
 <span><span class="co">#&gt; 2 0.1227424    9361</span></span></code></pre></div>
-<p>This is a side-by-side comparison of pooled absolute fit, not a
-likelihood-ratio test. Because each model uses all clusters with usable
-statistics, their contributing cohorts can differ; changes cannot be
-attributed to freeing the path alone. The path and refit are
-exploratory. The archived baseline counts input rows rather than
-retained observations in <code>n_j</code>, which also affects the
-sample-size-based Swain correction and RMSEA.</p>
+<p>The <code>stopifnot</code> pins the refit to the archived candidate,
+so the comparison stays reproducible. The comparison is a side-by-side
+look at pooled absolute fit, not a likelihood-ratio test. Because each
+model uses all clusters with usable statistics, their contributing
+cohorts can differ; changes cannot be attributed to freeing the path
+alone. The archived baseline counts input rows rather than retained
+observations in <code>n_j</code>, and the two archived pools also differ
+in likelihood and RMSEA normalization. Their pooled RMSEAs are therefore
+not a like-for-like estimate of the effect of freeing the path.</p>
 </div>
 <div class="section level2">
-<h2 id="inspect-unavailable-indices">Inspect unavailable indices<a class="anchor" aria-label="anchor" href="#inspect-unavailable-indices"></a>
+<h2 id="check-which-indices-were-unavailable">6. Check which indices were unavailable<a class="anchor" aria-label="anchor" href="#check-which-indices-were-unavailable"></a>
 </h2>
-<p>Unavailable candidate MIs are omitted from pooling and recorded in
-<code>mi_failures</code>:</p>
+<p>Only finite MIs enter the pool. <code>mi_failures</code> records
+missing fits, calculation failures, and reportable nonfinite indices; it
+is not a complete inventory of every missing cluster–candidate
+combination:</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">pooled_mi</span>, <span class="st">"mi_failures"</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    cluster       lhs   op      rhs                                      reason</span></span>
@@ -308,13 +345,14 @@ sample-size-based Swain correction and RMSEA.</p>
 <span><span class="co">#&gt; 10      43 depressed   ~~  anxious Modification index unavailable (non-finite)</span></span>
 <span><span class="co">#&gt; 11      85 depressed   ~~  anxious Modification index unavailable (non-finite)</span></span>
 <span><span class="co">#&gt; 12      85   anxious   ~~ stressed Modification index unavailable (non-finite)</span></span></code></pre></div>
-<p>MIs are one-at-a-time diagnostics, not joint tests of adding several
-paths. They do not test whether effects differ across participants.
-Unmodeled serial dependence can invalidate participant-level score
-tests; MLR does not robustly scale ordinary MIs. BH adjustment and
-admissibility checks do not fix invalid tests. Treat these results as
-exploratory and interpret each candidate for its own contributing subset
-only.</p>
+<p>A final word on interpretation. MIs are one-at-a-time diagnostics,
+not joint tests of adding several paths. They do not test whether
+effects differ across participants. Unmodeled serial dependence can
+invalidate participant-level score tests; MLR does not robustly scale
+ordinary MIs. BH adjustment and admissibility checks do not fix invalid
+tests. Treat the pooled results as exploratory leads that narrow the
+list of candidates worth investigating, and interpret each candidate for
+its own contributing subset only.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

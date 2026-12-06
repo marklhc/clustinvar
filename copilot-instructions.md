@@ -40,7 +40,8 @@ corrections.
     [`lavaan::cfa()`](https://rdrr.io/pkg/lavaan/man/cfa.html) with
     `cluster=`) or a `data.frame`
   - `constraint`: `"none"` (configural), `"loadings"` (metric),
-    `"lv.variances"`, `"residuals"`, `"all"`
+    `"intercepts"` (scalar), `"lv.means"` (scalar with fixed latent
+    means), `"lv.variances"`, `"residuals"`, `"all"`
   - Returns a `cluster_fit` S3 object (inherits `data.frame`) with one
     row per cluster
   - Columns: `cluster`, `n_j`, fit measure columns (e.g. `chisq`, `df`,

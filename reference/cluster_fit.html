@@ -51,7 +51,8 @@ different constraint levels to evaluate measurement invariance across clusters.<
 <span>  model <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  fit_function <span class="op">=</span> <span class="fu">lavaan</span><span class="fu">::</span><span class="va"><a href="https://rdrr.io/pkg/lavaan/man/cfa.html" class="external-link">cfa</a></span>,</span>
 <span>  fit_measures <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  constraint <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"loadings"</span>, <span class="st">"lv.variances"</span>, <span class="st">"residuals"</span>, <span class="st">"all"</span><span class="op">)</span>,</span>
+<span>  constraint <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"loadings"</span>, <span class="st">"intercepts"</span>, <span class="st">"lv.means"</span>, <span class="st">"lv.variances"</span>,</span>
+<span>    <span class="st">"residuals"</span>, <span class="st">"all"</span><span class="op">)</span>,</span>
 <span>  swain_correction <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  adjust <span class="op">=</span> <span class="st">"BH"</span>,</span>
 <span>  return_lavaan <span class="op">=</span> <span class="cn">FALSE</span>,</span>
@@ -65,7 +66,8 @@ different constraint levels to evaluate measurement invariance across clusters.<
 <span><span class="fu">cluster_fit</span><span class="op">(</span></span>
 <span>  <span class="va">x</span>,</span>
 <span>  fit_measures <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  constraint <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"loadings"</span>, <span class="st">"lv.variances"</span>, <span class="st">"residuals"</span>, <span class="st">"all"</span><span class="op">)</span>,</span>
+<span>  constraint <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"loadings"</span>, <span class="st">"intercepts"</span>, <span class="st">"lv.means"</span>, <span class="st">"lv.variances"</span>,</span>
+<span>    <span class="st">"residuals"</span>, <span class="st">"all"</span><span class="op">)</span>,</span>
 <span>  swain_correction <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  adjust <span class="op">=</span> <span class="st">"BH"</span>,</span>
 <span>  return_lavaan <span class="op">=</span> <span class="cn">FALSE</span>,</span>
@@ -139,12 +141,17 @@ or add the base measures.</p></dd>
 
 
 <dt id="arg-constraint">constraint<a class="anchor" aria-label="anchor" href="#arg-constraint"></a></dt>
-<dd><p>One of <code>"none"</code> (configural invariance: no constraints),
-<code>"loadings"</code> (metric invariance: loadings fixed to MCFA estimates),
-<code>"lv.variances"</code> (loadings and latent variances fixed, covariances free),
-<code>"residuals"</code> (loadings and residual variances fixed, latent covariances free),
-or <code>"all"</code> (implied MCFA fit: use ML estimates directly without re-fitting).
-Covariance-moment input currently supports only <code>"none"</code>.</p></dd>
+<dd><p>A single constraint level: <code>"none"</code> (configural: no
+parameters fixed to reference estimates), <code>"loadings"</code> (metric: loadings
+fixed), <code>"intercepts"</code> (scalar: loadings and observed intercepts fixed,
+cluster-specific latent means allowed), <code>"lv.means"</code> (also fixes latent
+means), <code>"lv.variances"</code> (metric plus fixed latent variances),
+<code>"residuals"</code> (metric plus fixed residual variances), or <code>"all"</code> (implied
+covariance fit, with means handled subject to the reference restrictions).
+Supply one level rather than a combination. To estimate a common scalar
+pattern across clusters, use <code><a href="cluster_invariance.html">cluster_invariance()</a></code> with
+<code>cluster.equal = c("loadings", "intercepts")</code>. Covariance-moment input
+currently supports only <code>"none"</code>.</p></dd>
 
 
 <dt id="arg-swain-correction">swain_correction<a class="anchor" aria-label="anchor" href="#arg-swain-correction"></a></dt>
@@ -296,10 +303,10 @@ data to diagnose which clusters were excluded.</p>
 <p>The function extracts the within-level parameter table from the MCFA model,
 applies the requested constraint level, and then fits the local model to each
 cluster separately.</p>
-<p>With <code>constraint = "all"</code> and incomplete data fitted by FIML, observed
-means are plugged in from the saturated H1 fit. They need not maximize the
-likelihood at the fixed reference covariance, so the reported fit is a
-plug-in evaluation rather than a conditional likelihood optimum.</p>
+<p>With <code>constraint = "all"</code> and incomplete data fitted by FIML, when mean
+restrictions permit the plug-in, observed means come from the saturated H1
+fit. They need not maximize the likelihood at the fixed reference covariance,
+so that evaluation need not be a conditional likelihood optimum.</p>
 <p>With <code>test = "fiml.sb"</code>, clusters are fitted with the standard ML test,
 normal likelihood, FIML (<code>missing = "ml"</code>), a mean structure and a
 saturated H1. Conflicting explicit settings are rejected. The raw ML
@@ -347,21 +354,47 @@ retaining its identification constraints, fixed covariance parameters,
 labels, and observed-intercept restrictions, including ordinal
 identification. Automatically fixed continuous within-level intercepts
 in multilevel references are released for local estimation.</p></li>
-<li><p><strong>Metric (<code>"loadings"</code>)</strong>: Fixes loadings to MCFA estimates while freeing
-factor variances/covariances (necessary because the scale is fixed by the
-MCFA loadings).</p></li>
+<li><p><strong>Metric (<code>"loadings"</code>)</strong>: Fixes loadings to reference estimates. Factor
+variances and covariances are estimated locally where reference restrictions
+allow.</p></li>
+<li><p><strong>Scalar (<code>"intercepts"</code>)</strong>: Fixes loadings and observed intercepts to
+reference estimates. Automatically fixed latent means are freed so
+clusters can differ in factor location; explicit fixed-mean restrictions
+are retained.</p></li>
+<li><p><strong>Scalar with equal latent means (<code>"lv.means"</code>)</strong>: Also fixes latent
+means to their reference values, using zero if a latent mean is absent.</p></li>
 <li><p><strong>Fixed latent variances (<code>"lv.variances"</code>)</strong>: Fixes loadings and latent
-variances to MCFA estimates while freeing latent covariances and residual
-variances.</p></li>
-<li><p><strong>Fixed residuals (<code>"residuals"</code>)</strong>: Fixes loadings and residual (unique)
-variances to MCFA estimates while freeing latent variances/covariances.</p></li>
+variances to reference estimates. Latent covariances and residual variances
+remain locally estimable where reference restrictions allow.</p></li>
+<li><p><strong>Fixed residual variances (<code>"residuals"</code>)</strong>: Fixes loadings and residual
+(unique) variances to reference estimates. Latent variances and covariances
+remain locally estimable where reference restrictions allow.</p></li>
 <li><p><strong>Implied fit (<code>"all"</code>)</strong>: Fixes covariance parameters at the reference
 estimates. With unrestricted observed means, it evaluates the model at the
 cluster-specific sample means (saturated H1 means under FIML). If mean
-restrictions prevent that plug-in, it refits only the local intercepts.
+restrictions prevent that plug-in, it preserves fixed intercepts and
+re-estimates only eligible local intercepts.
 Ordinal models and restrictions linking local intercepts to parameters
 fixed at the reference estimates are not supported at this level.</p></li>
-</ul><p>For robust estimators (e.g., MLR), the function automatically includes scaled
+</ul><p>The levels are not a single ladder: <code>"lv.variances"</code> and <code>"residuals"</code> each
+extend <code>"loadings"</code> independently of the scalar levels.</p>
+<p>The two scalar constraints require a continuous reference fitted with a
+mean structure (<code>meanstructure = TRUE</code>) and freely estimated intercepts for
+the modeled observed variables. For two-level references, loadings come
+from the within level, but observed intercepts and (for <code>"lv.means"</code>) latent
+means come from the between level, not the within-level identification
+zeros. Factors must share the same indicators and are matched by name or
+by a unique indicator set. Transferring an estimated or nonzero latent
+mean requires a shared observed marker with a fixed nonzero loading at
+both levels; its loading ratio aligns the factor units and signs.
+A factor with no between-level counterpart retains a zero mean.</p>
+<p>The scalar levels check local identification before reporting fit statistics.
+<code>n_constrained</code> counts distinct reused reference-free parameters. Pooled
+inference is unavailable for <code>"intercepts"</code> because the count includes
+intercept directions that cluster-specific latent means can absorb.
+Pooling <code>"lv.means"</code> is also unavailable with explicit reference equality or
+inequality constraints, which can change the effective parameter count.</p>
+<p>For robust estimators (e.g., MLR), the function automatically includes scaled
 fit measures and their scaling factors so they can be pooled across clusters.</p>
 <p>Per-cluster fits inherit the reference estimator, robust test, and information
 options. These settings can differ from a fresh lavaan call's defaults after
@@ -384,7 +417,7 @@ unweighted reference fit.</p>
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://lavaan.ugent.be" class="external-link">lavaan</a></span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> This is lavaan 0.7-3</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> This is lavaan 0.7-4</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> lavaan is FREE software! Please report any bugs.</span>
 <span class="r-in"><span><span class="va">demo_subset</span> <span class="op">&lt;-</span> <span class="va">Demo.twolevel</span><span class="op">[</span><span class="va">Demo.twolevel</span><span class="op">$</span><span class="va">cluster</span> <span class="op">&lt;=</span> <span class="fl">5</span>, <span class="op">]</span></span></span>
 <span class="r-in"><span><span class="co"># Fit a random-intercepts MCFA model</span></span></span>

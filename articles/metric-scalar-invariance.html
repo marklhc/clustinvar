@@ -60,21 +60,34 @@
 
     
     
-<p>Do five political trust items measure the same factor across
-countries? This example uses unweighted, complete-case sample moments
-from 28 countries in the European Social Survey (ESS), Round 4, edition
-4.5. The model follows Ruelens, Meuleman, and Nicaise (2018). See
-<code><a href="../reference/ess4_trust_moments.html">?ess4_trust_moments</a></code> for the sample and source details. This
-is an illustration, not a survey-weighted analysis.</p>
 <div class="section level2">
-<h2 id="fit-the-configural-models">Fit the configural models<a class="anchor" aria-label="anchor" href="#fit-the-configural-models"></a>
+<h2 id="the-independent-cluster-workflow">The independent-cluster workflow<a class="anchor" aria-label="anchor" href="#the-independent-cluster-workflow"></a>
 </h2>
-<p>Each country supplies an unbiased covariance matrix, item means, and
-sample size. <code><a href="../reference/cluster_invariance.html">cluster_invariance()</a></code> accepts these summaries
-in the same form as lavaan’s <code>sample.cov</code>,
+<p><code>clustinvar</code> has two workflows. The <a href="clustinvar.html">main vignette</a> starts from a fitted multilevel
+reference model and evaluates it within each cluster. This vignette uses
+the other one: each cluster is fitted <strong>separately</strong>, and
+the invariance conclusions come from comparing those independent
+fits.</p>
+<p>This example uses unweighted, complete-case sample moments of five
+political trust items from 28 countries in the European Social Survey
+(ESS) Round 4 (edition 4.5). The model follows Ruelens, Meuleman, and
+Nicaise (2018); see <code><a href="../reference/ess4_trust_moments.html">?ess4_trust_moments</a></code> for sample and
+source details. This is an illustration, not a survey-weighted
+analysis.</p>
+</div>
+<div class="section level2">
+<h2 id="step-1-fit-each-countrys-configural-model">Step 1: Fit each country’s configural model<a class="anchor" aria-label="anchor" href="#step-1-fit-each-countrys-configural-model"></a>
+</h2>
+<p>Configural invariance means the same factor structure in every
+country — one trust factor, the same five items — with factor loadings
+free to differ. Each country supplies an unbiased covariance matrix,
+item means, and sample size. <code><a href="../reference/cluster_invariance.html">cluster_invariance()</a></code> accepts
+these in the same form as lavaan’s <code>sample.cov</code>,
 <code>sample.mean</code>, and <code>sample.nobs</code> arguments;
-<code>model</code> is still required. Examine country fit before
-interpreting invariance tests.</p>
+<code>model</code> is still required. You need at least two countries,
+and moment input for scalar models must include means. Retain the
+configural fits (<code>return_lavaan = TRUE</code>) for later metric or
+scalar tests.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/marklhc/clustinvar" class="external-link">clustinvar</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://lavaan.ugent.be" class="external-link">lavaan</a></span><span class="op">)</span></span>
@@ -84,14 +97,15 @@ interpreting invariance tests.</p>
 <span><span class="st">  trstlgl ~~ trstplc</span></span>
 <span><span class="st">  trstplt ~~ trstprt</span></span>
 <span><span class="st">'</span></span>
-<span><span class="va">configural</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_invariance.html">cluster_invariance</a></span><span class="op">(</span></span>
+<span><span class="va">configural_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_invariance.html">cluster_invariance</a></span><span class="op">(</span></span>
 <span>  model <span class="op">=</span> <span class="va">model</span>,</span>
 <span>  sample.cov <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">ess4_trust_moments</span>, <span class="va">`[[`</span>, <span class="st">"covariance"</span><span class="op">)</span>,</span>
 <span>  sample.mean <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">ess4_trust_moments</span>, <span class="va">`[[`</span>, <span class="st">"mean"</span><span class="op">)</span>,</span>
 <span>  sample.nobs <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">ess4_trust_moments</span>, <span class="va">`[[`</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span>, <span class="st">"n"</span><span class="op">)</span>,</span>
 <span>  sample.cov.rescale <span class="op">=</span> <span class="cn">FALSE</span>, return_lavaan <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  swain_correction <span class="op">=</span> <span class="cn">FALSE</span>, adjust <span class="op">=</span> <span class="cn">NULL</span></span>
-<span><span class="op">)</span><span class="op">$</span><span class="va">configural</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">configural</span> <span class="op">&lt;-</span> <span class="va">configural_fit</span><span class="op">$</span><span class="va">configural</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span>admissible <span class="op">=</span> <span class="va">configural</span><span class="op">$</span><span class="va">admissible</span><span class="op">)</span></span>
 <span><span class="co">#&gt; admissible</span></span>
 <span><span class="co">#&gt; TRUE </span></span>
@@ -99,48 +113,112 @@ interpreting invariance tests.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">configural</span><span class="op">$</span><span class="va">chisq</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. </span></span>
 <span><span class="co">#&gt;   0.461  10.538  14.845  18.612  22.519  78.761</span></span></code></pre></div>
+<p>How to read this: <code>admissible = TRUE</code> means the country’s
+fit produced a valid solution (converged, no Heywood cases or negative
+variances). Admissibility is about successful estimation, not about fit
+quality. Inadmissible fits can still return numerical statistics;
+inspect their diagnostics rather than treating those values as valid
+inference. <code>summary(configural$chisq)</code> shows how the
+per-country chi-square values vary. Examine country fit before
+interpreting invariance tests: poor configural fit in several countries
+limits what the invariance tests can say.</p>
 </div>
 <div class="section level2">
-<h2 id="metric-and-scalar-invariance">Metric and scalar invariance<a class="anchor" aria-label="anchor" href="#metric-and-scalar-invariance"></a>
+<h2 id="step-2-metric-and-scalar-invariance">Step 2: Metric and scalar invariance<a class="anchor" aria-label="anchor" href="#step-2-metric-and-scalar-invariance"></a>
 </h2>
-<p>Metric invariance asks whether the loading pattern is common; scalar
-invariance adds common item intercepts. Both models use
-<code>trstprl</code> (trust in parliament) to set the factor scale.
-Country factor means and variances may differ. Calls based on raw data
-or moment input refit the configural stage for the requested
-<code>cluster.equal</code> level; passing the stored
-<code>configural</code> result avoids the repeated refits.</p>
+<p>Metric invariance adds equality of factor loadings across countries:
+each item’s slope on the factor is the same everywhere. Scalar
+invariance adds equality of item intercepts, allowing comparison of
+latent means under the model.</p>
+<p>Two things to keep in mind:</p>
+<ul>
+<li>The built-in profile likelihood-ratio tests use the
+<strong>configural</strong> model as the baseline. The scalar profile
+test therefore assesses loading and intercept equality jointly.</li>
+<li>The tests are likelihood-ratio comparisons, reported only after the
+profile reaches <code>"score_converged"</code>, the configural and
+conditional endpoints pass their checks, and the discrepancy difference
+is valid. Metric profiles also require valid global expected
+information. If <code>profile$likelihood_ratio</code> is
+<code>NULL</code>, read <code>profile$likelihood_ratio_note</code>
+before tabulating a test.</li>
+</ul>
+<p>Both models use <code>trstprl</code> (trust in parliament) to set the
+factor scale, and factor variances may differ across countries. Metric
+models estimate country-specific item intercepts and fix factor means to
+zero; scalar models instead allow country factor means to differ.
+Passing the stored <code>configural</code> result, as below, avoids
+refitting it; calls based on raw data or moment input refit the
+configural stage for the requested <code>cluster.equal</code> level.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">metric</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_invariance.html">cluster_invariance</a></span><span class="op">(</span><span class="va">configural</span>, cluster.equal <span class="op">=</span> <span class="st">"loadings"</span>,</span>
-<span>  marker <span class="op">=</span> <span class="st">"trstprl"</span><span class="op">)</span><span class="op">$</span><span class="va">result</span></span>
-<span><span class="va">scalar</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_invariance.html">cluster_invariance</a></span><span class="op">(</span><span class="va">configural</span>,</span>
+<code class="sourceCode R"><span><span class="va">metric_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_invariance.html">cluster_invariance</a></span><span class="op">(</span><span class="va">configural</span>, cluster.equal <span class="op">=</span> <span class="st">"loadings"</span>,</span>
+<span>  marker <span class="op">=</span> <span class="st">"trstprl"</span><span class="op">)</span></span>
+<span><span class="va">scalar_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_invariance.html">cluster_invariance</a></span><span class="op">(</span><span class="va">configural</span>,</span>
 <span>  cluster.equal <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"loadings"</span>, <span class="st">"intercepts"</span><span class="op">)</span>, marker <span class="op">=</span> <span class="st">"trstprl"</span>,</span>
-<span>  max_steps <span class="op">=</span> <span class="fl">30</span><span class="op">)</span><span class="op">$</span><span class="va">result</span></span>
+<span>  max_steps <span class="op">=</span> <span class="fl">30</span><span class="op">)</span></span>
+<span><span class="va">metric</span> <span class="op">&lt;-</span> <span class="va">metric_fit</span><span class="op">$</span><span class="va">result</span></span>
+<span><span class="va">scalar</span> <span class="op">&lt;-</span> <span class="va">scalar_fit</span><span class="op">$</span><span class="va">result</span></span>
+<span><span class="co"># "score_converged": the optimizer found little room for further improvement.</span></span>
+<span><span class="co"># This does not tell us whether the model fits well.</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>metric <span class="op">=</span> <span class="va">metric</span><span class="op">$</span><span class="va">profile</span><span class="op">$</span><span class="va">status</span>, scalar <span class="op">=</span> <span class="va">scalar</span><span class="op">$</span><span class="va">profile</span><span class="op">$</span><span class="va">status</span><span class="op">)</span></span>
 <span><span class="co">#&gt;            metric            scalar </span></span>
 <span><span class="co">#&gt; "score_converged" "score_converged"</span></span>
+<span></span>
+<span><span class="co"># Each loading is relative to trust in parliament (trstprl), fixed at 1.</span></span>
+<span><span class="co"># For example, trstlgl is the relative loading for trust in the legal system.</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">metric</span><span class="op">$</span><span class="va">common</span><span class="op">$</span><span class="va">final</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt; trstlgl trstplc trstplt trstprt </span></span>
 <span><span class="co">#&gt;   0.829   0.649   0.852   0.796</span></span>
+<span></span>
+<span><span class="co"># ratio_trstlgl is the legal-system loading relative to parliament.</span></span>
+<span><span class="co"># intercept_trstlgl is its shared intercept on the scale where the</span></span>
+<span><span class="co"># parliament item's intercept is fixed at 0.</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">scalar</span><span class="op">$</span><span class="va">common</span><span class="op">$</span><span class="va">final</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt;     ratio_trstlgl     ratio_trstplc     ratio_trstplt     ratio_trstprt </span></span>
 <span><span class="co">#&gt;             0.887             0.741             0.854             0.810 </span></span>
 <span><span class="co">#&gt; intercept_trstlgl intercept_trstplc intercept_trstplt intercept_trstprt </span></span>
 <span><span class="co">#&gt;             1.111             2.458            -0.190             0.032</span></span></code></pre></div>
-<p>Scalar <code>intercept_</code> values are contrasts relative to the
-marker, whose intercept is set to zero. The likelihood-ratio tests are
-available when the profile status is <code>"score_converged"</code> and
-the final conditional state is admissible. Each compares its constrained
-model with the configural model; the scalar test is <strong>not</strong>
-scalar versus metric.</p>
+<p>Check <code>profile$likelihood_ratio</code> directly; if it is
+<code>NULL</code>, read <code>profile$likelihood_ratio_note</code> for
+the reason. <code>common$final</code> holds the shared parameter
+estimates (the common loadings for metric; common loadings and intercept
+contrasts for scalar). Scalar <code>intercept_</code> values are
+contrasts relative to the marker, whose intercept is set to zero.</p>
+<p>To test whether equal intercepts worsen fit after imposing equal
+loadings, pass the full fits to <code><a href="https://rdrr.io/r/stats/anova.html" class="external-link">anova()</a></code>:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">incremental</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/anova.html" class="external-link">anova</a></span><span class="op">(</span><span class="va">metric_fit</span>, <span class="va">scalar_fit</span><span class="op">)</span></span>
+<span><span class="va">incremental</span></span>
+<span><span class="co">#&gt; Cluster invariance likelihood-ratio tests (ML Wishart)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;         Df   Chisq Chisq diff Df diff Pr(&gt;Chisq)    </span></span>
+<span><span class="co">#&gt; metric 192  2092.3                                  </span></span>
+<span><span class="co">#&gt; scalar 300 11398.0     9305.7     108  &lt; 2.2e-16 ***</span></span>
+<span><span class="co">#&gt; ---</span></span>
+<span><span class="co">#&gt; Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</span></span></code></pre></div>
+<p><code>stats::anova(configural_fit, metric_fit, scalar_fit)</code>
+reports both sequential comparisons: metric versus configural and scalar
+versus metric. Use the same data and countries for all fits. The
+comparison requires converged, admissible ML Wishart profiles.</p>
+<p>If a metric profile stalls,
+<code>control = list(retry_markers = ...)</code> tries alternative
+starts without changing the requested marker, the fitted cohort, or the
+requested-marker MD test. If a variance-only configural failure is
+diagnosed and you want a sensitivity analysis, call
+<code>cluster_metric(..., admissibility = "allow")</code> directly,
+using the same selected clusters for both policies. The unrestricted
+profile’s <code>likelihood_ratio_unrestricted</code> is reported only
+when it passes its checks, with nominal reference tails rather than as a
+regular LR. Retrying does not restore missing MD inference.</p>
 </div>
 <div class="section level2">
 <h2 id="compare-with-multigroup-lavaan">Compare with multigroup lavaan<a class="anchor" aria-label="anchor" href="#compare-with-multigroup-lavaan"></a>
 </h2>
-<p>We fit the same models to the same country moments, using Wishart
-likelihood and no covariance rescaling. The joint fits are a comparison;
-they are not used to estimate the <code>clustinvar</code> results.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<p>As a check, we fit the same three models to the same country moments
+with lavaan’s joint multigroup estimation, using Wishart likelihood and
+no covariance rescaling. The joint fits are a comparison; they are not
+used to estimate the <code>clustinvar</code> results.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">covariances</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">ess4_trust_moments</span>, <span class="va">`[[`</span>, <span class="st">"covariance"</span><span class="op">)</span></span>
 <span><span class="va">means</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">ess4_trust_moments</span>, <span class="va">`[[`</span>, <span class="st">"mean"</span><span class="op">)</span></span>
 <span><span class="va">sizes</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">ess4_trust_moments</span>, <span class="va">`[[`</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span>, <span class="st">"n"</span><span class="op">)</span></span>
@@ -155,17 +233,22 @@ they are not used to estimate the <code>clustinvar</code> results.</p>
 <span><span class="va">joint_scalar</span> <span class="op">&lt;-</span> <span class="fu">joint_fit</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"loadings"</span>, <span class="st">"intercepts"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">config_chisq</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/lavaan/man/fitMeasures.html" class="external-link">fitMeasures</a></span><span class="op">(</span><span class="va">joint_configural</span>, <span class="st">"chisq"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">metric_chisq</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/lavaan/man/fitMeasures.html" class="external-link">fitMeasures</a></span><span class="op">(</span><span class="va">joint_metric</span>, <span class="st">"chisq"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">scalar_chisq</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/lavaan/man/fitMeasures.html" class="external-link">fitMeasures</a></span><span class="op">(</span><span class="va">joint_scalar</span>, <span class="st">"chisq"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
-<span>  comparison <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Metric vs configural"</span>, <span class="st">"Scalar vs configural"</span><span class="op">)</span>,</span>
+<span>  comparison <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Metric vs configural"</span>, <span class="st">"Scalar vs configural"</span>, <span class="st">"Scalar vs metric"</span><span class="op">)</span>,</span>
 <span>  clustinvar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">metric</span><span class="op">$</span><span class="va">profile</span><span class="op">$</span><span class="va">likelihood_ratio</span><span class="op">$</span><span class="va">statistic</span>,</span>
-<span>                 <span class="va">scalar</span><span class="op">$</span><span class="va">profile</span><span class="op">$</span><span class="va">likelihood_ratio</span><span class="op">$</span><span class="va">statistic</span><span class="op">)</span>,</span>
-<span>  lavaan <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/lavaan/man/fitMeasures.html" class="external-link">fitMeasures</a></span><span class="op">(</span><span class="va">joint_metric</span>, <span class="st">"chisq"</span><span class="op">)</span><span class="op">)</span> <span class="op">-</span> <span class="va">config_chisq</span>,</span>
-<span>             <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/lavaan/man/fitMeasures.html" class="external-link">fitMeasures</a></span><span class="op">(</span><span class="va">joint_scalar</span>, <span class="st">"chisq"</span><span class="op">)</span><span class="op">)</span> <span class="op">-</span> <span class="va">config_chisq</span><span class="op">)</span>,</span>
-<span>  df <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">metric</span><span class="op">$</span><span class="va">profile</span><span class="op">$</span><span class="va">likelihood_ratio</span><span class="op">$</span><span class="va">df</span>, <span class="va">scalar</span><span class="op">$</span><span class="va">profile</span><span class="op">$</span><span class="va">likelihood_ratio</span><span class="op">$</span><span class="va">df</span><span class="op">)</span></span>
+<span>                 <span class="va">scalar</span><span class="op">$</span><span class="va">profile</span><span class="op">$</span><span class="va">likelihood_ratio</span><span class="op">$</span><span class="va">statistic</span>,</span>
+<span>                 <span class="va">incremental</span><span class="op">[</span><span class="st">"scalar"</span>, <span class="st">"Chisq diff"</span><span class="op">]</span><span class="op">)</span>,</span>
+<span>  lavaan <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">metric_chisq</span> <span class="op">-</span> <span class="va">config_chisq</span>, <span class="va">scalar_chisq</span> <span class="op">-</span> <span class="va">config_chisq</span>,</span>
+<span>             <span class="va">scalar_chisq</span> <span class="op">-</span> <span class="va">metric_chisq</span><span class="op">)</span>,</span>
+<span>  df <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">metric</span><span class="op">$</span><span class="va">profile</span><span class="op">$</span><span class="va">likelihood_ratio</span><span class="op">$</span><span class="va">df</span>, <span class="va">scalar</span><span class="op">$</span><span class="va">profile</span><span class="op">$</span><span class="va">likelihood_ratio</span><span class="op">$</span><span class="va">df</span>,</span>
+<span>         <span class="va">incremental</span><span class="op">[</span><span class="st">"scalar"</span>, <span class="st">"Df diff"</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt;             comparison clustinvar    lavaan  df</span></span>
 <span><span class="co">#&gt; 1 Metric vs configural   1571.194  1571.194 108</span></span>
-<span><span class="co">#&gt; 2 Scalar vs configural  10876.864 10876.864 216</span></span></code></pre></div>
+<span><span class="co">#&gt; 2 Scalar vs configural  10876.864 10876.864 216</span></span>
+<span><span class="co">#&gt; 3     Scalar vs metric   9305.671  9305.671 108</span></span></code></pre></div>
 <p>Both models also offer <code>method = "md"</code> for the initial
 minimum-distance estimate and its approximate equality test
 (<code>result$md</code>). These analyses use ordinary ML for continuous
@@ -176,51 +259,75 @@ calibration.</p>
 <div class="section level2">
 <h2 id="robust-estimators">Robust estimators<a class="anchor" aria-label="anchor" href="#robust-estimators"></a>
 </h2>
-<p>Robust ML aliases (<code>"MLM"</code>, <code>"MLR"</code>,
-<code>"MLMV"</code>, and <code>"MLMVS"</code>) require raw continuous
-data with listwise handling. <code><a href="../reference/cluster_invariance.html">cluster_invariance()</a></code> stores
-lavaan’s raw and corrected statistics and returns a
+<p>When fitting from raw continuous data,
+<code><a href="../reference/cluster_invariance.html">cluster_invariance()</a></code> uses listwise deletion with the robust
+ML aliases (<code>"MLM"</code>, <code>"MLR"</code>, <code>"MLMV"</code>,
+and <code>"MLMVS"</code>). These aliases do not apply to the
+moment-based example above. The normal likelihood is the default. Swain
+is off by default for these aliases; set
+<code>swain_correction = TRUE</code> to compare the base and
+Swain-adjusted per-cluster diagnostics in <code>$configural</code>. As
+in <code><a href="../reference/cluster_fit.html">cluster_fit()</a></code>, Swain requires a verified covariance-only
+test (any observed means must be unrestricted at fixed covariance). It
+multiplies the reported statistic using its own reference df, including
+the already shifted MLMV statistic and the fractional MLMVS df. This is
+an unvalidated sensitivity analysis, not a calibration of robust
+p-values. Reusing a configural fit preserves its stored columns and
+adjustments.</p>
+<p>With raw data, <code><a href="../reference/cluster_invariance.html">cluster_invariance()</a></code> returns a
 <code>configural_test</code>: an exploratory omnibus formed by summing
-the independent per-cluster corrected statistics and their reported
-degrees of freedom. It is not a joint multigroup test. Metric and scalar
-robust models use <code>method = "md"</code>, which propagates lavaan’s
-robust parameter covariance through the same delta-method
-transformations. The profile method remains ordinary-ML Wishart
-machinery and rejects robust input.</p>
-<p>MLM/SB and MLR/YB-Mplus sums are mean-matched only: their chi-square
-tails may be miscalibrated even asymptotically. MLMV scaled/shifted and
+the independent per-cluster robust statistics and their reported degrees
+of freedom, without Swain. It is not a joint multigroup test, and its
+tails are approximations, not calibrated joint p-values: the MLM/SB and
+MLR sums are mean-matched only (their chi-square tails may be
+miscalibrated even asymptotically), and the MLMV scaled/shifted and
 MLMVS fractional-df sums are first-two-moment approximations under the
-supported lavaan convention, not calibrated p-values. Shifts and
-fractional df are retained. All-saturated cohorts are
-<code>not_testable</code> (zero statistic/df, <code>NA</code> p). MLMV
-needs a retained fit or verifiable corrected-statistic/shift metadata.
-Legacy no-fit objects lacking structural provenance return unavailable
-rather than assuming eligibility.</p>
-<p>These methods assume independent clusters, regular local
-identification, interior parameters, and common observed units/origins.
-<code>std.ov = TRUE</code> is unsupported: cluster-specific observed
-standardization/centering changes the loading-ratio or
-intercept-contrast target. Robust paths require effective ML, continuous
-outcomes, listwise handling, unweighted single-group single-level fits
-without inequalities/bounds. <code>post.check</code> is not proof of
-regularity. Listwise inference targets complete cases, not automatically
-the full population; missingness and cluster selection, particularly
-selection on fit, can change the target and the reference distribution.
-Legacy scaled pooling blocks both MLMV (multiplication by c ignores its
-shift) and MLMVS (unshifted, so multiplication recovers raw T, but
-df-weighted rescaling need not preserve the moment match). Explicit raw
-pooling is not a robust alternative. Use <code>use_swain = FALSE</code>
-to pool the uncorrected raw statistic.</p>
-<p>For eligible complete-data MLMVS fits, global Satterthwaite pooling
-is a separate experimental option. It requires every selected cluster to
-be admissible with an unbounded parameter space. It matches moments
-after summing the raw discrepancies, rather than summing the locally
-corrected statistics as <code>configural_test</code> does. The necessary
+supported lavaan convention. Ordinary ML fits return
+<code>configural_test = NULL</code>; the exploratory omnibus is specific
+to robust fits. Check <code>configural_test$status</code>: an
+unsupported or inadmissible cluster makes the omnibus unavailable rather
+than being silently dropped.</p>
+<p>Metric and scalar robust models use <code>method = "md"</code>, which
+propagates lavaan’s robust parameter covariance through the same
+delta-method transformations. The profile (likelihood-ratio) method
+remains ordinary-ML Wishart machinery and rejects robust input.</p>
+<p>A few requirements shape what is eligible: independent clusters;
+unweighted, single-group, single-level fits with effective ML; and
+continuous outcomes. <code>std.ov = TRUE</code> is unsupported because
+cluster-specific observed standardization or centering changes the
+loading-ratio or intercept-contrast target. The methods assume regular
+local identification, interior parameters, common observed units and
+origins, and no bounds or inequalities; a successful
+<code>post.check</code> does not establish regularity. Listwise
+inference targets the complete cases, not automatically the full
+population; missingness and cluster selection, particularly selection on
+fit, can change the target and the reference distribution. Cohorts that
+cannot be verified are reported as unavailable rather than assumed
+eligible: all-saturated cohorts return <code>not_testable</code> (zero
+statistic/df, <code>NA</code> p-value), and some MLMV results need a
+retained fit or verifiable corrected-statistic metadata. Legacy scaled
+pooling does not apply to MLMV or MLMVS; for uncorrected pooling,
+<code>use_swain = FALSE</code> uses the uncorrected base statistic for
+the selected family (for example, <code>chisq.scaled</code>), but that
+is not a robust alternative to a calibrated test. For eligible
+complete-data MLMVS fits, global Satterthwaite pooling is a separate
+experimental option. It requires every selected cluster to be admissible
+with an unbounded parameter space, and it matches moments after summing
+the raw discrepancies, rather than summing the locally corrected
+statistics as <code>configural_test</code> does. The necessary
 components are stored even if the lavaan fits are not retained.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<p>To run the following examples, supply your own raw-data frame
+<code>dat</code> with a <code>country</code> column and the observed
+items named in <code>model</code>. The ESS sample moments used above
+cannot serve as <code>dat</code>.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cfg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_invariance.html">cluster_invariance</a></span><span class="op">(</span><span class="va">dat</span>, cluster <span class="op">=</span> <span class="st">"country"</span>, model <span class="op">=</span> <span class="va">model</span>,</span>
 <span>  estimator <span class="op">=</span> <span class="st">"MLM"</span><span class="op">)</span></span>
 <span><span class="va">cfg</span><span class="op">$</span><span class="va">configural_test</span></span>
+<span></span>
+<span><span class="va">cfg_mlr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_invariance.html">cluster_invariance</a></span><span class="op">(</span><span class="va">dat</span>, cluster <span class="op">=</span> <span class="st">"country"</span>, model <span class="op">=</span> <span class="va">model</span>,</span>
+<span>  estimator <span class="op">=</span> <span class="st">"MLR"</span>, swain_correction <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="va">cfg_mlr</span><span class="op">$</span><span class="va">configural</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cluster"</span>, <span class="st">"pvalue.scaled"</span>, <span class="st">"pvalue.scaled.swain"</span><span class="op">)</span><span class="op">]</span></span>
 <span></span>
 <span><span class="va">cfg_mlmvs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_invariance.html">cluster_invariance</a></span><span class="op">(</span><span class="va">dat</span>, cluster <span class="op">=</span> <span class="st">"country"</span>, model <span class="op">=</span> <span class="va">model</span>,</span>
 <span>  estimator <span class="op">=</span> <span class="st">"MLMVS"</span>, return_lavaan <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
@@ -228,52 +335,51 @@ components are stored even if the lavaan fits are not retained.</p>
 <span>  use_swain <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">metric</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_invariance.html">cluster_invariance</a></span><span class="op">(</span><span class="va">dat</span>, cluster <span class="op">=</span> <span class="st">"country"</span>, model <span class="op">=</span> <span class="va">model</span>,</span>
-<span>  cluster.equal <span class="op">=</span> <span class="st">"loadings"</span>, marker <span class="op">=</span> <span class="st">"item1"</span>, method <span class="op">=</span> <span class="st">"md"</span>,</span>
+<span>  cluster.equal <span class="op">=</span> <span class="st">"loadings"</span>, marker <span class="op">=</span> <span class="st">"trstprl"</span>, method <span class="op">=</span> <span class="st">"md"</span>,</span>
 <span>  estimator <span class="op">=</span> <span class="st">"MLM"</span><span class="op">)</span></span>
 <span><span class="va">metric</span><span class="op">$</span><span class="va">result</span><span class="op">$</span><span class="va">md</span></span></code></pre></div>
-<p>The robust Q statistics are asymptotic Wald/minimum-distance equality
-tests; they are not scaled likelihood-ratio tests, and no configural
-scaling factor, shift, Swain correction, or multiple-testing adjustment
-is applied to Q. The ESS example above uses covariance moments, so it
-remains ordinary ML.</p>
+<p>The robust <code>md</code> statistics (Q) are asymptotic
+Wald/minimum-distance equality tests; they are not scaled
+likelihood-ratio tests, and no configural scaling factor, shift, Swain
+correction, or multiple-testing adjustment is applied to Q. The ESS
+example above uses covariance moments, so it remains ordinary ML.</p>
 <div class="section level3">
-<h3 id="validation-scope-and-deferred-research">Validation scope and deferred research<a class="anchor" aria-label="anchor" href="#validation-scope-and-deferred-research"></a>
+<h3 id="mlr-with-missing-data">MLR with missing data<a class="anchor" aria-label="anchor" href="#mlr-with-missing-data"></a>
 </h3>
-<p>The methodology-review regressions were verified with R 4.6.2 and
-lavaan 0.7.3. They check all four robust aliases under normal and
-Wishart likelihoods, actual observed standardization with varying
-residual variances, nonzero MLMV shift identities and retained/no-fit
-parity, all-saturated cohorts, a free-marker scalar covariance against
-central numerical differences, and a same-likelihood robust-versus-model
-covariance contrast. These verify transformations and lavaan
-integration, not independently lavaan’s sandwich or rejection-rate
-calibration.</p>
-<p>Before broader inferential claims, the following research validation
-is deferred:</p>
-<ol style="list-style-type: decimal">
-<li>Derive an independent MLR Huber–White case-score/bread oracle and a
-separate robust-SEM covariance/mean-moment sandwich oracle. Specify
-divisor, likelihood, nuisance-mean and identification conventions;
-compare full and transformed covariance blocks on deterministic skewed
-data, including a free marker and loading/intercept cross-blocks.
-Reusing lavaan’s <code>vcov</code> on both sides is not independent
-sandwich validation.</li>
-<li>Repeat the deterministic suite against an earlier supported lavaan
-release and the current release, recording effective options, test
-metadata, shifts, fractional df and free-index contracts for all eight
-alias/likelihood pairs. No version-pair validation has been completed
-here. Incompatibilities should narrow support or return unavailable, not
-silently relabel statistics.</li>
-<li>Pre-specify a larger calibration study over unequal cluster
-sizes/counts, skew/heavy tails, correct/misspecified models, local
-alternatives, weak versus regular interior identification, and
-missingness/selection. Report Monte Carlo uncertainty, failures,
-selection rates, null rejection and interval coverage separately for MD
-and each configural family. Existing small exploratory simulations
-establish neither finite-sample nor general asymptotic tail
-calibration.</li>
-</ol>
+<p>For metric or scalar MD with FIML, first fit each cluster with
+<code><a href="../reference/cluster_fit.html">cluster_fit()</a></code> and retain the fits. Use normal-likelihood
+MLR with its default observed-Hessian Huber–White covariance. All
+selected fits must be admissible and use the same missing-data handling.
+For scalar MD, include a mean structure.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">cfg_fiml</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span><span class="va">dat</span>, cluster <span class="op">=</span> <span class="st">"country"</span>, model <span class="op">=</span> <span class="va">model</span>,</span>
+<span>  constraint <span class="op">=</span> <span class="st">"none"</span>, estimator <span class="op">=</span> <span class="st">"MLR"</span>, likelihood <span class="op">=</span> <span class="st">"normal"</span>,</span>
+<span>  missing <span class="op">=</span> <span class="st">"fiml"</span>, meanstructure <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  se <span class="op">=</span> <span class="st">"robust.huber.white"</span>, information <span class="op">=</span> <span class="st">"observed"</span>, return_lavaan <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  store.vcov <span class="op">=</span> <span class="cn">TRUE</span>, swain_correction <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">scalar_fiml</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_invariance.html">cluster_invariance</a></span><span class="op">(</span><span class="va">cfg_fiml</span>,</span>
+<span>  cluster.equal <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"loadings"</span>, <span class="st">"intercepts"</span><span class="op">)</span>, marker <span class="op">=</span> <span class="st">"trstprl"</span>,</span>
+<span>  method <span class="op">=</span> <span class="st">"md"</span><span class="op">)</span></span>
+<span><span class="va">scalar_fiml</span><span class="op">$</span><span class="va">result</span><span class="op">$</span><span class="va">md</span></span></code></pre></div>
+<p>Use <code>cluster.equal = "loadings"</code> for metric MD. The
+configural omnibus remains unavailable with FIML. The Wald test uses the
+FIML estimates and their robust covariance; that covariance does not
+correct bias from a misspecified missing-data model.</p>
 </div>
+</div>
+<div class="section level2">
+<h2 id="validation-status">Validation status<a class="anchor" aria-label="anchor" href="#validation-status"></a>
+</h2>
+<p>The robust methods have been verified with deterministic test cases
+(R 4.6.2, lavaan 0.7.3) that check the parameter transformations and
+integration with the tested lavaan version across the four robust
+aliases and both likelihoods. For MLR with FIML, deterministic checks
+also reconstruct the sandwich covariance and both Wald statistics under
+MCAR and MAR, and verify agreement with listwise MLR on complete data.
+These checks do not establish agreement across lavaan versions or
+reference-tail calibration. The robust omnibus and Wald tests remain
+approximations.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

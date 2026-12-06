@@ -2,9 +2,10 @@
 
 ## Introduction
 
-This vignette evaluates cluster-specific dimensionality using
-`Demo.twolevel`, a simulated dataset with continuous indicators and a
-clustering variable.
+How many factors do the items measure, and does that answer hold in
+every cluster? We fit one- and two-factor exploratory models within each
+cluster of `Demo.twolevel` and compare the results descriptively; these
+summaries do not provide a calibrated test of which solution is correct.
 
 ## Setup
 
@@ -17,13 +18,13 @@ library(clustinvar)
 data(Demo.twolevel)
 ```
 
-## Cluster-Specific Fit of 1-Factor Model
+## One-factor model within each cluster
 
-The same model can be fit with `cluster_fit(..., constraint = "none")`
-after specifying a one-factor model, but we use the
-`fit_function = lavaan::efa` argument to fit the model using exploratory
-factor analysis (EFA) instead of confirmatory factor analysis (CFA),
-which does not require a pre-specified multilevel factor model.
+[`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+fits confirmatory factor analysis (CFA) by default, so we pass
+`fit_function = lavaan::efa` to fit a one-factor exploratory factor
+analysis (EFA) in each cluster without a pre-specified within-cluster
+model.
 
 ``` r
 
@@ -41,7 +42,9 @@ efa_1 <- cluster_fit(
 )
 ```
 
-Here is the overall test:
+[`summary()`](https://rdrr.io/r/base/summary.html) pools usable
+statistics into a one-row summary; `efa_1` itself has one row per
+cluster:
 
 ``` r
 
@@ -53,10 +56,12 @@ summary(efa_1)
 #> Pooled from `chisq.swain`.
 ```
 
-And the clusters with poor fit (by $`\chi^2`$ test and by RMSEA):
+Clusters with a BH-adjusted Swain *p*-value below .05, or a Swain RMSEA
+above .08:
 
 ``` r
 
+# Note: `subset()` drops rows with a missing statistic
 subset(efa_1, pvalue.swain.adj < .05)
 #> <cluster_fit> 0 clusters, constraint = 'none', likelihood = wishart (N-1)
 #>  [1] cluster            n_j                chisq              df                
@@ -192,9 +197,13 @@ subset(efa_1, rmsea.swain > .08)
 #>   (lavaan objects stored; access via attr(x, 'lavaan_fits') or cluster_lavaan_fits(x))
 ```
 
-## Cluster-Specific Fit of 2-Factor Model
+On this simulated dataset the chi-square filter returns no clusters and
+the RMSEA filter flags several. The filters answer different questions
+and need not agree; The .08 cutoff is illustrative.
 
-For comparison, a 2-factor solution:
+## Two-factor model within each cluster
+
+For comparison, the same procedure with two factors:
 
 ``` r
 
@@ -251,9 +260,8 @@ summary(efa_2)
 #> Pooled from `chisq.swain`.
 ```
 
-We can compare the descriptive median RMSEA across clusters. The number
-of clusters with an available RMSEA can differ between models, so report
-it with the medians:
+We compare how many clusters exceed the illustrative .08 cutoff. The
+number of clusters with an available RMSEA can differ between models.
 
 ``` r
 
@@ -261,29 +269,46 @@ data.frame(
   model = c("1-factor", "2-factor"),
   n_clusters = c(sum(is.finite(efa_1$rmsea.swain)),
                  sum(is.finite(efa_2$rmsea.swain))),
-  median_rmsea = c(median(efa_1$rmsea.swain, na.rm = TRUE),
-                   median(efa_2$rmsea.swain, na.rm = TRUE))
+  n_rmsea_above_08 = c(sum(efa_1$rmsea.swain > .08, na.rm = TRUE),
+                       sum(efa_2$rmsea.swain > .08, na.rm = TRUE))
 )
-#>      model n_clusters median_rmsea
-#> 1 1-factor        150            0
-#> 2 2-factor        150            0
+#>      model n_clusters n_rmsea_above_08
+#> 1 1-factor        150               59
+#> 2 2-factor        150               42
 ```
 
-These summaries are descriptive. They need not use the same clusters,
-and a smaller median does not by itself establish that one model is
-preferable.
+Fewer clusters exceed .08 under the two-factor model, but the models
+need not use the same clusters, and the cutoff does not determine the
+number of factors.
 
 ## Exploratory 1-Factor and 2-Factor Comparison
 
-An ordinary likelihood-ratio chi-square test is not generally calibrated
-for choosing the number of factors: under the lower-dimensional null,
-the added factor is not identified. The code below shows how the package
-constructs cluster-level comparisons, but its p-values should not be
-treated as a formal factor-number test. BH adjustment and Swain
-correction do not resolve this nonregularity. Use a separately justified
-factor-retention method for inferential conclusions.
+The one-factor null is a boundary case of the two-factor model, so the
+usual chi-square reference does not generally apply. We use the
+Swain-corrected, BH-adjusted .05 cutoff as an exploratory screen.
 
 ``` r
 
-subset(cluster_lrt(efa_1, efa_2), pvalue.adj < 0.05)
+efa_lrt <- cluster_lrt(efa_1, efa_2, swain_correction = TRUE, adjust = "BH")
+efa_lrt <- as.data.frame(efa_lrt)[
+  , c("cluster", "chisq.diff.swain", "df.diff", "pvalue.swain.adj")
+]
 ```
+
+``` r
+
+head(efa_lrt)
+#>   cluster chisq.diff.swain df.diff pvalue.swain.adj
+#> 1       1               NA      NA               NA
+#> 2       2         5.439663       5        0.7514950
+#> 3       3         6.324330       5        0.7514950
+#> 4       4         4.464444       5        0.8008900
+#> 5       5               NA      NA               NA
+#> 6       6         2.283561       5        0.8666944
+flagged_lrt <- subset(efa_lrt, pvalue.swain.adj < .05)
+flagged_lrt
+#> [1] cluster          chisq.diff.swain df.diff          pvalue.swain.adj
+#> <0 rows> (or 0-length row.names)
+```
+
+0 of 150 clusters with available adjusted p-values fell below .05.

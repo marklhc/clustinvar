@@ -127,7 +127,7 @@ coordinates by damped expected-information scoring. A likelihood-ratio test
 against configural fits is reported only after score convergence. Profiling
 verifies a near-zero gradient and the full Wishart discrepancy (covariance
 and means) at each configural endpoint, and rejects forced convergence.</p>
-<p>Requires converged, admissible, complete-data configural fits with stored
+<p>Requires converged, admissible configural fits with stored
 covariance matrices. The <code>"profile"</code> method requires ordinary ML Wishart fits
 with expected-information standard errors. The <code>"md"</code> method additionally
 supports the continuous-data robust ML aliases <code>"MLM"</code>, <code>"MLR"</code>, <code>"MLMV"</code>, and
@@ -143,8 +143,11 @@ rejected. The procedure estimates a cluster-common scalar pattern; it does not
 impose equal latent means or variances.
 Regular local identification, interior parameters, independent clusters, and
 common observed units/origins are assumed; <code>std.ov = TRUE</code> is rejected.
-Robust fits require effective ML, continuous outcomes, listwise handling,
-unweighted single-group single-level structure. Complete-case and cluster
+Robust fits require effective ML, continuous outcomes, and unweighted
+single-group single-level structure. MD accepts listwise fits or retained
+MLR fits with normal-likelihood FIML and observed-Hessian, first-order HC0
+Huber–White covariance. See <code><a href="cluster_metric.html">cluster_metric()</a></code> for the FIML fit settings
+and assumptions. Do not mix listwise and FIML fits. Complete-case and cluster
 selection can change the inferential target; <code>post.check</code> is not proof of
 regularity. See <code><a href="cluster_invariance.html">cluster_invariance()</a></code> for these assumptions in detail.</p>
     </div>

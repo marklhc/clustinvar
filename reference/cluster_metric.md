@@ -113,8 +113,8 @@ metric-versus-configural likelihood-ratio test is included only at score
 convergence. Profile standard errors use the inverse expected efficient
 information and are not robust to misspecification.
 
-Both methods require converged, listwise configural fits with stored
-lavaan objects. Profiles require ordinary continuous ML/Wishart with the
+Both methods require converged configural fits with stored lavaan
+objects. Profiles require ordinary continuous ML/Wishart with the
 standard test, finite discrepancies, and positive-definite implied
 observed covariances under either policy. Both policies reject forced
 configural convergence and verify a near-zero configural optimizer
@@ -169,6 +169,22 @@ information settings (for example, `se = "robust.huber.white"` and
 `store.vcov = TRUE` and `return_lavaan = TRUE`. This method is distinct
 from `cluster_fit(..., constraint = "loadings")`, which fixes loadings
 to a previously fitted multilevel reference.
+
+Robust MD ordinarily uses listwise handling. It also accepts retained
+continuous-indicator MLR fits using normal-likelihood FIML
+(`missing = "ml"` or `"fiml"`), with observed-Hessian, first-order HC0
+Huber–White covariance. For example, fit with
+[`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+using `constraint = "none"`, `estimator = "MLR"`,
+`likelihood = "normal"`, `missing = "fiml"`, `meanstructure = TRUE`,
+`se = "robust.huber.white"`, `information = "observed"`,
+`store.vcov = TRUE`, `return_lavaan = TRUE`, and
+`swain_correction = FALSE`. Do not mix FIML and listwise fits among the
+selected clusters. Other FIML estimators, missing-data modes, and the
+separate `test = "fiml.sb"` are not supported. FIML inference assumes
+ignorable missingness (MCAR or MAR under the modeled likelihood); robust
+covariance does not correct bias from a misspecified likelihood or MNAR.
+Only profile fitting uses retained sample moments.
 
 ## Examples
 

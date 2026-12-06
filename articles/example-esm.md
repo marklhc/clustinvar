@@ -4,26 +4,41 @@
 
 library(clustinvar)
 library(lavaan)
-#> This is lavaan 0.7-3
-#> lavaan is FREE software! Please report any bugs.
 library(sirt)
-#> - sirt 4.2-133 (2025-09-27 12:57:51)
 ```
 
-This vignette displays archived outputs from an earlier package version.
-The unevaluated fitting chunks show how to rerun the analysis; current
-estimates, degrees of freedom, and diagnostics may differ from the
-archived results.
+This vignette uses an experience-sampling dataset in which 113
+participants (the “clusters”) answered four affect items—depressed,
+anxious, stressed, angry—at repeated occasions. Cluster-specific fit
+assesses how well a one-factor model of negative affect fits each
+participant.
+
+The data come from [OpenESM dataset 0008 (Westhoff et al.), version
+2.0.0](https://doi.org/10.5281/zenodo.21997291), licensed under [CC BY
+4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## Fit the two-level MLR reference model
+
+The four items are rescaled by dividing by 20 to bring them close to the
+0–5 range. For the fixed-covariance analysis below, we fit a two-level
+CFA with MLR and FIML: a within-person negative-affect factor at Level
+1, with freely covarying item-specific random intercepts at Level 2.
 
 ``` r
 
-westhoff_dat <- openesm::get_dataset("0008_westhoff")$data
-# Drop rows with missing id
+westhoff_dat <- read.csv("westhoff-affect.csv.gz")
 westhoff_dat <- westhoff_dat[!is.na(westhoff_dat$id), ]
-# Rescale the items by dividing by 20 to bring them close to the 0-5 range
-westhoff_dat[, c("depressed", "anxious", "stressed", "angry")] <-
-  westhoff_dat[, c("depressed", "anxious", "stressed", "angry")] / 20
+items <- c("depressed", "anxious", "stressed", "angry")
+westhoff_dat[items] <- westhoff_dat[items] / 20
+table(items_observed = rowSums(!is.na(westhoff_dat[items])))
+#> items_observed
+#>     0     4 
+#>   932 10932
 ```
+
+*lavaan* drops occasions with no answers to any of the four items. It
+also flags two participants whose `anxious` item has no within-person
+variance.
 
 ``` r
 
@@ -36,19 +51,10 @@ model <- '
     stressed ~~ angry
 '
 fit <- cfa(model, data = westhoff_dat, cluster = "id", missing = "fiml", estimator = "MLR")
+fit_summary <- summary(fit, fit.measures = TRUE)
 ```
 
-``` r
-
-summary(fit, fit.measures = TRUE)
-```
-
-``` r
-
-saveRDS(summary(fit, fit.measures = TRUE), "westhoff_fit_summary.rds")
-```
-
-    #> lavaan 0.7-2 ended normally after 2 iterations
+    #> lavaan 0.7-3 ended normally after 1 iteration
     #> 
     #>   Estimator                                         ML
     #>   Optimization method                               EM
@@ -61,10 +67,10 @@ saveRDS(summary(fit, fit.measures = TRUE), "westhoff_fit_summary.rds")
     #> 
     #> Model Test User Model:
     #>                                               Standard      Scaled
-    #>   Test Statistic                               208.850      49.720
+    #>   Test Statistic                               208.854      49.738
     #>   Degrees of freedom                                 2           2
     #>   P-value (Chi-square)                           0.000       0.000
-    #>   Scaling correction factor                                  4.200
+    #>   Scaling correction factor                                  4.199
     #>     Yuan-Bentler correction (Mplus variant)                       
     #> 
     #> Model Test Baseline Model:
@@ -84,16 +90,16 @@ saveRDS(summary(fit, fit.measures = TRUE), "westhoff_fit_summary.rds")
     #> 
     #> Loglikelihood and Information Criteria:
     #> 
-    #>   Loglikelihood user model (H0)             -52303.635  -52303.635
+    #>   Loglikelihood user model (H0)             -52303.637  -52303.637
     #>   Scaling correction factor                                 10.747
     #>       for the MLR correction                                      
     #>   Loglikelihood unrestricted model (H1)     -52199.210  -52199.210
     #>   Scaling correction factor                                 10.201
     #>       for the MLR correction                                      
     #>                                                                   
-    #>   Akaike (AIC)                              104651.270  104651.270
-    #>   Bayesian (BIC)                            104811.858  104811.858
-    #>   Sample-size adjusted Bayesian (SABIC)     104741.945  104741.945
+    #>   Akaike (AIC)                              104651.275  104651.275
+    #>   Bayesian (BIC)                            104811.862  104811.862
+    #>   Sample-size adjusted Bayesian (SABIC)     104741.949  104741.949
     #> 
     #> Root Mean Square Error of Approximation:
     #> 
@@ -112,7 +118,7 @@ saveRDS(summary(fit, fit.measures = TRUE), "westhoff_fit_summary.rds")
     #> Standardized Root Mean Square Residual (corr metric):
     #> 
     #>   SRMR (within covariance matrix)                0.032       0.032
-    #>   SRMR (between covariance matrix)               0.001       0.001
+    #>   SRMR (between covariance matrix)               0.000       0.000
     #> 
     #> Goodness of Fit Index:
     #> 
@@ -130,7 +136,7 @@ saveRDS(summary(fit, fit.measures = TRUE), "westhoff_fit_summary.rds")
     #>   Test statistic                               208.854       0.000
     #>   Degrees of freedom                                 2           0
     #>   P-value                                        0.000          NA
-    #>   Test statistic (scaled)                       49.739       0.000
+    #>   Test statistic (scaled)                       49.738       0.000
     #>   Degrees of freedom (scaled)                        2           0
     #>   P-value (scaled)                               0.000          NA
     #>   Comparative Fit Index (CFI)                    0.964       1.000
@@ -172,377 +178,145 @@ saveRDS(summary(fit, fit.measures = TRUE), "westhoff_fit_summary.rds")
     #> Covariances:
     #>                    Estimate  Std.Err  z-value  P(>|z|)
     #>  .depressed ~~                                        
-    #>    .anxious           0.409    0.093    4.423    0.000
-    #>    .stressed          0.472    0.113    4.192    0.000
-    #>    .angry             0.226    0.044    5.178    0.000
+    #>    .anxious           0.409    0.093    4.422    0.000
+    #>    .stressed          0.472    0.113    4.189    0.000
+    #>    .angry             0.225    0.044    5.174    0.000
     #>  .anxious ~~                                          
-    #>    .stressed          0.451    0.083    5.434    0.000
-    #>    .angry             0.234    0.049    4.811    0.000
+    #>    .stressed          0.451    0.083    5.436    0.000
+    #>    .angry             0.234    0.049    4.808    0.000
     #>  .stressed ~~                                         
-    #>    .angry             0.243    0.041    5.872    0.000
+    #>    .angry             0.243    0.041    5.870    0.000
     #> 
     #> Intercepts:
     #>                    Estimate  Std.Err  z-value  P(>|z|)
     #>    .depressed         0.773    0.079    9.835    0.000
     #>    .anxious           0.661    0.065   10.209    0.000
     #>    .stressed          1.281    0.081   15.903    0.000
-    #>    .angry             0.360    0.039    9.253    0.000
+    #>    .angry             0.360    0.039    9.252    0.000
     #> 
     #> Variances:
     #>                    Estimate  Std.Err  z-value  P(>|z|)
-    #>    .depressed         0.691    0.148    4.681    0.000
-    #>    .anxious           0.467    0.098    4.741    0.000
-    #>    .stressed          0.722    0.113    6.397    0.000
-    #>    .angry             0.166    0.032    5.147    0.000
+    #>    .depressed         0.690    0.148    4.674    0.000
+    #>    .anxious           0.467    0.098    4.743    0.000
+    #>    .stressed          0.722    0.113    6.390    0.000
+    #>    .angry             0.166    0.032    5.141    0.000
 
-### Configural Invariance (No Constraints)
+## Configural fit across participants with MLM
 
-The Swain correction is applied to chi-square and RMSEA columns by
-default. For robust fits it is a heuristic extension, not a general
-calibration.
+Fit the one-factor model independently within each participant using MLM
+(Satorra–Bentler scaling) and listwise deletion. Each occasion has
+either all four responses or none, so listwise deletion retains every
+occasion with any item response. The Swain correction is applied by
+default; its use with robust fit indices is exploratory.
 
 ``` r
 
 config_results <- cluster_fit(
-  fit,
+  westhoff_dat,
+  cluster = "id",
+  model = "fw =~ depressed + anxious + stressed + angry",
   fit_measures = c("chisq.scaled", "rmsea.robust", "cfi.robust", "srmr"),
-  constraint = "none",
+  estimator = "MLM",
+  missing = "listwise",
+  likelihood = "normal",
   check.gradient = FALSE,
   warn = FALSE,
-  likelihood = "normal"
+  return_lavaan = TRUE
 )
-
-head(config_results)
 ```
 
 ``` r
 
-saveRDS(config_results, "westhoff_config_results.rds")
+head(config_results[c(
+  "cluster", "n_j", "chisq.scaled", "chisq.scaled.swain", "df.scaled",
+  "rmsea.robust.swain", "admissible", "note"
+)])
+#> <cluster_fit> 6 clusters, constraint = 'none', likelihood = normal
+#>  cluster n_j chisq.scaled chisq.scaled.swain df.scaled rmsea.robust.swain
+#>    59986  99         1.32                1.3         2                  0
+#>    59992  96         2.55               2.49         2             0.0507
+#>    60079 101         2.35                2.3         2             0.0485
+#>    60195  96         3.25               3.18         2             0.0687
+#>    60199 100         4.83               4.73         2              0.148
+#>    60252 101         4.56               4.47         2              0.321
+#>  admissible note
+#>        TRUE     
+#>        TRUE     
+#>        TRUE     
+#>        TRUE     
+#>        TRUE     
+#>        TRUE     
+#> 
+#>   (lavaan objects stored; access via attr(x, 'lavaan_fits') or cluster_lavaan_fits(x))
 ```
 
-    #> <cluster_fit> 6 clusters, constraint = 'none'
-    #>  cluster n_j chisq.scaled.swain rmsea.robust.swain cfi.robust   srmr df.scaled
-    #>        1 105               1.45                  0          1 0.0291         2
-    #>        2 105               1.99                  0      0.947 0.0418         2
-    #>        3 105               5.17              0.206      0.994 0.0227         2
-    #>        4 105               6.01              0.115      0.952 0.0431         2
-    #>        5 105               9.75             0.0497      0.828   0.13         2
-    #>        6 105               7.95              0.205      0.738 0.0578         2
-    #>  chisq.scaling.factor c.swain pvalue.scaled.swain pvalue.scaled.swain.adj
-    #>                 0.973    0.98             0.48529                  0.6231
-    #>                  1.26    0.98             0.36937                  0.5091
-    #>                 0.473    0.98             0.07538                  0.1600
-    #>                  1.26    0.98             0.04962                  0.1147
-    #>                  3.87    0.98             0.00764                  0.0318
-    #>                 0.734    0.98             0.01876                  0.0610
-    #>  admissible admissibility_note                            note
-    #>        TRUE                                                   
-    #>        TRUE                                                   
-    #>        TRUE                                                   
-    #>        TRUE                                                   
-    #>        TRUE                                                   
-    #>        TRUE                    FIML: Fallback to Expected Info
+### Pool the per-participant statistics
 
-In the archived MLR analysis, the sixth internal cluster (person
-`60256`) had an unavailable scaled chi-square with observed information
-but a finite statistic with expected information.
+The pooled statistics summarize misfit across contributing participants.
+The *p*-values are nominal because these analyses do not account for
+serial dependence across occasions.
 
 ``` r
 
-config_fit_6 <- cfa(
-    " fw =~ depressed + anxious + stressed + angry ",
-    data = subset(lavInspect(fit, "data"), lavInspect(fit, "cluster.idx") == 6),
-    missing = "fiml",
-    estimator = "MLR",
-    se = "none"
+pool_cluster_chisq(
+  config_results, chisq_col = "chisq.scaled", use_swain = FALSE,
+  fit_indices = "rmsea.robust"
 )
-config_fit_6
-```
-
-``` r
-
-config_fit_6 <- cfa(
-    " fw =~ depressed + anxious + stressed + angry ",
-    data = subset(lavInspect(fit, "data"), lavInspect(fit, "cluster.idx") == 6),
-    missing = "fiml",
-    estimator = "MLR",
-    information = "expected",
-    se = "none"
+#> Pooled chi-square(216) = 502, p = <0.001, RMSEA (scaled statistic) = 0.117, rmsea.robust = 0.145
+#>  n_clusters chisq.scaled  df scaling.factor p.value rmsea n_total rmsea.robust
+#>         108          502 216           1.54  <0.001 0.117   10455        0.145
+#> 
+#> Pooled from `chisq.scaled`.
+pool_cluster_chisq(
+  config_results, chisq_col = "chisq.scaled", use_swain = TRUE,
+  fit_indices = "rmsea.robust.swain"
 )
-config_fit_6
-```
-
-Before inspecting individual clusters, we can summarize their usable
-statistics with a pooled chi-square. A small p-value is evidence against
-the joint fit null for the contributing clusters under an approximate
-reference distribution; it does not identify which clusters misfit or
-prove that the model fits any particular cluster.
-
-``` r
-
-pool_cluster_chisq(config_results)
-#> Pooled chi-square(208) = 704, p = <0.001, RMSEA (scaled statistic) = 0.151
+#> Pooled chi-square(216) = 492, p = <0.001, RMSEA (scaled statistic) = 0.115, rmsea.robust.swain = 0.142
 #>  n_clusters chisq.scaled.swain  df scaling.factor p.value rmsea n_total
-#>         104                704 208           1.06  <0.001 0.151   10919
+#>         108                492 216           1.54  <0.001 0.115   10455
+#>  rmsea.robust.swain
+#>               0.142
 #> 
 #> Pooled from `chisq.scaled.swain`.
 ```
 
-Here are clusters with the largest corrected chi-square statistics and
-small BH-adjusted per-cluster p-values. Adjustment assumes valid input
-p-values and does not make approximate tests exact:
+Both pools use the same 108 participants and indicate substantial misfit
+for the one-factor model. The default `rmsea` is computed from the
+pooled scaled chi-square. The optional `rmsea.robust` and experimental
+`rmsea.robust.swain` instead use cluster-specific scaling factors to
+adjust the raw discrepancies for mean bias.
+
+Here are the clusters with the largest corrected chi-square statistics
+and BH-adjusted per-cluster *p*-values \< .05. The adjustment assumes
+valid input p-values and does not make approximate tests exact:
 
 ``` r
 
-subset(
-    config_results[order(config_results$chisq.scaled.swain, decreasing = TRUE), , drop = FALSE],
-    pvalue.scaled.swain.adj < 0.05
-)
-#> <cluster_fit> 31 clusters, constraint = 'none'
-#>  cluster n_j chisq.scaled.swain rmsea.robust.swain cfi.robust   srmr df.scaled
-#>       98 105                469               10.2      0.345 0.0798         2
-#>       67 105                225               2.63      0.676  0.105         2
-#>       44 105                124                  1      0.253  0.194         2
-#>       17 105               77.8              0.902      0.403  0.125         2
-#>      110 105               65.5               0.88      0.187  0.123         2
-#>       33 105               49.1              0.576      0.632  0.114         2
-#>       23 105               33.5              0.772      0.885 0.0581         2
-#>       15 105               23.7              0.359      0.849 0.0758         2
-#>       77 105               23.1              0.232       0.85 0.0798         2
-#>       18 105               22.9              0.304      0.688  0.108         2
-#>       46 105               19.1              0.428      0.754 0.0695         2
-#>       11 105               18.8              0.372      0.859  0.057         2
-#>       89 105               17.7              0.207      0.763 0.0857         2
-#>       30 105               17.4              0.323      0.836 0.0895         2
-#>      109 105               16.2              0.391      0.959 0.0395         2
-#>       56 105               16.1              0.491      0.825 0.0448         2
-#>       38 105               15.5              0.373      0.771 0.0643         2
-#>       70 105               14.7              0.369      0.868 0.0669         2
-#>       19 105               13.6              0.204      0.954 0.0641         2
-#>       45 105               13.3              0.415      0.937 0.0399         2
-#>        9 105               12.9              0.387      0.922 0.0452         2
-#>       74 104               11.5              0.228      0.927 0.0642         2
-#>       22 105               11.4              0.481          1 0.0354         2
-#>       58 105               10.4              0.259      0.876 0.0498         2
-#>        5 105               9.75             0.0497      0.828   0.13         2
-#>       78 105               9.07              0.196      0.857 0.0747         2
-#>       79 105               9.06              0.139      0.868 0.0696         2
-#>       55 105               9.03              0.195      0.917 0.0658         2
-#>       62 105               8.97              0.194      0.858  0.063         2
-#>       35 105               8.89              0.171      0.958 0.0553         2
-#>       29 105               8.79              0.218      0.868 0.0507         2
-#>  chisq.scaling.factor c.swain pvalue.scaled.swain pvalue.scaled.swain.adj
-#>                0.0215    0.98             < 0.001                 < 0.001
-#>                 0.155    0.98             < 0.001                 < 0.001
-#>                 0.582    0.98             < 0.001                 < 0.001
-#>                 0.451    0.98             < 0.001                 < 0.001
-#>                 0.398    0.98             < 0.001                 < 0.001
-#>                 0.686    0.98             < 0.001                 < 0.001
-#>                 0.263    0.98             < 0.001                 < 0.001
-#>                 0.816    0.98             < 0.001                 < 0.001
-#>                  1.74    0.98             < 0.001                 < 0.001
-#>                  1.07    0.98             < 0.001                 < 0.001
-#>                 0.473    0.98             < 0.001                 < 0.001
-#>                 0.607    0.98             < 0.001                 < 0.001
-#>                  1.62    0.98             < 0.001                 0.00114
-#>                 0.729    0.98             < 0.001                 0.00123
-#>                 0.475    0.98             < 0.001                 0.00204
-#>                 0.307    0.98             < 0.001                 0.00204
-#>                 0.499    0.98             < 0.001                 0.00258
-#>                 0.479    0.98             < 0.001                 0.00378
-#>                  1.27    0.98             0.00111                 0.00610
-#>                 0.348    0.98             0.00131                 0.00681
-#>                 0.384    0.98             0.00162                 0.00800
-#>                 0.895    0.98             0.00325                 0.01501
-#>                 0.225    0.98             0.00332                 0.01501
-#>                 0.646    0.98             0.00551                 0.02386
-#>                  3.87    0.98             0.00764                 0.03179
-#>                   0.9    0.98             0.01074                 0.04054
-#>                  1.49    0.98             0.01079                 0.04054
-#>                 0.901    0.98             0.01097                 0.04054
-#>                 0.906    0.98             0.01130                 0.04054
-#>                  1.09    0.98             0.01173                 0.04068
-#>                 0.734    0.98             0.01231                 0.04129
-#>  admissible                                    admissibility_note
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>       FALSE Post-check failed (negative variance or Heywood case)
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>       FALSE Post-check failed (negative variance or Heywood case)
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>        TRUE                                                      
-#>                             note
-#>                                 
-#>                                 
-#>                                 
-#>  FIML: Fallback to Expected Info
-#>  FIML: Fallback to Expected Info
-#>                                 
-#>                                 
-#>                                 
-#>                                 
-#>                                 
-#>                                 
-#>                                 
-#>                                 
-#>                                 
-#>                                 
-#>                                 
-#>                                 
-#>                                 
-#>                                 
-#>                                 
-#>                                 
-#>                                 
-#>                                 
-#>  FIML: Fallback to Expected Info
-#>                                 
-#>                                 
-#>                                 
-#>                                 
-#>                                 
-#>                                 
+flagged <- subset(config_results, pvalue.scaled.swain.adj < 0.05)
+head(flagged[order(flagged$chisq.scaled.swain, decreasing = TRUE), c(
+  "cluster", "chisq.scaled.swain", "pvalue.scaled.swain.adj", "admissible"
+)])
+#> <cluster_fit> 6 clusters, constraint = 'none', likelihood = normal
+#>  cluster chisq.scaled.swain pvalue.scaled.swain.adj admissible
+#>    63502               59.9                 < 0.001       TRUE
+#>    62357               30.6                 < 0.001       TRUE
+#>    60880                 23                 < 0.001       TRUE
+#>    70200               20.6                 < 0.001       TRUE
+#>    73481               17.3                 0.00384       TRUE
+#>    68710               16.1                 0.00571       TRUE
 #> 
+#>   (lavaan objects stored; access via attr(x, 'lavaan_fits') or cluster_lavaan_fits(x))
 ```
 
-As one can see, the one-factor model does not fit well for many
-clusters/participants.
+The per-cluster results flag possible misfit for 9 participants.
 
-### Sensitivity Check with Person-Level Corrections
+## Fit with covariance parameters fixed to the MLR reference
 
-All results so far come from the two-level MLR model. As a sensitivity
-check, we can also fit a separate single-level model to each person and
-correct each person’s chi-square for small samples. This does not
-replace the multilevel analysis; it asks whether the same substantive
-conclusion holds when each person is analyzed on their own.
-
-Each person contributes relatively few occasions, and the items are not
-perfectly normal, so the usual maximum-likelihood chi-square can be too
-large. The Satorra–Bentler correction rescales it to account for the
-non-normality of the item distributions, and the Swain correction adds a
-further small-sample adjustment. We compute both after fitting with
-FIML, following Savalei and Rosseel (2022, Equations 30, 35–37, and 39,
-[doi:10.1080/10705511.2021.1877548](https://doi.org/10.1080/10705511.2021.1877548)).
-The `test = "fiml.sb"` option uses structured expected information and a
-saturated-model covariance matrix. It is the expected-information
-Yuan–Bentler correction, which agrees with the usual Satorra–Bentler
-correction on complete data when the information options match. Lavaan
-can compute a FIML Yuan–Bentler correction with `test = "yuan.bentler"`
-and explicit information options, but its default FIML settings differ.
-One caveat from the authors’ Table 6 is that this expected-information
-version is derived for complete data or data missing completely at
-random, so it is an approximation under more general missingness. A
-small calibration study in `data-raw/sim_fiml_sb_missing.R` illustrates
-the distinction: under MCAR the corrected statistic rejects at close to
-the nominal rate while the uncorrected one over-rejects, and under MAR
-the corrected rate drifts upward. Combining the correction with Swain is
-an empirical extension, and neither correction accounts for serial
-dependence across occasions.
-
-Using the Westhoff data prepared above, we fit the same one-factor model
-separately for each participant, without requiring the loadings to be
-equal across participants. No multilevel refit is needed. The two
-pooling calls show how much difference the Swain adjustment makes on top
-of the Satorra–Bentler correction.
-
-``` r
-
-local_fits <- cluster_fit(
-  westhoff_dat,
-  cluster = "id",
-  model = "fw =~ depressed + anxious + stressed + angry",
-  test = "fiml.sb",
-  swain_correction = TRUE
-)
-pool_cluster_chisq(local_fits, chisq_col = "chisq.sb.fiml", use_swain = FALSE)
-pool_cluster_chisq(local_fits, chisq_col = "chisq.sb.fiml", use_swain = TRUE)
-```
-
-For participant `60256`, who had data on 104 occasions, the chi-square
-decreased from 5.95 before correction to 3.97 with Satorra–Bentler and
-3.89 with both corrections (all with $`df=2`$).
-
-``` r
-
-local_fits[
-  local_fits$cluster == 60256,
-  c("n_j", "df", "chisq", "chisq.sb.fiml", "chisq.sb.fiml.swain")
-]
-```
-
-In this dataset, whenever an item was missing on an occasion, all four
-items were missing. There were no partial responses for FIML to use.
-Within each participant, FIML therefore reduces to analyzing the
-occasions that were fully observed, and the correction is effectively
-the complete-data Satorra–Bentler correction applied to those occasions.
-Because the missingness never varies within an occasion, this dataset
-does not exercise the correction’s FIML-specific machinery; it is still
-a useful check on the non-normality adjustment and on the per-person
-sample sizes.
-
-With lavaan 0.7-3, we obtained a finite statistic after both corrections
-for 103 of the 113 participants. Only 88 of those 103 also had
-admissible fits: a finite chi-square does not mean the fitted model
-passed all its checks. Seven of the 110 fits that converged did not pass
-the additional optimizer or gradient checks needed to compute the
-correction.
-
-Summing the 103 finite person-level statistics (including fits flagged
-as inadmissible) gives $`\chi^2=510`$ without Swain and $`\chi^2=499`$
-with it, both with $`df=206`$ and $`N=9{,}961`$ retained observations.
-The pooled RMSEA is .124 without Swain and .121 with it; it uses the
-package’s usual pooled formula, which treats each contributing person as
-a group, and it is computed from the mean-scaled statistic, so it is a
-scaled-statistic RMSEA rather than lavaan’s robust RMSEA. Per-person
-RMSEA values, by contrast, are computed within each person using that
-person’s own sample size.
-
-Two cautions apply to these pooled numbers. First, the occasions within
-a participant are ordered over time and are not independent, whereas the
-pooled statistic treats the per-person statistics as independent. The
-nominal p-value and the RMSEA therefore describe the observed misfit
-rather than a calibrated test: serial dependence would make the
-effective information smaller than the nominal reference assumes.
-Second, the archived multilevel MLR pool is a different analysis. It
-used the two-level model, a different correction, and a different cohort
-(113 participants and $`N=10{,}919`$, giving $`\chi^2=704`$ with
-$`df=208`$ and RMSEA .151), whereas the SB-FIML pool uses the 103
-participants with a finite correction. The two pooled results are best
-read side by side as descriptive sensitivity checks, not as a formal
-comparison of corrections. Because the pooled SB-FIML statistic is a
-simple sum of person statistics, its p-value is a nominal reference tail
-area, not a calibrated test of joint configural fit or of invariance
-across people.
-
-## Cluster Fit with Full Constraints
-
-This archived MLR example describes fit when reference covariance
-parameters are reused across persons. Its pooled result is descriptive,
-not a validated joint robust invariance test.
+`constraint = "all"` holds the covariance parameters from the two-level
+MLR reference fixed for each participant (see the [technical
+vignette](https://marklhc.github.io/clustinvar/articles/cluster-fit-details.md)).
+The pooled result is descriptive because it reuses the estimated
+reference parameters.
 
 ``` r
 
@@ -554,63 +328,38 @@ within_cluster_fit <- cluster_fit(
   warn = FALSE,
   likelihood = "normal"
 )
-
-head(within_cluster_fit)
 ```
 
 ``` r
 
-saveRDS(within_cluster_fit, "westhoff_within_cluster_fit.rds")
+head(within_cluster_fit[c(
+  "cluster", "n_j", "chisq.scaled.swain", "df.scaled",
+  "rmsea.robust.swain", "admissible", "note"
+)])
+#> <cluster_fit> 6 clusters, constraint = 'all', likelihood = normal
+#>  cluster n_j chisq.scaled.swain df.scaled rmsea.robust.swain admissible note
+#>    59986  99               12.6        10              0.071       TRUE     
+#>    59992  96                105        10              0.663       TRUE     
+#>    60195  96                141        10              0.405       TRUE     
+#>    60199 100               99.9        10              0.389       TRUE     
+#>    60252 101               34.5        10              0.363       TRUE     
+#>    60256 104               22.7        10              0.196       TRUE
 ```
 
-    #> <cluster_fit> 6 clusters, constraint = 'all'
-    #>  cluster n_j chisq.scaled.swain rmsea.robust.swain cfi.robust  srmr df.scaled
-    #>        1 105               12.6                  0      0.718 0.207        10
-    #>        2 105                106              0.115          0  41.3        10
-    #>        3 105                141               0.32          0 0.339        10
-    #>        4 105                100              0.217          0 0.345        10
-    #>        5 105               34.5                  0     0.0317 0.508        10
-    #>        6 105               22.7                  0          0 0.605        10
-    #>  chisq.scaling.factor c.swain pvalue.scaled.swain pvalue.scaled.swain.adj
-    #>                  1.94   0.986              0.2479                  0.2524
-    #>                  4.43   0.986              <0.001                  <0.001
-    #>                   1.2   0.986              <0.001                  <0.001
-    #>                  1.68   0.986              <0.001                  <0.001
-    #>                  5.42   0.986              <0.001                  <0.001
-    #>                  3.17   0.986              0.0121                  0.0137
-    #>  admissible admissibility_note note
-    #>        TRUE                        
-    #>        TRUE                        
-    #>        TRUE                        
-    #>        TRUE                        
-    #>        TRUE                        
-    #>        TRUE
-
-The plotted `rmsea.robust.swain` values are per-cluster robust Swain
-approximations. The default pooled `rmsea` from scaled statistics is
-scaled RMSEA, not pooled `rmsea.robust`. The optional pooled robust
-indices, including experimental `rmsea.robust.swain` and
-`cfi.robust.swain`, are unavailable for FIML.
+The plot shows per-participant robust Swain RMSEA approximations. For
+this constrained FIML analysis, the pool reports scaled-statistic RMSEA;
+the optional pooled robust indices are unavailable.
 
 ``` r
 
-pool_cluster_chisq(
-  config_results,
-  fit_indices = "rmsea.robust",
-  use_swain = FALSE
-)
-```
-
-``` r
-
-pool_cluster_chisq(within_cluster_fit)
-#> Pooled chi-square(1102) = 7376, p = <0.001 [nominal p-value; approximate reference with reused estimates], RMSEA (scaled statistic) = 0.234
+pool_cluster_chisq(within_cluster_fit, chisq_col = "chisq.scaled", use_swain = TRUE)
+#> Pooled chi-square(1102) = 7367, p = <0.001 [nominal p-value; approximate reference with reused estimates], RMSEA (scaled statistic) = 0.242
 #>  n_clusters chisq.scaled.swain   df scaling.factor p.value rmsea n_total
-#>         111               7380 1100           3.63  <0.001 0.234   11654
+#>         111               7370 1100           3.63  <0.001 0.242   10743
 #> 
 #> Pooled from `chisq.scaled.swain`.
 #> 
-#> The initial fitted cohort or contributing IDs are unavailable; alignment with the reference cannot be verified.
+#> Pooling a selected subset (omnibus) with reused reference estimates retains the original n_constrained adjustment; inference is approximate because the reference was not refitted to the contributing clusters.
 ```
 
 ``` r
@@ -619,61 +368,45 @@ pool_cluster_chisq(within_cluster_fit)
 hist(within_cluster_fit$rmsea.robust.swain, main = "Distribution of RMSEA across clusters", xlab = "RMSEA", breaks = 41)
 ```
 
-![](example-esm_files/figure-html/unnamed-chunk-15-1.png)
+![](example-esm_files/figure-html/unnamed-chunk-5-1.png)
 
-The archived results suggest heterogeneous fit across participants.
-Inspect the diagnostic columns before interpreting clusters with
-unavailable statistics.
+The results suggest heterogeneous fit across participants. Inspect the
+diagnostic columns before interpreting clusters with unavailable
+statistics.
 
-## Alignment Optimization
+## Alignment optimization
 
 Alignment optimization (Asparouhov & Muthén, 2014) provides an
 alternative to traditional invariance testing by estimating
-group-specific factor means and variances under approximate invariance.
-Unlike stepwise constraint testing, it does not require full metric or
-scalar invariance — it simply searches for the optimal alignment of
-loadings and intercepts across groups.
+group-specific factor means and standard deviations under approximate
+invariance. Unlike stepwise constraint testing, it does not require full
+metric or scalar invariance—it simply searches for the optimal alignment
+of loadings and intercepts across groups.
 
-Here we use
+We will reuse the MLM fits and apply
 [`sirt::invariance.alignment`](https://rdrr.io/pkg/sirt/man/invariance.alignment.html)
-on admissible per-cluster fits with corrected RMSEA at or below 0.06.
-This selects clusters by approximate fit; excluded clusters need
-individual inspection.
+to admissible fits with `rmsea.robust.swain` at or below 0.08. The
+covariance-only fits supply the loadings. With the configural factor
+mean set to zero, the intercepts are the item means of the occasions
+retained in each fit.
 
 ``` r
 
-config_results2 <- cluster_fit(
-  fit,
-  fit_measures = c("chisq.scaled", "rmsea.robust", "cfi.robust", "srmr"),
-  constraint = "none",
-  check.gradient = FALSE,
-  warn = FALSE,
-  likelihood = "normal",
-  return_lavaan = TRUE
+rmsea_cutoff <- .08
+alignment_results <- subset(
+  filter_clusters(config_results, verbose = FALSE),
+  rmsea.robust.swain <= rmsea_cutoff
 )
-```
-
-``` r
-
-saveRDS(config_results2, "westhoff_config_results2.rds")
-```
-
-``` r
-
-good_clusters <- filter_clusters(config_results2, rmsea_cutoff = .06)$cluster
-#> filter_clusters: 37 of 113 clusters retained
-#>   - 25 dropped for inadmissibility
-#>   - 51 dropped for RMSEA > 0.060 (rmsea.robust.swain)
+good_clusters <- alignment_results$cluster
 
 message(
   "Using ", length(good_clusters),
-  " of ", nrow(config_results2),
-   " clusters (corrected RMSEA <= 0.06)"
+  " of ", nrow(config_results),
+  " clusters (robust Swain RMSEA <= ", rmsea_cutoff, ")"
 )
-#> Using 37 of 113 clusters (corrected RMSEA <= 0.06)
+#> Using 46 of 113 clusters (robust Swain RMSEA <= 0.08)
 
-fits <- cluster_lavaan_fits(config_results2)
-items <- c("depressed", "anxious", "stressed", "angry")
+fits <- cluster_lavaan_fits(alignment_results)
 G <- length(good_clusters)
 
 lambda <- matrix(NA_real_, nrow = G, ncol = 4)
@@ -702,16 +435,18 @@ for (i in seq_along(good_clusters)) {
     lambda[i, j] <- row$est[[1]]
   }
 
-  for (j in seq_along(items)) {
-    row <- pa[pa$lhs == items[j] & pa$op == "~1" & pa$rhs == "", ]
-    nu[i, j] <- row$est[[1]]
-  }
+  nu[i, ] <- colMeans(lavInspect(fit_i, "data")[, items, drop = FALSE])
 }
 
 # Standardize marker-identified loadings to unit factor variance for alignment.
 lambda_std <- lambda * sqrt(psi)
 
-alignment <- invariance.alignment(lambda = lambda_std, nu = nu, meth = 3)
+alignment <- invariance.alignment(
+  lambda = lambda_std, nu = nu, meth = 3,
+  control = list(maxit = 600L, factr = 1e9),
+  eps_grid = c(0, -1, -2, -3)
+)
+stopifnot("Alignment optimizer did not converge" = isTRUE(alignment$res_optim$converged))
 
 summary(alignment)
 #> -----------------------------------------------------------------
@@ -719,14 +454,16 @@ summary(alignment)
 #> R version 4.6.2 (2026-10-29) x86_64, linux-gnu | nodename=runnervm5g69j | login=unknown 
 #> 
 #> Call:
-#> invariance.alignment(lambda = lambda_std, nu = nu, meth = 3)
+#> invariance.alignment(lambda = lambda_std, nu = nu, meth = 3, 
+#>     eps_grid = c(0, -1, -2, -3), control = list(maxit = 600L, 
+#>         factr = 1e+09))
 #> 
-#> Date of Analysis: 2026-12-04 03:29:48.863857 
-#> Time difference of 1.043386 mins
-#> Computation Time: 1.043386 
+#> Date of Analysis: 2026-12-06 12:27:00.645654 
+#> Time difference of 1.314883 mins
+#> Computation Time: 1.314883 
 #> 
 #> -----------------------------------------------------------------
-#> Optimization Function Value = 4.176 
+#> Optimization Function Value = 4.289 
 #> Optimizer = optim 
 #> Fixed = TRUE 
 #> Converged = TRUE 
@@ -736,191 +473,234 @@ summary(alignment)
 #> Optimization method meth = 3 
 #> -----------------------------------------------------------------
 #> Number of items per group
-#>   1   2   5  10  12  13  31  32  34  37  39  41  42  49  50  51  53  54  57  60 
-#>   4   4   4   4   4   4   4   4   4   4   4   4   4   4   4   4   4   4   4   4 
-#>  64  65  66  68  71  76  80  83  86  88  95  97  99 100 107 111 112 
-#>   4   4   4   4   4   4   4   4   4   4   4   4   4   4   4   4   4 
+#> 59986 59992 60079 60195 60260 60447 60554 60667 61360 61616 61694 62358 62566 
+#>     4     4     4     4     4     4     4     4     4     4     4     4     4 
+#> 62847 62849 62854 62864 63284 63302 68178 68209 68212 68986 69806 69813 70198 
+#>     4     4     4     4     4     4     4     4     4     4     4     4     4 
+#> 70230 70234 70417 70419 70783 71175 72262 72401 72669 72671 72848 72941 72943 
+#>     4     4     4     4     4     4     4     4     4     4     4     4     4 
+#> 72965 73170 73196 73501 73503 73607 73623 
+#>     4     4     4     4     4     4     4 
 #> -----------------------------------------------------------------
 #> Effect Sizes of Approximate Invariance 
 #>        loadings intercepts
-#> R2        0.829      0.892
-#> sqrtU2    0.414      0.329
-#> rbar      0.339      0.457
+#> R2        0.810      0.869
+#> sqrtU2    0.435      0.362
+#> rbar      0.297      0.482
 #> -----------------------------------------------------------------
 #> Group Means and Standard Deviations (center=FALSE)
-#>     alpha0  psi0
-#> 1    0.000 1.000
-#> 2    0.032 0.439
-#> 5    0.609 1.741
-#> 10   0.193 0.965
-#> 12   1.130 0.773
-#> 13   0.406 0.775
-#> 31   0.965 0.593
-#> 32   1.483 1.068
-#> 34  -0.059 0.259
-#> 37   0.958 1.028
-#> 39  -0.108 0.674
-#> 41   2.563 1.201
-#> 42   0.845 1.635
-#> 49   0.450 0.902
-#> 50   0.068 0.795
-#> 51   1.158 1.863
-#> 53  -0.043 0.893
-#> 54   1.732 1.283
-#> 57  -0.032 0.494
-#> 60   1.755 1.628
-#> 64   1.402 0.454
-#> 65   1.349 0.737
-#> 66  -0.135 0.390
-#> 68   1.428 1.213
-#> 71   3.033 1.221
-#> 76   0.880 0.489
-#> 80   0.805 1.248
-#> 83   0.685 0.541
-#> 86   1.467 1.037
-#> 88   0.986 1.401
-#> 95   0.732 0.721
-#> 97  -0.117 0.693
-#> 99   0.076 1.140
-#> 100  0.106 0.910
-#> 107  1.057 1.052
-#> 111  0.557 0.512
-#> 112  0.464 0.600
+#>       alpha0  psi0
+#> 59986  0.000 1.000
+#> 59992  0.046 0.442
+#> 60079 -0.049 0.783
+#> 60195  0.912 1.217
+#> 60260  1.139 0.767
+#> 60447  0.240 0.969
+#> 60554  0.424 0.750
+#> 60667 -0.083 0.491
+#> 61360 -0.102 0.178
+#> 61616  0.947 0.596
+#> 61694  1.073 0.759
+#> 62358 -0.029 0.260
+#> 62566  0.982 1.035
+#> 62847 -0.054 0.676
+#> 62849  2.606 1.206
+#> 62854  0.875 1.635
+#> 62864  0.513 0.906
+#> 63284  1.430 1.875
+#> 63302  0.103 0.798
+#> 68178  1.563 1.291
+#> 68209 -0.153 0.165
+#> 68212  0.095 0.496
+#> 68986  0.811 1.252
+#> 69806 -0.091 0.336
+#> 69813  1.464 1.218
+#> 70198  0.911 0.489
+#> 70230  1.785 1.627
+#> 70234  1.453 0.455
+#> 70417  0.774 0.636
+#> 70419  3.049 1.218
+#> 70783  1.366 0.735
+#> 71175  0.665 0.543
+#> 72262  1.494 1.040
+#> 72401  0.492 1.522
+#> 72669 -0.064 0.696
+#> 72671  0.126 0.913
+#> 72848  1.102 1.406
+#> 72941  0.120 1.146
+#> 72943  1.103 1.074
+#> 72965  0.976 0.487
+#> 73170  0.486 0.594
+#> 73196  0.273 0.616
+#> 73501  0.716 0.712
+#> 73503  0.835 0.812
+#> 73607  0.573 0.514
+#> 73623  0.124 0.812
 #> -----------------------------------------------------------------
 #> Summary Aligned Item Parameters Lambda 
 #>           Med.lambda M.lambda SD.lambda Min.lambda Max.lambda
-#> depressed      0.535    0.622     0.426      0.060      1.693
-#> anxious        0.734    0.623     0.272     -0.068      1.127
-#> stressed       0.832    0.781     0.137      0.202      0.850
-#> angry          0.283    0.332     0.241     -0.047      0.825
+#> depressed      0.541    0.653     0.451      0.059      1.864
+#> anxious        0.724    0.627     0.345     -0.068      1.443
+#> stressed       0.827    0.798     0.110      0.201      0.850
+#> angry          0.318    0.360     0.257     -0.048      0.894
 #> -----------------------------------------------------------------
 #> Summary Aligned Item Parameters Nu 
 #>           Med.nu  M.nu SD.nu Min.nu Max.nu
-#> depressed  0.226 0.365 0.413 -0.140  1.728
-#> anxious    0.141 0.147 0.325 -0.784  1.046
-#> stressed   0.634 0.679 0.599 -0.445  2.208
-#> angry      0.050 0.111 0.236 -0.252  0.937
+#> depressed  0.225 0.408 0.472 -0.121  1.849
+#> anxious    0.131 0.166 0.331 -0.827  1.054
+#> stressed   0.616 0.669 0.629 -0.823  2.352
+#> angry      0.066 0.115 0.221 -0.329  0.934
 #> -----------------------------------------------------------------
 #> Aligned Lambda Parameters 
-#>     depressed anxious stressed  angry
-#> 1       0.087   0.300    0.850  0.231
-#> 2       1.112   0.220    0.834  0.013
-#> 5       0.123   0.626    0.849  0.098
-#> 10      0.100   0.357    0.841  0.483
-#> 12      0.923   0.854    0.806  0.550
-#> 13      1.101   0.855    0.722  0.616
-#> 31      1.125   0.747    0.803  0.797
-#> 32      0.535   0.874    0.565  0.453
-#> 34      1.117   0.737    0.202  0.410
-#> 37      1.139   0.734    0.827  0.255
-#> 39      0.713   0.450    0.836  0.355
-#> 41      0.677   0.606    0.842  0.329
-#> 42      0.222   0.855    0.832  0.053
-#> 49      0.562   0.301    0.832  0.691
-#> 50      0.278   0.779    0.838  0.364
-#> 51      0.123   0.522    0.846  0.016
-#> 53      0.079   0.383    0.846  0.013
-#> 54      0.469   0.236    0.849  0.160
-#> 57      0.315   0.372    0.850  0.164
-#> 60      0.157   0.861    0.829  0.268
-#> 64      0.701   0.687    0.834  0.614
-#> 65      0.803   1.127    0.806  0.272
-#> 66      0.387   0.861    0.427  0.564
-#> 68      0.309   0.831    0.839  0.256
-#> 71      0.520   1.014    0.818  0.270
-#> 76      0.639   0.850    0.811  0.721
-#> 80      0.909   0.721    0.818  0.825
-#> 83      1.447  -0.068    0.817  0.023
-#> 86      0.821   0.781    0.816  0.671
-#> 88      0.364   0.402    0.840  0.472
-#> 95      1.693   0.750    0.560 -0.047
-#> 97      0.060   0.410    0.846  0.117
-#> 99      0.407   0.743    0.844  0.042
-#> 100     0.357   0.317    0.847  0.310
-#> 107     0.792   0.876    0.618  0.283
-#> 111     0.504   0.230    0.843  0.368
-#> 112     1.359   0.866    0.797  0.213
+#>       depressed anxious stressed  angry
+#> 59986     0.087   0.300    0.850  0.231
+#> 59992     1.106   0.219    0.829  0.013
+#> 60079     0.376   0.377    0.843  0.034
+#> 60195     0.428   1.061    0.820  0.241
+#> 60260     0.931   0.861    0.813  0.555
+#> 60447     0.100   0.355    0.838  0.481
+#> 60554     1.138   0.884    0.746  0.636
+#> 60667     0.131   0.324    0.845  0.093
+#> 61360     1.864   0.047    0.807  0.393
+#> 61616     1.119   0.743    0.799  0.793
+#> 61694     0.753   1.229    0.796  0.637
+#> 62358     1.110   0.732    0.201  0.407
+#> 62566     1.132   0.730    0.822  0.253
+#> 62847     0.711   0.449    0.834  0.354
+#> 62849     0.674   0.603    0.838  0.327
+#> 62854     0.222   0.856    0.832  0.053
+#> 62864     0.560   0.299    0.828  0.688
+#> 63284     0.122   0.519    0.841  0.016
+#> 63302     0.277   0.776    0.834  0.363
+#> 68178     0.466   0.235    0.844  0.159
+#> 68209     1.113   0.486    0.825  0.252
+#> 68212     0.314   0.371    0.846  0.163
+#> 68986     0.906   0.718    0.815  0.822
+#> 69806     0.449   0.999    0.496  0.655
+#> 69813     0.308   0.828    0.835  0.255
+#> 70198     0.640   0.852    0.812  0.722
+#> 70230     0.157   0.862    0.829  0.268
+#> 70234     0.700   0.686    0.833  0.613
+#> 70417     1.040   0.733    0.809  0.894
+#> 70419     0.522   1.016    0.820  0.271
+#> 70783     0.806   1.131    0.810  0.273
+#> 71175     1.441  -0.068    0.814  0.022
+#> 72262     0.819   0.779    0.814  0.669
+#> 72401     0.319   0.323    0.846  0.007
+#> 72669     0.060   0.408    0.843  0.116
+#> 72671     0.356   0.316    0.844  0.309
+#> 72848     0.362   0.401    0.837  0.470
+#> 72941     0.405   0.739    0.840  0.042
+#> 72943     0.059   0.119    0.844  0.154
+#> 72965     0.778   1.443    0.784  0.653
+#> 73170     1.372   0.875    0.804  0.215
+#> 73196     0.138   1.005    0.818  0.542
+#> 73501     1.715   0.760    0.567 -0.048
+#> 73503     1.026   1.136    0.801  0.367
+#> 73607     0.501   0.228    0.839  0.366
+#> 73623     0.406   0.118    0.826  0.738
 #> -----------------------------------------------------------------
 #> Aligned Nu Parameters 
-#>     depressed anxious stressed  angry
-#> 1       0.717   0.405    0.578  0.230
-#> 2       0.181   0.160    0.483  0.014
-#> 5       0.051  -0.100    0.072  0.011
-#> 10      0.153   0.147    0.502  0.160
-#> 12      0.327   0.423    0.887  0.027
-#> 13      0.455   0.239    0.745  0.045
-#> 31      0.540   0.679    1.837  0.073
-#> 32      1.085   0.062    0.980  0.056
-#> 34      0.275   0.117    0.686  0.077
-#> 37      0.068   0.141    0.926  0.269
-#> 39      0.273   0.147    0.432  0.118
-#> 41     -0.086  -0.135   -0.329 -0.044
-#> 42      0.146  -0.291    0.029 -0.013
-#> 49      0.452   0.178    0.738 -0.011
-#> 50      0.193   0.187    0.336  0.119
-#> 51     -0.023  -0.171   -0.395  0.029
-#> 53      0.065   0.141    0.735  0.050
-#> 54     -0.140  -0.127    0.327  0.012
-#> 57      0.326   0.198    0.435  0.038
-#> 60      1.180  -0.784   -0.445  0.479
-#> 64      0.961   0.683    1.015  0.651
-#> 65      0.860   0.545    1.466  0.937
-#> 66      0.042   0.101    0.132  0.126
-#> 68     -0.037  -0.081    0.710 -0.238
-#> 71      1.728  -0.526    0.176 -0.129
-#> 76      0.852   0.535    0.633  0.616
-#> 80     -0.097   0.074    1.389 -0.199
-#> 83      0.567   0.113    0.875  0.026
-#> 86      0.066   0.105    0.634  0.228
-#> 88      0.219   0.058    0.137 -0.252
-#> 95      0.443   1.046    1.519  0.261
-#> 97      0.070   0.156    0.564  0.073
-#> 99      0.470   0.168    0.356  0.028
-#> 100     0.126   0.134    1.264  0.070
-#> 107     0.043   0.120    2.208  0.143
-#> 111     0.226   0.296    1.707  0.015
-#> 112     0.724   0.309    0.795  0.018
+#>       depressed anxious stressed  angry
+#> 59986     0.717   0.405    0.578  0.230
+#> 59992     0.175   0.159    0.478  0.014
+#> 60079     0.101   0.130    0.914  0.015
+#> 60195     1.849  -0.064    0.008  0.099
+#> 60260     0.320   0.417    0.881  0.023
+#> 60447     0.149   0.131    0.463  0.138
+#> 60554     0.440   0.227    0.735  0.036
+#> 60667     0.118   0.177    0.278  0.131
+#> 61360     0.129   0.069    0.167  0.023
+#> 61616     0.552   0.687    1.845  0.081
+#> 61694     1.320   0.445    1.228  0.254
+#> 62358     0.266   0.111    0.684  0.074
+#> 62566     0.040   0.123    0.905  0.263
+#> 62847     0.247   0.130    0.401  0.105
+#> 62849    -0.121  -0.166   -0.372 -0.061
+#> 62854     0.135  -0.333   -0.012 -0.016
+#> 62864     0.420   0.161    0.691 -0.050
+#> 63284    -0.085  -0.435   -0.823  0.021
+#> 63302     0.185   0.166    0.313  0.109
+#> 68178    -0.039  -0.076    0.510  0.046
+#> 68209     0.147   0.087    0.110  0.039
+#> 68212     0.306   0.174    0.381  0.027
+#> 68986    -0.104   0.069    1.383 -0.205
+#> 69806     0.036   0.086    0.125  0.116
+#> 69813    -0.051  -0.118    0.673 -0.249
+#> 70198     0.843   0.522    0.621  0.605
+#> 70230     1.172  -0.827   -0.486  0.465
+#> 70234     0.945   0.667    0.996  0.637
+#> 70417     0.602   0.311    0.809  0.384
+#> 70419     1.718  -0.546    0.160 -0.135
+#> 70783     0.850   0.530    1.456  0.934
+#> 71175     0.582   0.113    0.884  0.026
+#> 72262     0.044   0.084    0.612  0.210
+#> 72401     0.142   0.043    0.673  0.052
+#> 72669     0.068   0.141    0.533  0.069
+#> 72671     0.119   0.128    1.248  0.064
+#> 72848     0.160  -0.007   -0.001 -0.329
+#> 72941     0.449   0.131    0.314  0.026
+#> 72943     0.503   0.436    0.512 -0.019
+#> 72965     1.444   0.861    1.364  0.165
+#> 73170     0.705   0.297    0.784  0.015
+#> 73196     0.071   0.230    1.789  0.219
+#> 73501     0.463   1.054    1.526  0.260
+#> 73503     0.228   0.325    2.352  0.209
+#> 73607     0.222   0.294    1.700  0.012
+#> 73623     0.172   0.109    0.366  0.148
 #> -----------------------------------------------------------------
 #> Summary Absolute Residuals Loadings Lambda 
 #>    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-#>   0.003   0.063   0.173   0.217   0.311   1.070 
+#>   0.001   0.046   0.200   0.233   0.345   1.211 
 #> -----------------------------------------------------------------
 #> Summary Absolute Residuals Intercepts Nu 
 #>    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-#>   0.000   0.071   0.181   0.283   0.372   1.528
+#>   0.001   0.082   0.193   0.299   0.377   1.684
 
-# Aligned group-level factor variances (psi_g) and means (alpha_g)
+# Aligned group-level factor standard deviations (psi_g) and means (alpha_g)
 alignment$pars$psi0
-#>  [1] 1.0000000 0.4392777 1.7408403 0.9647656 0.7732680 0.7752045 0.5931354
-#>  [8] 1.0675186 0.2585397 1.0283750 0.6743758 1.2005214 1.6354706 0.9023042
-#> [15] 0.7951863 1.8631407 0.8926971 1.2833526 0.4938707 1.6283116 0.4543313
-#> [22] 0.7373963 0.3896965 1.2133065 1.2212107 0.4894656 1.2482150 0.5405809
-#> [29] 1.0372411 1.4006144 0.7210068 0.6931845 1.1404090 0.9100796 1.0517255
-#> [36] 0.5115617 0.6000297
+#>  [1] 1.0000000 0.4416424 0.7826828 1.2165941 0.7669094 0.9686108 0.7503523
+#>  [8] 0.4909951 0.1777480 0.5960717 0.7587472 0.2601746 1.0347872 0.6759116
+#> [15] 1.2062851 1.6352470 0.9062877 1.8745694 0.7980783 1.2909607 0.1647816
+#> [22] 0.4959503 1.2520112 0.3357092 1.2182370 0.4888131 1.6272477 0.4547802
+#> [29] 0.6364687 1.2182336 0.7346328 0.5427218 1.0404554 1.5221565 0.6963090
+#> [36] 0.9129236 1.4056913 1.1460437 1.0736286 0.4872700 0.5943129 0.6162138
+#> [43] 0.7118537 0.8115467 0.5142259 0.8123465
 alignment$pars$alpha0
-#>  [1]  0.00000000  0.03194045  0.60881693  0.19295254  1.12968181  0.40611908
-#>  [7]  0.96480208  1.48314693 -0.05943897  0.95829546 -0.10801061  2.56293221
-#> [13]  0.84474248  0.44959545  0.06841310  1.15815627 -0.04253271  1.73212180
-#> [19] -0.03185903  1.75500311  1.40231681  1.34894703 -0.13510391  1.42757038
-#> [25]  3.03272608  0.88004744  0.80488806  0.68455798  1.46728375  0.98577515
-#> [31]  0.73200658 -0.11691479  0.07561832  0.10553352  1.05738660  0.55705634
-#> [37]  0.46351880
+#>  [1]  0.00000000  0.04571607 -0.04861301  0.91238937  1.13864822  0.24020524
+#>  [7]  0.42385568 -0.08282402 -0.10249421  0.94711258  1.07301031 -0.02852089
+#> [13]  0.98216249 -0.05437622  2.60589031  0.87478666  0.51264815  1.43002594
+#> [19]  0.10313073  1.56328443 -0.15262689  0.09526992  0.81054711 -0.09093098
+#> [25]  1.46439081  0.91131395  1.78524387  1.45304790  0.77385296  3.04853113
+#> [31]  1.36606530  0.66527445  1.49351063  0.49227789 -0.06423267  0.12645833
+#> [37]  1.10229377  0.12005412  1.10288368  0.97634480  0.48644771  0.27281325
+#> [43]  0.71625210  0.83496525  0.57322286  0.12385885
 ```
 
-The alignment output provides: - **`psi0`** — aligned group-specific
-factor variances on the alignment scale. - **`alpha0`** — estimated
-group-specific factor means (location parameters). - **Aligned loadings
-and intercepts** — available as `alignment$lambda.aligned` and
-`alignment$nu.aligned`, representing the best-compromise parameter
-values across groups under approximate invariance.
+The alignment output provides:
 
-Clusters excluded by admissibility or the RMSEA threshold warrant
-individual inspection. Because this filter uses observed fit, the
-alignment describes the selected subset and should not be generalized
-automatically to all participants. It also does not recompute the
-adjusted p-values already stored in `config_results2`.
+- **`psi0`** — aligned group-specific factor standard deviations on the
+  alignment scale; square them for variances.
+- **`alpha0`** — estimated group-specific factor means (location
+  parameters).
+- **Aligned loadings and intercepts** — available as
+  `alignment$lambda.aligned` and `alignment$nu.aligned`, representing
+  the best-compromise parameter values across groups under approximate
+  invariance.
 
-The person-level likelihood treats observations within a person
-according to the fitted model’s dependence assumptions. MLR handles
-certain distributional departures; it is not a general correction for
-serial dependence.
+The aligned loadings and intercepts vary across the retained
+participants. This exploratory result describes only the participants
+with admissible fits who passed the .08 RMSEA screen. The screen does
+not recompute the adjusted p-values stored in `config_results`.
+
+## References
+
+- Asparouhov, T., & Muthén, B. (2014). Multiple-group factor analysis
+  alignment. *Structural Equation Modeling: A Multidisciplinary
+  Journal*, 21(4), 495–508.
+  [doi:10.1080/10705511.2014.919210](https://doi.org/10.1080/10705511.2014.919210)
+- Westhoff, M., Heshmati, S., Siepe, B. S., Vogelbacher, C., Ciarrochi,
+  J., Hayes, S. C., & Hofmann, S. G. (2024). Psychological flexibility
+  and cognitive-affective processes in young adults’ daily lives.
+  *Scientific Reports*, 14, 8182.
+  [doi:10.1038/s41598-024-58598-3](https://doi.org/10.1038/s41598-024-58598-3)
