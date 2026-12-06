@@ -69,6 +69,18 @@ test_that("robust pooled indices match the independent Stage D fixture", {
     expect_match(attr(p, "fit_index_methods")[["rmsea.robust"]], "mean-bias")
 })
 
+test_that("robust pooling accepts saved provenance with a Browne companion", {
+    fit <- robust_stage_d_fixture()
+    pool <- function(x) pool_cluster_chisq(x, use_swain = FALSE,
+        fit_indices = c("rmsea.robust", "cfi.robust", "tli.robust"))
+    expect_warning(expected <- pool(fit), "Degrees of freedom are not constant")
+    provenance <- attr(fit, "provenance")
+    provenance$A$test <- paste(provenance$A$test, "browne.residual.nt.model", sep = ",")
+    attr(fit, "provenance") <- provenance
+    expect_warning(actual <- pool(fit), "Degrees of freedom are not constant")
+    expect_equal(actual, expected)
+})
+
 test_that("robust RMSEA uses E=N for normal likelihood", {
     x <- robust_stage_d_fixture("normal")
     p <- pool_cluster_chisq(x, fit_indices = "rmsea.robust", use_swain = FALSE)

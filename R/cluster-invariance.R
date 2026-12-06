@@ -1000,7 +1000,7 @@ anova.cluster_invariance <- function(object, ...) {
     # must name the robust test that produced the scaled columns.
     tests <- provenance$test
     if (is.null(tests) || length(tests) != 1L || is.na(tests) ||
-        !family %in% unlist(strsplit(tests, "[,[:space:]]+"))) {
+        !family %in% .provenance_test_parts(provenance)) {
         return(NULL)
     }
     get_col <- function(name) {
@@ -1062,7 +1062,7 @@ anova.cluster_invariance <- function(object, ...) {
             "' is unsupported.")))
     }
     expected <- .robust_test_family(provenance$estimator)
-    test_parts <- unlist(strsplit(provenance$test, "[,[:space:]]+"))
+    test_parts <- .provenance_test_parts(provenance)
     test_parts <- test_parts[nzchar(test_parts)]
     nonstandard <- unique(test_parts[test_parts != "standard"])
     if (is.null(expected) || length(nonstandard) != 1L ||

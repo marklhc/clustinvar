@@ -1,5 +1,14 @@
 # clustinvar 0.1.0
 
+## lavaan compatibility
+
+* Supports lavaan 0.7-4. Auxiliary Browne residual tests no longer affect
+  test-family comparisons or pooling eligibility. Undefined robust LRTs are
+  reported as unavailable when lavaan falls back to an unscaled test.
+  Cluster-level sampling weights are explicitly rejected, MI pooling uses
+  ordinary indices even when scaled indices are present, and unavailable
+  categorical robust fit indices no longer discard base fit statistics.
+
 ## Measurement invariance
 
 * `cluster_metric()` and `cluster_scalar()` support minimum-distance tests

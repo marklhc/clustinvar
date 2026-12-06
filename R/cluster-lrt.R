@@ -283,6 +283,20 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
         df_diff <- as.integer(lrt_row[["Df diff"]])
         pval <- as.numeric(lrt_row[["Pr(>Chisq)"]])
 
+        # lavaan can return an ordinary difference when a requested scaled
+        # difference is undefined. Check the retained test records for this
+        # pair: an estimator alias alone does not establish a scaled test.
+        scaled_fallback <- identical(attr(lrt, "scaled", exact = TRUE), FALSE) &&
+            any(vapply(list(fit_r, fit_u), function(fit) {
+                any(vapply(fit@test, function(test) {
+                    any(test$test %in% .lavaan_scaled_tests)
+                }, logical(1)))
+            }, logical(1)))
+        if (scaled_fallback) {
+            chisq_diff <- pval <- NA_real_
+        }
+        if (!is.finite(df_diff) || df_diff <= 0L) pval <- NA_real_
+
         if (!nzchar(rmsea_issue) && is.finite(df_diff) && df_diff > 0 &&
             is.finite(chisq_diff) && chisq_diff >= 0) {
             issue <- .lrt_rmsea_pair_issue(
@@ -303,6 +317,8 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
 
         note <- if (!is.finite(df_diff) || df_diff <= 0) {
             "No positive difference degrees of freedom"
+        } else if (scaled_fallback) {
+            "Robust chi-square difference unavailable; unscaled fallback not reported"
         } else if (!is.finite(chisq_diff) || chisq_diff < 0) {
             "Invalid chi-square difference"
         } else ""
@@ -371,8 +387,9 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
             !identical(opts$bounds, "none") ||
             !isTRUE(lavaan::lavInspect(fit, "ngroups") == 1L) ||
             !isTRUE(lavaan::lavInspect(fit, "nlevels") == 1L) ||
-            # lavaan can add its unscaled Browne residual test by default.
-            !all(names(test) %in% c("standard", "browne.residual.nt.model"))) {
+            .lavaan_has_sampling_weights(fit) ||
+            !identical(.comparable_lavaan_tests(names(test), opts$standard.test,
+                                                opts$scaled.test), "standard")) {
             return(NULL)
         }
         test[["standard"]]
@@ -443,7 +460,8 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
     est <- opts$estimator.orig %||% opts$estimator
     c(
         estimator = if (is.null(est)) "" else as.character(est),
-        test = if (is.null(opts$test)) "" else paste(opts$test, collapse = ",")
+        test = paste(.comparable_lavaan_tests(opts$test, opts$standard.test,
+                                             opts$scaled.test), collapse = ",")
     )
 }
 

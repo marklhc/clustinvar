@@ -10,6 +10,7 @@
         stop("`model` must be a single lavaan CFA model string.", call. = FALSE)
     }
     dots <- list(...)
+    .reject_cluster_weights(dots)
     reserved <- c("model", "data", "sample.cov", "sample.mean", "sample.nobs",
                   "estimator", "likelihood", "meanstructure", "se", "information",
                   "store.vcov", "test", "NACOV", "missing", "sampling.weights",

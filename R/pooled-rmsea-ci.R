@@ -95,7 +95,7 @@
     ok <- vapply(selected, function(p) {
         test_names <- if (is.list(p) && is.character(p$test) &&
                           length(p$test) == 1L && !is.na(p$test)) {
-            trimws(strsplit(p$test, ",", fixed = TRUE)[[1L]])
+            .provenance_test_parts(p)
         } else {
             character()
         }
@@ -107,8 +107,7 @@
             }, logical(1))) &&
             identical(p$estimator, "ML") &&
             identical(p$estimator.effective, "ML") &&
-            "standard" %in% test_names &&
-            all(test_names %in% c("standard", "browne.residual.nt.model")) &&
+            identical(test_names, "standard") &&
             p$likelihood %in% c("wishart", "normal") &&
             identical(p$missing, "listwise") &&
             identical(p$categorical, "FALSE")
@@ -121,7 +120,7 @@
         is.na(likelihood) || !identical(tolower(likelihood), selected[[1L]]$likelihood)) {
         return(unavailable("RMSEA CI requires likelihood metadata consistent with the included fits."))
     }
-    signatures <- vapply(selected, function(p) paste(unlist(p[fields]), collapse = "|"), character(1))
+    signatures <- vapply(selected, function(p) p$likelihood, character(1))
     if (length(unique(signatures)) != 1L) {
         return(unavailable("RMSEA CI requires homogeneous fitting provenance across included clusters."))
     }

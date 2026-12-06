@@ -997,7 +997,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         ))
     }
     signature <- vapply(selected, function(p) {
-        parts <- unlist(strsplit(p$test, ",", fixed = TRUE))
+        parts <- .provenance_test_parts(p)
         paste(
             p$estimator, p$estimator.effective,
             parts[parts != "standard"], p$likelihood,
@@ -1114,7 +1114,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     } else {
         provenance[[rows[1L]]]
     }
-    robust_test <- unlist(strsplit(first_provenance$test, ",", fixed = TRUE))
+    robust_test <- .provenance_test_parts(first_provenance)
     robust_test <- robust_test[robust_test != "standard"]
     robust_method <- paste0(
         "approximate ", robust_test, " additive mean-bias correction"
@@ -1585,7 +1585,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         ))
     }
     signature <- vapply(selected, function(p) {
-        paste(p$likelihood, p$test, sep = "|")
+        paste(p$likelihood, paste(.provenance_test_parts(p), collapse = ","), sep = "|")
     }, character(1))
     if (length(unique(signature)) != 1L) {
         return(list(
@@ -1916,7 +1916,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         fail("Every selected cluster must have available MLMVS components and verified complete input data; select an explicit usable cohort with `clusters=`.")
     }
     if (any(!vapply(prov, function(x) {
-        tests <- strsplit(x$test %||% "", ",", fixed = TRUE)[[1L]]
+        tests <- .provenance_test_parts(x)
         identical(x$estimator.effective, "ML") &&
             x$estimator %in% c("ML", "MLMVS") &&
             setequal(tests, c("standard", "mean.var.adjusted")) &&
@@ -1993,7 +1993,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     }
     base_tests <- vapply(comp, function(x) as.character(x$base_test %||% NA_character_),
                          character(1))
-    if (any(!saturated & base_tests != "standard")) {
+    if (any(!saturated & !base_tests %in% "standard")) {
         fail("Nonsaturated MLMVS components must use the standard base test.")
     }
     nonsaturated <- !saturated

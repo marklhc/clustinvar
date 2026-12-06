@@ -348,7 +348,8 @@
     }
 
     lav_measures <- if (fiml_sb_test) setdiff(fit_measures, .fiml_sb_columns()) else fit_measures
-    extracted <- try(.extract_lavaan_fit_measures(cluster_result, lav_measures), silent = TRUE)
+    extracted <- try(.extract_lavaan_fit_measures(cluster_result, lav_measures,
+                                                  warn = cluster_args$warn), silent = TRUE)
 
     if (inherits(extracted, "try-error")) {
         return(list(

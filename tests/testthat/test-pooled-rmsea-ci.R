@@ -64,10 +64,11 @@ test_that("default lavaan ML fits and Browne metadata remain eligible", {
     expect_true(is.finite(pooled$rmsea.ci.upper))
     expect_null(attr(pooled, "rmsea_ci_note"))
 
-    browne <- pool_cluster_chisq(
-        ci_fixture(test = "standard,browne.residual.nt.model"),
-        use_swain = FALSE, rmsea_ci = TRUE
-    )
+    saved <- ci_fixture()
+    provenance <- attr(saved, "provenance")
+    provenance$a$test <- "standard,browne.residual.nt.model"
+    attr(saved, "provenance") <- provenance
+    browne <- pool_cluster_chisq(saved, use_swain = FALSE, rmsea_ci = TRUE)
     expect_true(is.finite(browne$rmsea.ci.lower))
 
     robust <- pool_cluster_chisq(

@@ -21,10 +21,51 @@
     )]
 }
 
+# Names carried by lavaan's scaled test records, not robust estimator aliases.
+.lavaan_scaled_tests <- c(
+    "satorra.bentler", "yuan.bentler", "yuan.bentler.mplus", "yuan.chan",
+    "mean.var.adjusted", "scaled.shifted",
+    "mean.var.adjusted.corrected", "scaled.shifted.corrected"
+)
+
+.lavaan_browne_tests <- c(
+    "browne.residual.nt", "browne.residual.nt.model",
+    "browne.residual.adf", "browne.residual.adf.model"
+)
+
+# For comparisons only. Leave refit options and the test records (including
+# the scaled statistic's actual base) unchanged. A Browne test can accompany
+# a standard/scaled test or itself be selected in one of the statistic roles.
+.comparable_lavaan_tests <- function(test, standard.test = NULL, scaled.test = NULL) {
+    if (is.null(test)) return(character())
+    if (!is.character(test)) return(NA_character_)
+    tests <- trimws(unlist(strsplit(test, ",", fixed = TRUE), use.names = FALSE))
+    selected <- intersect(c(standard.test, scaled.test), .lavaan_browne_tests)
+    if (any(tests %in% c("standard", .lavaan_scaled_tests))) {
+        tests <- tests[!tests %in% setdiff(.lavaan_browne_tests, selected)]
+    }
+    c(tests, setdiff(selected, tests))
+}
+
+.provenance_test_parts <- function(p) {
+    .comparable_lavaan_tests(p$test, p[["standard.test"]], p[["scaled.test"]])
+}
+
+.lavaan_has_sampling_weights <- function(fit) {
+    if (!inherits(fit, "lavaan")) return(FALSE)
+    data <- fit@Data
+    length(data@sampling.weights) > 0L ||
+        any(lengths(data@weights) > 0L) ||
+        any(vapply(data@Lp, function(level) {
+            length(level[["cluster_weights"]]) > 0L ||
+                length(level[["unit_weights"]]) > 0L
+        }, logical(1)))
+}
+
 .reject_cluster_weights <- function(options = list(), fit = NULL) {
-    weights <- options[names(options) %in% c("sampling.weights", "sampling_weights")]
-    if (any(!vapply(weights, is.null, logical(1))) ||
-        (!is.null(fit) && length(fit@Data@sampling.weights) > 0L)) {
+    keys <- chartr("_", ".", tolower(names(options) %||% character()))
+    weights <- options[keys %in% c("sampling.weights", "sampling.weights.cluster")]
+    if (any(!vapply(weights, is.null, logical(1))) || .lavaan_has_sampling_weights(fit)) {
         stop("Sampling weights are not supported by cluster_fit(). ",
              "Omit sampling weights and use an unweighted reference fit.",
              call. = FALSE)

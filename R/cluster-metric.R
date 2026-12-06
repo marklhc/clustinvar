@@ -438,7 +438,7 @@ summary.cluster_metric <- function(object, ...) object
         if (fit@Data@ngroups != 1L || fit@Data@nlevels != 1L) {
             stop("Only single-group single-level configural fits are supported.", call. = FALSE)
         }
-        if (length(fit@Data@sampling.weights)) {
+        if (.lavaan_has_sampling_weights(fit)) {
             stop("Sampling weights are unsupported in cluster '", id, "'.", call. = FALSE)
         }
         mode <- if (profile) {
@@ -463,7 +463,8 @@ summary.cluster_metric <- function(object, ...) object
             }
             signature <- list(
                 estimator = opts$estimator.orig %||% opts$estimator,
-                test = sort(unique(opts$test)),
+                test = sort(unique(.comparable_lavaan_tests(
+                    opts$test, opts$standard.test, opts$scaled.test)), na.last = TRUE),
                 likelihood = opts$likelihood,
                 missing = opts$missing,
                 se = opts$se,
