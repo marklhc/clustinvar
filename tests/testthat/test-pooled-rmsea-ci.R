@@ -64,19 +64,46 @@ test_that("default lavaan ML fits and Browne metadata remain eligible", {
     expect_true(is.finite(pooled$rmsea.ci.upper))
     expect_null(attr(pooled, "rmsea_ci_note"))
 
-    saved <- ci_fixture()
-    provenance <- attr(saved, "provenance")
-    provenance$a$test <- "standard,browne.residual.nt.model"
-    attr(saved, "provenance") <- provenance
-    browne <- pool_cluster_chisq(saved, use_swain = FALSE, rmsea_ci = TRUE)
-    expect_true(is.finite(browne$rmsea.ci.lower))
-
     robust <- pool_cluster_chisq(
         ci_fixture(test = "standard,yuan.bentler"),
         use_swain = FALSE, rmsea_ci = TRUE
     )
     expect_true(is.na(robust$rmsea.ci.lower))
     expect_match(attr(robust, "rmsea_ci_note"), "standard ML")
+})
+
+test_that("legacy Browne provenance requires retained evidence of the statistic role", {
+    dat <- lavaan::HolzingerSwineford1939
+    browne <- "browne.residual.nt"
+    fit <- function(...) {
+        cluster_fit(dat, "school", "f =~ x1 + x2 + x3 + x4", test = browne,
+                    ..., return_lavaan = TRUE, warn = FALSE, swain_correction = FALSE)
+    }
+    pool <- function(x) pool_cluster_chisq(x, use_swain = FALSE, rmsea_ci = TRUE)
+    as_legacy <- function(x, retain) {
+        attr(x, "provenance") <- lapply(attr(x, "provenance"), function(p) {
+            p$test <- paste("standard", browne, sep = ",")
+            p[c("standard.test", "scaled.test")] <- NULL
+            p
+        })
+        if (!retain) attr(x, "lavaan_fits") <- NULL
+        x
+    }
+    auxiliary <- fit()
+    no_fits <- auxiliary
+    attr(no_fits, "lavaan_fits") <- NULL
+    known <- pool(no_fits)
+    expect_true(is.finite(known$rmsea.ci.upper))
+    expect_equal(pool(as_legacy(auxiliary, retain = TRUE)), known)
+
+    selected <- fit(standard.test = browne)
+    for (x in list(as_legacy(auxiliary, retain = FALSE), selected,
+                   as_legacy(selected, retain = TRUE), as_legacy(selected, retain = FALSE))) {
+        got <- pool(x)
+        expect_true(is.na(got$rmsea.ci.lower))
+        expect_true(is.na(got$rmsea.ci.upper))
+        expect_match(attr(got, "rmsea_ci_note"), "standard ML")
+    }
 })
 
 test_that("zero pooled chi-square is reported as non-identifiable", {

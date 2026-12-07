@@ -106,7 +106,7 @@ cluster_fit.data.frame <- function(
     } else {
         utils::modifyList(fit_function_args, dots, keep.null = TRUE)
     }
-    .reject_unsupported_lavaan_scope(explicit, model)
+    .reject_unsupported_lavaan_scope(explicit, model, fitter = fit_function)
     .reject_cluster_weights(explicit)
     if (inherits(model, "lavaan")) {
         ref_fit <- model

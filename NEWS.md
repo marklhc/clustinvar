@@ -2,9 +2,11 @@
 
 ## lavaan compatibility
 
-* Supports lavaan 0.7-4. Auxiliary Browne residual tests no longer affect
-  test-family comparisons or pooling eligibility. Undefined robust LRTs are
-  reported as unavailable when lavaan falls back to an unscaled test.
+* Supports lavaan 0.7-4. Robust LRTs select the common scaled test by name so
+  auxiliary Browne residual tests cannot change which difference test is used.
+  Explicit Browne selections must match in role. Legacy pooled RMSEA intervals
+  require evidence that any Browne test was auxiliary. Undefined robust LRTs
+  are reported as unavailable when lavaan falls back to an unscaled test.
   Cluster-level sampling weights are explicitly rejected, MI pooling uses
   ordinary indices even when scaled indices are present, and unavailable
   categorical robust fit indices no longer discard base fit statistics.
@@ -12,7 +14,9 @@
 * `cluster_fit()` reconciles dotted and snake-case lavaan arguments before
   applying overrides. Long-panel preprocessing, casewise references, external
   backends, and data-defined parameters are rejected explicitly; ordinary
-  wide repeated-measures CFA remains supported.
+  wide repeated-measures CFA remains supported. Custom fitters can consume
+  their own declared `panel` and `backend` arguments without bypassing
+  checks on the lavaan fit they return.
 
 * The ESM vignette uses native lavaan alignment when available in 0.7-4,
   with a `sirt` fallback for 0.7-3.

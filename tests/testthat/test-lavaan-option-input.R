@@ -73,7 +73,12 @@ test_that("unsupported lavaan inputs fail before panel or external fitting", {
     expect_error(cluster_fit(d, "school", model, fit_function = no_fit,
                              fit_function_args = list(panel = c(id = "id", time = "wave"))),
                  "panel =.*preprocessing")
+    expect_error(cluster_fit(d, "school", model, fit_function = no_fit,
+                             PANEL = c(id = "id", time = "wave")),
+                 "panel =.*preprocessing")
     expect_error(cluster_fit(d, "school", model, fit_function = no_fit, backend = no_fit),
+                 "External lavaan estimation backends")
+    expect_error(cluster_fit(d, "school", model, fit_function = no_fit, BACKEND = no_fit),
                  "External lavaan estimation backends")
     expect_error(cluster_fit(d, "school", paste0(model, "\nb :~ b0 + b1*data(x5)"),
                              fit_function = no_fit), "Data-defined parameters")
@@ -85,6 +90,21 @@ test_that("unsupported lavaan inputs fail before panel or external fitting", {
     ordinary <- cluster_fit(d, "school", paste0(model, "\n# :~ is not an operator here"),
                             warn = FALSE, swain_correction = FALSE)
     expect_true(all(is.finite(ordinary$chisq)))
+})
+
+test_that("explicit custom fitter formals can consume panel and backend", {
+    d <- lavaan::HolzingerSwineford1939
+    model <- "f =~ x1 + x2 + x3 + x4"
+    fitter <- function(model, data, panel, backend, PANEL, ...) {
+        expect_identical(panel, "custom panel")
+        expect_identical(backend, "custom backend")
+        expect_identical(PANEL, "custom uppercase panel")
+        lavaan::cfa(model, data, ...)
+    }
+    x <- cluster_fit(d, "school", model, fit_function = fitter,
+        fit_function_args = list(panel = "custom panel", PANEL = "custom uppercase panel"),
+        backend = "custom backend", warn = FALSE, swain_correction = FALSE)
+    expect_true(all(is.finite(x$chisq)))
 })
 
 test_that("wide panel references remain usable but casewise and external fits do not", {
@@ -114,4 +134,13 @@ test_that("wide panel references remain usable but casewise and external fits do
     backend_ref <- lavaan::cfa(model, d, se = "none", test = "none",
         backend = function(object, args) list(est = unname(lavaan::coef(ref)), converged = TRUE))
     expect_error(cluster_fit(d, "school", backend_ref), "External lavaan estimation backends")
+    wrapped <- function(model, data, backend, ...) backend_ref
+    expect_error(cluster_fit(d, "school", model, fit_function = wrapped,
+                             backend = "custom backend"), "External lavaan estimation backends")
+    conditional <- function(model, data, backend, ...) {
+        if (nrow(data) < nrow(d)) return(backend_ref)
+        lavaan::cfa(model, data, ...)
+    }
+    expect_error(cluster_fit(d, "school", model, fit_function = conditional,
+                             backend = "custom backend"), "External lavaan estimation backends")
 })

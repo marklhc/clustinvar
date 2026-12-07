@@ -92,13 +92,9 @@
     selected <- provenance[match(ids, names(provenance))]
     fields <- c("estimator", "estimator.effective", "test", "likelihood",
                 "missing", "categorical")
-    ok <- vapply(selected, function(p) {
-        test_names <- if (is.list(p) && is.character(p$test) &&
-                          length(p$test) == 1L && !is.na(p$test)) {
-            .provenance_test_parts(p)
-        } else {
-            character()
-        }
+    fits <- .stored_cluster_lavaan_fits(results)
+    ok <- vapply(seq_along(selected), function(i) {
+        p <- selected[[i]]
         is.list(p) && all(fields %in% names(p)) &&
             all(vapply(fields, function(field) {
                 value <- p[[field]]
@@ -107,7 +103,7 @@
             }, logical(1))) &&
             identical(p$estimator, "ML") &&
             identical(p$estimator.effective, "ML") &&
-            identical(test_names, "standard") &&
+            .rmsea_ci_standard_test(p, fits[[ids[i]]]) &&
             p$likelihood %in% c("wishart", "normal") &&
             identical(p$missing, "listwise") &&
             identical(p$categorical, "FALSE")
@@ -125,4 +121,25 @@
         return(unavailable("RMSEA CI requires homogeneous fitting provenance across included clusters."))
     }
     list(eligible = TRUE, reason = "")
+}
+
+.rmsea_ci_standard_test <- function(provenance, fit) {
+    if (!identical(.provenance_test_parts(provenance), "standard")) return(FALSE)
+    browne <- intersect(.lavaan_test_names(provenance$test), .lavaan_browne_tests)
+    if (!length(browne)) return(TRUE)
+
+    # Older objects recorded the list of tests but not their roles. The
+    # list alone cannot establish which test supplied the reported chisq.
+    ordinary_roles <- function(opts) {
+        identical(opts[["standard.test"]], "standard") &&
+            identical(opts[["scaled.test"]], "standard")
+    }
+    if (ordinary_roles(provenance)) return(TRUE)
+    if (!inherits(fit, "lavaan")) return(FALSE)
+    tryCatch({
+        opts <- lavaan::lavInspect(fit, "options")
+        tests <- names(lavaan::lavInspect(fit, "test"))
+        ordinary_roles(opts) && all(browne %in% tests) &&
+            identical(.comparable_lavaan_tests(tests), "standard")
+    }, error = function(e) FALSE)
 }

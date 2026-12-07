@@ -11,8 +11,10 @@
 or \code{"try-error"}).}
 }
 \value{
-A named character vector with elements \code{estimator} and \code{test}, or
-\code{NULL} if no valid lavaan fit is available.
+A named character vector with elements \code{estimator}, \code{test},
+\code{standard.test}, and \code{scaled.test}. The last two elements identify a
+selected Browne test (empty otherwise). Returns \code{NULL} if no valid lavaan
+fit is available.
 }
 \description{
 Used to verify that two \code{cluster_fit} objects used compatible estimators

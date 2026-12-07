@@ -27,21 +27,21 @@
 # Do not recurse into option values or rename arbitrary custom arguments.
 .lavaan_arg_key <- function(x) chartr("A-Z_", "a-z.", x)
 
+.custom_lavaan_fitter_formals <- function(fitter) {
+    if (is.null(fitter) || any(vapply(
+        list(lavaan::cfa, lavaan::sem, lavaan::lavaan, lavaan::efa, lavaan::growth),
+        identical, logical(1), y = fitter
+    ))) return(character())
+    setdiff(names(formals(fitter)), "...")
+}
+
 .normalize_lavaan_args <- function(args, fitter = NULL) {
     supplied <- names(args)
     if (is.null(supplied)) return(args)
-    native <- is.null(fitter) || any(vapply(
-        list(lavaan::cfa, lavaan::sem, lavaan::lavaan, lavaan::efa, lavaan::growth),
-        identical, logical(1), y = fitter
-    ))
     canonical <- names(lavaan::lavOptions())
-    custom_formals <- character()
-    if (!is.null(fitter)) {
-        if (native) {
-            canonical <- c(canonical, setdiff(names(formals(fitter)), "..."))
-        } else {
-            custom_formals <- names(formals(fitter))
-        }
+    custom_formals <- .custom_lavaan_fitter_formals(fitter)
+    if (!is.null(fitter) && !length(custom_formals)) {
+        canonical <- c(canonical, setdiff(names(formals(fitter)), "..."))
     }
     match_idx <- match(.lavaan_arg_key(supplied), .lavaan_arg_key(canonical))
     replace <- !is.na(match_idx) & !supplied %in% custom_formals
@@ -68,9 +68,14 @@
     grepl(":~", gsub(tokens, " ", syntax, perl = TRUE), fixed = TRUE)
 }
 
-.reject_unsupported_lavaan_scope <- function(args = list(), model = NULL, fit = NULL) {
+.reject_unsupported_lavaan_scope <- function(args = list(), model = NULL, fit = NULL,
+                                             fitter = NULL) {
     opts <- if (inherits(fit, "lavaan")) lavaan::lavInspect(fit, "options") else list()
-    if (!is.null(args[["panel"]])) {
+    # Exact custom formals are consumed by the wrapper, not passed via `...`.
+    # Guard all other spellings, even if this lavaan predates the option.
+    lavaan_args <- args[!names(args) %in% .custom_lavaan_fitter_formals(fitter)]
+    keys <- .lavaan_arg_key(names(lavaan_args) %||% character())
+    if (any(!vapply(lavaan_args[keys == "panel"], is.null, logical(1)))) {
         stop("`panel =` preprocessing is not supported for cluster analysis. ",
              "For ordinary repeated-measures CFA, reshape to wide data before fitting ",
              "and supply cluster IDs for the wide rows.", call. = FALSE)
@@ -82,7 +87,8 @@
              call. = FALSE)
     }
     external <- function(backend) !is.null(backend) && !identical(backend, "lavaan")
-    if (external(args[["backend"]]) || external(opts[["backend"]]) ||
+    if (any(vapply(lavaan_args[keys == "backend"], external, logical(1))) ||
+        external(opts[["backend"]]) ||
         (inherits(fit, "lavaan") && !is.null(fit@optim[["backend"]]))) {
         stop("External lavaan estimation backends are not supported for cluster analysis. ",
              "Use lavaan's built-in estimator.", call. = FALSE)
@@ -110,15 +116,26 @@
 # For comparisons only. Leave refit options and the test records (including
 # the scaled statistic's actual base) unchanged. A Browne test can accompany
 # a standard/scaled test or itself be selected in one of the statistic roles.
-.comparable_lavaan_tests <- function(test, standard.test = NULL, scaled.test = NULL) {
+.lavaan_test_names <- function(test) {
     if (is.null(test)) return(character())
     if (!is.character(test)) return(NA_character_)
-    tests <- trimws(unlist(strsplit(test, ",", fixed = TRUE), use.names = FALSE))
+    trimws(unlist(strsplit(test, ",", fixed = TRUE), use.names = FALSE))
+}
+
+.comparable_lavaan_tests <- function(test, standard.test = NULL, scaled.test = NULL) {
+    tests <- .lavaan_test_names(test)
     selected <- intersect(c(standard.test, scaled.test), .lavaan_browne_tests)
     if (any(tests %in% c("standard", .lavaan_scaled_tests))) {
         tests <- tests[!tests %in% setdiff(.lavaan_browne_tests, selected)]
     }
     c(tests, setdiff(selected, tests))
+}
+
+.lavaan_browne_roles <- function(opts) {
+    roles <- c("standard.test", "scaled.test")
+    stats::setNames(vapply(roles, function(role) {
+        paste(intersect(opts[[role]], .lavaan_browne_tests), collapse = ",")
+    }, character(1)), roles)
 }
 
 .provenance_test_parts <- function(p) {

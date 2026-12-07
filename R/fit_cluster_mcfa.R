@@ -277,7 +277,9 @@
 #' repeated-measures CFA is supported: reshape before calling `cluster_fit()`
 #' and supply cluster IDs for the wide rows. A reference already reshaped by
 #' lavaan is usable with matching wide variables in `x` if it otherwise meets
-#' the reference requirements.
+#' the reference requirements. A custom fitter can consume `panel` or
+#' `backend` as its own explicitly declared arguments; the lavaan objects it
+#' returns must still meet the scope requirements above.
 #'
 #' @examples
 #' library(lavaan)

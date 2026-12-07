@@ -27,6 +27,43 @@ test_that("Browne companions do not change provenance or LRT compatibility", {
     expect_equal(lrt$chisq.diff, restricted$chisq - unrestricted$chisq)
 })
 
+test_that("robust LRTs select the first common scaled test by name", {
+    dat <- lavaan::HolzingerSwineford1939
+    model <- "f =~ x1 + x2 + x3 + x4"
+    larger <- paste(model, "x1 ~~ x2", sep = "\n")
+    browne <- "browne.residual.nt"
+    fit <- function(model, test) {
+        cluster_fit(dat, "school", model, test = test, return_lavaan = TRUE,
+                    warn = FALSE, swain_correction = FALSE)
+    }
+    pasteur_p <- numeric()
+    for (tests in list("yuan.bentler", c("yuan.bentler", "scaled.shifted"),
+                       c("scaled.shifted", "yuan.bentler"))) {
+        restricted <- fit(model, tests)
+        unrestricted <- fit(larger, tests)
+        with_browne_r <- fit(model, c(browne, tests))
+        with_browne_u <- fit(larger, c(browne, tests))
+        r <- cluster_lavaan_fits(restricted)
+        u <- cluster_lavaan_fits(unrestricted)
+        reference <- lapply(names(r), function(id) {
+            lavaan::lavTestLRT(r[[id]], u[[id]], test = tests[[1L]])[2L, ]
+        })
+        expected_p <- vapply(reference, function(row) row[["Pr(>Chisq)"]], numeric(1))
+        expected_diff <- vapply(reference, function(row) row[["Chisq diff"]], numeric(1))
+        pasteur_p <- c(pasteur_p, expected_p[match("Pasteur", names(r))])
+        for (pair in list(list(restricted, unrestricted),
+                          list(with_browne_r, unrestricted),
+                          list(restricted, with_browne_u))) {
+            got <- cluster_lrt(pair[[1L]], pair[[2L]], swain_correction = FALSE)
+            expect_identical(got$cluster, names(r))
+            expect_equal(got$chisq.diff, expected_diff)
+            expect_equal(got$pvalue, expected_p)
+            expect_true(all(got$note == ""))
+        }
+    }
+    expect_gt(abs(pasteur_p[2L] - pasteur_p[3L]), 0.001)
+})
+
 test_that("a selected Browne statistic remains visible in provenance", {
     dat <- lavaan::HolzingerSwineford1939
     model <- "f =~ x1 + x2 + x3 + x4"
@@ -42,6 +79,50 @@ test_that("a selected Browne statistic remains visible in provenance", {
                             warn = FALSE, swain_correction = FALSE)
     expect_error(cluster_lrt(fit, ordinary, swain_correction = FALSE),
                  "different estimators or robust tests")
+})
+
+test_that("LRT signatures distinguish Browne roles without rewriting reported tests", {
+    dat <- lavaan::HolzingerSwineford1939
+    model <- "f =~ x1 + x2 + x3 + x4"
+    larger <- paste(model, "x1 ~~ x2", sep = "\n")
+    browne <- "browne.residual.nt"
+    fit <- function(model, test, ...) {
+        cluster_fit(dat, "school", model, test = test, ..., return_lavaan = TRUE,
+                    warn = FALSE, swain_correction = FALSE)
+    }
+    restricted <- fit(model, browne, standard.test = browne)
+    unrestricted <- fit(larger, browne, standard.test = browne)
+    other_role <- fit(larger, browne, scaled.test = browne)
+    expect_error(cluster_lrt(restricted, other_role, swain_correction = FALSE),
+                 "standard\\.test = browne.*scaled\\.test = browne")
+    mixed <- unrestricted
+    mixed_fits <- cluster_lavaan_fits(mixed)
+    mixed_fits[[2L]] <- cluster_lavaan_fits(other_role)[[2L]]
+    attr(mixed, "lavaan_fits") <- mixed_fits
+    expect_error(cluster_lrt(restricted, mixed, swain_correction = FALSE),
+                 "standard\\.test = browne.*scaled\\.test = browne")
+    lrt <- cluster_lrt(restricted, unrestricted, swain_correction = FALSE)
+    statistic <- function(x, test) vapply(cluster_lavaan_fits(x), function(fit) {
+        lavaan::lavInspect(fit, "test")[[test]]$stat
+    }, numeric(1))
+    expect_equal(restricted$chisq, unname(statistic(restricted, browne)))
+    expect_equal(lrt$chisq.diff,
+                 unname(statistic(restricted, "standard") - statistic(unrestricted, "standard")))
+    expect_gt(max(abs(lrt$chisq.diff - (restricted$chisq - unrestricted$chisq))), 0.01)
+
+    tests <- c(browne, "yuan.bentler")
+    restricted <- fit(model, tests, scaled.test = browne)
+    unrestricted <- fit(larger, tests, scaled.test = browne)
+    r <- cluster_lavaan_fits(restricted)
+    u <- cluster_lavaan_fits(unrestricted)
+    expected <- vapply(names(r), function(id) {
+        lavaan::lavTestLRT(r[[id]], u[[id]], test = "yuan.bentler")[["Pr(>Chisq)"]][2L]
+    }, numeric(1))
+    lrt <- cluster_lrt(restricted, unrestricted, swain_correction = FALSE)
+    expect_equal(lrt$pvalue, unname(expected))
+    expect_equal(restricted$chisq.scaled, unname(statistic(restricted, "yuan.bentler")))
+    expect_identical(cluster_lavaan_fits(restricted), r)
+    expect_identical(cluster_lavaan_fits(unrestricted), u)
 })
 
 test_that("undefined robust LRTs never contribute unscaled p-values", {
