@@ -9,14 +9,17 @@
     if (!is.character(model) || length(model) != 1L || is.na(model) || !nzchar(model)) {
         stop("`model` must be a single lavaan CFA model string.", call. = FALSE)
     }
-    dots <- list(...)
+    dots <- .normalize_lavaan_args(list(...), lavaan::cfa)
+    .reject_unsupported_lavaan_scope(dots, model)
+    .reject_cluster_weights(dots)
     reserved <- c("model", "data", "sample.cov", "sample.mean", "sample.nobs",
+                  "sample.cov.rescale",
                   "estimator", "likelihood", "meanstructure", "se", "information",
-                  "store.vcov", "test", "NACOV", "missing", "sampling.weights",
+                  "store.vcov", "test", "nacov", "missing", "sampling.weights",
                   "group", "cluster", "constraints")
     if (length(dots) && (is.null(names(dots)) || anyNA(names(dots)) ||
                          any(!nzchar(names(dots))) || anyDuplicated(names(dots)) ||
-                         any(names(dots) %in% reserved))) {
+                         any(.lavaan_arg_key(names(dots)) %in% reserved))) {
         stop("Additional arguments cannot override package-level controls or moment/ML settings.", call. = FALSE)
     }
     if (!is.logical(sample.cov.rescale) || length(sample.cov.rescale) != 1L || is.na(sample.cov.rescale)) {

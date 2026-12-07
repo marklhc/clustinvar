@@ -44,7 +44,7 @@
 #'   analysis outside those conditions. This diagnostic does not
 #'   adjust for serial dependence, compare nested fits, or provide an omnibus
 #'   invariance test. It relies on private information-matrix interfaces in
-#'   lavaan (tested with 0.7-3). The expected internal signatures are
+#'   lavaan (tested with 0.7-3 and 0.7-4). The expected internal signatures are
 #'   verified before computation; if they change, the function stops with
 #'   guidance instead of returning a number. Refit objects saved with any other
 #'   version using the installed version before calling this function.
@@ -73,7 +73,7 @@ fiml_sb <- function(fit, swain_correction = TRUE) {
     if (!isTRUE(opts$do.fit) || !lavaan::lavInspect(fit, "converged") ||
         !isTRUE(opts$h1) || length(fit@h1$implied) == 0L ||
         data@ngroups != 1L || data@nlevels != 1L || length(data@cluster) ||
-        length(data@ordered) || length(data@weights[[1L]]) ||
+        length(data@ordered) || .lavaan_has_sampling_weights(fit) ||
         isTRUE(opts$conditional.x) || length(lavaan::lavNames(fit, type = "ov.x")) ||
         isTRUE(opts$std.ov) || !isTRUE(opts$meanstructure)) {
         stop(paste(
@@ -160,7 +160,7 @@ fiml_sb <- function(fit, swain_correction = TRUE) {
     compatible <- mapply(function(f, a) is.function(f) && all(a %in% names(formals(f))),
                          functions, args)
     if (!all(compatible)) {
-        stop("Incompatible lavaan information-matrix interface. Use lavaan 0.7-3 and refit.",
+        stop("Incompatible lavaan information-matrix interface. Use lavaan 0.7-3 or 0.7-4 and refit.",
              call. = FALSE)
     }
     stats::setNames(functions, c("info", "firstorder", "delta", "h1_em", "warn"))

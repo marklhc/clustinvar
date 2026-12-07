@@ -435,7 +435,10 @@ They are obtained by inverting the noncentral chi-square distribution and
 transforming the noncentrality limits using the pooled RMSEA normalization.
 These are approximate limits, not validated for all designs or finite-sample
 settings. They are unavailable for scaled, Swain-corrected, constrained, or
-provenance-free results. Requesting an interval for a \code{cluster_lrt} object
+provenance-free results. If legacy provenance lists both standard and
+Browne residual tests without identifying their roles, the interval requires
+retained lavaan fits verifying that the Browne test was only auxiliary.
+Requesting an interval for a \code{cluster_lrt} object
 errors because intervals for difference RMSEA are not supported. If the lower
 limit reaches the zero boundary, it is clipped to zero, so exact-fit coverage
 may exceed the nominal level. An exactly zero pooled chi-square returns \code{NA} for

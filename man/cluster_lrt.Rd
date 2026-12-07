@@ -65,6 +65,15 @@ degrees of freedom alone do not establish nesting. Models must use the same
 observed variables, observations or sample moments, likelihood, and
 compatible estimators. For covariance-input fits, sufficient statistics
 (covariance, means when present, and sample size) must match.
+Auxiliary Browne residual tests do not affect compatibility. If a Browne
+test is selected as \code{standard.test} or \code{scaled.test}, that role must match
+between models. With common scaled tests, the first common family in the
+less restricted fit's test order is passed to lavaan by name. Without a
+scaled test, matched Browne selections still give the ordinary likelihood
+ratio for ML fits, not a difference of Browne residual statistics. The
+reported endpoint statistics and retained fits are not changed. To
+request a Browne residual difference test for eligible models, call
+\code{\link[lavaan:lavTestLRT]{lavaan::lavTestLRT()}} with the corresponding \code{type} on the retained fits.
 Failed or unmatched clusters appear with \code{NA} statistics and a diagnostic
 note. If lavaan's NET check indicates non-nesting, the warning is also
 recorded in \code{note} for the affected cluster without changing its results.

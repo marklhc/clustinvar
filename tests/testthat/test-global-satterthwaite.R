@@ -1,4 +1,5 @@
-make_satterthwaite_fit <- function(m1 = c(2, 8), m2 = c(2, 32), raw = c(1, 4)) {
+make_satterthwaite_fit <- function(m1 = c(2, 8), m2 = c(2, 32), raw = c(1, 4),
+                                   test = "standard,mean.var.adjusted") {
     ids <- as.character(seq_along(m1))
     components <- lapply(seq_along(ids), function(i) {
         list(raw_statistic = raw[i], model_df = 2,
@@ -14,7 +15,7 @@ make_satterthwaite_fit <- function(m1 = c(2, 8), m2 = c(2, 32), raw = c(1, 4)) {
     names(components) <- ids
     provenance <- lapply(ids, function(id) list(
         estimator = "MLMVS", estimator.effective = "ML",
-        test = "standard,mean.var.adjusted", likelihood = "wishart",
+        test = test, likelihood = "wishart",
         missing = "listwise", categorical = "FALSE", std.ov = "FALSE",
         unweighted = "TRUE", single.group = "TRUE", single.level = "TRUE",
         unbounded = "TRUE"))
@@ -28,6 +29,19 @@ make_satterthwaite_fit <- function(m1 = c(2, 8), m2 = c(2, 32), raw = c(1, 4)) {
         swain_correction = FALSE, adjust = NULL, P = 4, n_constrained = 0L,
         likelihood = "wishart", provenance = provenance, test_components = components)
 }
+
+test_that("Satterthwaite pooling ignores an auxiliary Browne test in saved provenance", {
+    pool <- function(fit) pool_cluster_chisq(fit, pooling = "satterthwaite",
+                                            use_swain = FALSE)
+    saved <- make_satterthwaite_fit(
+        test = "standard,mean.var.adjusted,browne.residual.nt.model"
+    )
+    expect_equal(pool(saved), pool(make_satterthwaite_fit()))
+    components <- attr(saved, "test_components")
+    components[[1L]]$base_test <- "browne.residual.nt.model"
+    attr(saved, "test_components") <- components
+    expect_error(pool(saved), "must use the standard base test")
+})
 
 test_that("legacy pooling preserves positional dots and uses selected df", {
     plain <- data.frame(chisq = c(2, 3), df = c(2, 2))

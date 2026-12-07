@@ -270,10 +270,9 @@
             df_vec == 0 & is.finite(chisq_vec) & is.finite(n_eff) & n_eff > 0 &
             abs(chisq_vec) <= roundoff)
         verified <- vapply(configural_provenance[candidates], function(p) {
-            tests <- strsplit(p$test %||% "", ",", fixed = TRUE)[[1L]]
+            tests <- .provenance_test_parts(p)
             identical(p$estimator, "ML") && identical(p$estimator.effective, "ML") &&
-                "standard" %in% tests &&
-                all(tests %in% c("standard", "browne.residual.nt", "browne.residual.nt.model")) &&
+                identical(tests, "standard") &&
                 isTRUE(p$likelihood %in% c("normal", "wishart")) &&
                 identical(p$missing, "listwise") && identical(p$unbounded, "TRUE")
         }, logical(1))
@@ -300,6 +299,7 @@
         opts <- lavaan::lavInspect(fit, "options")
         if (lavaan::lavInspect(fit, "ngroups") != 1L ||
             lavaan::lavInspect(fit, "nlevels") != 1L ||
+            .lavaan_has_sampling_weights(fit) ||
             length(lavaan::lavNames(fit, "ov.ord")) ||
             any(vapply(opts[c("conditional.x", "correlation", "group.w.free")],
                        isTRUE, logical(1))) ||

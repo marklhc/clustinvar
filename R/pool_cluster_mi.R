@@ -25,6 +25,8 @@
 #'   truncate rows (`minimum_value`, `maximum_number`) and `free_remove` values
 #'   other than `TRUE` are rejected. MI rows are retained internally, including
 #'   unavailable (`NA`) indices, so they can be diagnosed before pooling.
+#'   With `power = TRUE`, `delta_std` settings that remove `sepc.all`
+#'   (`"std.lv"` and `"std.nox"`, including aliases) are unsupported.
 #'
 #' @details
 #' For each candidate parameter, `mi.pooled` is the sum of its cluster-specific
@@ -37,8 +39,8 @@
 #' differ across clusters. This additionally requires a candidate specified
 #' independently of the observed MI values. The returned p-values are
 #' approximate diagnostics, not a generally calibrated inferential test.
-#' lavaan's ordinary modification indices do not automatically use an MLR robust
-#' correction, and this function does not apply the Swain correction.
+#' This function pools the ordinary `mi` column, not lavaan's optional scaled
+#' indices, and does not apply the Swain correction.
 #' For robust estimators, constrained fits that reuse estimated reference
 #' parameters, or dependent observations, p-values should be treated as
 #' descriptive. FIML alone does not invalidate score tests, but validity depends
@@ -46,8 +48,9 @@
 #'
 #' The result includes median signed and absolute standardized expected
 #' parameter changes, the proportion with positive expected change, and mean MI
-#' divided by cluster sample size. The latter is descriptive only. Multiple
-#' testing adjustment is applied across returned candidate parameters.
+#' divided by cluster sample size. The latter is descriptive only. With
+#' `standardized = FALSE`, the standardized summaries are unavailable.
+#' Multiple testing adjustment is applied across returned candidate parameters.
 #'
 #' @return A data frame with parameter identity, number of contributing
 #'   clusters, pooled MI and degrees of freedom, pooled p-value (and adjusted
@@ -96,8 +99,10 @@ pool_cluster_mi <- function(x, op = NULL, admissible = TRUE, adjust = "BH",
     mi_formals <- setdiff(mi_formals, c("object", "..."))
     normalize_mi_name <- function(name) gsub("\\.", "_", name)
     normalized_formals <- normalize_mi_name(mi_formals)
-    matched <- pmatch(normalize_mi_name(dot_names), normalized_formals,
-                      duplicates.ok = FALSE)
+    normalized_dots <- normalize_mi_name(dot_names)
+    # Adding delta_std in lavaan 0.7-4 made the old delta prefixes ambiguous.
+    normalized_dots[normalized_dots %in% c("d", "de", "del", "delt")] <- "delta"
+    matched <- pmatch(normalized_dots, normalized_formals, duplicates.ok = FALSE)
     if (anyNA(matched)) {
         stop("Unrecognized or ambiguous lavaan modindices() argument: '",
              dot_names[which(is.na(matched))[1]], "'.")
@@ -120,6 +125,18 @@ pool_cluster_mi <- function(x, op = NULL, admissible = TRUE, adjust = "BH",
     }
     if ("information" %in% normalized_names) {
         stop("Pass the information matrix using the 'information' argument.")
+    }
+    mi_option <- function(name) {
+        index <- match(name, normalized_names)
+        if (!is.na(index)) dots[[index]]
+    }
+    delta_std <- mi_option("delta_std")
+    power <- mi_option("power")
+    if (isTRUE(as.logical(power)) && is.character(delta_std) &&
+        length(delta_std) == 1L && chartr("_", ".", tolower(delta_std)) %in%
+            c("std.lv", "lv", "std.nox", "nox")) {
+        stop("`delta_std` must retain `sepc.all` when `power = TRUE`.",
+             call. = FALSE)
     }
     na_remove_idx <- match("na_remove", normalized_formals)
     if (is.na(na_remove_idx)) {
@@ -264,10 +281,18 @@ pool_cluster_mi <- function(x, op = NULL, admissible = TRUE, adjust = "BH",
 }
 
 .cluster_modindices <- function(fit, information, na_remove_formal, dots) {
-    do.call(lavaan::modindices, c(
+    mi <- do.call(lavaan::modindices, c(
         list(object = fit, information = information),
         stats::setNames(list(FALSE), na_remove_formal), dots
     ))
+    if (is.null(mi)) return(NULL)
+    # Optional output columns (such as mi.scaled) can differ across fits.
+    fields <- c("lhs", "op", "rhs", "mi", "epc", "sepc.all")
+    if (!"sepc.all" %in% names(mi) &&
+        isTRUE(!as.logical(dots[["standardized"]]))) {
+        mi$sepc.all <- rep(NA_real_, nrow(mi))
+    }
+    mi[, fields, drop = FALSE]
 }
 
 .unavailable_mi_rows <- function(mi, fixed_parameters) {

@@ -52,6 +52,15 @@
 #'   observed variables, observations or sample moments, likelihood, and
 #'   compatible estimators. For covariance-input fits, sufficient statistics
 #'   (covariance, means when present, and sample size) must match.
+#'   Auxiliary Browne residual tests do not affect compatibility. If a Browne
+#'   test is selected as `standard.test` or `scaled.test`, that role must match
+#'   between models. With common scaled tests, the first common family in the
+#'   less restricted fit's test order is passed to lavaan by name. Without a
+#'   scaled test, matched Browne selections still give the ordinary likelihood
+#'   ratio for ML fits, not a difference of Browne residual statistics. The
+#'   reported endpoint statistics and retained fits are not changed. To
+#'   request a Browne residual difference test for eligible models, call
+#'   [lavaan::lavTestLRT()] with the corresponding `type` on the retained fits.
 #'   Failed or unmatched clusters appear with `NA` statistics and a diagnostic
 #'   note. If lavaan's NET check indicates non-nesting, the warning is also
 #'   recorded in `note` for the affected cluster without changing its results.
@@ -139,12 +148,7 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
     }
     sig0 <- .lrt_estimator_signature(fits0)
     sig1 <- .lrt_estimator_signature(fits1)
-    if (!is.null(sig0) && !is.null(sig1) && !identical(sig0, sig1)) {
-        stop("Cannot compute LRT: models use different estimators or robust tests (",
-             sig0[["estimator"]], "/", sig0[["test"]], " vs ",
-             sig1[["estimator"]], "/", sig1[["test"]],
-             "). Re-fit both with the same estimator and test options.")
-    }
+    .check_lrt_signatures(sig0, sig1)
 
     clusters0 <- .cluster_row_ids(fit0)
     clusters1 <- .cluster_row_ids(fit1)
@@ -222,6 +226,7 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
             next
         }
 
+        .check_lrt_signatures(.lrt_fit_signature(fit_r), .lrt_fit_signature(fit_u))
         vars_r <- lavaan::lavNames(fit_r, "ov")
         vars_u <- lavaan::lavNames(fit_u, "ov")
         if (!setequal(vars_r, vars_u)) {
@@ -252,9 +257,18 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
             error = function(e) NA_integer_
         )
 
+        # lavaan's default can use an index from one model to select a test
+        # from the other. Resolve the first shared scaled family by name,
+        # without changing the order or contents of either retained fit.
+        scaled_r <- .lrt_scaled_test_names(fit_r)
+        scaled_u <- .lrt_scaled_test_names(fit_u)
+        common_scaled <- intersect(scaled_u, scaled_r)
+        lrt_test <- if (length(common_scaled)) common_scaled[[1L]] else "default"
+        lrt_r <- if (length(common_scaled)) .lrt_comparison_fit(fit_r) else fit_r
+        lrt_u <- if (length(common_scaled)) .lrt_comparison_fit(fit_u) else fit_u
         net_note <- ""
         lrt <- tryCatch(
-            withCallingHandlers(lavaan::lavTestLRT(fit_r, fit_u), warning = function(w) {
+            withCallingHandlers(lavaan::lavTestLRT(lrt_r, lrt_u, test = lrt_test), warning = function(w) {
                 # Record the diagnostic without suppressing lavaan's warning.
                 message <- conditionMessage(w)
                 if (grepl("NET check", message, fixed = TRUE) &&
@@ -283,6 +297,16 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
         df_diff <- as.integer(lrt_row[["Df diff"]])
         pval <- as.numeric(lrt_row[["Pr(>Chisq)"]])
 
+        # lavaan can return an ordinary difference when a requested scaled
+        # difference is undefined. Check the retained test records for this
+        # pair: an estimator alias alone does not establish a scaled test.
+        scaled_fallback <- identical(attr(lrt, "scaled", exact = TRUE), FALSE) &&
+            length(c(scaled_r, scaled_u)) > 0L
+        if (scaled_fallback) {
+            chisq_diff <- pval <- NA_real_
+        }
+        if (!is.finite(df_diff) || df_diff <= 0L) pval <- NA_real_
+
         if (!nzchar(rmsea_issue) && is.finite(df_diff) && df_diff > 0 &&
             is.finite(chisq_diff) && chisq_diff >= 0) {
             issue <- .lrt_rmsea_pair_issue(
@@ -303,6 +327,8 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
 
         note <- if (!is.finite(df_diff) || df_diff <= 0) {
             "No positive difference degrees of freedom"
+        } else if (scaled_fallback) {
+            "Robust chi-square difference unavailable; unscaled fallback not reported"
         } else if (!is.finite(chisq_diff) || chisq_diff < 0) {
             "Invalid chi-square difference"
         } else ""
@@ -371,8 +397,9 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
             !identical(opts$bounds, "none") ||
             !isTRUE(lavaan::lavInspect(fit, "ngroups") == 1L) ||
             !isTRUE(lavaan::lavInspect(fit, "nlevels") == 1L) ||
-            # lavaan can add its unscaled Browne residual test by default.
-            !all(names(test) %in% c("standard", "browne.residual.nt.model"))) {
+            .lavaan_has_sampling_weights(fit) ||
+            !identical(.comparable_lavaan_tests(names(test), opts$standard.test,
+                                                opts$scaled.test), "standard")) {
             return(NULL)
         }
         test[["standard"]]
@@ -431,20 +458,61 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
 #' @param fits Named list of per-cluster lavaan objects (some possibly `NULL`
 #'   or `"try-error"`).
 #'
-#' @return A named character vector with elements `estimator` and `test`, or
-#'   `NULL` if no valid lavaan fit is available.
+#' @return A named character vector with elements `estimator`, `test`,
+#'   `standard.test`, and `scaled.test`. The last two elements identify a
+#'   selected Browne test (empty otherwise). Returns `NULL` if no valid lavaan
+#'   fit is available.
 #' @keywords internal
 .lrt_estimator_signature <- function(fits) {
     valid <- Filter(function(f) inherits(f, "lavaan"), fits)
     if (length(valid) == 0L) {
         return(NULL)
     }
-    opts <- lavaan::lavInspect(valid[[1L]], "options")
+    .lrt_fit_signature(valid[[1L]])
+}
+
+.lrt_fit_signature <- function(fit) {
+    opts <- lavaan::lavInspect(fit, "options")
     est <- opts$estimator.orig %||% opts$estimator
     c(
         estimator = if (is.null(est)) "" else as.character(est),
-        test = if (is.null(opts$test)) "" else paste(opts$test, collapse = ",")
+        test = paste(.comparable_lavaan_tests(opts$test, opts$standard.test,
+                                             opts$scaled.test), collapse = ","),
+        .lavaan_browne_roles(opts)
     )
+}
+
+.check_lrt_signatures <- function(sig0, sig1) {
+    if (is.null(sig0) || is.null(sig1) || identical(sig0, sig1)) return(invisible())
+    describe <- function(sig) {
+        roles <- sig[c("standard.test", "scaled.test")]
+        selected <- nzchar(roles)
+        details <- if (any(selected)) {
+            paste0("; ", paste(names(roles[selected]), roles[selected],
+                               sep = " = ", collapse = ", "))
+        }
+        paste0(sig[["estimator"]], "/", sig[["test"]], details)
+    }
+    stop("Cannot compute LRT: models use different estimators or robust tests (",
+         describe(sig0), " vs ", describe(sig1),
+         "). Re-fit both with the same estimator and test options.")
+}
+
+.lrt_scaled_test_names <- function(fit) {
+    tests <- vapply(fit@test, function(test) {
+        (test$test %||% NA_character_)[1L]
+    }, character(1))
+    intersect(unname(tests), .lavaan_scaled_tests)
+}
+
+.lrt_comparison_fit <- function(fit) {
+    # lavaan 0.7-3/4 also reads a positional default before honoring `test`.
+    # Put auxiliary Browne records last on the comparison copy so that index
+    # remains valid when the other endpoint has no auxiliary record.
+    auxiliary <- setdiff(.lavaan_browne_tests, .lavaan_browne_roles(fit@Options))
+    move <- names(fit@test) %in% auxiliary
+    if (any(move)) fit@test <- fit@test[c(which(!move), which(move))]
+    fit
 }
 
 #' Apply Swain correction to LRT results

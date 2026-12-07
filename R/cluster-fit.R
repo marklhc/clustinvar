@@ -294,6 +294,8 @@
         .unwrap_efa_fit(do.call(fit_function, cluster_args)),
         silent = TRUE
     )
+    custom_scope <- length(.custom_lavaan_fitter_formals(fit_function)) > 0L
+    if (custom_scope) .reject_unsupported_lavaan_scope(fit = cluster_result)
 
     fallback_triggered <- FALSE
     if (!.is_valid_cluster_fit(cluster_result, is_scaled) &&
@@ -303,6 +305,7 @@
             .unwrap_efa_fit(do.call(fit_function, cluster_args)),
             silent = TRUE
         )
+        if (custom_scope) .reject_unsupported_lavaan_scope(fit = cluster_result)
         fallback_triggered <- TRUE
     }
 
@@ -348,7 +351,8 @@
     }
 
     lav_measures <- if (fiml_sb_test) setdiff(fit_measures, .fiml_sb_columns()) else fit_measures
-    extracted <- try(.extract_lavaan_fit_measures(cluster_result, lav_measures), silent = TRUE)
+    extracted <- try(.extract_lavaan_fit_measures(cluster_result, lav_measures,
+                                                  warn = cluster_args$warn), silent = TRUE)
 
     if (inherits(extracted, "try-error")) {
         return(list(

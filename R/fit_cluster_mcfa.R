@@ -248,7 +248,14 @@
 #'
 #' Per-cluster fits inherit the reference estimator, robust test, and information
 #' options. These settings can differ from a fresh lavaan call's defaults after
-#' changing likelihood. Chi-square reference distributions and Swain corrections
+#' changing likelihood. Recognized top-level lavaan arguments can use dotted or
+#' snake-case spellings (e.g., `fixed.x` or `fixed_x`). Explicit arguments override
+#' inherited options regardless of spelling; use only one spelling in each
+#' argument source. Names inside option lists and names of explicitly declared
+#' custom fitter arguments are not rewritten. Package arguments, such as
+#' `sample.cov.rescale` with moment input, keep their documented spelling.
+#'
+#' Chi-square reference distributions and Swain corrections
 #' are approximations; Wishart scaling does not make covariance-model tests exact
 #' in finite samples. Swain correction is intended for continuous covariance
 #' models; its application to robust tests is a heuristic extension.
@@ -264,6 +271,15 @@
 #' only observed and latent variables in the within-level model are used.
 #' Sampling weights are not supported; omit weight arguments and use an
 #' unweighted reference fit.
+#' Raw-input `panel =` preprocessing, fitted casewise likelihoods (including
+#' long-panel lags and random slopes), external lavaan estimation backends, and
+#' data-defined (`:~`) parameters are not supported. Ordinary wide
+#' repeated-measures CFA is supported: reshape before calling `cluster_fit()`
+#' and supply cluster IDs for the wide rows. A reference already reshaped by
+#' lavaan is usable with matching wide variables in `x` if it otherwise meets
+#' the reference requirements. A custom fitter can consume `panel` or
+#' `backend` as its own explicitly declared arguments; the lavaan objects it
+#' returns must still meet the scope requirements above.
 #'
 #' @examples
 #' library(lavaan)
@@ -332,7 +348,8 @@ cluster_fit.lavaan <- function(
     constraint <- match.arg(constraint)
     .validate_logical_flag(swain_correction, "swain_correction")
     .validate_adjust(adjust)
-    dots <- list(...)
+    dots <- .normalize_lavaan_args(list(...), lavaan::lavaan)
+    .reject_unsupported_lavaan_scope(dots, fit = x)
     .reject_cluster_weights(dots, x)
     fiml_sb_test <- .requests_fiml_sb(dots)
     if (fiml_sb_test) dots <- .fiml_sb_options(dots, constraint)

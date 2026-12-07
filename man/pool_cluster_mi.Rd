@@ -35,7 +35,9 @@ Defaults to \code{"BH"}; set to \code{NULL} or \code{"none"} to skip adjustment.
 are matched to lavaan's formal argument names. Arguments that select or
 truncate rows (\code{minimum_value}, \code{maximum_number}) and \code{free_remove} values
 other than \code{TRUE} are rejected. MI rows are retained internally, including
-unavailable (\code{NA}) indices, so they can be diagnosed before pooling.}
+unavailable (\code{NA}) indices, so they can be diagnosed before pooling.
+With \code{power = TRUE}, \code{delta_std} settings that remove \code{sepc.all}
+(\code{"std.lv"} and \code{"std.nox"}, including aliases) are unsupported.}
 
 \item{clusters}{Optional character or numeric vector of cluster IDs to
 consider. IDs are matched exactly after character conversion; duplicates
@@ -69,8 +71,8 @@ parameters explicitly fixed in the model, it may be a nonzero value and may
 differ across clusters. This additionally requires a candidate specified
 independently of the observed MI values. The returned p-values are
 approximate diagnostics, not a generally calibrated inferential test.
-lavaan's ordinary modification indices do not automatically use an MLR robust
-correction, and this function does not apply the Swain correction.
+This function pools the ordinary \code{mi} column, not lavaan's optional scaled
+indices, and does not apply the Swain correction.
 For robust estimators, constrained fits that reuse estimated reference
 parameters, or dependent observations, p-values should be treated as
 descriptive. FIML alone does not invalidate score tests, but validity depends
@@ -78,8 +80,9 @@ on the likelihood, missingness assumptions, and information matrix.
 
 The result includes median signed and absolute standardized expected
 parameter changes, the proportion with positive expected change, and mean MI
-divided by cluster sample size. The latter is descriptive only. Multiple
-testing adjustment is applied across returned candidate parameters.
+divided by cluster sample size. The latter is descriptive only. With
+\code{standardized = FALSE}, the standardized summaries are unavailable.
+Multiple testing adjustment is applied across returned candidate parameters.
 }
 \examples{
 \dontrun{

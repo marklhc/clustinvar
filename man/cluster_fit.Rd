@@ -135,7 +135,8 @@ For covariance input this is needed to use the result with
 \item{fit_function_args}{Named list of additional arguments passed to
 \code{fit_function} for each cluster fit (e.g., \code{nfactors} and \code{rotation} for
 \code{lavaan::efa}). Also used for the pooled reference fit. Arguments in \code{...}
-take precedence. Defaults to an empty list. To select SB-FIML, set
+take precedence, including when they use a different spelling of the
+same lavaan option. Defaults to an empty list. To select SB-FIML, set
 \code{test = "fiml.sb"} once, in \code{...} or in \code{fit_function_args}. When selected
 in \code{...}, \code{fit_function_args} may also explicitly set \code{test = "standard"},
 the test used by the underlying lavaan fits.}
@@ -346,7 +347,14 @@ fit measures and their scaling factors so they can be pooled across clusters.
 
 Per-cluster fits inherit the reference estimator, robust test, and information
 options. These settings can differ from a fresh lavaan call's defaults after
-changing likelihood. Chi-square reference distributions and Swain corrections
+changing likelihood. Recognized top-level lavaan arguments can use dotted or
+snake-case spellings (e.g., \code{fixed.x} or \code{fixed_x}). Explicit arguments override
+inherited options regardless of spelling; use only one spelling in each
+argument source. Names inside option lists and names of explicitly declared
+custom fitter arguments are not rewritten. Package arguments, such as
+\code{sample.cov.rescale} with moment input, keep their documented spelling.
+
+Chi-square reference distributions and Swain corrections
 are approximations; Wishart scaling does not make covariance-model tests exact
 in finite samples. Swain correction is intended for continuous covariance
 models; its application to robust tests is a heuristic extension.
@@ -362,6 +370,15 @@ Multiple-group reference fits are not supported. For multilevel references,
 only observed and latent variables in the within-level model are used.
 Sampling weights are not supported; omit weight arguments and use an
 unweighted reference fit.
+Raw-input \verb{panel =} preprocessing, fitted casewise likelihoods (including
+long-panel lags and random slopes), external lavaan estimation backends, and
+data-defined (\verb{:~}) parameters are not supported. Ordinary wide
+repeated-measures CFA is supported: reshape before calling \code{cluster_fit()}
+and supply cluster IDs for the wide rows. A reference already reshaped by
+lavaan is usable with matching wide variables in \code{x} if it otherwise meets
+the reference requirements. A custom fitter can consume \code{panel} or
+\code{backend} as its own explicitly declared arguments; the lavaan objects it
+returns must still meet the scope requirements above.
 }
 \examples{
 library(lavaan)

@@ -20,6 +20,7 @@ knitr::knit_hooks$set(output = function(x, options) {
 # clustinvar
 
 <!-- badges: start -->
+[![R-CMD-check](https://github.com/marklhc/clustinvar/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/marklhc/clustinvar/actions/workflows/R-CMD-check.yaml)
 <!-- badges: end -->
 
 The **clustinvar** package provides tools for evaluating measurement invariance at the cluster level in multilevel confirmatory factor analysis (MCFA). While MCFA gives an overall test of fit, it pools across clusters and can mask poor fit in individual clusters. This package fits the same model separately within each cluster, applies small-sample corrections, and pools chi-square statistics into an omnibus test.

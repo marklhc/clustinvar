@@ -176,8 +176,10 @@
     }
     estimator <- opts$estimator.orig %||% opts$estimator %||% NA_character_
     estimator_effective <- opts$estimator %||% NA_character_
-    test <- opts$test %||% NA_character_
-    if (length(test) > 1L) test <- paste(test, collapse = ",")
+    test <- .comparable_lavaan_tests(opts$test %||% NA_character_,
+                                    opts$standard.test, opts$scaled.test)
+    if (length(test) > 1L && !anyNA(test)) test <- paste(test, collapse = ",")
+    if (length(test) != 1L) test <- NA_character_
     # Prefer the effective fit's likelihood option; fall back to the resolved
     # convention only when the fit's options are unavailable. lavaan may
     # normalize the option casing, so compare case-insensitively.
@@ -194,10 +196,12 @@
         estimator = as.character(estimator),
         estimator.effective = as.character(estimator_effective),
         test = as.character(test),
+        standard.test = opts$standard.test,
+        scaled.test = opts$scaled.test,
         likelihood = as.character(likelihood),
         missing = as.character(opts$missing %||% NA_character_),
         std.ov = as.character(opts$std.ov %||% NA),
-        unweighted = if (effective) as.character(!length(fit@Data@sampling.weights)) else NA_character_,
+        unweighted = if (effective) as.character(!.lavaan_has_sampling_weights(fit)) else NA_character_,
         single.group = if (effective) as.character(fit@Data@ngroups == 1L) else NA_character_,
         single.level = if (effective) as.character(fit@Data@nlevels == 1L) else NA_character_,
         unbounded = if (effective) {
@@ -284,7 +288,7 @@
     }
     # The lavaan `test` option may be a vector (e.g., c("standard",
     # "yuan.bentler.mplus")). The robust family is the non-standard component.
-    test_parts <- unlist(strsplit(provenance$test, ",", fixed = TRUE))
+    test_parts <- .provenance_test_parts(provenance)
     nonstandard <- test_parts[test_parts != "standard"]
     supported_tests <- c("yuan.bentler", "yuan.bentler.mplus", "satorra.bentler")
     if (length(nonstandard) != 1L || !nonstandard %in% supported_tests) {
@@ -541,10 +545,30 @@
     }
 }
 
-.extract_lavaan_fit_measures <- function(fit, measures) {
+.extract_lavaan_fit_measures <- function(fit, measures, warn = TRUE) {
     measures <- setdiff(measures, "srmr.rms")
     if (!length(measures)) return(NULL)
-    lavaan::fitMeasures(fit, measures)
+    if (!isTRUE(fit@Options$categorical) || !any(grepl("\\.robust$", measures))) {
+        return(lavaan::fitMeasures(fit, measures))
+    }
+    # This warning describes only optional categorical robust indices. Lavaan
+    # already returns NA for them; a promoted warning must not discard the
+    # base measures. Do not intercept other warnings or extraction errors.
+    optional_note <- ""
+    values <- withCallingHandlers(lavaan::fitMeasures(fit, measures),
+        warning = function(w) {
+            msg <- conditionMessage(w)
+            if (grepl("lav_fit_catml_warn()", msg, fixed = TRUE) ||
+                grepl("The robust fit measures (eg cfi.robust, rmsea.robust) are not",
+                      msg, fixed = TRUE)) {
+                optional_note <<- "Categorical robust fit indices unavailable"
+                if (identical(warn, FALSE) || getOption("warn", 0) >= 2) {
+                    invokeRestart("muffleWarning")
+                }
+            }
+        })
+    if (nzchar(optional_note)) attr(values, "optional_fit_measure_note") <- optional_note
+    values
 }
 
 .normalize_fit_measures <- function(values, measures) {
@@ -559,6 +583,7 @@
 .fit_measure_note <- function(values, measures) {
     available <- if (is.numeric(values)) names(values)
     missing <- setdiff(measures, c(available, "srmr.rms"))
-    if (!length(missing)) "" else
+    missing_note <- if (!length(missing)) "" else
         paste0("Unavailable lavaan fit measures: ", paste(missing, collapse = ", "))
+    .append_fit_note(missing_note, attr(values, "optional_fit_measure_note") %||% "")
 }
