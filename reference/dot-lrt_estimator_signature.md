@@ -21,5 +21,7 @@ because lavaan collapses all robust variants (MLR, MLM, ...) to `"ML"`.
 
 ## Value
 
-A named character vector with elements `estimator` and `test`, or `NULL`
-if no valid lavaan fit is available.
+A named character vector with elements `estimator`, `test`,
+`standard.test`, and `scaled.test`. The last two elements identify a
+selected Browne test (empty otherwise). Returns `NULL` if no valid
+lavaan fit is available.

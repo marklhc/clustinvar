@@ -15,7 +15,7 @@ Set clusters to pool only a selected subset of cluster IDs."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">clustinvar</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -99,7 +99,9 @@ Defaults to <code>"BH"</code>; set to <code>NULL</code> or <code>"none"</code> t
 are matched to lavaan's formal argument names. Arguments that select or
 truncate rows (<code>minimum_value</code>, <code>maximum_number</code>) and <code>free_remove</code> values
 other than <code>TRUE</code> are rejected. MI rows are retained internally, including
-unavailable (<code>NA</code>) indices, so they can be diagnosed before pooling.</p></dd>
+unavailable (<code>NA</code>) indices, so they can be diagnosed before pooling.
+With <code>power = TRUE</code>, <code>delta_std</code> settings that remove <code>sepc.all</code>
+(<code>"std.lv"</code> and <code>"std.nox"</code>, including aliases) are unsupported.</p></dd>
 
 
 <dt id="arg-clusters">clusters<a class="anchor" aria-label="anchor" href="#arg-clusters"></a></dt>
@@ -131,16 +133,17 @@ parameters explicitly fixed in the model, it may be a nonzero value and may
 differ across clusters. This additionally requires a candidate specified
 independently of the observed MI values. The returned p-values are
 approximate diagnostics, not a generally calibrated inferential test.
-lavaan's ordinary modification indices do not automatically use an MLR robust
-correction, and this function does not apply the Swain correction.
+This function pools the ordinary <code>mi</code> column, not lavaan's optional scaled
+indices, and does not apply the Swain correction.
 For robust estimators, constrained fits that reuse estimated reference
 parameters, or dependent observations, p-values should be treated as
 descriptive. FIML alone does not invalidate score tests, but validity depends
 on the likelihood, missingness assumptions, and information matrix.</p>
 <p>The result includes median signed and absolute standardized expected
 parameter changes, the proportion with positive expected change, and mean MI
-divided by cluster sample size. The latter is descriptive only. Multiple
-testing adjustment is applied across returned candidate parameters.</p>
+divided by cluster sample size. The latter is descriptive only. With
+<code>standardized = FALSE</code>, the standardized summaries are unavailable.
+Multiple testing adjustment is applied across returned candidate parameters.</p>
     </div>
 
     <div class="section level2">

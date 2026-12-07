@@ -17,7 +17,7 @@ cluster_metric() and cluster_scalar()."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">clustinvar</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -103,7 +103,9 @@ IDs must have distinct, non-empty character keys; whitespace is not trimmed.</p>
 <dt id="arg-model">model<a class="anchor" aria-label="anchor" href="#arg-model"></a></dt>
 <dd><p>Lavaan model syntax string. The configural stage fits the model
 as supplied; metric and scalar models additionally require a
-single-factor CFA.</p></dd>
+single-factor CFA. The lavaan model and data restrictions described in
+<code><a href="cluster_fit.html">cluster_fit()</a></code> also apply here; in particular, reshape long repeated-measures
+data to wide format before fitting an ordinary repeated-measures CFA.</p></dd>
 
 
 <dt id="arg-cluster-equal">cluster.equal<a class="anchor" aria-label="anchor" href="#arg-cluster-equal"></a></dt>

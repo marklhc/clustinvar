@@ -102,14 +102,24 @@ The caller must supply nested models; degrees of freedom alone do not
 establish nesting. Models must use the same observed variables,
 observations or sample moments, likelihood, and compatible estimators.
 For covariance-input fits, sufficient statistics (covariance, means when
-present, and sample size) must match. Failed or unmatched clusters
-appear with `NA` statistics and a diagnostic note. If lavaan's NET check
-indicates non-nesting, the warning is also recorded in `note` for the
-affected cluster without changing its results. Stored lavaan fits supply
-df even when it was not requested as a fit measure. The result records
-likelihood and the difference in `n_constrained` counts for subsequent
-pooling. It also verifies provenance for the optional multigroup RMSEA-D
-in
+present, and sample size) must match. Auxiliary Browne residual tests do
+not affect compatibility. If a Browne test is selected as
+`standard.test` or `scaled.test`, that role must match between models.
+With common scaled tests, the first common family in the less restricted
+fit's test order is passed to lavaan by name. Without a scaled test,
+matched Browne selections still give the ordinary likelihood ratio for
+ML fits, not a difference of Browne residual statistics. The reported
+endpoint statistics and retained fits are not changed. To request a
+Browne residual difference test for eligible models, call
+[`lavaan::lavTestLRT()`](https://rdrr.io/pkg/lavaan/man/lavTestLRT.html)
+with the corresponding `type` on the retained fits. Failed or unmatched
+clusters appear with `NA` statistics and a diagnostic note. If lavaan's
+NET check indicates non-nesting, the warning is also recorded in `note`
+for the affected cluster without changing its results. Stored lavaan
+fits supply df even when it was not requested as a fit measure. The
+result records likelihood and the difference in `n_constrained` counts
+for subsequent pooling. It also verifies provenance for the optional
+multigroup RMSEA-D in
 [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md).
 Subsetting with `[` retains cluster IDs and this metadata whenever the
 result is still a `cluster_lrt` data frame, even if the `cluster` column

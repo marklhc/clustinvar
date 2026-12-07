@@ -61,7 +61,10 @@ cluster_invariance(
 
   Lavaan model syntax string. The configural stage fits the model as
   supplied; metric and scalar models additionally require a
-  single-factor CFA.
+  single-factor CFA. The lavaan model and data restrictions described in
+  [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+  also apply here; in particular, reshape long repeated-measures data to
+  wide format before fitting an ordinary repeated-measures CFA.
 
 - cluster.equal:
 

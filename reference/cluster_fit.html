@@ -9,7 +9,7 @@ different constraint levels to evaluate measurement invariance across clusters."
 
     <a class="navbar-brand me-2" href="../index.html">clustinvar</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -198,7 +198,8 @@ For covariance input this is needed to use the result with
 <dd><p>Named list of additional arguments passed to
 <code>fit_function</code> for each cluster fit (e.g., <code>nfactors</code> and <code>rotation</code> for
 <code><a href="https://rdrr.io/pkg/lavaan/man/efa.html" class="external-link">lavaan::efa</a></code>). Also used for the pooled reference fit. Arguments in <code>...</code>
-take precedence. Defaults to an empty list. To select SB-FIML, set
+take precedence, including when they use a different spelling of the
+same lavaan option. Defaults to an empty list. To select SB-FIML, set
 <code>test = "fiml.sb"</code> once, in <code>...</code> or in <code>fit_function_args</code>. When selected
 in <code>...</code>, <code>fit_function_args</code> may also explicitly set <code>test = "standard"</code>,
 the test used by the underlying lavaan fits.</p></dd>
@@ -398,7 +399,13 @@ inequality constraints, which can change the effective parameter count.</p>
 fit measures and their scaling factors so they can be pooled across clusters.</p>
 <p>Per-cluster fits inherit the reference estimator, robust test, and information
 options. These settings can differ from a fresh lavaan call's defaults after
-changing likelihood. Chi-square reference distributions and Swain corrections
+changing likelihood. Recognized top-level lavaan arguments can use dotted or
+snake-case spellings (e.g., <code>fixed.x</code> or <code>fixed_x</code>). Explicit arguments override
+inherited options regardless of spelling; use only one spelling in each
+argument source. Names inside option lists and names of explicitly declared
+custom fitter arguments are not rewritten. Package arguments, such as
+<code>sample.cov.rescale</code> with moment input, keep their documented spelling.</p>
+<p>Chi-square reference distributions and Swain corrections
 are approximations; Wishart scaling does not make covariance-model tests exact
 in finite samples. Swain correction is intended for continuous covariance
 models; its application to robust tests is a heuristic extension.</p>
@@ -411,7 +418,16 @@ tests, which also apply a shift-parameter correction to <code>c_hat</code>.</p>
 <p>Multiple-group reference fits are not supported. For multilevel references,
 only observed and latent variables in the within-level model are used.
 Sampling weights are not supported; omit weight arguments and use an
-unweighted reference fit.</p>
+unweighted reference fit.
+Raw-input <code>panel =</code> preprocessing, fitted casewise likelihoods (including
+long-panel lags and random slopes), external lavaan estimation backends, and
+data-defined (<code>:~</code>) parameters are not supported. Ordinary wide
+repeated-measures CFA is supported: reshape before calling <code>cluster_fit()</code>
+and supply cluster IDs for the wide rows. A reference already reshaped by
+lavaan is usable with matching wide variables in <code>x</code> if it otherwise meets
+the reference requirements. A custom fitter can consume <code>panel</code> or
+<code>backend</code> as its own explicitly declared arguments; the lavaan objects it
+returns must still meet the scope requirements above.</p>
     </div>
 
     <div class="section level2">

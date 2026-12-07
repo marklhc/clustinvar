@@ -9,7 +9,7 @@ test, handling both scaled (robust) and unscaled estimators."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">clustinvar</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -476,7 +476,10 @@ They are obtained by inverting the noncentral chi-square distribution and
 transforming the noncentrality limits using the pooled RMSEA normalization.
 These are approximate limits, not validated for all designs or finite-sample
 settings. They are unavailable for scaled, Swain-corrected, constrained, or
-provenance-free results. Requesting an interval for a <code>cluster_lrt</code> object
+provenance-free results. If legacy provenance lists both standard and
+Browne residual tests without identifying their roles, the interval requires
+retained lavaan fits verifying that the Browne test was only auxiliary.
+Requesting an interval for a <code>cluster_lrt</code> object
 errors because intervals for difference RMSEA are not supported. If the lower
 limit reaches the zero boundary, it is clipped to zero, so exact-fit coverage
 may exceed the nominal level. An exactly zero pooled chi-square returns <code>NA</code> for

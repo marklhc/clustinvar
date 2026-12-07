@@ -60,7 +60,9 @@ pool_cluster_mi(
   that select or truncate rows (`minimum_value`, `maximum_number`) and
   `free_remove` values other than `TRUE` are rejected. MI rows are
   retained internally, including unavailable (`NA`) indices, so they can
-  be diagnosed before pooling.
+  be diagnosed before pooling. With `power = TRUE`, `delta_std` settings
+  that remove `sepc.all` (`"std.lv"` and `"std.nox"`, including aliases)
+  are unsupported.
 
 - clusters:
 
@@ -91,18 +93,18 @@ the model, that constrained value is zero; for parameters explicitly
 fixed in the model, it may be a nonzero value and may differ across
 clusters. This additionally requires a candidate specified independently
 of the observed MI values. The returned p-values are approximate
-diagnostics, not a generally calibrated inferential test. lavaan's
-ordinary modification indices do not automatically use an MLR robust
-correction, and this function does not apply the Swain correction. For
-robust estimators, constrained fits that reuse estimated reference
-parameters, or dependent observations, p-values should be treated as
-descriptive. FIML alone does not invalidate score tests, but validity
-depends on the likelihood, missingness assumptions, and information
-matrix.
+diagnostics, not a generally calibrated inferential test. This function
+pools the ordinary `mi` column, not lavaan's optional scaled indices,
+and does not apply the Swain correction. For robust estimators,
+constrained fits that reuse estimated reference parameters, or dependent
+observations, p-values should be treated as descriptive. FIML alone does
+not invalidate score tests, but validity depends on the likelihood,
+missingness assumptions, and information matrix.
 
 The result includes median signed and absolute standardized expected
 parameter changes, the proportion with positive expected change, and
 mean MI divided by cluster sample size. The latter is descriptive only.
+With `standardized = FALSE`, the standardized summaries are unavailable.
 Multiple testing adjustment is applied across returned candidate
 parameters.
 

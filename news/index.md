@@ -1,8 +1,39 @@
 # Changelog
 
-## clustinvar 0.0.1
+## clustinvar 0.1.0
 
-### Post-review fixes and improvements
+### lavaan compatibility
+
+- Supports lavaan 0.7-4. Robust LRTs select the common scaled test by
+  name so auxiliary Browne residual tests cannot change which difference
+  test is used. Explicit Browne selections must match in role. Legacy
+  pooled RMSEA intervals require evidence that any Browne test was
+  auxiliary. Undefined robust LRTs are reported as unavailable when
+  lavaan falls back to an unscaled test. Cluster-level sampling weights
+  are explicitly rejected, MI pooling uses ordinary indices even when
+  scaled indices are present, and unavailable categorical robust fit
+  indices no longer discard base fit statistics.
+
+- [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+  reconciles dotted and snake-case lavaan arguments before applying
+  overrides. Long-panel preprocessing, casewise references, external
+  backends, and data-defined parameters are rejected explicitly;
+  ordinary wide repeated-measures CFA remains supported. Custom fitters
+  can consume their own declared `panel` and `backend` arguments without
+  bypassing checks on the lavaan fit they return.
+
+- The ESM vignette uses native lavaan alignment when available in 0.7-4,
+  with a `sirt` fallback for 0.7-3.
+
+### Measurement invariance
+
+- [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
+  and
+  [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)
+  support minimum-distance tests from retained normal-likelihood MLR
+  FIML configural fits with the default Huber–White covariance. This
+  does not enable fresh FIML fitting or a configural omnibus test in
+  [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md).
 
 - [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
   accepts `swain_correction = TRUE` for fresh robust configural fits
@@ -25,6 +56,8 @@
   Locally unidentified scalar fits do not report fit statistics. Pooled
   inference is unavailable for `"intercepts"` and for `"lv.means"` with
   explicit reference equality or inequality constraints.
+
+### Pooling and fit diagnostics
 
 - [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
   offers experimental `rmsea.robust.swain` and `cfi.robust.swain` for
@@ -60,6 +93,8 @@
   unavailable corrections and use retained cluster IDs after
   `cluster_fit` column selection.
 
+### Profile estimation
+
 - `cluster_metric(method = "profile")` supports deterministic alternate
   MD starts via `control$retry_markers`. Retries preserve the
   requested-marker MD test, conditional parameterization, and cluster
@@ -69,17 +104,21 @@
   withholds the MD covariance but permits a covariance-free
   alternate-marker median start for the sensitivity profile; MD
   inference stays unavailable.
-
 - Metric profiles can use `admissibility = "allow"` for an unrestricted
   sensitivity analysis with nonpositive variances. Unrelated row and
   post-check failures still block the comparison. Both policies require
   numerically valid, score-converged endpoints. The relaxed LR, variance
   diagnostics, and nominal reference tails are reported separately from
   the regular `profile$likelihood_ratio`.
-
 - Both metric profile policies reject forced convergence and verify the
   configural optimizer gradient before using the configural discrepancy
   in an LR, even when no MD covariance is available.
+- If a reusable parameter table errors during a conditional profile fit,
+  the fit retries with the original model syntax and warm start.
+
+## clustinvar 0.0.1
+
+### Post-review fixes and improvements
 
 - `cluster_fit(test = "fiml.sb")` now computes per-cluster SB-FIML and
   optional Swain statistics on raw data, preserving raw ML fit measures.
@@ -121,8 +160,7 @@
   negative differences due to roundoff and give a diagnostic for
   materially negative differences. Profile fitting avoids an explicit
   Kronecker matrix and skips unused baseline fits when conditional fits
-  are not returned. If a reusable parameter table errors, the
-  conditional fit retries with the original model syntax and warm start.
+  are not returned.
 
 - When both raw and scaled statistics are present, Swain corrections use
   each family’s own df. Inadmissible moment fits now populate `note`.
@@ -339,12 +377,11 @@
   `yuan.bentler`, or `yuan.bentler.mplus` test, continuous
   complete/listwise data, known homogeneous likelihood, and a known
   configural fit with `n_constrained = 0`. Shifted tests, FIML/other
-  missing-data paths, categorical data, and constrained or
-  incompatible/unknown-provenance fits return `NA` with explicit
-  diagnostics. The uncorrected robust index names also return `NA` when
-  a Swain-corrected statistic is selected. Robust RMSEA does not require
-  baseline inputs; robust CFI/TLI require a complete matched baseline
-  cohort. These are approximate descriptive indices, not exact
+  missing-data paths, categorical data, constrained or
+  incompatible/unknown-provenance fits, and effective robust-plus-Swain
+  selection return `NA` with explicit diagnostics. Robust RMSEA does not
+  require baseline inputs; robust CFI/TLI require a complete matched
+  baseline cohort. These are approximate descriptive indices, not exact
   finite-sample corrections or validated joint multigroup inference.
 
 ### New features (pooled fit indices, stage E)
