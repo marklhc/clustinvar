@@ -42,7 +42,9 @@ IDs must have distinct, non-empty character keys; whitespace is not trimmed.}
 
 \item{model}{Lavaan model syntax string. The configural stage fits the model
 as supplied; metric and scalar models additionally require a
-single-factor CFA.}
+single-factor CFA. The lavaan model and data restrictions described in
+\code{\link[=cluster_fit]{cluster_fit()}} also apply here; in particular, reshape long repeated-measures
+data to wide format before fitting an ordinary repeated-measures CFA.}
 
 \item{cluster.equal}{Character vector selecting the invariance level:
 \code{character(0)} or \code{"none"} (configural), \code{"loadings"} (metric), or

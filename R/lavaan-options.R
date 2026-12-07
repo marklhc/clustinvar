@@ -9,7 +9,7 @@
 #'   `"model.type"`, `"optim.bounds"`, `"estimator.orig"`, and `"rotation.args"`).
 #' @keywords internal
 .clean_lavaan_options <- function(fit) {
-    lav_opts <- lavaan::lavInspect(fit, "options")
+    lav_opts <- .normalize_lavaan_args(lavaan::lavInspect(fit, "options"))
     lav_opts$estimator <- lav_opts$estimator.orig %||% lav_opts$estimator
     lav_opts <- lav_opts[!grepl("^\\.", names(lav_opts))]
     lav_opts[!names(lav_opts) %in% c(
@@ -19,6 +19,80 @@
         "optim.bounds",
         "rotation.args"
     )]
+}
+
+# Canonicalize each source before merging it with another. Use lavaan's
+# public option names (mostly dotted), which our option readers also use,
+# and the installed version's fitter formals for non-option arguments.
+# Do not recurse into option values or rename arbitrary custom arguments.
+.lavaan_arg_key <- function(x) chartr("A-Z_", "a-z.", x)
+
+.normalize_lavaan_args <- function(args, fitter = NULL) {
+    supplied <- names(args)
+    if (is.null(supplied)) return(args)
+    native <- is.null(fitter) || any(vapply(
+        list(lavaan::cfa, lavaan::sem, lavaan::lavaan, lavaan::efa, lavaan::growth),
+        identical, logical(1), y = fitter
+    ))
+    canonical <- names(lavaan::lavOptions())
+    custom_formals <- character()
+    if (!is.null(fitter)) {
+        if (native) {
+            canonical <- c(canonical, setdiff(names(formals(fitter)), "..."))
+        } else {
+            custom_formals <- names(formals(fitter))
+        }
+    }
+    match_idx <- match(.lavaan_arg_key(supplied), .lavaan_arg_key(canonical))
+    replace <- !is.na(match_idx) & !supplied %in% custom_formals
+    normalized <- supplied
+    normalized[replace] <- canonical[match_idx[replace]]
+    aliases <- intersect(
+        normalized[normalized != supplied], normalized[duplicated(normalized)]
+    )
+    if (length(aliases)) {
+        stop("Supply each lavaan argument only once per source; conflicting spellings for `",
+             paste(aliases, collapse = "`, `"), "`.", call. = FALSE)
+    }
+    names(args) <- normalized
+    args
+}
+
+# :~ can be in model syntax, a separate constraints argument, or a
+# parameter table. Ignore comments and quoted text in syntax.
+.has_data_defined_parameters <- function(model) {
+    if (is.list(model)) return(isTRUE(any(model[["op"]] == ":~", na.rm = TRUE)))
+    if (!is.character(model)) return(FALSE)
+    syntax <- paste(model, collapse = "\n")
+    tokens <- "\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|[#!][^\n]*"
+    grepl(":~", gsub(tokens, " ", syntax, perl = TRUE), fixed = TRUE)
+}
+
+.reject_unsupported_lavaan_scope <- function(args = list(), model = NULL, fit = NULL) {
+    opts <- if (inherits(fit, "lavaan")) lavaan::lavInspect(fit, "options") else list()
+    if (!is.null(args[["panel"]])) {
+        stop("`panel =` preprocessing is not supported for cluster analysis. ",
+             "For ordinary repeated-measures CFA, reshape to wide data before fitting ",
+             "and supply cluster IDs for the wide rows.", call. = FALSE)
+    }
+    if (any(vapply(list(model, args[["model"]], args[["constraints"]],
+                        if (inherits(fit, "lavaan")) lavaan::parTable(fit)),
+                   .has_data_defined_parameters, logical(1))) || isTRUE(opts[[".dv"]])) {
+        stop("Data-defined parameters (`:~`) are not supported for cluster analysis.",
+             call. = FALSE)
+    }
+    external <- function(backend) !is.null(backend) && !identical(backend, "lavaan")
+    if (external(args[["backend"]]) || external(opts[["backend"]]) ||
+        (inherits(fit, "lavaan") && !is.null(fit@optim[["backend"]]))) {
+        stop("External lavaan estimation backends are not supported for cluster analysis. ",
+             "Use lavaan's built-in estimator.", call. = FALSE)
+    }
+    if (isTRUE(opts[[".within_x_cond"]]) || isTRUE(opts[[".casewise"]]) ||
+        isTRUE(opts[[".rv"]])) {
+        stop("Fitted lavaan references with a casewise likelihood ",
+             "(e.g., long-panel lags or random slopes) are not supported for cluster analysis.",
+             call. = FALSE)
+    }
 }
 
 # Names carried by lavaan's scaled test records, not robust estimator aliases.

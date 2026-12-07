@@ -15,7 +15,8 @@
 #' @param fit_function_args Named list of additional arguments passed to
 #'   `fit_function` for each cluster fit (e.g., `nfactors` and `rotation` for
 #'   `lavaan::efa`). Also used for the pooled reference fit. Arguments in `...`
-#'   take precedence. Defaults to an empty list. To select SB-FIML, set
+#'   take precedence, including when they use a different spelling of the
+#'   same lavaan option. Defaults to an empty list. To select SB-FIML, set
 #'   `test = "fiml.sb"` once, in `...` or in `fit_function_args`. When selected
 #'   in `...`, `fit_function_args` may also explicitly set `test = "standard"`,
 #'   the test used by the underlying lavaan fits.
@@ -97,12 +98,15 @@ cluster_fit.data.frame <- function(
         stop("No observations with non-missing cluster IDs.")
     }
 
+    dots <- .normalize_lavaan_args(dots, fit_function)
+    fit_function_args <- .normalize_lavaan_args(fit_function_args, fit_function)
     fiml_sb_test <- .requests_fiml_sb(dots) || .requests_fiml_sb(fit_function_args)
     explicit <- if (fiml_sb_test) {
         .fiml_sb_options(dots, constraint, fit_function_args)
     } else {
         utils::modifyList(fit_function_args, dots, keep.null = TRUE)
     }
+    .reject_unsupported_lavaan_scope(explicit, model)
     .reject_cluster_weights(explicit)
     if (inherits(model, "lavaan")) {
         ref_fit <- model
@@ -119,6 +123,7 @@ cluster_fit.data.frame <- function(
         }
     }
 
+    .reject_unsupported_lavaan_scope(fit = ref_fit)
     .reject_cluster_weights(fit = ref_fit)
     if (lavaan::lavInspect(ref_fit, "ngroups") != 1L) {
         stop("Multiple-group reference fits are not supported.")

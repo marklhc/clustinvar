@@ -20,7 +20,9 @@
 #'   IDs must have distinct, non-empty character keys; whitespace is not trimmed.
 #' @param model Lavaan model syntax string. The configural stage fits the model
 #'   as supplied; metric and scalar models additionally require a
-#'   single-factor CFA.
+#'   single-factor CFA. The lavaan model and data restrictions described in
+#'   [cluster_fit()] also apply here; in particular, reshape long repeated-measures
+#'   data to wide format before fitting an ordinary repeated-measures CFA.
 #' @param cluster.equal Character vector selecting the invariance level:
 #'   `character(0)` or `"none"` (configural), `"loadings"` (metric), or
 #'   `c("loadings", "intercepts")` (scalar). Names follow lavaan's
@@ -196,7 +198,7 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         labels <- names(dots) %||% rep("", length(dots))
         unnamed <- which(!nzchar(labels))
         quoted <- nzchar(labels)
-        group_equal <- any(labels == "group.equal")
+        group_equal <- any(.lavaan_arg_key(labels) == "group.equal")
         labels[quoted] <- paste0("`", labels[quoted], "`")
         labels[unnamed] <- paste0("unnamed `...` argument ", unnamed)
         stop("Unknown arguments: ", paste(labels, collapse = ", "),
@@ -662,6 +664,7 @@ anova.cluster_invariance <- function(object, ...) {
     if (!is.character(model) || length(model) != 1L || is.na(model) || !nzchar(model)) {
         stop("`model` must be a single lavaan model syntax string.", call. = FALSE)
     }
+    .reject_unsupported_lavaan_scope(model = model)
     if (anyNA(cluster_vec)) {
         warning("Rows with missing cluster IDs are excluded.", call. = FALSE)
         keep <- !is.na(cluster_vec)

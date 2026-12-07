@@ -9,6 +9,14 @@
   ordinary indices even when scaled indices are present, and unavailable
   categorical robust fit indices no longer discard base fit statistics.
 
+* `cluster_fit()` reconciles dotted and snake-case lavaan arguments before
+  applying overrides. Long-panel preprocessing, casewise references, external
+  backends, and data-defined parameters are rejected explicitly; ordinary
+  wide repeated-measures CFA remains supported.
+
+* The ESM vignette uses native lavaan alignment when available in 0.7-4,
+  with a `sirt` fallback for 0.7-3.
+
 ## Measurement invariance
 
 * `cluster_metric()` and `cluster_scalar()` support minimum-distance tests

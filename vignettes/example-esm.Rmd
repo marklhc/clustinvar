@@ -26,7 +26,6 @@ esm_result <- function(file, value) {
 ```{r setup, message = FALSE}
 library(clustinvar)
 library(lavaan)
-library(sirt)
 ```
 
 This vignette uses an experience-sampling dataset in which 113 participants (the "clusters") answered four affect items---depressed, anxious, stressed, angry---at repeated occasions. Cluster-specific fit assesses how well a one-factor model of negative affect fits each participant.
@@ -165,22 +164,62 @@ The results suggest heterogeneous fit across participants. Inspect the diagnosti
 
 Alignment optimization (Asparouhov & Muthén, 2014) provides an alternative to traditional invariance testing by estimating group-specific factor means and standard deviations under approximate invariance. Unlike stepwise constraint testing, it does not require full metric or scalar invariance---it simply searches for the optimal alignment of loadings and intercepts across groups.
 
-We will reuse the MLM fits and apply `sirt::invariance.alignment` to admissible fits with `rmsea.robust.swain` at or below 0.08. The covariance-only fits supply the loadings. With the configural factor mean set to zero, the intercepts are the item means of the occasions retained in each fit.
+We use the admissible MLM fits with `rmsea.robust.swain` at or below 0.08 to select participants. With lavaan 0.7-4 or later, we then fit a multigroup configural CFA to those participants' retained occasions and use lavaan's native alignment. On lavaan 0.7-3, we use `sirt::invariance.alignment()` on estimates from the retained fits.
 
-```{r alignment}
+```{r alignment-screen}
 rmsea_cutoff <- .08
 alignment_results <- subset(
   filter_clusters(config_results, verbose = FALSE),
   rmsea.robust.swain <= rmsea_cutoff
 )
-good_clusters <- alignment_results$cluster
+good_clusters <- as.character(alignment_results$cluster)
+native_alignment <- utils::packageVersion("lavaan") >= "0.7-4"
 
 message(
   "Using ", length(good_clusters),
   " of ", nrow(config_results),
   " clusters (robust Swain RMSEA <= ", rmsea_cutoff, ")"
 )
+```
 
+For native alignment, a participant is a group in a single-level model. We use equal group weights and free alignment of factor means for this cohort, matching those choices in the `sirt` analysis. We use lavaan's default smoothing value (`epsilon = .01`): using `.001` did not converge on this cohort. We request point estimates only: standard errors and invariance tests would require a separate treatment of serial dependence.
+
+```{r lavaan-alignment, eval = native_alignment}
+alignment_rows <- westhoff_dat[
+  as.character(westhoff_dat$id) %in% good_clusters &
+    complete.cases(westhoff_dat[items]), ,
+  drop = FALSE
+]
+aligned_fit <- withr::with_seed(463, cfa(
+  "fw =~ depressed + anxious + stressed + angry",
+  data = alignment_rows, group = "id", group.label = good_clusters,
+  std.lv = TRUE, meanstructure = TRUE,
+  estimator = "MLM", test = "none", se = "none",
+  alignment = list("free", group_weights = "equal", epsilon = .01, rstarts = 10L)
+))
+
+stopifnot(
+  "Configural CFA did not converge" = lavInspect(aligned_fit, "converged"),
+  "Alignment groups differ from the screening cohort" =
+    identical(as.character(lavInspect(aligned_fit, "group.label")), good_clusters),
+  "Alignment did not retain the screened sample sizes" =
+    all(lavInspect(aligned_fit, "nobs") == alignment_results$n_j)
+)
+diagnostics <- lapply(lavInspect(aligned_fit, "rotation"), `[[`, "alignment")
+stopifnot("Alignment optimizer did not converge" = all(vapply(
+  diagnostics, function(x) isTRUE(x$converged), logical(1)
+)))
+aligned_estimates <- data.frame(
+  participant = good_clusters,
+  factor_mean = vapply(diagnostics, function(x) x$means[["fw"]], numeric(1)),
+  factor_sd = sqrt(vapply(diagnostics, function(x) x$variances[["fw"]], numeric(1))),
+  row.names = NULL
+)
+```
+
+On lavaan 0.7-3, the covariance-only configural fits supply the loadings, which we rescale to unit factor variance. The intercepts are the item means of the occasions retained in each fit.
+
+```{r sirt-alignment, eval = !native_alignment}
 fits <- cluster_lavaan_fits(alignment_results)
 G <- length(good_clusters)
 
@@ -216,25 +255,27 @@ for (i in seq_along(good_clusters)) {
 # Standardize marker-identified loadings to unit factor variance for alignment.
 lambda_std <- lambda * sqrt(psi)
 
-alignment <- invariance.alignment(
+alignment <- sirt::invariance.alignment(
   lambda = lambda_std, nu = nu, meth = 3,
   control = list(maxit = 600L, factr = 1e9),
   eps_grid = c(0, -1, -2, -3)
 )
 stopifnot("Alignment optimizer did not converge" = isTRUE(alignment$res_optim$converged))
 
-summary(alignment)
-
-# Aligned group-level factor standard deviations (psi_g) and means (alpha_g)
-alignment$pars$psi0
-alignment$pars$alpha0
+aligned_estimates <- data.frame(
+  participant = good_clusters,
+  factor_mean = alignment$pars$alpha0,
+  factor_sd = alignment$pars$psi0
+)
 ```
 
-The alignment output provides:
+```{r alignment-estimates}
+head(aligned_estimates)
+```
 
-- **`psi0`** — aligned group-specific factor standard deviations on the alignment scale; square them for variances.
-- **`alpha0`** — estimated group-specific factor means (location parameters).
-- **Aligned loadings and intercepts** — available as `alignment$lambda.aligned` and `alignment$nu.aligned`, representing the best-compromise parameter values across groups under approximate invariance.
+`factor_mean` and `factor_sd` are the aligned participant-specific factor means and standard deviations. Square `factor_sd` to obtain the factor variance. In the native fit, `parameterEstimates(aligned_fit)` gives the aligned loadings and intercepts and `diagnostics` contains the optimizer results. In the fallback, the aligned loadings and intercepts are `alignment$lambda.aligned` and `alignment$nu.aligned`.
+
+For the 46 participants in this data snapshot, we expressed both solutions with the first screened participant's factor mean at zero and standard deviation at one. The Spearman correlations were 0.97 for factor means and 0.93 for factor standard deviations. The methods gave similar rankings and different participant-level estimates. To repeat the `sirt` workflow with newer lavaan, set `native_alignment <- FALSE`.
 
 The aligned loadings and intercepts vary across the retained participants. This exploratory result describes only the participants with admissible fits who passed the .08 RMSEA screen. The screen does not recompute the adjusted p-values stored in `config_results`.
 
