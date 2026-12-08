@@ -91,7 +91,7 @@ see \code{\link[=cluster_fit]{cluster_fit()}}.}
 moment input they are passed to \code{\link[=cluster_fit]{cluster_fit()}}. Swain is on by default
 for fresh ordinary-ML fits and off by default for fresh robust fits.
 Set \code{swain_correction = TRUE} to add per-cluster sensitivity diagnostics
-for a fresh robust fit. Reused \code{cluster_fit} input is never refitted or
+for a fresh robust fit. A reused \code{cluster_fit} table is not replaced or
 readjusted: existing Swain columns are preserved even with \code{FALSE}, and
 explicit \code{TRUE} requires a stored \code{chisq.scaled.swain} column for robust fits.}
 
@@ -107,7 +107,8 @@ against the selected stored fits and never cause a refit.}
 
 \item{likelihood}{Optional likelihood for raw-data configural fits. \code{NULL}
 resolves to \code{"wishart"} for ordinary ML and \code{"normal"} for robust aliases.
-This release supports only \code{"wishart"} with \code{estimator = "ML"}.}
+This release supports only \code{"wishart"} with \code{estimator = "ML"}.
+For a fresh MLM metric profile, specify \code{likelihood = "wishart"} explicitly.}
 }
 \value{
 A list of class \code{cluster_invariance} with elements \code{call} (the
@@ -190,9 +191,16 @@ single-level fits without inequalities or parameter bounds. A successful
 inference targets the complete-case population; missingness and selection of
 clusters (especially by fit) can change the target and invalidate nominal
 reference probabilities. It is not an automatic full-population inference.
-Metric and scalar models support robust estimators
-only with \code{method = "md"}; the profile optimizer remains ordinary-ML
-Wishart machinery. Robust MD uses the complete delta-method covariance from
+Metric and scalar models support robust estimators with \code{method = "md"}.
+For metric models only, \code{method = "profile"} also supports continuous,
+listwise, unweighted MLM with Wishart likelihood. It uses the same
+model-based profile optimizer as ordinary ML and, when verified, adds a
+joint Satorra-Bentler (2001) configural-versus-metric difference test under
+\code{result$profile$likelihood_ratio_scaled}. This is distinct from the
+exploratory \code{configural_test}; \code{swain_correction} affects neither the
+joint test nor the unscaled profile LR. See \code{\link[=cluster_metric]{cluster_metric()}} for
+eligibility and unavailable-test diagnostics.
+Robust MD uses the complete delta-method covariance from
 lavaan's robust parameter covariance and reports an asymptotic Wald-type
 equality test. It does not apply configural scaling factors, shifts, Swain, or
 multiple-testing corrections to Q.

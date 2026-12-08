@@ -59,7 +59,7 @@
 #'   moment input they are passed to [cluster_fit()]. Swain is on by default
 #'   for fresh ordinary-ML fits and off by default for fresh robust fits.
 #'   Set `swain_correction = TRUE` to add per-cluster sensitivity diagnostics
-#'   for a fresh robust fit. Reused `cluster_fit` input is never refitted or
+#'   for a fresh robust fit. A reused `cluster_fit` table is not replaced or
 #'   readjusted: existing Swain columns are preserved even with `FALSE`, and
 #'   explicit `TRUE` requires a stored `chisq.scaled.swain` column for robust fits.
 #' @param estimator Optional estimator for raw-data configural fits. `NULL`
@@ -71,6 +71,7 @@
 #' @param likelihood Optional likelihood for raw-data configural fits. `NULL`
 #'   resolves to `"wishart"` for ordinary ML and `"normal"` for robust aliases.
 #'   This release supports only `"wishart"` with `estimator = "ML"`.
+#'   For a fresh MLM metric profile, specify `likelihood = "wishart"` explicitly.
 #' @param ... Reserved; additional arguments are not accepted. Use
 #'   `cluster.equal`, not lavaan's `group.equal`, to select the invariance level.
 #'
@@ -137,9 +138,16 @@
 #' inference targets the complete-case population; missingness and selection of
 #' clusters (especially by fit) can change the target and invalidate nominal
 #' reference probabilities. It is not an automatic full-population inference.
-#' Metric and scalar models support robust estimators
-#' only with `method = "md"`; the profile optimizer remains ordinary-ML
-#' Wishart machinery. Robust MD uses the complete delta-method covariance from
+#' Metric and scalar models support robust estimators with `method = "md"`.
+#' For metric models only, `method = "profile"` also supports continuous,
+#' listwise, unweighted MLM with Wishart likelihood. It uses the same
+#' model-based profile optimizer as ordinary ML and, when verified, adds a
+#' joint Satorra-Bentler (2001) configural-versus-metric difference test under
+#' `result$profile$likelihood_ratio_scaled`. This is distinct from the
+#' exploratory `configural_test`; `swain_correction` affects neither the
+#' joint test nor the unscaled profile LR. See [cluster_metric()] for
+#' eligibility and unavailable-test diagnostics.
+#' Robust MD uses the complete delta-method covariance from
 #' lavaan's robust parameter covariance and reports an asymptotic Wald-type
 #' equality test. It does not apply configural scaling factors, shifts, Swain, or
 #' multiple-testing corrections to Q.
@@ -283,11 +291,13 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         resolved <- .resolve_invariance_estimator(
             estimator = estimator, likelihood = likelihood, moments = FALSE
         )
-        if (resolved$robust && level != "configural" && method == "profile") {
+        mlm_metric_profile <- level == "metric" && identical(resolved$estimator, "MLM") &&
+            identical(resolved$likelihood, "wishart")
+        if (resolved$robust && level != "configural" && method == "profile" &&
+            !mlm_metric_profile) {
             stop(
                 "Robust estimators are supported only with `method = \"md\"`; ",
-                "the profile optimizer remains ordinary-ML Wishart machinery. ",
-                "Use `method = \"md\"` for robust metric or scalar invariance.",
+                "the only robust profile supported is a metric profile with MLM and Wishart likelihood.",
                 call. = FALSE
             )
         }

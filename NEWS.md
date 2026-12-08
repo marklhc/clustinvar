@@ -23,6 +23,13 @@
 
 ## Measurement invariance
 
+* `cluster_metric()` and metric `cluster_invariance()` profiles support
+  continuous, unweighted listwise MLM fits with Wishart likelihood. When
+  verified against the joint multigroup endpoints, the Satorra-Bentler
+  configural-versus-metric difference test is reported separately from the
+  unscaled profile LR, whose MLM tail areas are nominal. The profile
+  uncertainty remains model-based. Scalar profiles are unchanged.
+
 * `cluster_metric()` and `cluster_scalar()` support minimum-distance tests
   from retained normal-likelihood MLR FIML configural fits with the default
   Huber–White covariance. This does not enable fresh FIML fitting or a

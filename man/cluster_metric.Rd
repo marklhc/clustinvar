@@ -51,7 +51,13 @@ If MD is unavailable in a profile, \code{md$status} is \code{"unavailable"},
 \code{md$note} explains why, and no MD test is reported.
 \code{profile} holds optimization status and an \code{attempts} log (starting
 patterns, termination, accepted updates, and final discrepancies).
-\code{profile$likelihood_ratio} holds the regular LR under \code{"require"}.
+\code{profile$likelihood_ratio} holds the unscaled LR under \code{"require"}.
+With MLM its tail areas are \code{nominal_p_value} and \code{nominal_log_p_value}.
+With MLM, \code{profile$likelihood_ratio_scaled} separately reports
+\code{status = "ok"}, \code{method}, \code{statistic}, \code{df}, \code{p_value}, \code{log_p_value},
+\code{scaling_factor}, \code{joint_configural_chisq}, and \code{joint_metric_chisq},
+or \code{status = "unavailable"} and a \code{reason}. The joint refit discrepancies
+can differ slightly from the corresponding profile discrepancies.
 Under \code{"allow"}, only \code{profile$likelihood_ratio_unrestricted} is
 populated on success; it records affected clusters by endpoint, the
 nonpositive variance estimates, and nominal chi-square sensitivity tail
@@ -65,8 +71,8 @@ Profile statuses include \code{finite_step}, \code{score_converged}, \code{maxim
 \code{objective_stalled}, \code{line_search_failed}, \code{nuisance_not_converged},
 \code{initial_inadmissible}, \code{initial_profile_failed}, and \code{no_usable_start}.
 
-Underlying uncorrected ML fits are used even when \code{x} contains Swain
-columns. Poor configural fit makes the metric comparison a conditional
+Underlying uncorrected discrepancies are used even when \code{x} contains
+Swain columns. Poor configural fit makes the metric comparison a conditional
 diagnostic. Cluster contributions are not independent local tests.
 }
 \description{
@@ -92,8 +98,9 @@ test is included only at score convergence. Profile standard errors use the
 inverse expected efficient information and are not robust to misspecification.
 
 Both methods require converged configural fits with stored lavaan
-objects. Profiles require ordinary continuous ML/Wishart with the standard
-test, finite discrepancies, and positive-definite implied observed
+objects. Profiles require continuous ordinary ML or MLM with Wishart
+likelihood, listwise observations, and the standard test. They require
+finite discrepancies and positive-definite implied observed
 covariances under either policy. Both policies reject forced configural
 convergence and verify a near-zero configural optimizer gradient, even when
 the MD covariance is unavailable. Conditional nuisance stationarity and
@@ -158,6 +165,16 @@ separate \code{test = "fiml.sb"} are not supported. FIML inference assumes
 ignorable missingness (MCAR or MAR under the modeled likelihood); robust
 covariance does not correct bias from a misspecified likelihood or MNAR.
 Only profile fitting uses retained sample moments.
+
+With MLM, available MD covariance is robust but the profile optimizer and
+profile uncertainty remain model-based. The unscaled LR has only nominal
+chi-square tail areas. A separate joint Satorra-Bentler (2001) scaled
+difference test refits the configural and metric models as multigroup MLM
+models on the exact retained complete cases. It is not a sum or difference
+of individually scaled chi-squares and is not Swain-corrected. The scaled
+test is withheld for unrestricted sensitivity profiles and when the raw data,
+model, interior endpoints, or scaling factor cannot be verified. This does
+not invalidate an otherwise available profile estimate or nominal LR.
 }
 \examples{
 \dontrun{
