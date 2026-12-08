@@ -71,7 +71,16 @@
 #' @param likelihood Optional likelihood for raw-data configural fits. `NULL`
 #'   resolves to `"wishart"` for ordinary ML and `"normal"` for robust aliases.
 #'   This release supports only `"wishart"` with `estimator = "ML"`.
-#'   For a fresh MLM metric profile, specify `likelihood = "wishart"` explicitly.
+#'   For a fresh MLM profile, specify `likelihood = "wishart"` explicitly.
+#' @param metric_rmsea_swain Logical. Request the experimental Swain-adjusted
+#'   absolute robust metric RMSEA for a verified MLM Wishart metric profile.
+#'   Default `FALSE`; independent of the configural `swain_correction` setting.
+#'   See [cluster_metric()] for eligibility and the point estimate's limits.
+#' @param scalar_rmsea_swain Logical. Request the experimental Swain
+#'   sensitivity estimate of absolute robust scalar RMSEA for a verified
+#'   MLM Wishart scalar profile. Default `FALSE`, independent of
+#'   `swain_correction` and `metric_rmsea_swain`. See [cluster_scalar()] for
+#'   eligibility and the limits of this extrapolation to mean restrictions.
 #' @param ... Reserved; additional arguments are not accepted. Use
 #'   `cluster.equal`, not lavaan's `group.equal`, to select the invariance level.
 #'
@@ -139,14 +148,22 @@
 #' clusters (especially by fit) can change the target and invalidate nominal
 #' reference probabilities. It is not an automatic full-population inference.
 #' Metric and scalar models support robust estimators with `method = "md"`.
-#' For metric models only, `method = "profile"` also supports continuous,
+#' For metric and scalar models, `method = "profile"` also supports continuous,
 #' listwise, unweighted MLM with Wishart likelihood. It uses the same
 #' model-based profile optimizer as ordinary ML and, when verified, adds a
-#' joint Satorra-Bentler (2001) configural-versus-metric difference test under
-#' `result$profile$likelihood_ratio_scaled`. This is distinct from the
-#' exploratory `configural_test`; `swain_correction` affects neither the
-#' joint test nor the unscaled profile LR. See [cluster_metric()] for
-#' eligibility and unavailable-test diagnostics.
+#' joint Satorra-Bentler (2001) difference test against configural under
+#' `result$profile$likelihood_ratio_scaled`. Scalar models also compare
+#' against a verified metric refit in `result$profile$likelihood_ratio_scaled_vs_metric`,
+#' without requiring a separate metric profile. The same verified joint refits
+#' provide absolute robust RMSEA and robust RMSEA-D point estimates in
+#' `result$profile$fit_indices`. These results are distinct from the
+#' exploratory `configural_test`; `swain_correction` does not affect the
+#' joint test, the fit indices, or the unscaled profile LR. See
+#' [cluster_metric()] and [cluster_scalar()] for eligibility and
+#' unavailable-test diagnostics.
+#' With `metric_rmsea_swain = TRUE` for metric profiles or
+#' `scalar_rmsea_swain = TRUE` for scalar profiles, the separate experimental
+#' estimate and its availability are reported in `result$profile$fit_indices$swain`.
 #' Robust MD uses the complete delta-method covariance from
 #' lavaan's robust parameter covariance and reports an asymptotic Wald-type
 #' equality test. It does not apply configural scaling factors, shifts, Swain, or
@@ -198,7 +215,8 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
                                sample.nobs = NULL,
                                sample.cov.rescale = FALSE,
                                swain_correction = TRUE, adjust = "BH", ...,
-                               estimator = NULL, likelihood = NULL) {
+                               estimator = NULL, likelihood = NULL,
+                               metric_rmsea_swain = FALSE, scalar_rmsea_swain = FALSE) {
     call <- match.call(expand.dots = FALSE)
     .reject_invariance_wrapper(data, "`data`", require_fits = FALSE)
     dots <- call[["..."]]
@@ -218,7 +236,8 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
     estimator_supplied <- !missing(estimator)
     likelihood_supplied <- !missing(likelihood)
     .reject_fiml_sb_inference(data)
-    for (arg in c("return_lavaan", "swain_correction", "sample.cov.rescale")) {
+    for (arg in c("return_lavaan", "swain_correction", "sample.cov.rescale",
+                  "metric_rmsea_swain", "scalar_rmsea_swain")) {
         .validate_logical_flag(get(arg, inherits = FALSE), arg)
     }
     .validate_adjust(adjust)
@@ -240,6 +259,14 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         stop("`cluster.equal` must be \"none\"/character(0) (configural), \"loadings\" (metric), or c(\"loadings\", \"intercepts\") (scalar).", call. = FALSE)
     }
 
+    if (metric_rmsea_swain && (level != "metric" || method != "profile")) {
+        stop("`metric_rmsea_swain = TRUE` requires a metric model with `method = \"profile\"`.",
+             call. = FALSE)
+    }
+    if (scalar_rmsea_swain && (level != "scalar" || method != "profile")) {
+        stop("`scalar_rmsea_swain = TRUE` requires a scalar model with `method = \"profile\"`.",
+             call. = FALSE)
+    }
     if (level != "configural" &&
         (!is.character(marker) || length(marker) != 1L || is.na(marker) || !nzchar(marker))) {
         stop("`marker` is required for metric and scalar models.", call. = FALSE)
@@ -291,13 +318,13 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         resolved <- .resolve_invariance_estimator(
             estimator = estimator, likelihood = likelihood, moments = FALSE
         )
-        mlm_metric_profile <- level == "metric" && identical(resolved$estimator, "MLM") &&
+        mlm_profile <- identical(resolved$estimator, "MLM") &&
             identical(resolved$likelihood, "wishart")
         if (resolved$robust && level != "configural" && method == "profile" &&
-            !mlm_metric_profile) {
+            !mlm_profile) {
             stop(
                 "Robust estimators are supported only with `method = \"md\"`; ",
-                "the only robust profile supported is a metric profile with MLM and Wishart likelihood.",
+                "the only robust profiles supported use MLM with Wishart likelihood.",
                 call. = FALSE
             )
         }
@@ -339,11 +366,13 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
     result <- if (level == "metric") {
         cluster_metric(configural, marker = marker, method = method,
             max_steps = max_steps, control = control,
-            return_lavaan = return_lavaan && method == "profile")
+            return_lavaan = return_lavaan && method == "profile",
+            metric_rmsea_swain = metric_rmsea_swain)
     } else {
         cluster_scalar(configural, marker = marker, method = method,
             max_steps = max_steps, control = control,
-            return_lavaan = return_lavaan && method == "profile")
+            return_lavaan = return_lavaan && method == "profile",
+            scalar_rmsea_swain = scalar_rmsea_swain)
     }
     out <- list(call = call, level = level, method = method,
         configural = configural, result = result,

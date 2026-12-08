@@ -12,7 +12,8 @@ cluster_metric(
   max_steps = 10L,
   control = list(),
   return_lavaan = FALSE,
-  admissibility = c("require", "allow")
+  admissibility = c("require", "allow"),
+  metric_rmsea_swain = FALSE
 )
 }
 \arguments{
@@ -42,6 +43,10 @@ inference remains unavailable.}
 admissible interior configural and conditional fits. \code{"allow"} permits
 nonpositive variances for an unrestricted sensitivity analysis, but
 does not bypass unrelated row or lavaan post-check failures.}
+
+\item{metric_rmsea_swain}{Logical. Request the experimental Swain-adjusted
+absolute robust metric RMSEA for a verified MLM Wishart profile. Default
+\code{FALSE}. This is independent of any configural Swain correction.}
 }
 \value{
 An object of class \code{cluster_metric}. \code{common} holds MD and final
@@ -58,8 +63,18 @@ With MLM, \code{profile$likelihood_ratio_scaled} separately reports
 \code{scaling_factor}, \code{joint_configural_chisq}, and \code{joint_metric_chisq},
 or \code{status = "unavailable"} and a \code{reason}. The joint refit discrepancies
 can differ slightly from the corresponding profile discrepancies.
-Under \code{"allow"}, only \code{profile$likelihood_ratio_unrestricted} is
-populated on success; it records affected clusters by endpoint, the
+For MLM profiles, \code{profile$fit_indices} contains \code{status = "ok"} with
+\code{rmsea_robust} (absolute metric fit) and \code{rmsea_diff_robust} (metric
+versus configural), or \code{status = "unavailable"} with a \code{reason} and no
+estimates. The estimates share the joint scaled test's verification
+requirements; zero after truncation is an estimate, not an unavailable
+result. With \code{metric_rmsea_swain = TRUE}, \code{profile$fit_indices$swain}
+reports \code{status = "ok"}, \code{rmsea_robust}, \code{correction_factor}, \code{df_local},
+and \code{effective_n} or \code{status = "unavailable"} and a \code{reason}, without
+affecting the unadjusted estimates. \code{fit_indices} is absent for
+\code{method = "md"} and for ordinary ML without the Swain request.
+Under \code{"allow"}, only the unscaled \code{profile$likelihood_ratio_unrestricted}
+test is populated on success; it records affected clusters by endpoint, the
 nonpositive variance estimates, and nominal chi-square sensitivity tail
 areas, not a regular test. Negative LR differences within a small
 machine-precision tolerance scaled by the underlying sample size are
@@ -173,8 +188,42 @@ difference test refits the configural and metric models as multigroup MLM
 models on the exact retained complete cases. It is not a sum or difference
 of individually scaled chi-squares and is not Swain-corrected. The scaled
 test is withheld for unrestricted sensitivity profiles and when the raw data,
-model, interior endpoints, or scaling factor cannot be verified. This does
-not invalidate an otherwise available profile estimate or nominal LR.
+model, interior endpoints, or scaling factor cannot be verified. The retained
+Gamma must agree with the joint refit's empirical Gamma; the refit does not
+carry forward a custom \code{nacov}. The scaled test also requires the default
+score and nuisance tolerances, even when \code{control} relaxes them for profile
+estimation. These requirements do not invalidate an otherwise available
+profile estimate or nominal LR.
+
+The same verified joint refits also provide point estimates of absolute
+robust metric RMSEA and robust RMSEA-D for adding the loading constraints.
+For absolute fit, the estimate is
+\code{sqrt(J * max(T - trace, 0) / ((N - J) * df))}, where \code{T} is the joint
+unscaled metric discrepancy, \code{trace} is its robust trace of \verb{U Gamma},
+and \code{df} is its model degrees of freedom. For RMSEA-D, use the metric
+minus configural differences in \code{T}, \code{trace}, and \code{df}; do not subtract
+endpoint RMSEAs. \code{N} counts the exact complete cases across the \code{J}
+selected clusters. The Wishart normalization \code{N - J} agrees with lavaan's
+absolute robust RMSEA under Wishart likelihood, but differs from the \code{N}
+used for the RMSEA-D column in \code{lavaan::lavTestLRT()}. These
+trace-corrected estimates are not RMSEAs obtained by treating a scaled
+statistic as an ordinary chi-square. They have no intervals and do not
+change any test or p-value.
+
+With \code{metric_rmsea_swain = TRUE}, an additional experimental point
+estimate applies the single-group Swain factor with \code{p} indicators,
+possibly fractional local degrees of freedom \code{df / J}, and harmonic effective
+sample size \code{1 / mean(1 / (n_j - 1))} across the exact complete-case
+group sizes \code{n_j}. It multiplies only the raw joint metric discrepancy
+\code{T} before subtracting the unchanged robust trace. This requires a
+verified MLM Wishart metric profile with no mean structure or with
+independently unrestricted observed means at fixed covariance in every
+group. It does not adjust robust RMSEA-D, confidence intervals, tests,
+or p-values. Limited covariance-only simulations of four-indicator
+models with 3 or 30 groups motivated this heuristic; they do not
+establish general bias reduction or reliable thresholds. The correction
+can produce additional zero estimates even when population misfit is
+nonzero.
 }
 \examples{
 \dontrun{

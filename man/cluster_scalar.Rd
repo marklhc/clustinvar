@@ -11,7 +11,8 @@ cluster_scalar(
   clusters = NULL,
   max_steps = 10L,
   control = list(),
-  return_lavaan = FALSE
+  return_lavaan = FALSE,
+  scalar_rmsea_swain = FALSE
 )
 }
 \arguments{
@@ -28,6 +29,11 @@ cluster_scalar(
 \item{control}{Named profile-control list; see \code{\link[=cluster_metric]{cluster_metric()}}.}
 
 \item{return_lavaan}{Retain final conditional lavaan fits (profile only).}
+
+\item{scalar_rmsea_swain}{Logical. Request a separate experimental Swain
+sensitivity estimate for absolute robust scalar RMSEA in a verified MLM
+Wishart profile. Default \code{FALSE}, independent of configural or metric
+Swain settings.}
 }
 \value{
 An object of class \code{cluster_scalar}. \code{common} contains MD and final
@@ -38,7 +44,23 @@ configural-versus-scalar likelihood-ratio test. Negative LR differences
 within a small machine-precision tolerance scaled by the underlying sample
 size are treated as zero; a more negative difference gives a
 \code{likelihood_ratio_note} instead of a test. The profile's \code{likelihood_ratio}
-entry is \code{NULL} when the test is unavailable. \code{trace} records accepted
+entry is \code{NULL} when the test is unavailable. With MLM, its tail areas
+are \code{nominal_p_value} and \code{nominal_log_p_value}.
+For MLM, \code{profile$likelihood_ratio_scaled} compares scalar against
+configural, and \code{profile$likelihood_ratio_scaled_vs_metric} compares
+scalar against metric. Each names the \code{reference} and \code{target} and
+reports \code{status = "ok"} with \code{method}, \code{statistic}, \code{df}, \code{p_value},
+\code{log_p_value}, \code{scaling_factor}, \code{joint_reference_chisq}, and
+\code{joint_scalar_chisq}, or \code{status = "unavailable"} with a \code{reason}.
+\code{profile$fit_indices} contains its own \code{status} and the absolute scalar
+\code{rmsea_robust} when available. Its \code{vs_configural} and \code{vs_metric}
+entries each give a \code{status} with \code{rmsea_diff_robust} or a \code{reason}.
+A failed metric reference does not suppress the absolute fit or the
+comparison against configural. If requested, \code{profile$fit_indices$swain}
+reports \code{status = "ok"}, \code{rmsea_robust}, \code{correction_factor}, \code{df_local},
+and \code{effective_n}, or \code{status = "unavailable"} with a \code{reason}.
+The experimental estimate only requires the verified scalar endpoint,
+not a valid difference test. \code{trace} records accepted
 states. Optional \code{lavaan_fits} contains conditional fits. Profile
 statuses include \code{finite_step}, \code{score_converged}, \code{maximum_steps},
 \code{objective_stalled}, \code{line_search_failed}, \code{nuisance_not_converged},
@@ -65,8 +87,9 @@ verifies a near-zero gradient and the full Wishart discrepancy (covariance
 and means) at each configural endpoint, and rejects forced convergence.
 
 Requires converged, admissible configural fits with stored
-covariance matrices. The \code{"profile"} method requires ordinary ML Wishart fits
-with expected-information standard errors. The \code{"md"} method additionally
+parameter covariance. The \code{"profile"} method requires ordinary ML or MLM
+Wishart fits with expected-information standard errors and listwise handling.
+The \code{"md"} method additionally
 supports the continuous-data robust ML aliases \code{"MLM"}, \code{"MLR"}, \code{"MLMV"}, and
 \code{"MLMVS"}, using the full joint loading/intercept delta-method covariance
 including the loading-intercept cross-blocks. The resulting Q statistic is an
@@ -87,6 +110,42 @@ Huber–White covariance. See \code{\link[=cluster_metric]{cluster_metric()}} fo
 and assumptions. Do not mix listwise and FIML fits. Complete-case and cluster
 selection can change the inferential target; \code{post.check} is not proof of
 regularity. See \code{\link[=cluster_invariance]{cluster_invariance()}} for these assumptions in detail.
+
+With MLM, the distributed optimizer still uses the ML Wishart discrepancy,
+and its profile uncertainty remains model-based. The unscaled LR compares
+scalar to configural and has only nominal tail areas. Separate verified
+multigroup MLM refits on the exact retained complete cases provide joint
+Satorra-Bentler (2001) tests against configural and against metric. The
+metric reference is refitted internally, not taken from another profile.
+The joint scalar fit identifies the latent origin by fixing one group's
+factor mean, then checks equivalence to the profile's marker-intercept-zero
+coordinates. This reference group is distinct from the comparison model.
+Joint inference requires verified empirical Gamma and regular endpoints
+meeting the default profile score and nuisance tolerances even if
+\code{control} relaxes them. A custom \code{nacov} is not carried into the joint refits.
+
+Robust absolute RMSEA subtracts the scalar trace of \verb{U Gamma} from the
+unscaled scalar discrepancy. Robust RMSEA-D subtracts the difference of
+the joint traces from the unscaled discrepancy difference for the named
+reference model; it is not a difference of endpoint RMSEAs. Truncate the
+resulting excess at zero, multiply by the number of groups \code{J}, divide
+by \code{(N - J) * df}, and take the square root. \code{N} counts the exact complete
+cases, and \code{df} is the endpoint or difference degrees of freedom,
+respectively. The Wishart RMSEA-D denominator differs from the \code{N} used
+in \code{lavaan::lavTestLRT()}. No intervals are computed.
+
+With \code{scalar_rmsea_swain = TRUE}, the experimental estimate multiplies
+only the unscaled joint scalar discrepancy by the Swain factor before
+subtracting the unchanged scalar robust trace. The factor uses the
+indicator count, joint scalar degrees of freedom divided by \code{J}
+(including the mean restrictions), and the harmonic mean of \code{n_j - 1}
+for the retained complete-case group sizes \code{n_j}. The absolute RMSEA
+denominator remains \code{(N - J) * df} using the full scalar endpoint \code{df}.
+This extrapolates the covariance-only Swain algebra to a joint
+mean-covariance test. It has no scalar simulation validation; the metric
+pilots do not establish better bias or calibration for scalar models.
+It does not change the unadjusted RMSEA, either RMSEA-D, any test, or any
+p-value.
 }
 \examples{
 \dontrun{

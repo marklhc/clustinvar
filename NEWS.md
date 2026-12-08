@@ -27,8 +27,21 @@
   continuous, unweighted listwise MLM fits with Wishart likelihood. When
   verified against the joint multigroup endpoints, the Satorra-Bentler
   configural-versus-metric difference test is reported separately from the
-  unscaled profile LR, whose MLM tail areas are nominal. The profile
-  uncertainty remains model-based. Scalar profiles are unchanged.
+  unscaled profile LR, whose MLM tail areas are nominal. The same verified
+  refits report robust metric RMSEA and robust RMSEA-D point estimates with
+  Wishart normalization. `metric_rmsea_swain = TRUE` adds a separate
+  experimental Swain-adjusted absolute robust metric RMSEA; it does not
+  adjust RMSEA-D or inference. The profile uncertainty remains model-based.
+
+* `cluster_scalar()` and scalar `cluster_invariance()` profiles also support
+  continuous, unweighted listwise MLM with Wishart likelihood. Verified joint
+  refits provide separate Satorra-Bentler tests and robust RMSEA-D estimates
+  against configural and metric, plus absolute robust scalar RMSEA. The
+  unscaled scalar-versus-configural LR has nominal tail areas under MLM.
+  `scalar_rmsea_swain = TRUE` reports a separate experimental absolute robust
+  RMSEA estimate, extrapolating Swain's covariance-only algebra to scalar
+  mean restrictions without scalar simulation validation. The default
+  indices, RMSEA-D, and tests are unchanged.
 
 * `cluster_metric()` and `cluster_scalar()` support minimum-distance tests
   from retained normal-likelihood MLR FIML configural fits with the default

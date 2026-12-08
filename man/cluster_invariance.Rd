@@ -23,7 +23,9 @@ cluster_invariance(
   adjust = "BH",
   ...,
   estimator = NULL,
-  likelihood = NULL
+  likelihood = NULL,
+  metric_rmsea_swain = FALSE,
+  scalar_rmsea_swain = FALSE
 )
 }
 \arguments{
@@ -108,7 +110,18 @@ against the selected stored fits and never cause a refit.}
 \item{likelihood}{Optional likelihood for raw-data configural fits. \code{NULL}
 resolves to \code{"wishart"} for ordinary ML and \code{"normal"} for robust aliases.
 This release supports only \code{"wishart"} with \code{estimator = "ML"}.
-For a fresh MLM metric profile, specify \code{likelihood = "wishart"} explicitly.}
+For a fresh MLM profile, specify \code{likelihood = "wishart"} explicitly.}
+
+\item{metric_rmsea_swain}{Logical. Request the experimental Swain-adjusted
+absolute robust metric RMSEA for a verified MLM Wishart metric profile.
+Default \code{FALSE}; independent of the configural \code{swain_correction} setting.
+See \code{\link[=cluster_metric]{cluster_metric()}} for eligibility and the point estimate's limits.}
+
+\item{scalar_rmsea_swain}{Logical. Request the experimental Swain
+sensitivity estimate of absolute robust scalar RMSEA for a verified
+MLM Wishart scalar profile. Default \code{FALSE}, independent of
+\code{swain_correction} and \code{metric_rmsea_swain}. See \code{\link[=cluster_scalar]{cluster_scalar()}} for
+eligibility and the limits of this extrapolation to mean restrictions.}
 }
 \value{
 A list of class \code{cluster_invariance} with elements \code{call} (the
@@ -192,14 +205,22 @@ inference targets the complete-case population; missingness and selection of
 clusters (especially by fit) can change the target and invalidate nominal
 reference probabilities. It is not an automatic full-population inference.
 Metric and scalar models support robust estimators with \code{method = "md"}.
-For metric models only, \code{method = "profile"} also supports continuous,
+For metric and scalar models, \code{method = "profile"} also supports continuous,
 listwise, unweighted MLM with Wishart likelihood. It uses the same
 model-based profile optimizer as ordinary ML and, when verified, adds a
-joint Satorra-Bentler (2001) configural-versus-metric difference test under
-\code{result$profile$likelihood_ratio_scaled}. This is distinct from the
-exploratory \code{configural_test}; \code{swain_correction} affects neither the
-joint test nor the unscaled profile LR. See \code{\link[=cluster_metric]{cluster_metric()}} for
-eligibility and unavailable-test diagnostics.
+joint Satorra-Bentler (2001) difference test against configural under
+\code{result$profile$likelihood_ratio_scaled}. Scalar models also compare
+against a verified metric refit in \code{result$profile$likelihood_ratio_scaled_vs_metric},
+without requiring a separate metric profile. The same verified joint refits
+provide absolute robust RMSEA and robust RMSEA-D point estimates in
+\code{result$profile$fit_indices}. These results are distinct from the
+exploratory \code{configural_test}; \code{swain_correction} does not affect the
+joint test, the fit indices, or the unscaled profile LR. See
+\code{\link[=cluster_metric]{cluster_metric()}} and \code{\link[=cluster_scalar]{cluster_scalar()}} for eligibility and
+unavailable-test diagnostics.
+With \code{metric_rmsea_swain = TRUE} for metric profiles or
+\code{scalar_rmsea_swain = TRUE} for scalar profiles, the separate experimental
+estimate and its availability are reported in \code{result$profile$fit_indices$swain}.
 Robust MD uses the complete delta-method covariance from
 lavaan's robust parameter covariance and reports an asymptotic Wald-type
 equality test. It does not apply configural scaling factors, shifts, Swain, or

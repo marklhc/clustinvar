@@ -14,6 +14,10 @@
 #' @param max_steps Maximum profile scoring updates. Zero is allowed.
 #' @param control Named profile-control list; see [cluster_metric()].
 #' @param return_lavaan Retain final conditional lavaan fits (profile only).
+#' @param scalar_rmsea_swain Logical. Request a separate experimental Swain
+#'   sensitivity estimate for absolute robust scalar RMSEA in a verified MLM
+#'   Wishart profile. Default `FALSE`, independent of configural or metric
+#'   Swain settings.
 #' @details
 #' The common coordinates are the loading ratios `lambda_i/lambda_marker` and
 #' intercept contrasts `nu_i - (lambda_i/lambda_marker) * nu_marker` for each
@@ -27,8 +31,9 @@
 #' and means) at each configural endpoint, and rejects forced convergence.
 #'
 #' Requires converged, admissible configural fits with stored
-#' covariance matrices. The `"profile"` method requires ordinary ML Wishart fits
-#' with expected-information standard errors. The `"md"` method additionally
+#' parameter covariance. The `"profile"` method requires ordinary ML or MLM
+#' Wishart fits with expected-information standard errors and listwise handling.
+#' The `"md"` method additionally
 #' supports the continuous-data robust ML aliases `"MLM"`, `"MLR"`, `"MLMV"`, and
 #' `"MLMVS"`, using the full joint loading/intercept delta-method covariance
 #' including the loading-intercept cross-blocks. The resulting Q statistic is an
@@ -50,6 +55,42 @@
 #' selection can change the inferential target; `post.check` is not proof of
 #' regularity. See [cluster_invariance()] for these assumptions in detail.
 #'
+#' With MLM, the distributed optimizer still uses the ML Wishart discrepancy,
+#' and its profile uncertainty remains model-based. The unscaled LR compares
+#' scalar to configural and has only nominal tail areas. Separate verified
+#' multigroup MLM refits on the exact retained complete cases provide joint
+#' Satorra-Bentler (2001) tests against configural and against metric. The
+#' metric reference is refitted internally, not taken from another profile.
+#' The joint scalar fit identifies the latent origin by fixing one group's
+#' factor mean, then checks equivalence to the profile's marker-intercept-zero
+#' coordinates. This reference group is distinct from the comparison model.
+#' Joint inference requires verified empirical Gamma and regular endpoints
+#' meeting the default profile score and nuisance tolerances even if
+#' `control` relaxes them. A custom `nacov` is not carried into the joint refits.
+#'
+#' Robust absolute RMSEA subtracts the scalar trace of `U Gamma` from the
+#' unscaled scalar discrepancy. Robust RMSEA-D subtracts the difference of
+#' the joint traces from the unscaled discrepancy difference for the named
+#' reference model; it is not a difference of endpoint RMSEAs. Truncate the
+#' resulting excess at zero, multiply by the number of groups `J`, divide
+#' by `(N - J) * df`, and take the square root. `N` counts the exact complete
+#' cases, and `df` is the endpoint or difference degrees of freedom,
+#' respectively. The Wishart RMSEA-D denominator differs from the `N` used
+#' in `lavaan::lavTestLRT()`. No intervals are computed.
+#'
+#' With `scalar_rmsea_swain = TRUE`, the experimental estimate multiplies
+#' only the unscaled joint scalar discrepancy by the Swain factor before
+#' subtracting the unchanged scalar robust trace. The factor uses the
+#' indicator count, joint scalar degrees of freedom divided by `J`
+#' (including the mean restrictions), and the harmonic mean of `n_j - 1`
+#' for the retained complete-case group sizes `n_j`. The absolute RMSEA
+#' denominator remains `(N - J) * df` using the full scalar endpoint `df`.
+#' This extrapolates the covariance-only Swain algebra to a joint
+#' mean-covariance test. It has no scalar simulation validation; the metric
+#' pilots do not establish better bias or calibration for scalar models.
+#' It does not change the unadjusted RMSEA, either RMSEA-D, any test, or any
+#' p-value.
+#'
 #' @return An object of class `cluster_scalar`. `common` contains MD and final
 #'   estimates and model-based uncertainty; `md` contains Q, degrees of
 #'   freedom, tail probabilities, covariance, and descriptive contributions.
@@ -58,7 +99,23 @@
 #'   within a small machine-precision tolerance scaled by the underlying sample
 #'   size are treated as zero; a more negative difference gives a
 #'   `likelihood_ratio_note` instead of a test. The profile's `likelihood_ratio`
-#'   entry is `NULL` when the test is unavailable. `trace` records accepted
+#'   entry is `NULL` when the test is unavailable. With MLM, its tail areas
+#'   are `nominal_p_value` and `nominal_log_p_value`.
+#'   For MLM, `profile$likelihood_ratio_scaled` compares scalar against
+#'   configural, and `profile$likelihood_ratio_scaled_vs_metric` compares
+#'   scalar against metric. Each names the `reference` and `target` and
+#'   reports `status = "ok"` with `method`, `statistic`, `df`, `p_value`,
+#'   `log_p_value`, `scaling_factor`, `joint_reference_chisq`, and
+#'   `joint_scalar_chisq`, or `status = "unavailable"` with a `reason`.
+#'   `profile$fit_indices` contains its own `status` and the absolute scalar
+#'   `rmsea_robust` when available. Its `vs_configural` and `vs_metric`
+#'   entries each give a `status` with `rmsea_diff_robust` or a `reason`.
+#'   A failed metric reference does not suppress the absolute fit or the
+#'   comparison against configural. If requested, `profile$fit_indices$swain`
+#'   reports `status = "ok"`, `rmsea_robust`, `correction_factor`, `df_local`,
+#'   and `effective_n`, or `status = "unavailable"` with a `reason`.
+#'   The experimental estimate only requires the verified scalar endpoint,
+#'   not a valid difference test. `trace` records accepted
 #'   states. Optional `lavaan_fits` contains conditional fits. Profile
 #'   statuses include `finite_step`, `score_converged`, `maximum_steps`,
 #'   `objective_stalled`, `line_search_failed`, `nuisance_not_converged`,
@@ -75,10 +132,14 @@
 #' @export
 cluster_scalar <- function(x, marker, method = c("profile", "md"),
                            clusters = NULL, max_steps = 10L, control = list(),
-                           return_lavaan = FALSE) {
+                           return_lavaan = FALSE, scalar_rmsea_swain = FALSE) {
     call <- match.call()
     .reject_invariance_wrapper(x, "`x`")
     method <- match.arg(method)
+    .validate_logical_flag(scalar_rmsea_swain, "scalar_rmsea_swain")
+    if (scalar_rmsea_swain && method != "profile") {
+        stop("`scalar_rmsea_swain = TRUE` requires `method = \"profile\"`.", call. = FALSE)
+    }
     if (!inherits(x, "cluster_fit")) stop("`x` must be a cluster_fit object.", call. = FALSE)
     .reject_fiml_sb_inference(x)
     if (!identical(attr(x, "constraint"), "none")) stop("`x` must contain independent configural fits (`constraint = \"none\").", call. = FALSE)
@@ -97,15 +158,15 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
     selected <- .select_cluster_rows(x, clusters)
     if (nrow(selected) < 2L) stop("At least two selected clusters are required.", call. = FALSE)
     controls <- .metric_control(control)
-    collected <- .metric_collect(selected, marker, verify_endpoint = method == "profile")
+    collected <- .metric_collect(selected, marker, verify_endpoint = method == "profile",
+                                 allow_mlm = method == "profile")
     summaries <- collected$summaries
     covariance_mode <- collected$covariance_mode
-    if (method == "profile" && identical(covariance_mode, "robust")) {
-        stop(
-            "Robust estimators are supported only with `method = \"md\"`; the ",
-            "profile optimizer remains ordinary-ML Wishart machinery.",
-            call. = FALSE
-        )
+    if (method == "profile" && identical(covariance_mode, "robust") &&
+        any(vapply(summaries, function(z) is.null(z$moments), logical(1)))) {
+        stop("Robust estimators are supported only with `method = \"md\"`; ",
+             "the only robust profiles supported use MLM with Wishart likelihood.",
+             call. = FALSE)
     }
     if (!all(vapply(summaries, `[[`, logical(1), "mean_structure"))) {
         stop("`cluster_scalar()` requires a mean structure with freely estimated observed intercepts.", call. = FALSE)
@@ -217,7 +278,20 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
         result$diagnostics$profile_failures <- profiling$failures
         result$diagnostics$cluster_profile <- profiling$cluster_diagnostics
         if (isTRUE(return_lavaan) && !is.null(profiling$fits)) result$lavaan_fits <- profiling$fits
-        result$profile["likelihood_ratio"] <- list(profiling$lr)
+        lr <- profiling$lr
+        if (identical(covariance_mode, "robust")) {
+            joint <- .scalar_mlm_inference(selected, scalar_summaries, profiling, scalar_rmsea_swain)
+            result$profile <- c(result$profile, joint)
+            if (!is.null(lr)) {
+                lr <- list(statistic = lr$statistic, df = lr$df,
+                           nominal_p_value = lr$p_value, nominal_log_p_value = lr$log_p_value,
+                           inference = "nominal unscaled chi-square reference under MLM")
+            }
+        } else if (scalar_rmsea_swain) {
+            result$profile$fit_indices <- list(swain = list(status = "unavailable",
+                reason = "Experimental Swain scalar RMSEA requires a verified MLM Wishart profile."))
+        }
+        result$profile["likelihood_ratio"] <- list(lr)
         if (!is.null(profiling$lr_note)) result$profile$likelihood_ratio_note <- profiling$lr_note
     }
     class(result) <- "cluster_scalar"
@@ -230,7 +304,7 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
 #' @param ... Unused.
 #' @return Invisibly returns `x`. Prints a header (method, marker, number of
 #'   clusters), the MD Q test, and, for the profile method, the status and
-#'   accepted updates.
+#'   accepted updates and any joint MLM comparisons or unavailable diagnostics.
 #' @export
 print.cluster_scalar <- function(x, ...) {
     cat("<cluster_scalar>", x$method, "method; marker =", x$marker,
@@ -240,6 +314,17 @@ print.cluster_scalar <- function(x, ...) {
     if (x$method == "profile") cat("Profile status:", x$profile$status,
         "; accepted updates =", x$profile$accepted_updates, "\n")
     if (!is.null(x$profile$likelihood_ratio_note)) cat(x$profile$likelihood_ratio_note, "\n")
+    for (slot in c("likelihood_ratio_scaled", "likelihood_ratio_scaled_vs_metric")) {
+        scaled <- x$profile[[slot]]
+        if (is.null(scaled)) next
+        reference <- if (slot == "likelihood_ratio_scaled") "configural" else "metric"
+        if (identical(scaled$status, "ok")) {
+            cat("Joint Satorra-Bentler scalar vs", reference, "LR =", format(scaled$statistic),
+                "on", scaled$df, "df; p =", format.pval(scaled$p_value), "\n")
+        } else {
+            cat("Joint Satorra-Bentler scalar vs", reference, "LR unavailable:", scaled$reason, "\n")
+        }
+    }
     invisible(x)
 }
 

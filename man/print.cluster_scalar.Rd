@@ -14,7 +14,7 @@
 \value{
 Invisibly returns \code{x}. Prints a header (method, marker, number of
 clusters), the MD Q test, and, for the profile method, the status and
-accepted updates.
+accepted updates and any joint MLM comparisons or unavailable diagnostics.
 }
 \description{
 Print a cluster_scalar object

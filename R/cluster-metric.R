@@ -29,6 +29,9 @@
 #'   admissible interior configural and conditional fits. `"allow"` permits
 #'   nonpositive variances for an unrestricted sensitivity analysis, but
 #'   does not bypass unrelated row or lavaan post-check failures.
+#' @param metric_rmsea_swain Logical. Request the experimental Swain-adjusted
+#'   absolute robust metric RMSEA for a verified MLM Wishart profile. Default
+#'   `FALSE`. This is independent of any configural Swain correction.
 #' @details
 #' The `"md"` method combines independent ratio estimates with their complete
 #' delta-method covariance matrices. Its Q statistic is an asymptotic Wald-type
@@ -116,8 +119,42 @@
 #' models on the exact retained complete cases. It is not a sum or difference
 #' of individually scaled chi-squares and is not Swain-corrected. The scaled
 #' test is withheld for unrestricted sensitivity profiles and when the raw data,
-#' model, interior endpoints, or scaling factor cannot be verified. This does
-#' not invalidate an otherwise available profile estimate or nominal LR.
+#' model, interior endpoints, or scaling factor cannot be verified. The retained
+#' Gamma must agree with the joint refit's empirical Gamma; the refit does not
+#' carry forward a custom `nacov`. The scaled test also requires the default
+#' score and nuisance tolerances, even when `control` relaxes them for profile
+#' estimation. These requirements do not invalidate an otherwise available
+#' profile estimate or nominal LR.
+#'
+#' The same verified joint refits also provide point estimates of absolute
+#' robust metric RMSEA and robust RMSEA-D for adding the loading constraints.
+#' For absolute fit, the estimate is
+#' `sqrt(J * max(T - trace, 0) / ((N - J) * df))`, where `T` is the joint
+#' unscaled metric discrepancy, `trace` is its robust trace of `U Gamma`,
+#' and `df` is its model degrees of freedom. For RMSEA-D, use the metric
+#' minus configural differences in `T`, `trace`, and `df`; do not subtract
+#' endpoint RMSEAs. `N` counts the exact complete cases across the `J`
+#' selected clusters. The Wishart normalization `N - J` agrees with lavaan's
+#' absolute robust RMSEA under Wishart likelihood, but differs from the `N`
+#' used for the RMSEA-D column in `lavaan::lavTestLRT()`. These
+#' trace-corrected estimates are not RMSEAs obtained by treating a scaled
+#' statistic as an ordinary chi-square. They have no intervals and do not
+#' change any test or p-value.
+#'
+#' With `metric_rmsea_swain = TRUE`, an additional experimental point
+#' estimate applies the single-group Swain factor with `p` indicators,
+#' possibly fractional local degrees of freedom `df / J`, and harmonic effective
+#' sample size `1 / mean(1 / (n_j - 1))` across the exact complete-case
+#' group sizes `n_j`. It multiplies only the raw joint metric discrepancy
+#' `T` before subtracting the unchanged robust trace. This requires a
+#' verified MLM Wishart metric profile with no mean structure or with
+#' independently unrestricted observed means at fixed covariance in every
+#' group. It does not adjust robust RMSEA-D, confidence intervals, tests,
+#' or p-values. Limited covariance-only simulations of four-indicator
+#' models with 3 or 30 groups motivated this heuristic; they do not
+#' establish general bias reduction or reliable thresholds. The correction
+#' can produce additional zero estimates even when population misfit is
+#' nonzero.
 #' @examples
 #' \dontrun{
 #' cfg <- cluster_fit(dat, cluster = "country", model = model,
@@ -141,8 +178,18 @@
 #'   `scaling_factor`, `joint_configural_chisq`, and `joint_metric_chisq`,
 #'   or `status = "unavailable"` and a `reason`. The joint refit discrepancies
 #'   can differ slightly from the corresponding profile discrepancies.
-#'   Under `"allow"`, only `profile$likelihood_ratio_unrestricted` is
-#'   populated on success; it records affected clusters by endpoint, the
+#'   For MLM profiles, `profile$fit_indices` contains `status = "ok"` with
+#'   `rmsea_robust` (absolute metric fit) and `rmsea_diff_robust` (metric
+#'   versus configural), or `status = "unavailable"` with a `reason` and no
+#'   estimates. The estimates share the joint scaled test's verification
+#'   requirements; zero after truncation is an estimate, not an unavailable
+#'   result. With `metric_rmsea_swain = TRUE`, `profile$fit_indices$swain`
+#'   reports `status = "ok"`, `rmsea_robust`, `correction_factor`, `df_local`,
+#'   and `effective_n` or `status = "unavailable"` and a `reason`, without
+#'   affecting the unadjusted estimates. `fit_indices` is absent for
+#'   `method = "md"` and for ordinary ML without the Swain request.
+#'   Under `"allow"`, only the unscaled `profile$likelihood_ratio_unrestricted`
+#'   test is populated on success; it records affected clusters by endpoint, the
 #'   nonpositive variance estimates, and nominal chi-square sensitivity tail
 #'   areas, not a regular test. Negative LR differences within a small
 #'   machine-precision tolerance scaled by the underlying sample size are
@@ -161,11 +208,16 @@
 cluster_metric <- function(x, marker, method = c("profile", "md"),
                            clusters = NULL, max_steps = 10L, control = list(),
                            return_lavaan = FALSE,
-                           admissibility = c("require", "allow")) {
+                           admissibility = c("require", "allow"),
+                           metric_rmsea_swain = FALSE) {
     call <- match.call()
     .reject_invariance_wrapper(x, "`x`")
     method <- match.arg(method)
     admissibility <- match.arg(admissibility)
+    .validate_logical_flag(metric_rmsea_swain, "metric_rmsea_swain")
+    if (metric_rmsea_swain && method != "profile") {
+        stop("`metric_rmsea_swain = TRUE` requires `method = \"profile\"`.", call. = FALSE)
+    }
     if (method != "profile" && admissibility != "require") {
         stop("`admissibility = \"allow\"` is available only with `method = \"profile\"`.", call. = FALSE)
     }
@@ -241,13 +293,17 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
         if (isTRUE(return_lavaan) && !is.null(profiling$fits)) result$lavaan_fits <- profiling$fits
         lr <- profiling$lr
         if (identical(covariance_mode, "robust")) {
-            result$profile$likelihood_ratio_scaled <-
-                .metric_mlm_lrt(x, summaries, profiling, admissibility)
+            joint <- .metric_mlm_inference(x, summaries, profiling, admissibility, metric_rmsea_swain)
+            result$profile$likelihood_ratio_scaled <- joint$likelihood_ratio_scaled
+            result$profile$fit_indices <- joint$fit_indices
             if (admissibility == "require" && !is.null(lr)) {
                 lr <- list(statistic = lr$statistic, df = lr$df,
                            nominal_p_value = lr$p_value, nominal_log_p_value = lr$log_p_value,
                            inference = "nominal unscaled chi-square reference under MLM")
             }
+        } else if (metric_rmsea_swain) {
+            result$profile$fit_indices <- list(swain = list(status = "unavailable",
+                reason = "Experimental Swain metric RMSEA requires a verified MLM Wishart profile."))
         }
         # Name both slots even when NULL to prevent `$` partial matching.
         result$profile["likelihood_ratio"] <- list(if (admissibility == "require") lr)
@@ -626,8 +682,11 @@ summary.cluster_metric <- function(object, ...) object
         }
         # MD uses estimates and their parameter covariance, not sample moments.
         moments <- NULL
-        profile_inputs <- if (verify_endpoint && (profile || identical(mode, "model.based"))) {
-            if (!profile) .metric_profile_options(opts, id)
+        mlm_wishart <- allow_mlm && identical(opts$estimator.orig %||% opts$estimator, "MLM") &&
+            identical(opts$likelihood, "wishart")
+        profile_inputs <- if (verify_endpoint &&
+            (profile || identical(mode, "model.based") || mlm_wishart)) {
+            if (!profile) .metric_profile_options(opts, id, allow_mlm = allow_mlm)
             sampstat <- lavaan::lavInspect(fit, "sampstat")
             sample_cov <- sampstat$cov[canonical_vars, canonical_vars, drop = FALSE]
             n_obs <- as.numeric(lavaan::lavInspect(fit, "nobs"))[1]
