@@ -13,6 +13,121 @@ scalar_mlm_data <- function() {
     d
 }
 
+test_that("MLM scalar certification is invariant to centering the marker", {
+    d <- lavaan::HolzingerSwineford1939
+    fit <- function(data) {
+        cluster_invariance(data, "school", "f =~ x1 + x2 + x3",
+            cluster.equal = c("loadings", "intercepts"), marker = "x2",
+            estimator = "MLM", likelihood = "wishart", max_steps = 25)$result$profile
+    }
+    original <- fit(d)
+    shifted <- fit(transform(d, x2 = x2 - mean(x2)))
+    for (slot in c("likelihood_ratio_scaled", "likelihood_ratio_scaled_vs_metric", "fit_indices")) {
+        expect_identical(original[[slot]]$status, "ok", info = original[[slot]]$reason)
+        # Independent lavaan refits differ slightly, especially in the small p-values.
+        expect_equal(original[[slot]], shifted[[slot]], tolerance = 5e-5)
+    }
+})
+
+test_that("a large common marker translation preserves the scalar profile and raw outputs", {
+    d <- scalar_mlm_data()
+    shift <- 10000
+    fit <- function(data) {
+        cluster_invariance(data, "cluster", "f =~ y1 + y2 + y3 + y4",
+            cluster.equal = c("loadings", "intercepts"), marker = "y2",
+            estimator = "MLM", likelihood = "wishart", return_lavaan = TRUE,
+            scalar_rmsea_swain = TRUE, max_steps = 25)$result
+    }
+    a <- fit(d)
+    b <- fit(transform(d, y2 = y2 + shift))
+    expect_identical(b$profile$status, "score_converged")
+    expect_equal(b$md$Q, a$md$Q, tolerance = 1e-6)
+    for (slot in c("likelihood_ratio_scaled", "likelihood_ratio_scaled_vs_metric", "fit_indices")) {
+        expect_identical(b$profile[[slot]]$status, "ok", info = b$profile[[slot]]$reason)
+        expect_equal(b$profile[[slot]], a$profile[[slot]], tolerance = 1e-5)
+    }
+    delta <- diag(6L)
+    delta[4:6, 1:3] <- -shift * diag(3L)
+    inv_delta <- diag(6L)
+    inv_delta[4:6, 1:3] <- shift * diag(3L)
+    shifted <- function(x) stats::setNames(drop(delta %*% x), names(x))
+    expect_equal(b$common$md, shifted(a$common$md), tolerance = 1e-6)
+    expect_equal(b$common$final, shifted(a$common$final), tolerance = 1e-6)
+    expect_equal(b$common$profile_covariance, delta %*% a$common$profile_covariance %*% t(delta),
+                 tolerance = 1e-5)
+    expect_equal(b$profile$expected_profile_information,
+                 crossprod(inv_delta, a$profile$expected_profile_information %*% inv_delta),
+                 tolerance = 1e-5)
+    expect_equal(as.numeric(tail(b$trace[names(b$common$final)], 1L)), unname(b$common$final))
+    expect_equal(tail(b$trace$max_absolute_score, 1L), max(abs(b$profile$score)))
+    expect_equal(b$profile$robust_endpoints$scalar$coordinates,
+                 shifted(a$profile$robust_endpoints$scalar$coordinates), tolerance = 1e-6)
+    for (id in b$cluster) {
+        implied <- function(z) lavaan::lavInspect(z$lavaan_fits[[id]], "implied")$mean
+        target <- implied(a)
+        target["y2"] <- target["y2"] + shift
+        expect_equal(implied(b), target, tolerance = 1e-6)
+        expect_equal(lavaan::lavInspect(b$lavaan_fits[[id]], "est")$nu["y2", 1L], 0)
+    }
+})
+
+test_that("exact fits allow robust absolute indices and only valid SB references", {
+    set.seed(1204)
+    n <- c(71L, 119L)
+    a <- c(1, .8, 1.15)
+    b <- c(2, -.2, .3)
+    d <- do.call(rbind, lapply(seq_along(n), function(g) {
+        orthogonal <- qr.Q(qr(cbind(1, matrix(stats::rnorm(3 * n[g]), n[g]))))[, -1L]
+        cov <- (.8 + .3 * g) * tcrossprod(a) + diag(c(.6, .7, 1) + .1 * g)
+        x <- sweep(sqrt(n[g] - 1) * orthogonal %*% chol(cov), 2L, b + g * a, "+")
+        colnames(x) <- paste0("y", 1:3)
+        data.frame(school = g, x)
+    }))
+    cfg <- cluster_invariance(d, "school", "f =~ y1 + y2 + y3",
+        estimator = "MLM", likelihood = "wishart")$configural
+    metric <- cluster_metric(cfg, "y1", metric_rmsea_swain = TRUE)$profile
+    scalar <- cluster_scalar(cfg, "y1", scalar_rmsea_swain = TRUE)$profile
+    for (p in list(metric, scalar)) {
+        expect_identical(p$likelihood_ratio_scaled$status, "ok", info = p$likelihood_ratio_scaled$reason)
+        expect_equal(p$likelihood_ratio_scaled$statistic, 0, tolerance = 1e-8)
+        expect_identical(p$fit_indices$status, "ok")
+        expect_identical(p$fit_indices$rmsea_robust, 0)
+        expect_identical(p$fit_indices$swain$status, "ok")
+        expect_identical(p$fit_indices$swain$rmsea_robust, 0)
+    }
+    expect_identical(scalar$likelihood_ratio_scaled_vs_metric$status, "unavailable")
+    expect_match(scalar$likelihood_ratio_scaled_vs_metric$reason, "positive-df metric.*perfect-fit override")
+    expect_identical(scalar$fit_indices$vs_configural$rmsea_diff_robust, 0)
+    expect_identical(metric$fit_indices$rmsea_diff_robust, 0)
+})
+
+test_that("robust endpoint cancellation uses the Wishart sample-size tolerance", {
+    blocks <- list(list(trace = 3, information = matrix(1), meat = matrix(1), df = 2))
+    summaries <- list(list(moments = list(n = 1e7)))
+    polished <- list(summary = list(final_chisq = -1e-7))
+    expect_identical(.profile_mlm_endpoint_stats(blocks, summaries, polished, 1L)$chisq, 0)
+    polished$summary$final_chisq <- -1e-6
+    expect_error(.profile_mlm_endpoint_stats(blocks, summaries, polished, 1L),
+                 "Invalid robust endpoint discrepancy")
+})
+
+test_that("MLM scalar certification preserves rank under a change of units", {
+    d <- scalar_mlm_data()
+    fit <- function(data) {
+        cluster_invariance(data, "cluster", "f =~ y1 + y2 + y3 + y4",
+            cluster.equal = c("loadings", "intercepts"), marker = "y2",
+            estimator = "MLM", likelihood = "wishart", max_steps = 25)$result$profile
+    }
+    original <- fit(d)
+    vars <- paste0("y", 1:4)
+    d[vars] <- lapply(d[vars], function(x) .01 * x)
+    rescaled <- fit(d)
+    for (slot in c("likelihood_ratio_scaled", "likelihood_ratio_scaled_vs_metric", "fit_indices")) {
+        expect_identical(rescaled[[slot]]$status, "ok", info = rescaled[[slot]]$reason)
+        expect_equal(rescaled[[slot]], original[[slot]], tolerance = 1e-5)
+    }
+})
+
 test_that("scalar MLM profiles reproduce independent joint fits and both nested comparisons", {
     d <- scalar_mlm_data()
     # Shuffled cluster blocks and a fourth unselected cluster must not
@@ -123,7 +238,7 @@ test_that("scalar MLM profiles reproduce independent joint fits and both nested 
                  prof$profile$likelihood_ratio_scaled_vs_metric$statistic, tolerance = 3e-6)
 })
 
-test_that("scalar MLM joint failures stay local to the affected comparison", {
+test_that("distributed scalar MLM failures stay local to the affected comparison", {
     cfg <- cluster_invariance(scalar_mlm_data(), "cluster", "f =~ y1 + y2 + y3 + y4",
         estimator = "MLM", likelihood = "wishart")$configural
     base <- cluster_scalar(cfg, "y2", max_steps = 25)$profile
@@ -139,12 +254,9 @@ test_that("scalar MLM joint failures stay local to the affected comparison", {
     expect_true(is.finite(loose$likelihood_ratio$nominal_p_value))
     expect_match(loose$fit_indices$reason, "default score and nuisance tolerances")
 
-    verify <- .profile_mlm_verify_joint
+    metric_endpoint <- .metric_mlm_endpoint
     local({
-        local_mocked_bindings(.profile_mlm_verify_joint = function(..., level = NULL) {
-            if (identical(level, "metric")) stop("simulated metric endpoint failure")
-            verify(..., level = level)
-        }, .package = "clustinvar")
+        local_mocked_bindings(.metric_mlm_endpoint = function(...) stop("simulated metric endpoint failure"))
         partial <- cluster_scalar(cfg, "y2", max_steps = 25, scalar_rmsea_swain = TRUE)$profile
         expect_equal(partial$likelihood_ratio, base$likelihood_ratio)
         expect_equal(partial$likelihood_ratio_scaled, base$likelihood_ratio_scaled)
@@ -155,27 +267,23 @@ test_that("scalar MLM joint failures stay local to the affected comparison", {
         expect_equal(partial$fit_indices$swain, swain)
     })
     local({
-        local_mocked_bindings(.profile_mlm_verify_joint = function(..., level = NULL) {
-            result <- verify(..., level = level)
-            if (identical(level, "metric")) result$chisq <- 1e4
+        local_mocked_bindings(.metric_mlm_endpoint = function(...) {
+            result <- metric_endpoint(...)
+            result$stats$chisq <- 1e4
             result
-        }, .package = "clustinvar")
+        })
         partial <- cluster_scalar(cfg, "y2", max_steps = 25)$profile
         expect_equal(partial$likelihood_ratio_scaled, base$likelihood_ratio_scaled)
         expect_match(partial$likelihood_ratio_scaled_vs_metric$reason, "invalid discrepancy difference")
     })
-    lrt <- lavaan::lavTestLRT
     local({
-        local_mocked_bindings(lavTestLRT = function(...) {
-            ans <- lrt(...)
-            if (ans[2, "Df diff"] == 6) attr(ans, "scaled") <- FALSE
-            ans
-        }, .package = "lavaan")
-        partial <- cluster_scalar(cfg, "y2", max_steps = 25)$profile
-        expect_equal(partial$likelihood_ratio_scaled, base$likelihood_ratio_scaled)
+        local_mocked_bindings(.profile_mlm_configural_endpoint = function(...) stop("simulated configural trace failure"))
+        partial <- cluster_scalar(cfg, "y2", max_steps = 25, scalar_rmsea_swain = TRUE)$profile
+        expect_equal(partial$likelihood_ratio_scaled_vs_metric, base$likelihood_ratio_scaled_vs_metric)
         expect_equal(partial$fit_indices$rmsea_robust, base$fit_indices$rmsea_robust)
-        expect_identical(partial$likelihood_ratio_scaled_vs_metric$status, "unavailable")
-        expect_match(partial$fit_indices$vs_metric$reason, "Invalid joint Satorra-Bentler")
+        expect_identical(partial$likelihood_ratio_scaled$status, "unavailable")
+        expect_match(partial$fit_indices$vs_configural$reason, "configural trace failure")
+        expect_equal(partial$fit_indices$swain, swain)
     })
     fits <- attr(cfg, "lavaan_fits")
     fits[[1]]@Data@X[[1]][, ] <- NA_real_
@@ -186,7 +294,7 @@ test_that("scalar MLM joint failures stay local to the affected comparison", {
     expect_match(no_raw$fit_indices$reason, "complete-case observations unavailable")
 })
 
-test_that("scalar MLM joint refits preserve free residual covariance terms", {
+test_that("distributed scalar MLM preserves free residual covariance terms", {
     d <- scalar_mlm_data()
     model <- "f =~ y2 + y1 + y3 + y4\ny1 ~~ y4"
     ans <- cluster_invariance(d, "cluster", model, cluster.equal = c("loadings", "intercepts"),
@@ -203,6 +311,140 @@ test_that("scalar MLM joint refits preserve free residual covariance terms", {
     expect_equal(absolute <- ans$result$profile$fit_indices$rmsea_robust,
                  unname(lavaan::fitMeasures(scalar, "rmsea.robust")), tolerance = 3e-6)
     expect_gt(absolute, 0)
+})
+
+test_that("scalar inference including Swain makes no joint lavaan calls", {
+    cfa <- lavaan::cfa
+    local_mocked_bindings(cfa = function(..., group = NULL) {
+        if (!is.null(group)) stop("Unexpected multigroup fit")
+        cfa(...)
+    }, lavTestLRT = function(...) stop("Unexpected lavaan LRT call"), .package = "lavaan")
+    z <- cluster_invariance(scalar_mlm_data(), "cluster", "f =~ y1 + y2 + y3 + y4",
+        cluster.equal = c("loadings", "intercepts"), marker = "y2",
+        estimator = "MLM", likelihood = "wishart", scalar_rmsea_swain = TRUE, max_steps = 25)
+    p <- z$result$profile
+    expect_identical(p$likelihood_ratio_scaled$status, "ok")
+    expect_identical(p$likelihood_ratio_scaled_vs_metric$status, "ok")
+    expect_identical(p$fit_indices$swain$status, "ok")
+})
+
+test_that("scalar distributed trace includes Gamma's cross-block at identical estimates", {
+    set.seed(2208)
+    vars <- c("y2", "y1", "y3", "y4")
+    n <- c(86L, 173L, 490L)
+    d <- do.call(rbind, lapply(seq_along(n), function(g) {
+        f <- (stats::rchisq(n[g], 5) - 5) / sqrt(10) + g
+        e <- matrix((stats::rchisq(n[g] * 4, 4) - 4) / sqrt(8) * .60, n[g])
+        a <- c(1, .85 + .025 * g, .73, 1.13)
+        y <- sweep(outer(f, a) + e, 2, c(20, 0, .3, .6 + .35 * (g == 2)), "+")
+        colnames(y) <- vars
+        data.frame(school = as.character(g), y)
+    }))
+    m <- "f =~ y2 + y1 + y3 + y4"
+    cfg <- cluster_invariance(d, "school", m, estimator = "MLM",
+        likelihood = "wishart")$configural
+    run <- .scalar_run_profile
+    polished <- NULL
+    local_mocked_bindings(.scalar_run_profile = function(..., n_weighted = FALSE) {
+        ans <- run(..., n_weighted = n_weighted)
+        if (n_weighted) polished <<- ans
+        ans
+    })
+    z <- cluster_scalar(cfg, "y2", max_steps = 25)
+    sb <- z$profile$likelihood_ratio_scaled
+    expect_identical(sb$status, "ok", info = sb$reason)
+    expect_identical(z$profile$likelihood_ratio_scaled_vs_metric$status, "ok")
+    expect_lt(polished$summary$score_decrement, 1e-8)
+    expect_gt(polished$summary$accepted_updates, 0L)
+    args <- list(model = m, data = d, group = "school", group.label = c("3", "1", "2"),
+        estimator = "MLM", likelihood = "wishart", meanstructure = TRUE, ceq.simple = FALSE,
+        group.equal = c("loadings", "intercepts"))
+    joint <- do.call(lavaan::cfa, args)
+    free <- lavaan::parTable(joint)
+    for (equal in list(character(), "loadings")) {
+        ref_args <- args
+        ref_args$group.equal <- equal
+        ref <- do.call(lavaan::cfa, ref_args)
+        comparison <- lavaan::lavTestLRT(ref, joint, method = "satorra.bentler.2001",
+            test = "satorra.bentler", check_nested = FALSE)
+        scaled <- if (length(equal)) z$profile$likelihood_ratio_scaled_vs_metric else sb
+        expect_equal(scaled$statistic, comparison[2L, "Chisq diff"], tolerance = 2e-5)
+        expect_equal(scaled$scaling_factor, attr(comparison, "scale")[2L], tolerance = 2e-5)
+    }
+    free <- free[free$free > 0L, ]
+    locals <- lapply(polished$fits[args$group.label], lavaan::parTable)
+    get_par <- function(pt, lhs, op, rhs) pt$est[pt$lhs == lhs & pt$op == op & pt$rhs == rhs]
+    alpha0 <- get_par(locals[[1L]], "f", "~1", "")
+    start <- vapply(seq_len(nrow(free)), function(i) {
+        g <- free$group[i]
+        lhs <- free$lhs[i]; op <- free$op[i]; rhs <- free$rhs[i]
+        pt <- locals[[g]]
+        if (op == "~1" && lhs == "f") return(get_par(pt, lhs, op, rhs) - alpha0)
+        if (op == "~1") return(get_par(pt, lhs, op, rhs) + alpha0 * get_par(pt, "f", "=~", lhs))
+        get_par(pt, lhs, op, rhs)
+    }, numeric(1))
+    fixed <- do.call(lavaan::cfa, c(args, list(do.fit = FALSE, optim.force.converged = TRUE,
+        start = start, test = c("standard", "satorra.bentler"), se = "none")))
+    expect_equal(unname(lavaan::coef(fixed)), start, tolerance = 1e-12)
+    tests <- lavaan::lavInspect(fixed, "test")
+    expect_equal(sb$joint_scalar_chisq, tests$standard$stat, tolerance = 1e-10)
+    expect_equal(sb$scalar_trace, tests$satorra.bentler$trace.UGamma, tolerance = 1e-10)
+    summaries <- z$diagnostics$loading_summaries
+    gammas <- Map(.profile_mlm_case_gamma, attr(cfg, "lavaan_fits")[names(summaries)],
+                  summaries, names(summaries))
+    without_cross <- lapply(gammas, function(g) {
+        mean <- seq_along(vars)
+        g[mean, -mean] <- g[-mean, mean] <- 0
+        g
+    })
+    omit_blocks <- Map(function(fit, s, gamma) {
+        .scalar_mlm_trace_block(fit, s, polished$coordinates, gamma)
+    }, polished$fits, summaries, without_cross)
+    omit <- .profile_mlm_endpoint_stats(omit_blocks, summaries, polished, 2 * (length(vars) - 1))
+    expect_gt(abs(omit$trace - sb$scalar_trace), .01)
+})
+
+test_that("MLM scalar profiles start from medians without dropping schools or reporting MD", {
+    cfg <- cluster_invariance(scalar_mlm_data(), "cluster", "f =~ y1 + y2 + y3 + y4",
+        estimator = "MLM", likelihood = "wishart")$configural
+    # Remove covariance rank without changing the raw observations, moments,
+    # or Gamma used for the robust endpoint.
+    fits <- attr(cfg, "lavaan_fits")
+    fits[[1L]]@vcov$vcov[,] <- 0
+    attr(cfg, "lavaan_fits") <- fits
+    expect_error(cluster_scalar(cfg, "y2", method = "md"), "covariance.*positive definite")
+    z <- cluster_scalar(cfg, "y2", max_steps = 25)
+    expect_equal(z$cluster, cfg$cluster)
+    expect_identical(z$md$status, "unavailable")
+    expect_match(z$md$note, "covariance.*positive definite")
+    expect_null(z$md$Q)
+    expect_null(z$common$md)
+    expect_match(z$common$source, "median configural")
+    expect_identical(z$profile$likelihood_ratio_scaled$status, "ok")
+    expect_identical(z$profile$likelihood_ratio_scaled_vs_metric$status, "ok")
+    expect_output(print(z), "Scalar MD unavailable")
+})
+
+test_that("mixed retained SE settings allow only the scalar MLM profile fallback", {
+    d <- scalar_mlm_data()
+    model <- "f =~ y1 + y2 + y3 + y4"
+    cfg <- cluster_invariance(d, "cluster", model, estimator = "MLM",
+        likelihood = "wishart")$configural
+    no_se <- cluster_fit(d[d$cluster == cfg$cluster[1L], ], "cluster", model,
+        constraint = "none", estimator = "MLM", likelihood = "wishart", meanstructure = TRUE,
+        se = "none", information = "expected", warn = FALSE, swain_correction = FALSE,
+        return_lavaan = TRUE)
+    fits <- attr(cfg, "lavaan_fits")
+    fits[[1L]] <- attr(no_se, "lavaan_fits")[[1L]]
+    attr(cfg, "lavaan_fits") <- fits
+    expect_error(cluster_scalar(cfg, "y2", method = "md"), "robust MD requires")
+    z <- cluster_scalar(cfg, "y2", max_steps = 25)
+    expect_identical(z$cluster, cfg$cluster)
+    expect_identical(z$md$status, "unavailable")
+    expect_match(z$md$note, "robust MD requires")
+    expect_match(z$common$source, "median configural")
+    expect_identical(z$profile$likelihood_ratio_scaled$status, "ok")
+    expect_identical(z$profile$likelihood_ratio_scaled_vs_metric$status, "ok")
 })
 
 test_that("scalar MLM does not substitute empirical Gamma for custom nacov", {

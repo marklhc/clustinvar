@@ -25,7 +25,8 @@ cluster_metric(
 
 \item{clusters}{Optional cluster IDs to select and re-estimate the pattern.}
 
-\item{max_steps}{Maximum profile scoring updates. Zero is allowed.}
+\item{max_steps}{Maximum scoring updates for the nominal profile. Zero is
+allowed. Verified MLM inference may separately polish its robust endpoint.}
 
 \item{control}{Named profile-control list: \code{max_backtracks} (10),
 \code{score_tolerance} (1e-6), \code{objective_tolerance} (1e-7),
@@ -60,9 +61,11 @@ patterns, termination, accepted updates, and final discrepancies).
 With MLM its tail areas are \code{nominal_p_value} and \code{nominal_log_p_value}.
 With MLM, \code{profile$likelihood_ratio_scaled} separately reports
 \code{status = "ok"}, \code{method}, \code{statistic}, \code{df}, \code{p_value}, \code{log_p_value},
-\code{scaling_factor}, \code{joint_configural_chisq}, and \code{joint_metric_chisq},
-or \code{status = "unavailable"} and a \code{reason}. The joint refit discrepancies
-can differ slightly from the corresponding profile discrepancies.
+\code{scaling_factor}, \code{joint_configural_chisq}, \code{joint_metric_chisq},
+\code{configural_trace}, \code{metric_trace}, and \code{endpoint} provenance (weights,
+ratios, and convergence diagnostics), or \code{status = "unavailable"} with
+a \code{reason}. The joint discrepancies are computed without a multigroup
+refit and can differ from the corresponding nominal profile discrepancies.
 For MLM profiles, \code{profile$fit_indices} contains \code{status = "ok"} with
 \code{rmsea_robust} (absolute metric fit) and \code{rmsea_diff_robust} (metric
 versus configural), or \code{status = "unavailable"} with a \code{reason} and no
@@ -183,19 +186,25 @@ Only profile fitting uses retained sample moments.
 
 With MLM, available MD covariance is robust but the profile optimizer and
 profile uncertainty remain model-based. The unscaled LR has only nominal
-chi-square tail areas. A separate joint Satorra-Bentler (2001) scaled
-difference test refits the configural and metric models as multigroup MLM
-models on the exact retained complete cases. It is not a sum or difference
-of individually scaled chi-squares and is not Swain-corrected. The scaled
-test is withheld for unrestricted sensitivity profiles and when the raw data,
-model, interior endpoints, or scaling factor cannot be verified. The retained
-Gamma must agree with the joint refit's empirical Gamma; the refit does not
-carry forward a custom \code{nacov}. The scaled test also requires the default
-score and nuisance tolerances, even when \code{control} relaxes them for profile
-estimation. These requirements do not invalidate an otherwise available
-profile estimate or nominal LR.
+chi-square tail areas. Its estimates, nominal LR, and returned conditional
+fits use the Wishart \code{n_j - 1} objective weights. The separate joint
+Satorra-Bentler (2001) difference test does not fit a multigroup model.
+For this test, the metric endpoint is verified or further optimized by
+distributed profiling with \code{n_j} objective weights, matching lavaan's
+multigroup optimizer. Its reported Wishart discrepancy still uses \code{n_j - 1}.
+Each cluster's covariance nuisance directions are projected out before
+combining the loading information and robust moment contributions;
+the test is not a combination of individually scaled chi-squares.
+It uses default structured expected information and verifies empirical
+Gamma from the exact retained complete cases. Custom \code{nacov} is not
+supported. The robust comparison is withheld for unrestricted profiles,
+unverifiable inputs or endpoints, or invalid scaling. It is also withheld
+when lavaan's zero-statistic override for a positive-df configural model
+would discard a nonzero endpoint trace. Relaxing \code{control} does not relax
+the robust inference checks. None of these requirements invalidate an
+otherwise available profile estimate or nominal LR.
 
-The same verified joint refits also provide point estimates of absolute
+The same distributed endpoints and traces provide point estimates of absolute
 robust metric RMSEA and robust RMSEA-D for adding the loading constraints.
 For absolute fit, the estimate is
 \code{sqrt(J * max(T - trace, 0) / ((N - J) * df))}, where \code{T} is the joint

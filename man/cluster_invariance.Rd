@@ -209,9 +209,13 @@ For metric and scalar models, \code{method = "profile"} also supports continuous
 listwise, unweighted MLM with Wishart likelihood. It uses the same
 model-based profile optimizer as ordinary ML and, when verified, adds a
 joint Satorra-Bentler (2001) difference test against configural under
-\code{result$profile$likelihood_ratio_scaled}. Scalar models also compare
-against a verified metric refit in \code{result$profile$likelihood_ratio_scaled_vs_metric},
-without requiring a separate metric profile. The same verified joint refits
+\code{result$profile$likelihood_ratio_scaled}. Both profiles compute the
+joint traces from the retained cases and distributed fits, without a
+multigroup refit. Scalar profiles also compare against an internally
+fitted distributed metric endpoint in
+\code{result$profile$likelihood_ratio_scaled_vs_metric}. If robust scalar MD
+covariance is unavailable, the scalar MLM profile can use a covariance-free
+start without reporting an MD test. Both methods
 provide absolute robust RMSEA and robust RMSEA-D point estimates in
 \code{result$profile$fit_indices}. These results are distinct from the
 exploratory \code{configural_test}; \code{swain_correction} does not affect the

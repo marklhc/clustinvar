@@ -14,7 +14,8 @@
 #' @param marker Observed indicator used to normalize the loading pattern.
 #' @param method `"md"` or `"profile"`.
 #' @param clusters Optional cluster IDs to select and re-estimate the pattern.
-#' @param max_steps Maximum profile scoring updates. Zero is allowed.
+#' @param max_steps Maximum scoring updates for the nominal profile. Zero is
+#'   allowed. Verified MLM inference may separately polish its robust endpoint.
 #' @param control Named profile-control list: `max_backtracks` (10),
 #'   `score_tolerance` (1e-6), `objective_tolerance` (1e-7),
 #'   `nuisance_tolerance` (1e-6), and `armijo` (1e-4). For metric profiles
@@ -114,19 +115,25 @@
 #'
 #' With MLM, available MD covariance is robust but the profile optimizer and
 #' profile uncertainty remain model-based. The unscaled LR has only nominal
-#' chi-square tail areas. A separate joint Satorra-Bentler (2001) scaled
-#' difference test refits the configural and metric models as multigroup MLM
-#' models on the exact retained complete cases. It is not a sum or difference
-#' of individually scaled chi-squares and is not Swain-corrected. The scaled
-#' test is withheld for unrestricted sensitivity profiles and when the raw data,
-#' model, interior endpoints, or scaling factor cannot be verified. The retained
-#' Gamma must agree with the joint refit's empirical Gamma; the refit does not
-#' carry forward a custom `nacov`. The scaled test also requires the default
-#' score and nuisance tolerances, even when `control` relaxes them for profile
-#' estimation. These requirements do not invalidate an otherwise available
-#' profile estimate or nominal LR.
+#' chi-square tail areas. Its estimates, nominal LR, and returned conditional
+#' fits use the Wishart `n_j - 1` objective weights. The separate joint
+#' Satorra-Bentler (2001) difference test does not fit a multigroup model.
+#' For this test, the metric endpoint is verified or further optimized by
+#' distributed profiling with `n_j` objective weights, matching lavaan's
+#' multigroup optimizer. Its reported Wishart discrepancy still uses `n_j - 1`.
+#' Each cluster's covariance nuisance directions are projected out before
+#' combining the loading information and robust moment contributions;
+#' the test is not a combination of individually scaled chi-squares.
+#' It uses default structured expected information and verifies empirical
+#' Gamma from the exact retained complete cases. Custom `nacov` is not
+#' supported. The robust comparison is withheld for unrestricted profiles,
+#' unverifiable inputs or endpoints, or invalid scaling. It is also withheld
+#' when lavaan's zero-statistic override for a positive-df configural model
+#' would discard a nonzero endpoint trace. Relaxing `control` does not relax
+#' the robust inference checks. None of these requirements invalidate an
+#' otherwise available profile estimate or nominal LR.
 #'
-#' The same verified joint refits also provide point estimates of absolute
+#' The same distributed endpoints and traces provide point estimates of absolute
 #' robust metric RMSEA and robust RMSEA-D for adding the loading constraints.
 #' For absolute fit, the estimate is
 #' `sqrt(J * max(T - trace, 0) / ((N - J) * df))`, where `T` is the joint
@@ -175,9 +182,11 @@
 #'   With MLM its tail areas are `nominal_p_value` and `nominal_log_p_value`.
 #'   With MLM, `profile$likelihood_ratio_scaled` separately reports
 #'   `status = "ok"`, `method`, `statistic`, `df`, `p_value`, `log_p_value`,
-#'   `scaling_factor`, `joint_configural_chisq`, and `joint_metric_chisq`,
-#'   or `status = "unavailable"` and a `reason`. The joint refit discrepancies
-#'   can differ slightly from the corresponding profile discrepancies.
+#'   `scaling_factor`, `joint_configural_chisq`, `joint_metric_chisq`,
+#'   `configural_trace`, `metric_trace`, and `endpoint` provenance (weights,
+#'   ratios, and convergence diagnostics), or `status = "unavailable"` with
+#'   a `reason`. The joint discrepancies are computed without a multigroup
+#'   refit and can differ from the corresponding nominal profile discrepancies.
 #'   For MLM profiles, `profile$fit_indices` contains `status = "ok"` with
 #'   `rmsea_robust` (absolute metric fit) and `rmsea_diff_robust` (metric
 #'   versus configural), or `status = "unavailable"` with a `reason` and no
@@ -293,9 +302,9 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
         if (isTRUE(return_lavaan) && !is.null(profiling$fits)) result$lavaan_fits <- profiling$fits
         lr <- profiling$lr
         if (identical(covariance_mode, "robust")) {
-            joint <- .metric_mlm_inference(x, summaries, profiling, admissibility, metric_rmsea_swain)
-            result$profile$likelihood_ratio_scaled <- joint$likelihood_ratio_scaled
-            result$profile$fit_indices <- joint$fit_indices
+            robust <- .metric_mlm_inference(x, summaries, profiling, admissibility, metric_rmsea_swain)
+            result$profile$likelihood_ratio_scaled <- robust$likelihood_ratio_scaled
+            result$profile$fit_indices <- robust$fit_indices
             if (admissibility == "require" && !is.null(lr)) {
                 lr <- list(statistic = lr$statistic, df = lr$df,
                            nominal_p_value = lr$p_value, nominal_log_p_value = lr$log_p_value,
@@ -487,7 +496,8 @@ summary.cluster_metric <- function(object, ...) object
 # Validate retained configural fits and build the per-cluster loading-ratio
 # summaries shared by metric and scalar MD and profiling. No refits happen here.
 .metric_collect <- function(x, marker, profile = FALSE, admissibility = "require",
-                            verify_endpoint = profile, allow_mlm = FALSE) {
+                            verify_endpoint = profile, allow_mlm = FALSE,
+                            optional_mlm_covariance = FALSE) {
     fits <- .stored_cluster_lavaan_fits(x)
     if (is.null(fits)) {
         stop(
@@ -534,7 +544,10 @@ summary.cluster_metric <- function(object, ...) object
         if (.lavaan_has_sampling_weights(fit)) {
             stop("Sampling weights are unsupported in cluster '", id, "'.", call. = FALSE)
         }
-        mode <- if (profile) {
+        mlm_wishart <- allow_mlm && identical(opts$estimator.orig %||% opts$estimator, "MLM") &&
+            identical(opts$likelihood, "wishart")
+        use_profile <- profile || (optional_mlm_covariance && mlm_wishart)
+        mode <- if (use_profile) {
             .metric_profile_options(opts, id, allow_mlm = allow_mlm)
         } else {
             .md_covariance_mode(opts, id)
@@ -559,7 +572,10 @@ summary.cluster_metric <- function(object, ...) object
                     opts$test, opts$standard.test, opts$scaled.test)), na.last = TRUE),
                 likelihood = opts$likelihood,
                 missing = opts$missing,
-                se = opts$se,
+                # A scalar MLM profile can proceed without MD covariance.
+                # Keep comparing estimator and test settings; only the SE
+                # option is irrelevant to the distributed fit and SB trace.
+                se = if (!(optional_mlm_covariance && mlm_wishart)) opts$se,
                 information = opts$information,
                 observed.information = opts$observed.information,
                 h1.information = opts$h1.information,
@@ -682,11 +698,9 @@ summary.cluster_metric <- function(object, ...) object
         }
         # MD uses estimates and their parameter covariance, not sample moments.
         moments <- NULL
-        mlm_wishart <- allow_mlm && identical(opts$estimator.orig %||% opts$estimator, "MLM") &&
-            identical(opts$likelihood, "wishart")
         profile_inputs <- if (verify_endpoint &&
-            (profile || identical(mode, "model.based") || mlm_wishart)) {
-            if (!profile) .metric_profile_options(opts, id, allow_mlm = allow_mlm)
+            (use_profile || identical(mode, "model.based") || mlm_wishart)) {
+            if (!use_profile) .metric_profile_options(opts, id, allow_mlm = allow_mlm)
             sampstat <- lavaan::lavInspect(fit, "sampstat")
             sample_cov <- sampstat$cov[canonical_vars, canonical_vars, drop = FALSE]
             n_obs <- as.numeric(lavaan::lavInspect(fit, "nobs"))[1]
@@ -713,16 +727,16 @@ summary.cluster_metric <- function(object, ...) object
                                         post_check, row_admissible, row_note, admissibility)
         }
         load_cov <- function() {
-            if (profile) {
+            if (use_profile) {
                 if (!profile_inputs$admissible) stop("Configural fit is not admissible for MD.")
                 .md_covariance_mode(opts, id)
             }
             .metric_loading_covariance(fit, pt, rows, canonical_vars, id)
         }
-        covload <- if (profile) tryCatch(load_cov(), error = identity) else load_cov()
+        covload <- if (use_profile) tryCatch(load_cov(), error = identity) else load_cov()
         loadings <- lambda[c(marker, setdiff(canonical_vars, marker))]
-        md_inputs <- .metric_ratio_summary(loadings, covload, marker, id, optional = profile)
-        if (profile) {
+        md_inputs <- .metric_ratio_summary(loadings, covload, marker, id, optional = use_profile)
+        if (use_profile) {
             profile_inputs["loading_covariance"] <- list(if (!inherits(covload, "error")) covload)
             profile_inputs$loading_covariance_note <- if (inherits(covload, "error")) conditionMessage(covload)
         }

@@ -40,10 +40,12 @@ test_that("MLM metric profiles match a joint multigroup SB test", {
     sb <- prof$profile$likelihood_ratio_scaled
     expect_identical(sb$status, "ok", info = sb$reason)
     expect_identical(sb$method, "satorra.bentler.2001")
-    expect_equal(sb$statistic, lrt[2, "Chisq diff"], tolerance = 1e-7)
+    # Independently optimized endpoints can differ in their last few digits.
+    # The same-estimate trace comparison below uses a much tighter tolerance.
+    expect_equal(sb$statistic, lrt[2, "Chisq diff"], tolerance = 3e-6)
     expect_equal(sb$df, lrt[2, "Df diff"])
-    expect_equal(sb$p_value, lrt[2, "Pr(>Chisq)"], tolerance = 1e-7)
-    expect_equal(sb$scaling_factor, attr(lrt, "scale")[2], tolerance = 1e-7)
+    expect_equal(sb$p_value, lrt[2, "Pr(>Chisq)"], tolerance = 3e-6)
+    expect_equal(sb$scaling_factor, attr(lrt, "scale")[2], tolerance = 3e-6)
     expect_equal(sb$log_p_value, log(sb$p_value))
     expect_false(isTRUE(all.equal(sb$statistic,
         unname(lavaan::fitMeasures(jmetric, "chisq.scaled") -
@@ -70,12 +72,12 @@ test_that("MLM metric profiles match a joint multigroup SB test", {
     expect_identical(indices$status, "ok", info = indices$reason)
     expect_gt(absolute, 0)
     expect_gt(increment, 0)
-    expect_equal(indices$rmsea_robust, unname(absolute), tolerance = 1e-7)
-    expect_equal(indices$rmsea_diff_robust, unname(increment), tolerance = 1e-7)
+    expect_equal(indices$rmsea_robust, unname(absolute), tolerance = 3e-6)
+    expect_equal(indices$rmsea_diff_robust, unname(increment), tolerance = 3e-6)
     expect_equal(indices$rmsea_robust, unname(lavaan::fitMeasures(jmetric, "rmsea.robust")),
-                 tolerance = 1e-7)
+                 tolerance = 3e-6)
     expect_equal(indices$rmsea_diff_robust, lrt[2, "RMSEA"] * sqrt(n / (n - j)),
-                 tolerance = 1e-7)
+                 tolerance = 3e-6)
     expect_false(isTRUE(all.equal(indices$rmsea_robust,
         unname(lavaan::fitMeasures(jmetric, "rmsea.scaled")))))
     expect_null(indices[["swain"]]) # configural Swain was enabled
@@ -105,7 +107,7 @@ test_that("MLM metric profiles match a joint multigroup SB test", {
     expect_identical(swain$status, "ok", info = swain$reason)
     expect_gt(expected, 0)
     expect_lt(expected, absolute)
-    expect_equal(swain$rmsea_robust, unname(expected), tolerance = 1e-7)
+    expect_equal(swain$rmsea_robust, unname(expected), tolerance = 3e-6)
     expect_equal(swain$correction_factor, factor, tolerance = 1e-7)
     expect_equal(swain$effective_n, effective_n)
     expect_equal(swain$df_local, local_df)
@@ -156,7 +158,7 @@ test_that("MLM metric profile withholds the scaled result when not verifiable", 
     expect_identical(no_raw$profile$fit_indices, no_raw$profile$likelihood_ratio_scaled)
 })
 
-test_that("joint MLM refits do not substitute empirical Gamma for custom nacov", {
+test_that("distributed MLM inference does not substitute empirical Gamma for custom nacov", {
     d <- mlm_profile_data()
     fit <- function(...) {
         cluster_fit(d, "cluster", "f =~ y1 + y2 + y3 + y4",
@@ -179,26 +181,151 @@ test_that("joint MLM refits do not substitute empirical Gamma for custom nacov",
     expect_identical(custom_swain$profile$fit_indices$swain, custom$profile$fit_indices)
 })
 
-test_that("joint MLM scaling never silently falls back to an unscaled test", {
+test_that("distributed MLM Gamma verification detects relative changes in small moments", {
+    d <- mlm_profile_data()
+    vars <- paste0("y", 1:4)
+    d[vars] <- lapply(d[vars], function(x) .006 * x)
+    fit <- function(data, ...) {
+        cluster_fit(data, "cluster", "f =~ y1 + y2 + y3 + y4",
+            estimator = "MLM", likelihood = "wishart", meanstructure = FALSE,
+            store.vcov = TRUE, return_lavaan = TRUE, swain_correction = FALSE,
+            warn = FALSE, ...)
+    }
+    cfg <- fit(d)
+    empirical <- cluster_metric(cfg, "y1")$profile
+    expect_identical(empirical$likelihood_ratio_scaled$status, "ok",
+                     info = empirical$likelihood_ratio_scaled$reason)
+    fits <- attr(cfg, "lavaan_fits")
+    gamma <- lavaan::lavInspect(fits[[1L]], "gamma")
+    i <- which.min(diag(gamma))
+    gamma[i, i] <- 1.5 * gamma[i, i]
+    changed <- fit(d[d$cluster == cfg$cluster[1L], ], nacov = gamma)
+    fits[[1L]] <- attr(changed, "lavaan_fits")[[1L]]
+    attr(cfg, "lavaan_fits") <- fits
+    custom <- cluster_metric(cfg, "y1")$profile
+    expect_equal(custom$likelihood_ratio, empirical$likelihood_ratio, tolerance = 1e-6)
+    expect_identical(custom$likelihood_ratio_scaled$status, "unavailable")
+    expect_match(custom$likelihood_ratio_scaled$reason, "retained Gamma.*nacov")
+})
+
+test_that("nondefault MLM test information leaves only the nominal metric LR", {
+    d <- mlm_profile_data()
+    cfg <- cluster_fit(d, "cluster", "f =~ y1 + y2 + y3 + y4",
+        estimator = "MLM", likelihood = "wishart", h1.information = "unstructured",
+        store.vcov = TRUE, return_lavaan = TRUE, swain_correction = FALSE, warn = FALSE)
+    profile <- cluster_metric(cfg, "y2")$profile
+    expect_true(is.finite(profile$likelihood_ratio$nominal_p_value))
+    sb <- profile$likelihood_ratio_scaled
+    expect_identical(sb$status, "unavailable")
+    expect_match(sb$reason, "default structured expected MLM test options.*h1.information")
+    expect_identical(profile$fit_indices, sb)
+})
+
+test_that("metric MLM inference including Swain uses no multigroup refit or LRT call", {
     cfg <- cluster_invariance(mlm_profile_data(), "cluster", "f =~ y1 + y2 + y3 + y4",
         estimator = "MLM", likelihood = "wishart")$configural
-    lrt <- lavaan::lavTestLRT
-    for (problem in c("unscaled", "invalid scale")) {
-        local({
-            local_mocked_bindings(lavTestLRT = function(...) {
-                ans <- lrt(...)
-                if (problem == "unscaled") attr(ans, "scaled") <- FALSE
-                else attr(ans, "scale")[2L] <- -1
-                ans
-            }, .package = "lavaan")
-            prof <- cluster_metric(cfg, "y2")
-            expect_true(is.finite(prof$profile$likelihood_ratio$nominal_p_value))
-            sb <- prof$profile$likelihood_ratio_scaled
-            expect_identical(sb$status, "unavailable")
-            expect_match(sb$reason, "Invalid joint Satorra-Bentler test or scaling factor")
-            expect_identical(prof$profile$fit_indices, sb)
-        })
-    }
+    cfa <- lavaan::cfa
+    local_mocked_bindings(cfa = function(..., group = NULL) {
+        if (!is.null(group)) stop("Unexpected multigroup refit")
+        cfa(...)
+    }, lavTestLRT = function(...) stop("Unexpected lavaan LRT call"), .package = "lavaan")
+    prof <- cluster_metric(cfg, "y2", metric_rmsea_swain = TRUE)$profile
+    expect_identical(prof$likelihood_ratio_scaled$status, "ok")
+    expect_identical(prof$fit_indices$swain$status, "ok")
+})
+
+test_that("metric MLM scaling fails closed on invalid scales and the perfect-fit override", {
+    cfg <- list(chisq = 3, df = 2, trace = 4)
+    met <- list(chisq = 9, df = 4, trace = 3)
+    expect_error(.metric_mlm_sb(cfg, met, 2, c(30, 90)),
+                 "Invalid joint Satorra-Bentler test or scaling factor")
+    cfg$chisq <- 0
+    met$trace <- 6
+    expect_error(.metric_mlm_sb(cfg, met, 2, c(30, 90)), "perfect-fit override")
+    cfg$chisq <- 3
+    expect_error(.metric_mlm_sb(cfg, met, 3, c(30, 90)),
+                 "Invalid joint Satorra-Bentler test or scaling factor")
+})
+
+test_that("the distributed trace matches lavaan at identical n-weighted estimates", {
+    d <- mlm_profile_data()
+    # Unequal sizes, case deletion, a changed marker, nuisance residual
+    # covariance, and a large common translation of that marker.
+    d <- transform(d, y2 = y2 + 80)
+    m <- "f =~ y1 + y2 + y3 + y4\ny1 ~~ y4"
+    cfg <- cluster_invariance(d, "cluster", m, estimator = "MLM",
+        likelihood = "wishart")$configural
+    run <- .metric_run_profile
+    polished <- NULL
+    local_mocked_bindings(.metric_run_profile = function(..., n_weighted = FALSE) {
+        ans <- run(..., n_weighted = n_weighted)
+        if (n_weighted) polished <<- ans
+        ans
+    })
+    prof <- cluster_metric(cfg, "y2", return_lavaan = TRUE)
+    sb <- prof$profile$likelihood_ratio_scaled
+    expect_identical(sb$status, "ok", info = sb$reason)
+    expect_gt(sb$endpoint$accepted_updates, 0L)
+    expect_false(isTRUE(all.equal(sb$endpoint$ratios, prof$common$final, tolerance = 1e-5)))
+    expect_lt(sb$endpoint$score_decrement, 1e-8)
+    expect_equal(prof$profile$final_chisq, sum(vapply(prof$lavaan_fits, function(fit) {
+        unname(lavaan::fitMeasures(fit, "chisq"))
+    }, numeric(1))))
+
+    j_m <- "f =~ y2 + y1 + y3 + y4\ny1 ~~ y4"
+    args <- list(model = j_m, data = d, group = "cluster", group.equal = "loadings",
+                 estimator = "MLM", likelihood = "wishart", meanstructure = TRUE,
+                 ceq.simple = FALSE)
+    j <- do.call(lavaan::cfa, args)
+    pt <- lavaan::parTable(j)
+    conditional <- lapply(polished$fits, lavaan::parTable)
+    key <- function(pt) paste(pt$lhs, pt$op, pt$rhs)
+    # Lavaan orders the residual covariance consistently in this model.
+    free <- pt[pt$free > 0L, ]
+    start <- vapply(seq_len(nrow(free)), function(i) {
+        local <- conditional[[free$group[i]]]
+        local$est[match(key(free[i, ]), key(local))]
+    }, numeric(1))
+    fixed <- do.call(lavaan::cfa, c(args, list(do.fit = FALSE, optim.force.converged = TRUE,
+        start = start, test = c("standard", "satorra.bentler"), se = "none")))
+    expect_equal(unname(lavaan::coef(fixed)), start, tolerance = 1e-12)
+    tests <- lavaan::lavInspect(fixed, "test")
+    expect_equal(sb$joint_metric_chisq, tests$standard$stat, tolerance = 1e-10)
+    expect_equal(sb$metric_trace, tests$satorra.bentler$trace.UGamma, tolerance = 1e-10)
+    expect_equal(sb$configural_trace, sum(vapply(attr(cfg, "lavaan_fits"), function(fit) {
+        lavaan::lavInspect(fit, "test")$satorra.bentler$trace.UGamma
+    }, numeric(1))), tolerance = 1e-10)
+})
+
+test_that("unequal schools benefit from a separate n-weighted robust endpoint", {
+    set.seed(453)
+    n <- c(36L, 64L, 190L, 610L)
+    d <- do.call(rbind, lapply(seq_along(n), function(j) {
+        f <- stats::rnorm(n[j])
+        e <- matrix((stats::rchisq(4 * n[j], 12) - 12) / sqrt(24) * .45, n[j])
+        data.frame(school = letters[j], y1 = f + e[, 1], y2 = (.6 + j / 6) * f + e[, 2] + j / 2,
+                   y3 = 1.1 * f + e[, 3], y4 = .9 * f + e[, 4])
+    }))
+    m <- "f =~ y1 + y2 + y3 + y4"
+    p <- cluster_invariance(d, "school", m, cluster.equal = "loadings", marker = "y1",
+        estimator = "MLM", likelihood = "wishart")$result$profile
+    sb <- p$likelihood_ratio_scaled
+    expect_identical(sb$status, "ok", info = sb$reason)
+    expect_gt(sb$endpoint$initial_score_decrement, 1e-4)
+    expect_lt(sb$endpoint$score_decrement, 1e-8)
+    joint <- function(equal) lavaan::cfa(m, d, group = "school", estimator = "MLM",
+        likelihood = "wishart", meanstructure = TRUE, group.equal = equal)
+    lrt <- lavaan::lavTestLRT(joint(character()), joint("loadings"),
+        method = "satorra.bentler.2001", test = "satorra.bentler", check_nested = FALSE)
+    expect_equal(sb$statistic, lrt[2, "Chisq diff"], tolerance = 1e-5)
+    expect_equal(sb$df, lrt[2, "Df diff"])
+    expect_equal(sb$scaling_factor, attr(lrt, "scale")[2], tolerance = 1e-5)
+    expected_delta <- diff(lrt$Chisq)
+    # At these sizes, the legacy Wishart discrepancy optimized with n-1
+    # weights differs visibly from lavaan's reported Wishart discrepancy.
+    expect_gt(expected_delta - p$likelihood_ratio$statistic, .001)
+    expect_equal(sb$joint_metric_chisq - sb$joint_configural_chisq, expected_delta,
+                 tolerance = 1e-6)
 })
 
 test_that("saturated MLM configural endpoints work without a mean structure", {
@@ -259,7 +386,7 @@ test_that("experimental metric Swain accepts fractional local df and no mean str
     f <- 1 - (172 - q * (2 * q^2 + 3 * q - 1)) * mean(1 / (n - 1)) / (12 * (7 / 2))
     expect_equal(swain$correction_factor, f)
     expect_equal(swain$rmsea_robust, sqrt(2 * max(f * sb$scaled.test.stat - sb$trace.UGamma, 0) /
-        (sum(n - 1) * 7)), tolerance = 1e-7)
+        (sum(n - 1) * 7)), tolerance = 3e-6)
 })
 
 test_that("experimental metric Swain verifies group-specific free means and fails separately", {

@@ -24,19 +24,26 @@
 ## Measurement invariance
 
 * `cluster_metric()` and metric `cluster_invariance()` profiles support
-  continuous, unweighted listwise MLM fits with Wishart likelihood. When
-  verified against the joint multigroup endpoints, the Satorra-Bentler
+  continuous, unweighted listwise MLM fits with Wishart likelihood. The joint
+  trace is calculated from the exact retained cases and distributed fits,
+  without multigroup refits. The Satorra-Bentler
   configural-versus-metric difference test is reported separately from the
-  unscaled profile LR, whose MLM tail areas are nominal. The same verified
-  refits report robust metric RMSEA and robust RMSEA-D point estimates with
+  unscaled profile LR, whose MLM tail areas are nominal. The robust metric
+  endpoint matches lavaan's sample-size optimization weights while reporting
+  the Wishart discrepancy with sample-size-minus-one weights. The same robust
+  endpoint reports robust metric RMSEA and robust RMSEA-D point estimates with
   Wishart normalization. `metric_rmsea_swain = TRUE` adds a separate
   experimental Swain-adjusted absolute robust metric RMSEA; it does not
   adjust RMSEA-D or inference. The profile uncertainty remains model-based.
 
 * `cluster_scalar()` and scalar `cluster_invariance()` profiles also support
-  continuous, unweighted listwise MLM with Wishart likelihood. Verified joint
-  refits provide separate Satorra-Bentler tests and robust RMSEA-D estimates
-  against configural and metric, plus absolute robust scalar RMSEA. The
+  continuous, unweighted listwise MLM with Wishart likelihood. Distributed
+  traces from the full empirical mean–covariance Gamma provide separate
+  Satorra-Bentler tests and robust RMSEA-D estimates against configural
+  and an internal distributed metric endpoint, plus absolute robust scalar
+  RMSEA. No multigroup refits are required. If scalar MD covariance is
+  unavailable, median configural coordinates start the profile without
+  dropping clusters or reporting MD inference. The
   unscaled scalar-versus-configural LR has nominal tail areas under MLM.
   `scalar_rmsea_swain = TRUE` reports a separate experimental absolute robust
   RMSEA estimate, extrapolating Swain's covariance-only algebra to scalar
