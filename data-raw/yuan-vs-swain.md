@@ -137,6 +137,25 @@ report their paired fractions; the full-cluster summaries show how often every
 planned cluster contributes. The ordinal model has one factor, so Yuan and
 Bartlett coincide.
 
+### Gaussian ML pilot
+
+In the corrected 100-replication pilot, the Wishart configural rejection
+rates below are averages across design cells within each factor count.
+Within each cell the four arms use the same contributing clusters and
+replications.
+
+| Factors | Raw | Swain | Yuan | Bartlett |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 10.8% | 4.4% | 3.4% | 3.4% |
+| 2 | 67.0% | 19.9% | 4.0% | 1.8% |
+
+These averages hide variation across cells. In the balanced two-factor cell
+with 10 clusters of 20, all 100 replications were usable and rejection was
+80%, 9%, 2%, and 1%, respectively. In the unbalanced two-factor cell with 50
+clusters and nominal size 50, only 29 of 100 replications supported a matched
+comparison. Yuan's rejection rate there was 2 of 29, so the estimate is
+conditional on substantial attrition. The nominal target is 5%.
+
 ## Interpretation caveats
 
 Yuan's factor is derived for ordinary ML covariance structure models. Applying it to
