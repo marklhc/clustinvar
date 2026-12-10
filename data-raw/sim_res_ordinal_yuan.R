@@ -25,7 +25,7 @@
 ##   SIM_PRODUCTION=true SIM_CORES=8 Rscript data-raw/sim_res_ordinal_yuan.R
 ##
 ## Controls: SIM_DEFINE_ONLY, SIM_PRODUCTION, SIM_REPS (default 100; production
-## 2500), SIM_SEED (12345), SIM_CORES (up to 8 by default), SIM_BATCH (25),
+## 2500), SIM_SEED (12345), SIM_CORES (up to 50 by default), SIM_BATCH (25),
 ## SIM_CELLS (comma-separated immutable cell IDs; default all), SIM_OUTPUT,
 ## SIM_CONTROLS (true), SIM_CONTINUOUS (false; paired latent-response bridge).
 ## Restart with the same configuration/output directory to reuse checkpoints.
@@ -740,7 +740,7 @@ run_ordinal_simulation <- function() {
   batch <- ordinal_integer("SIM_BATCH", 25L)
   available <- parallel::detectCores()
   if (!is.finite(available)) available <- 1L
-  cores <- ordinal_integer("SIM_CORES", max(1L, min(8L, available - 1L)))
+  cores <- ordinal_integer("SIM_CORES", max(1L, min(50L, available - 1L)))
   if (.Platform$OS.type == "windows" && cores > 1L) stop("Use SIM_CORES=1 on Windows.")
   design <- ordinal_design(controls)
   selected <- Sys.getenv("SIM_CELLS", "")
