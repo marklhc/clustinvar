@@ -85,12 +85,36 @@ A 100-replication pilot (`SIM_REPS=100 SIM_CORES=8`) reproduces the ordering in
 H&B: for every M0-M4 condition the relative mean bias satisfies
 `T_MLb < T_MLy < T_MLs < T_ML`. At the null model (M0) with `N = 50`, the
 90% CI coverage of the true RMSEA is 0.13 for uncorrected ML, 0.97 for Bartlett
-and Yuan, and 0.90 for Swain; at `N = 200` it is 0.88, 1.00, 0.98, and 0.98.
+and Yuan, and 0.90 for Swain; at `N = 200` it is 0.88, 1.00, 1.00, and 0.98.
 The uncorrected statistic is badly anticonservative at small `N`, Swain is close to
 nominal, and Bartlett/Yuan overcorrect at `N = 50`. This is the pattern H&B
 report, and it is the reason Swain remains the package's default. The full
 production grid (2500 replications) is not bundled; the pilot output stays in
 `data-local/`.
+
+## Pilot check of the clustered studies
+
+A 100-replication pilot of the robust MLR generator produced valid pooled draws in
+all 20 design cells (mean `Valid_Reps` = 0.934; the lowest cells are the severely
+unbalanced `J = 50, n_j = 50` conditions). At `J = 10, n_j = 20, balanced` the
+rejection rates at `alpha = .05` are:
+
+| Arm | normal config | wishart config | normal metric | wishart metric |
+| --- | --- | --- | --- | --- |
+| raw | 0.310 | 0.360 | 0.380 | 0.470 |
+| Swain | 0.190 | 0.230 | 0.200 | 0.310 |
+| Yuan | 0.320 | 0.350 | 0.170 | 0.250 |
+| Bartlett | 0.320 | 0.350 | 0.170 | 0.250 |
+
+The `k = 1` rows confirm Yuan equals Bartlett. In the `k = 2` two-factor model the
+same cell gives raw 1.000, Swain 0.727, Yuan 0.586, and Bartlett 0.525 under the
+normal likelihood, so the ordering `raw > Swain > Yuan > Bartlett` matches the
+algebra and the H&B pattern. The cell is badly misfit, so all arms still reject
+often; the correction reduces but does not rescue the statistic there.
+
+The ordinal generator pools the Swain arm through `use_swain = TRUE` (the corrected
+column is not a legal `chisq_col`), and the ordinal `k = 1` model makes Yuan and
+Bartlett identical. Ordinal corrected arms remain labelled heuristics.
 
 ## Interpretation caveats
 
