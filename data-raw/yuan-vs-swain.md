@@ -100,17 +100,21 @@ M1-M4), which is close to but not identical to H&B's rounded Table 1 values
 (0.241, 0.480, 1.349, 2.264). This is the pattern H&B report, and it is the
 reason Swain remains the package's default. Fits with nonconvergence or an
 improper solution are dropped and reported through `Valid_Reps` rather than
-replaced by fresh draws as in H&B, which makes the pilot slightly conservative;
+replaced by fresh draws as in H&B. The fits start from lavaan's defaults;
+H&B started from population values.
 `validate_hb_example()` reproduces the reported Swain factor, statistic, RMSEA, and
 interval before the grid runs. The full production grid (2500
 replications) is not bundled; the pilot output stays in `data-local/`.
 
 ## Pilot check of the clustered studies
 
+### Robust MLR
+
 A 100-replication pilot of the robust MLR generator produced a usable raw
 pooled draw in all 20 design cells. Strict four-arm paired validity (all four
 corrected pools on the same cohort with matching `J`, `df`, and `N`) is 0.934 overall
-and is lowest in the severely unbalanced `J = 50, n_j` conditions (0.22-0.77); the
+and is lowest in the severely unbalanced `J = 50, n_j = 50` conditions (0.23
+at `k = 2` and 0.78 at `k = 1`); the
 summary reports `Valid_<arm>` and `Valid_Reps` separately so raw availability is not
 mistaken for a complete four-arm comparison. At `J = 10, n_j = 20, balanced` the
 rejection rates at `alpha = .05` are:
@@ -119,18 +123,41 @@ rejection rates at `alpha = .05` are:
 | --- | --- | --- | --- | --- |
 | raw | 0.310 | 0.360 | 0.380 | 0.470 |
 | Swain | 0.190 | 0.230 | 0.200 | 0.310 |
-| Yuan | 0.320 | 0.350 | 0.170 | 0.250 |
-| Bartlett | 0.320 | 0.350 | 0.170 | 0.250 |
+| Yuan | 0.160 | 0.190 | 0.150 | 0.200 |
+| Bartlett | 0.160 | 0.190 | 0.150 | 0.200 |
 
 The `k = 1` rows confirm Yuan equals Bartlett. In the `k = 2` two-factor model the
-same cell gives raw 1.000, Swain 0.727, Yuan 0.586, and Bartlett 0.525 under the
-normal likelihood, so the ordering `raw > Swain > Yuan > Bartlett` matches the
-algebra and the H&B pattern. The cell is badly misfit, so all arms still reject
-often; the correction reduces but does not rescue the statistic there.
+same cell gives configural rejection rates of 1.000 (raw), 0.727 (Swain),
+0.566 (Yuan), and 0.444 (Bartlett) under the normal likelihood.
 
-The ordinal generator pools the Swain arm through `use_swain = TRUE` (the corrected
-column is not a legal `chisq_col`), and the ordinal `k = 1` model makes Yuan and
-Bartlett identical. Ordinal corrected arms remain labelled heuristics.
+### Ordinal scores
+
+The 100-replication rerun completed all 56 cells. Every arm produced a pooled
+result in every replication when pooling over available clusters. Requiring
+every planned cluster to contribute was more restrictive: in only 22 of the 48
+latent-response cells did every method retain at least 95% of replications under
+that requirement. For some small, unbalanced conditions, no replication retained
+every cluster. All usable MLR pools reported finite positive scaling factors.
+At `k = 1`, Yuan and Bartlett produced identical statistics and contributing
+clusters throughout the grid.
+
+The table gives equal-cell averages of rejection rates at `alpha = .05` over
+the 48 latent-response cells, using the available-cluster policy. Each rate is
+computed on its arm's contributing clusters. Thresholding can change the
+observed-score covariance model, so these rates are descriptive.
+
+| Estimator | Likelihood | Constraint | Raw | Swain | Yuan = Bartlett |
+| --- | --- | --- | --- | --- | --- |
+| ML | normal | configural | 0.568 | 0.505 | 0.477 |
+| ML | normal | metric | 0.810 | 0.756 | 0.722 |
+| ML | Wishart | configural | 0.537 | 0.462 | 0.431 |
+| ML | Wishart | metric | 0.785 | 0.721 | 0.691 |
+| MLR | normal | configural | 0.392 | 0.317 | 0.288 |
+| MLR | normal | metric | 0.834 | 0.780 | 0.746 |
+| MLR | Wishart | configural | 0.420 | 0.339 | 0.314 |
+| MLR | Wishart | metric | 0.856 | 0.806 | 0.771 |
+
+### Ordinary ML
 
 A 100-replication pilot of the ordinary-ML generator produced a usable raw
 pooled draw in all 20 design cells. Averaged over the cells, the Wishart configural
