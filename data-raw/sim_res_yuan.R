@@ -232,9 +232,6 @@ Analyze <- function(condition, dat, fixed_objects = NULL) {
     ))
     if (inherits(res, "try-error")) next
 
-    n_eff <- if (identical(likelihood, "normal")) res$n_total else
-      res$n_total - res$n_clusters
-
     for (arm in arms) {
       pooled <- attempt(pool_arm(res, arm, suffix, k))
       if (inherits(pooled, "try-error")) next
@@ -242,6 +239,9 @@ Analyze <- function(condition, dat, fixed_objects = NULL) {
       if (is.null(chisq_col) || !chisq_col %in% names(pooled)) next
       if (!is.finite(pooled[[chisq_col]]) || !is.finite(pooled$df) ||
           pooled$df <= 0) next
+
+      n_eff <- if (identical(likelihood, "normal")) pooled$n_total else
+        pooled$n_total - pooled$n_clusters
 
       prefix <- paste0(arm, "_")
       out[paste0(prefix, "T_", suffix)] <- pooled[[chisq_col]]
@@ -294,7 +294,7 @@ Summarize <- function(condition, results, fixed_objects = NULL) {
   for (suffix in combo_suffixes) {
     out_vec <- c(out_vec, summarize_combo(suffix))
   }
-  valid <- sum(!is.na(results[[paste0("T_raw_", combo_suffixes[1])]])) / nrow(results)
+  valid <- sum(!is.na(results[[paste0("raw_T_", combo_suffixes[1])]])) / nrow(results)
   c(out_vec, Valid_Reps = valid)
 }
 
