@@ -210,9 +210,6 @@ pool_arm <- function(results, arm, suffix, k) {
 
 Analyze <- function(condition, dat, fixed_objects = NULL) {
   k <- condition$k
-  likelihood <- condition$likelihood
-  label <- condition$label
-  suffix <- paste(likelihood, label, sep = "_")
 
   model <- mcfa_model(k)
   fit <- attempt(lavaan::cfa(
@@ -223,35 +220,41 @@ Analyze <- function(condition, dat, fixed_objects = NULL) {
     return(empty_analysis())
   }
 
-  res <- attempt(cluster_fit(
-    fit, constraint = constraints[[label]], likelihood = likelihood,
-    check.gradient = FALSE, warn = FALSE
-  ))
-  if (inherits(res, "try-error")) return(empty_analysis())
-
   out <- empty_analysis()
-  n_eff <- if (identical(likelihood, "normal")) res$n_total else
-    res$n_total - res$n_clusters
+  for (i in seq_len(nrow(combos))) {
+    likelihood <- combos$likelihood[i]
+    label <- combos$label[i]
+    suffix <- combo_suffixes[i]
 
-  for (arm in arms) {
-    pooled <- attempt(pool_arm(res, arm, suffix, k))
-    if (inherits(pooled, "try-error")) next
-    chisq_col <- attr(pooled, "chisq_col")
-    if (is.null(chisq_col) || !chisq_col %in% names(pooled)) next
-    if (!is.finite(pooled[[chisq_col]]) || !is.finite(pooled$df) ||
-        pooled$df <= 0) next
+    res <- attempt(cluster_fit(
+      fit, constraint = constraints[[label]], likelihood = likelihood,
+      check.gradient = FALSE, warn = FALSE
+    ))
+    if (inherits(res, "try-error")) next
 
-    prefix <- paste0(arm, "_")
-    out[paste0(prefix, "T_", suffix)] <- pooled[[chisq_col]]
-    out[paste0(prefix, "df_", suffix)] <- pooled$df
-    out[paste0(prefix, "p_", suffix)] <- pooled$p.value
-    out[paste0(prefix, "rmsea_", suffix)] <- pooled$rmsea
+    n_eff <- if (identical(likelihood, "normal")) res$n_total else
+      res$n_total - res$n_clusters
 
-    ci <- clustinvar:::.pooled_rmsea_ci(
-      pooled[[chisq_col]], pooled$df, n_eff, pooled$n_clusters, 0.90
-    )
-    out[paste0(prefix, "ci_lower_", suffix)] <- ci$lower
-    out[paste0(prefix, "ci_upper_", suffix)] <- ci$upper
+    for (arm in arms) {
+      pooled <- attempt(pool_arm(res, arm, suffix, k))
+      if (inherits(pooled, "try-error")) next
+      chisq_col <- attr(pooled, "chisq_col")
+      if (is.null(chisq_col) || !chisq_col %in% names(pooled)) next
+      if (!is.finite(pooled[[chisq_col]]) || !is.finite(pooled$df) ||
+          pooled$df <= 0) next
+
+      prefix <- paste0(arm, "_")
+      out[paste0(prefix, "T_", suffix)] <- pooled[[chisq_col]]
+      out[paste0(prefix, "df_", suffix)] <- pooled$df
+      out[paste0(prefix, "p_", suffix)] <- pooled$p.value
+      out[paste0(prefix, "rmsea_", suffix)] <- pooled$rmsea
+
+      ci <- clustinvar:::.pooled_rmsea_ci(
+        pooled[[chisq_col]], pooled$df, n_eff, pooled$n_clusters, 0.90
+      )
+      out[paste0(prefix, "ci_lower_", suffix)] <- ci$lower
+      out[paste0(prefix, "ci_upper_", suffix)] <- ci$upper
+    }
   }
 
   out

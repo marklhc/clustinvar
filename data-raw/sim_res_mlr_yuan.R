@@ -41,8 +41,8 @@
 ## Run from the package root.
 ##   One-dataset smoke check (definitions + a single fit; not the grid):
 ##     Rscript -e 'Sys.setenv(SIM_DEFINE_ONLY="true"); source("data-raw/sim_res_mlr_yuan.R"); sanity_check_mlr_yuan()'
-##   Small pilot grid (writes provenance to data-local/; no bundled data):
-##     SIM_REPS=25 Rscript data-raw/sim_res_mlr_yuan.R
+##   Pilot grid (writes provenance to data-local/; no bundled data):
+##     SIM_REPS=100 Rscript data-raw/sim_res_mlr_yuan.R
 ##   Production (only after review + pilot; writes data/sim_res_mlr_yuan.rda):
 ##     SIM_PRODUCTION=true SIM_REPS=2500 SIM_SEED=12345 Rscript data-raw/sim_res_mlr_yuan.R
 ##
@@ -74,7 +74,7 @@ env_integer <- function(name, default, lower, upper) {
 
 production  <- env_flag("SIM_PRODUCTION")
 define_only <- env_flag("SIM_DEFINE_ONLY")
-n_reps <- env_integer("SIM_REPS", if (production) 2500L else 25L,
+n_reps <- env_integer("SIM_REPS", if (production) 2500L else 100L,
                       lower = 1L, upper = 2500L)
 sim_seed <- env_integer("SIM_SEED", 12345L, lower = 0L,
                         upper = .Machine$integer.max - 30000L)

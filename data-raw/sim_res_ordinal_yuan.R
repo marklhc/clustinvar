@@ -24,7 +24,7 @@
 ##   SIM_REPS=100 SIM_OUTPUT=data-local/ordinal-yuan-pilot Rscript data-raw/sim_res_ordinal_yuan.R
 ##   SIM_PRODUCTION=true SIM_CORES=8 Rscript data-raw/sim_res_ordinal_yuan.R
 ##
-## Controls: SIM_DEFINE_ONLY, SIM_PRODUCTION, SIM_REPS (default 25; production
+## Controls: SIM_DEFINE_ONLY, SIM_PRODUCTION, SIM_REPS (default 100; production
 ## 2500), SIM_SEED (12345), SIM_CORES (up to 8 by default), SIM_BATCH (25),
 ## SIM_CELLS (comma-separated immutable cell IDs; default all), SIM_OUTPUT,
 ## SIM_CONTROLS (true), SIM_CONTINUOUS (false; paired latent-response bridge).
@@ -724,7 +724,7 @@ run_ordinal_simulation <- function() {
   production <- ordinal_flag("SIM_PRODUCTION")
   controls <- ordinal_flag("SIM_CONTROLS", TRUE)
   continuous <- ordinal_flag("SIM_CONTINUOUS")
-  reps <- ordinal_integer("SIM_REPS", if (production) 2500L else 25L)
+  reps <- ordinal_integer("SIM_REPS", if (production) 2500L else 100L)
   if (production && reps != 2500L) stop("Bundled production results require SIM_REPS=2500.")
   seed <- ordinal_integer("SIM_SEED", 12345L, lower = 0L)
   if (production && (!controls || continuous || seed != 12345L)) {
