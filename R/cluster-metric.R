@@ -14,7 +14,8 @@
 #' @param marker Observed indicator used to normalize the loading pattern.
 #' @param method `"md"` or `"profile"`.
 #' @param clusters Optional cluster IDs to select and re-estimate the pattern.
-#' @param max_steps Maximum profile scoring updates. Zero is allowed.
+#' @param max_steps Maximum scoring updates for the nominal profile. Zero is
+#'   allowed. Verified MLM inference may separately polish its robust endpoint.
 #' @param control Named profile-control list: `max_backtracks` (10),
 #'   `score_tolerance` (1e-6), `objective_tolerance` (1e-7),
 #'   `nuisance_tolerance` (1e-6), and `armijo` (1e-4). For metric profiles
@@ -29,6 +30,14 @@
 #'   admissible interior configural and conditional fits. `"allow"` permits
 #'   nonpositive variances for an unrestricted sensitivity analysis, but
 #'   does not bypass unrelated row or lavaan post-check failures.
+#' @param metric_rmsea_swain Logical. Request the experimental Swain-adjusted
+#'   absolute robust metric RMSEA for a verified MLM Wishart profile. Default
+#'   `FALSE`. This is independent of any configural Swain correction.
+#' @param cfi_robust Logical. Request absolute robust CFI for a verified MLM
+#'   Wishart metric or scalar profile. Default `FALSE`.
+#' @param cfi_robust_swain Logical. Request both ordinary robust CFI and a
+#'   separate experimental Swain sensitivity estimate. Default `FALSE`.
+#'   Independent of the configural and absolute RMSEA Swain switches.
 #' @details
 #' The `"md"` method combines independent ratio estimates with their complete
 #' delta-method covariance matrices. Its Q statistic is an asymptotic Wald-type
@@ -41,8 +50,9 @@
 #' inverse expected efficient information and are not robust to misspecification.
 #'
 #' Both methods require converged configural fits with stored lavaan
-#' objects. Profiles require ordinary continuous ML/Wishart with the standard
-#' test, finite discrepancies, and positive-definite implied observed
+#' objects. Profiles require continuous ordinary ML or MLM with Wishart
+#' likelihood, listwise observations, and the standard test. They require
+#' finite discrepancies and positive-definite implied observed
 #' covariances under either policy. Both policies reject forced configural
 #' convergence and verify a near-zero configural optimizer gradient, even when
 #' the MD covariance is unavailable. Conditional nuisance stationarity and
@@ -107,6 +117,77 @@
 #' ignorable missingness (MCAR or MAR under the modeled likelihood); robust
 #' covariance does not correct bias from a misspecified likelihood or MNAR.
 #' Only profile fitting uses retained sample moments.
+#'
+#' With MLM, available MD covariance is robust but the profile optimizer and
+#' profile uncertainty remain model-based. The unscaled LR has only nominal
+#' chi-square tail areas. Its estimates, nominal LR, and returned conditional
+#' fits use the Wishart `n_j - 1` objective weights. The separate joint
+#' Satorra-Bentler (2001) difference test does not fit a multigroup model.
+#' For this test, the metric endpoint is verified or further optimized by
+#' distributed profiling with `n_j` objective weights, matching lavaan's
+#' multigroup optimizer. Its reported Wishart discrepancy still uses `n_j - 1`.
+#' Each cluster's covariance nuisance directions are projected out before
+#' combining the loading information and robust moment contributions;
+#' the test is not a combination of individually scaled chi-squares.
+#' It uses default structured expected information and verifies empirical
+#' Gamma from the exact retained complete cases. Custom `nacov` is not
+#' supported. The robust comparison is withheld for unrestricted profiles,
+#' unverifiable inputs or endpoints, or invalid scaling. It is also withheld
+#' when lavaan's zero-statistic override for a positive-df configural model
+#' would discard a nonzero endpoint trace. Relaxing `control` does not relax
+#' the robust inference checks. None of these requirements invalidate an
+#' otherwise available profile estimate or nominal LR.
+#'
+#' The same distributed endpoints and traces provide point estimates of absolute
+#' robust metric RMSEA and robust RMSEA-D for adding the loading constraints.
+#' For absolute fit, the estimate is
+#' `sqrt(J * max(T - trace, 0) / ((N - J) * df))`, where `T` is the joint
+#' unscaled metric discrepancy, `trace` is its robust trace of `U Gamma`,
+#' and `df` is its model degrees of freedom. For RMSEA-D, use the metric
+#' minus configural differences in `T`, `trace`, and `df`; do not subtract
+#' endpoint RMSEAs. `N` counts the exact complete cases across the `J`
+#' selected clusters. The Wishart normalization `N - J` agrees with lavaan's
+#' absolute robust RMSEA under Wishart likelihood, but differs from the `N`
+#' used for the RMSEA-D column in `lavaan::lavTestLRT()`. These
+#' trace-corrected estimates are not RMSEAs obtained by treating a scaled
+#' statistic as an ordinary chi-square. They have no intervals and do not
+#' change any test or p-value.
+#'
+#' With `metric_rmsea_swain = TRUE`, an additional experimental point
+#' estimate applies the single-group Swain factor with `p` indicators,
+#' possibly fractional local degrees of freedom `df / J`, and harmonic effective
+#' sample size `1 / mean(1 / (n_j - 1))` across the exact complete-case
+#' group sizes `n_j`. It multiplies only the raw joint metric discrepancy
+#' `T` before subtracting the unchanged robust trace. This requires a
+#' verified MLM Wishart metric profile with no mean structure or with
+#' independently unrestricted observed means at fixed covariance in every
+#' group. It does not adjust robust RMSEA-D, confidence intervals, tests,
+#' or p-values. Limited covariance-only simulations of four-indicator
+#' models with 3 or 30 groups motivated this heuristic; they do not
+#' establish general bias reduction or reliable thresholds. The correction
+#' can produce additional zero estimates even when population misfit is
+#' nonzero.
+#'
+#' Robust CFI compares the verified target endpoint with a same-case
+#' independence baseline. The baseline allows variances and, when modeled,
+#' means to vary freely by cluster. Its joint discrepancy is the sum of
+#' `(n_j - 1) * -log(det(cor(S_j)))`, with `S_j` the Wishart sample
+#' covariance, and its degrees of freedom are `J * p * (p - 1) / 2`.
+#' The baseline trace sums the verified empirical Gamma diagonal entries for
+#' off-diagonal covariance moments, divided by the corresponding sample
+#' variance products. No additional fits are needed.
+#'
+#' Write `e` and `e0` for discrepancy minus robust trace at the target
+#' and baseline. Robust CFI is `1 - max(e, 0) / max(e, e0, 0)`, with a
+#' value of one when both clipped quantities are zero. A nonpositive
+#' baseline excess is flagged as weak: the clipped CFI then cannot
+#' distinguish degrees of relative fit. The package always uses the
+#' verified traces; lavaan instead subtracts ordinary degrees of freedom
+#' at both endpoints if either scaling factor is exactly one.
+#' The experimental Swain CFI multiplies only the target discrepancy by
+#' the same factor used for experimental absolute metric RMSEA, with
+#' the same eligibility rules. Both traces and the entire independence
+#' baseline are unchanged. Neither CFI changes any estimate or test.
 #' @examples
 #' \dontrun{
 #' cfg <- cluster_fit(dat, cluster = "country", model = model,
@@ -123,9 +204,40 @@
 #'   `md$note` explains why, and no MD test is reported.
 #'   `profile` holds optimization status and an `attempts` log (starting
 #'   patterns, termination, accepted updates, and final discrepancies).
-#'   `profile$likelihood_ratio` holds the regular LR under `"require"`.
-#'   Under `"allow"`, only `profile$likelihood_ratio_unrestricted` is
-#'   populated on success; it records affected clusters by endpoint, the
+#'   `profile$likelihood_ratio` holds the unscaled LR under `"require"`.
+#'   With MLM its tail areas are `nominal_p_value` and `nominal_log_p_value`.
+#'   With MLM, `profile$likelihood_ratio_scaled` separately reports
+#'   `status = "ok"`, `method`, `statistic`, `df`, `p_value`, `log_p_value`,
+#'   `scaling_factor`, `joint_configural_chisq`, `joint_metric_chisq`,
+#'   `configural_trace`, `metric_trace`, and `endpoint` provenance (weights,
+#'   ratios, and convergence diagnostics), or `status = "unavailable"` with
+#'   a `reason`. The joint discrepancies are computed without a multigroup
+#'   refit and can differ from the corresponding nominal profile discrepancies.
+#'   For MLM profiles, `profile$fit_indices` contains `status = "ok"` with
+#'   `rmsea_robust` (absolute metric fit) and, when available, a top-level
+#'   `rmsea_diff_robust` (metric versus configural). The `vs_configural`
+#'   entry always reports that comparison, with `status = "ok"` and
+#'   `rmsea_diff_robust`, or `status = "unavailable"` and a `reason`; a failed
+#'   comparison does not suppress absolute indices from a verified target. An
+#'   unavailable target gives `status = "unavailable"` with a `reason`, and
+#'   `vs_configural` carries the same diagnostic. Zero after truncation is an
+#'   estimate, not an unavailable result. With `metric_rmsea_swain = TRUE`,
+#'   `profile$fit_indices$swain`
+#'   reports `status = "ok"`, `rmsea_robust`, `correction_factor`, `df_local`,
+#'   and `effective_n` or `status = "unavailable"` and a `reason`, without
+#'   affecting the unadjusted estimates. Requested CFI results are in
+#'   `profile$fit_indices$cfi` and, for the experimental estimate,
+#'   `profile$fit_indices$cfi_swain`. Each reports `status = "ok"`,
+#'   `cfi_robust`, `weak_baseline`, the unclipped target and baseline
+#'   excesses, the clipped denominator, and target/baseline discrepancies,
+#'   degrees of freedom and traces, with baseline provenance. The Swain
+#'   entry also reports `correction_factor`, `df_local` and `effective_n`.
+#'   Unavailable CFI entries instead give `status = "unavailable"` and a
+#'   `reason`; a baseline failure does not affect RMSEA or tests.
+#'   `fit_indices` is absent for `method = "md"` and for ordinary ML without
+#'   an optional fit-index request.
+#'   Under `"allow"`, only the unscaled `profile$likelihood_ratio_unrestricted`
+#'   test is populated on success; it records affected clusters by endpoint, the
 #'   nonpositive variance estimates, and nominal chi-square sensitivity tail
 #'   areas, not a regular test. Negative LR differences within a small
 #'   machine-precision tolerance scaled by the underlying sample size are
@@ -137,18 +249,25 @@
 #'   `objective_stalled`, `line_search_failed`, `nuisance_not_converged`,
 #'   `initial_inadmissible`, `initial_profile_failed`, and `no_usable_start`.
 #'
-#'   Underlying uncorrected ML fits are used even when `x` contains Swain
-#'   columns. Poor configural fit makes the metric comparison a conditional
+#'   Underlying uncorrected discrepancies are used even when `x` contains
+#'   Swain columns. Poor configural fit makes the metric comparison a conditional
 #'   diagnostic. Cluster contributions are not independent local tests.
 #' @export
 cluster_metric <- function(x, marker, method = c("profile", "md"),
                            clusters = NULL, max_steps = 10L, control = list(),
                            return_lavaan = FALSE,
-                           admissibility = c("require", "allow")) {
+                           admissibility = c("require", "allow"),
+                           metric_rmsea_swain = FALSE,
+                           cfi_robust = FALSE, cfi_robust_swain = FALSE) {
     call <- match.call()
     .reject_invariance_wrapper(x, "`x`")
     method <- match.arg(method)
     admissibility <- match.arg(admissibility)
+    .validate_logical_flag(metric_rmsea_swain, "metric_rmsea_swain")
+    .profile_validate_cfi(cfi_robust, cfi_robust_swain, method, "metric")
+    if (metric_rmsea_swain && method != "profile") {
+        stop("`metric_rmsea_swain = TRUE` requires `method = \"profile\"`.", call. = FALSE)
+    }
     if (method != "profile" && admissibility != "require") {
         stop("`admissibility = \"allow\"` is available only with `method = \"profile\"`.", call. = FALSE)
     }
@@ -163,7 +282,7 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
     if (isTRUE(return_lavaan) && method != "profile") stop("`return_lavaan = TRUE` is available only with `method = \"profile\"`.", call. = FALSE)
     controls <- .metric_control(control, metric_profile = method == "profile")
     collected <- .metric_collect(x, marker, profile = method == "profile",
-                                 admissibility = admissibility)
+                                  admissibility = admissibility, allow_mlm = TRUE)
     summaries <- collected$summaries
     ids <- collected$ids
     covariance_mode <- collected$covariance_mode
@@ -222,9 +341,29 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
         result$diagnostics$profile_fit <- profiling$initial_failure
         result$diagnostics$cluster_profile <- profiling$cluster_diagnostics
         if (isTRUE(return_lavaan) && !is.null(profiling$fits)) result$lavaan_fits <- profiling$fits
+        lr <- profiling$lr
+        if (identical(covariance_mode, "robust")) {
+            robust <- .metric_mlm_inference(x, summaries, profiling, admissibility, metric_rmsea_swain,
+                                            cfi_robust, cfi_robust_swain)
+            result$profile$likelihood_ratio_scaled <- robust$likelihood_ratio_scaled
+            result$profile$fit_indices <- robust$fit_indices
+            if (admissibility == "require" && !is.null(lr)) {
+                lr <- list(statistic = lr$statistic, df = lr$df,
+                           nominal_p_value = lr$p_value, nominal_log_p_value = lr$log_p_value,
+                           inference = "nominal unscaled chi-square reference under MLM")
+            }
+        } else if (metric_rmsea_swain || cfi_robust || cfi_robust_swain) {
+            indices <- .profile_cfi_unavailable("Robust CFI requires a verified MLM Wishart profile.",
+                                                cfi_robust, cfi_robust_swain)
+            if (metric_rmsea_swain) {
+                indices$swain <- .profile_index_unavailable(
+                    "Experimental Swain metric RMSEA requires a verified MLM Wishart profile.")
+            }
+            result$profile$fit_indices <- indices
+        }
         # Name both slots even when NULL to prevent `$` partial matching.
-        result$profile["likelihood_ratio"] <- list(if (admissibility == "require") profiling$lr)
-        result$profile["likelihood_ratio_unrestricted"] <- list(if (admissibility == "allow") profiling$lr)
+        result$profile["likelihood_ratio"] <- list(if (admissibility == "require") lr)
+        result$profile["likelihood_ratio_unrestricted"] <- list(if (admissibility == "allow") lr)
         if (!is.null(profiling$lr_note)) result$profile$likelihood_ratio_note <- profiling$lr_note
     }
     class(result) <- "cluster_metric"
@@ -263,7 +402,8 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
 #' @param ... Unused.
 #' @return Invisibly returns `x`. Prints a header (method, marker, number of
 #'   clusters), the MD Q test if available, and, for the profile method, the
-#'   status, accepted updates, and any regular or unrestricted LR.
+#'   status, accepted updates, any unscaled, unrestricted, or MLM scaled LR, and
+#'   requested robust CFI estimates or their unavailability.
 #' @export
 print.cluster_metric <- function(x, ...) {
     cat("<cluster_metric>", x$method, "method; marker =", x$marker,
@@ -278,11 +418,22 @@ print.cluster_metric <- function(x, ...) {
         "; accepted updates =", x$profile$accepted_updates, "\n")
     if (!is.null(x$profile$likelihood_ratio_note)) cat(x$profile$likelihood_ratio_note, "\n")
     lr <- x$profile[["likelihood_ratio"]]
-    if (!is.null(lr)) cat("Profile LR =", format(lr$statistic), "on", lr$df,
-                          "df; p =", format.pval(lr$p_value), "\n")
+    if (!is.null(lr)) {
+        cat("Profile LR =", format(lr$statistic), "on", lr$df,
+            if (is.null(lr$nominal_p_value)) "df; p =" else "df; nominal unscaled p =",
+            format.pval(lr$nominal_p_value %||% lr$p_value), "\n")
+    }
     lr <- x$profile[["likelihood_ratio_unrestricted"]]
     if (!is.null(lr)) cat("Unrestricted profile LR =", format(lr$statistic), "on", lr$df,
                           "df; nominal sensitivity p =", format.pval(lr$nominal_p_value), "\n")
+    scaled <- x$profile[["likelihood_ratio_scaled"]]
+    if (identical(scaled$status, "ok")) {
+        cat("Joint Satorra-Bentler scaled LR =", format(scaled$statistic), "on", scaled$df,
+            "df; p =", format.pval(scaled$p_value), "\n")
+    } else if (!is.null(scaled)) {
+        cat("Joint Satorra-Bentler scaled LR unavailable:", scaled$reason, "\n")
+    }
+    .profile_print_cfi(x$profile$fit_indices)
     invisible(x)
 }
 
@@ -394,7 +545,8 @@ summary.cluster_metric <- function(object, ...) object
 # Validate retained configural fits and build the per-cluster loading-ratio
 # summaries shared by metric and scalar MD and profiling. No refits happen here.
 .metric_collect <- function(x, marker, profile = FALSE, admissibility = "require",
-                            verify_endpoint = profile) {
+                            verify_endpoint = profile, allow_mlm = FALSE,
+                            optional_mlm_covariance = FALSE) {
     fits <- .stored_cluster_lavaan_fits(x)
     if (is.null(fits)) {
         stop(
@@ -441,9 +593,11 @@ summary.cluster_metric <- function(object, ...) object
         if (.lavaan_has_sampling_weights(fit)) {
             stop("Sampling weights are unsupported in cluster '", id, "'.", call. = FALSE)
         }
-        mode <- if (profile) {
-            .metric_profile_options(opts, id)
-            "model.based"
+        mlm_wishart <- allow_mlm && identical(opts$estimator.orig %||% opts$estimator, "MLM") &&
+            identical(opts$likelihood, "wishart")
+        use_profile <- profile || (optional_mlm_covariance && mlm_wishart)
+        mode <- if (use_profile) {
+            .metric_profile_options(opts, id, allow_mlm = allow_mlm)
         } else {
             .md_covariance_mode(opts, id)
         }
@@ -467,7 +621,10 @@ summary.cluster_metric <- function(object, ...) object
                     opts$test, opts$standard.test, opts$scaled.test)), na.last = TRUE),
                 likelihood = opts$likelihood,
                 missing = opts$missing,
-                se = opts$se,
+                # A scalar MLM profile can proceed without MD covariance.
+                # Keep comparing estimator and test settings; only the SE
+                # option is irrelevant to the distributed fit and SB trace.
+                se = if (!(optional_mlm_covariance && mlm_wishart)) opts$se,
                 information = opts$information,
                 observed.information = opts$observed.information,
                 h1.information = opts$h1.information,
@@ -590,8 +747,9 @@ summary.cluster_metric <- function(object, ...) object
         }
         # MD uses estimates and their parameter covariance, not sample moments.
         moments <- NULL
-        profile_inputs <- if (verify_endpoint && identical(mode, "model.based")) {
-            if (!profile) .metric_profile_options(opts, id)
+        profile_inputs <- if (verify_endpoint &&
+            (use_profile || identical(mode, "model.based") || mlm_wishart)) {
+            if (!use_profile) .metric_profile_options(opts, id, allow_mlm = allow_mlm)
             sampstat <- lavaan::lavInspect(fit, "sampstat")
             sample_cov <- sampstat$cov[canonical_vars, canonical_vars, drop = FALSE]
             n_obs <- as.numeric(lavaan::lavInspect(fit, "nobs"))[1]
@@ -618,16 +776,16 @@ summary.cluster_metric <- function(object, ...) object
                                         post_check, row_admissible, row_note, admissibility)
         }
         load_cov <- function() {
-            if (profile) {
+            if (use_profile) {
                 if (!profile_inputs$admissible) stop("Configural fit is not admissible for MD.")
                 .md_covariance_mode(opts, id)
             }
             .metric_loading_covariance(fit, pt, rows, canonical_vars, id)
         }
-        covload <- if (profile) tryCatch(load_cov(), error = identity) else load_cov()
+        covload <- if (use_profile) tryCatch(load_cov(), error = identity) else load_cov()
         loadings <- lambda[c(marker, setdiff(canonical_vars, marker))]
-        md_inputs <- .metric_ratio_summary(loadings, covload, marker, id, optional = profile)
-        if (profile) {
+        md_inputs <- .metric_ratio_summary(loadings, covload, marker, id, optional = use_profile)
+        if (use_profile) {
             profile_inputs["loading_covariance"] <- list(if (!inherits(covload, "error")) covload)
             profile_inputs$loading_covariance_note <- if (inherits(covload, "error")) conditionMessage(covload)
         }

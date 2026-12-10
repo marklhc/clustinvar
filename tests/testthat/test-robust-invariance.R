@@ -1006,7 +1006,7 @@ test_that("reused robust Swain omission matches explicit FALSE", {
     )
 })
 
-test_that("direct robust scalar profile is rejected", {
+test_that("direct normal-likelihood robust scalar profile is rejected", {
     dat <- robust_invariance_data()
     model <- "f =~ y1 + y2 + y3 + y4"
     cfg <- cluster_invariance(dat, cluster = "cluster", model = model,

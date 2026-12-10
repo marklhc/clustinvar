@@ -3,21 +3,26 @@
     2 * sum(log(diag(root)))
 }
 
-.metric_profile_options <- function(opts, id) {
+.metric_profile_options <- function(opts, id, allow_mlm = FALSE) {
     estimator <- opts$estimator.orig %||% opts$estimator
-    if (estimator %in% .robust_estimators) {
+    mlm <- allow_mlm && identical(estimator, "MLM") &&
+        identical(opts$likelihood, "wishart")
+    if (estimator %in% .robust_estimators && !mlm) {
         stop("Robust estimators are supported only with `method = \"md\"`; the ",
-             "profile optimizer remains ordinary-ML Wishart machinery.", call. = FALSE)
+             "only robust profiles supported use MLM with Wishart likelihood.",
+             call. = FALSE)
     }
     if (!identical(opts$std.ov, FALSE)) {
         stop("Cluster '", id, "': measurement invariance requires `std.ov = FALSE` (common observed units and origins).", call. = FALSE)
     }
-    if (!identical(estimator, "ML") || !identical(opts$likelihood, "wishart") ||
+    if (!(identical(estimator, "ML") || mlm) || !identical(opts$likelihood, "wishart") ||
         !identical(opts$missing, "listwise") || !identical(opts$categorical, FALSE) ||
-        .is_scaled_estimator(opts) || !"standard" %in% opts$test) {
-        stop("Cluster '", id, "': metric profiles require continuous ordinary ML, ",
-             "Wishart likelihood, listwise observations, and the standard test.", call. = FALSE)
+        (!mlm && .is_scaled_estimator(opts)) || !"standard" %in% opts$test ||
+        (mlm && (!identical(opts$estimator, "ML") || !identical(opts$conditional.x, FALSE)))) {
+        stop("Cluster '", id, "': profiles require continuous unconditional ordinary ML ",
+             "or MLM, Wishart likelihood, listwise observations, and the standard test.", call. = FALSE)
     }
+    if (mlm) "robust" else "model.based"
 }
 
 .metric_variance_issues <- function(pt, id, endpoint) {
@@ -31,7 +36,10 @@
 # covariance. Record strict interiority separately from existing profile LR
 # eligibility, including when the conditional fits will not be retained.
 .profile_fit_interior <- function(fit) {
-    estimates <- lavaan::lavInspect(fit, "est")
+    .profile_est_interior(lavaan::lavInspect(fit, "est"))
+}
+
+.profile_est_interior <- function(estimates) {
     all(vapply(estimates[c("theta", "psi")], function(mat) {
         is.matrix(mat) && length(mat) > 0L && all(is.finite(mat)) &&
             !inherits(try(chol(mat), silent = TRUE), "try-error")
@@ -57,8 +65,7 @@
     }, error = function(e) FALSE)
 }
 
-.metric_discrepancy <- function(fit, moments, indicators) {
-    implied <- lavaan::lavInspect(fit, "implied")
+.metric_wishart_chisq <- function(implied, moments, indicators) {
     sigma <- implied$cov[indicators, indicators, drop = FALSE]
     if (any(!is.finite(sigma))) stop("Implied observed covariance is not finite.", call. = FALSE)
     root <- tryCatch(chol(sigma), error = function(e) NULL)
@@ -73,7 +80,11 @@
         }
         discrepancy <- discrepancy + drop(crossprod(residual, precision %*% residual))
     }
-    direct <- (moments$n - 1) * discrepancy
+    (moments$n - 1) * discrepancy
+}
+
+.metric_discrepancy <- function(fit, moments, indicators) {
+    direct <- .metric_wishart_chisq(lavaan::lavInspect(fit, "implied"), moments, indicators)
     chisq <- unname(lavaan::fitMeasures(fit, "chisq"))
     discrepancy_error <- abs(direct - chisq)
     if (length(chisq) != 1L || !is.finite(direct) ||
@@ -130,10 +141,7 @@
          variance_issues = issues)
 }
 
-# The nested models' discrepancies are calculated separately. Allow roundoff
-# in their subtraction, but do not turn a materially negative LR into a test.
-.profile_lr_test <- function(constrained, configural, df, error_scale = NULL) {
-    difference <- constrained - configural
+.profile_discrepancy_tolerance <- function(constrained, configural, error_scale) {
     # Allow for cancellation at the scale of the discrepancies and for
     # roundoff from forming them. The sample-size term is already an
     # absolute allowance; multiplying it by the discrepancy scale again
@@ -143,6 +151,14 @@
     if (!is.null(error_scale) && is.finite(error_scale) && error_scale > 0) {
         tolerance <- max(tolerance, 100 * .Machine$double.eps * error_scale)
     }
+    tolerance
+}
+
+# Allow cancellation in the difference of separately evaluated discrepancies,
+# without converting a materially negative LR to a test.
+.profile_lr_test <- function(constrained, configural, df, error_scale = NULL) {
+    difference <- constrained - configural
+    tolerance <- .profile_discrepancy_tolerance(constrained, configural, error_scale)
     if (!is.finite(difference) || difference < -tolerance) {
         return(list(test = NULL, note = paste0(
             "Profile likelihood-ratio test unavailable: invalid discrepancy difference (",
@@ -165,19 +181,13 @@
     crossprod(d_sigma, weighted)
 }
 
-.metric_score_components <- function(ratios, fit, moments, factor, indicators,
-                                     residual_pairs) {
-    # With a mean structure, each conditional fit freely estimates every
-    # observed intercept and fixes factor means to zero. At its optimum the
-    # implied means equal the sample means, so the mean discrepancy is zero;
-    # expected covariance/mean information is orthogonal, leaving these
-    # covariance-only profile scores and information unchanged.
+.metric_cov_tangent <- function(ratios, fit, factor, indicators, residual_pairs,
+                                marker_scale = 1) {
     marker <- setdiff(indicators, names(ratios))
     a <- c(stats::setNames(1, marker), ratios)[indicators]
     p <- length(a)
-    q <- p - 1L
     estimates <- lavaan::lavInspect(fit, "est")
-    psi <- unname(estimates$psi[factor, factor])
+    psi <- unname(estimates$psi[factor, factor]) * marker_scale^2
     theta <- estimates$theta[indicators, indicators, drop = FALSE]
     sigma <- psi * tcrossprod(a) + theta
     root <- chol(sigma)
@@ -194,7 +204,18 @@
             tcrossprod(basis[, i], basis[, j]) + tcrossprod(basis[, j], basis[, i])
         })
     )
-    d_sigma <- vapply(derivatives, as.vector, numeric(p * p))
+    list(sigma = sigma, psi = psi, theta = theta, precision = precision,
+         derivatives = derivatives)
+}
+
+.metric_score_components <- function(ratios, fit, moments, factor, indicators,
+                                     residual_pairs) {
+    # Free observed means leave the covariance profile score unchanged.
+    tangent <- .metric_cov_tangent(ratios, fit, factor, indicators, residual_pairs)
+    precision <- tangent$precision
+    derivatives <- tangent$derivatives
+    d_sigma <- vapply(derivatives, as.vector, numeric(length(precision)))
+    q <- length(ratios)
     m <- moments$n - 1
     kernel <- precision %*% moments$covariance %*% precision - precision
     score <- drop(m / 2 * crossprod(d_sigma, as.vector(kernel)))
@@ -217,8 +238,8 @@
     if (any(!is.finite(i_profile)) || inherits(try(chol(i_profile), silent = TRUE), "try-error")) stop("Efficient profile information is not positive definite.", call. = FALSE)
     list(score = score, information = information,
          profile_score = score[seq_len(q)], profile_information = i_profile,
-         nuisance_decrement = nuisance_decrement, sigma = sigma,
-         psi = psi, theta = theta)
+         nuisance_decrement = nuisance_decrement, sigma = tangent$sigma,
+         psi = tangent$psi, theta = tangent$theta)
 }
 
 .profile_partable_template <- function(fit) {
@@ -264,7 +285,7 @@
 }
 
 .metric_profile_once <- function(ratios, summaries, previous_fits = NULL, baseline = TRUE,
-                                 templates = NULL) {
+                                 templates = NULL, n_weighted = FALSE) {
     ids <- names(summaries)
     factors <- summaries[[1]]$factor
     indicators <- summaries[[1]]$indicators
@@ -335,17 +356,25 @@
     }
     if (length(failures)) return(list(ok = FALSE, failures = failures,
                                       fits = result_fits, components = components))
-    score <- Reduce(`+`, lapply(components, `[[`, "profile_score"))
-    information <- Reduce(`+`, lapply(components, `[[`, "profile_information"))
+    .metric_profile_state(ratios, result_fits, components, summaries, n_weighted)
+}
+
+.metric_profile_state <- function(ratios, fits, components, summaries, n_weighted) {
+    weights <- if (n_weighted) vapply(summaries, function(s) {
+        s$moments$n / (s$moments$n - 1)
+    }, numeric(1)) else rep(1, length(summaries))
+    score <- Reduce(`+`, Map(function(x, w) w * x$profile_score, components, weights))
+    information <- Reduce(`+`, Map(function(x, w) w * x$profile_information, components, weights))
     decrement <- tryCatch(drop(crossprod(score, solve(information, score))), error = function(e) Inf)
-    chisq <- sum(vapply(components, `[[`, numeric(1), "chisq"))
-    if (!is.finite(decrement) || decrement < 0 || !is.finite(chisq)) {
+    chisq <- vapply(components, `[[`, numeric(1), "chisq")
+    objective <- sum(weights * chisq)
+    if (!is.finite(decrement) || decrement < 0 || !is.finite(objective)) {
         return(list(ok = FALSE, failures = list("Global profile discrepancy, score or information is invalid.")))
     }
-    list(ok = TRUE, ratios = ratios, fits = result_fits, components = components,
-         chisq = chisq,
+    list(ok = TRUE, ratios = ratios, fits = fits, components = components,
+         chisq = sum(chisq), objective = objective,
          score = score, information = information, decrement = decrement,
-         max_nuisance_decrement = max(vapply(components, `[[`, numeric(1), "nuisance_decrement")),
+         max_nuisance_decrement = max(weights * vapply(components, `[[`, numeric(1), "nuisance_decrement")),
          admissible = all(vapply(components, `[[`, logical(1), "admissible")),
          discrepancy_error = max(vapply(components, `[[`, numeric(1), "discrepancy_error")))
 }
@@ -477,14 +506,20 @@
 }
 
 .metric_run_profile <- function(initial_ratios, summaries, cfg, max_steps, control,
-                                baseline = TRUE, admissibility = "require") {
+                                baseline = TRUE, admissibility = "require",
+                                initial_state = NULL, n_weighted = FALSE) {
     started <- proc.time()[["elapsed"]]
     configural_chisq <- sum(vapply(summaries, `[[`, numeric(1), "configural_chisq"))
     # .metric_profile_once() returns ok = TRUE only if any post-check
     # failures are independently diagnosed as variance-only.
     eligible <- function(state) admissibility == "allow" || isTRUE(state$admissible)
-    evaluations <- 1L
-    current <- .metric_profile_once(initial_ratios, summaries, baseline = baseline)
+    evaluations <- if (is.null(initial_state)) 1L else 0L
+    current <- if (is.null(initial_state)) {
+        .metric_profile_once(initial_ratios, summaries, baseline = baseline, n_weighted = n_weighted)
+    } else {
+        .metric_profile_state(initial_state$ratios, initial_state$fits,
+                              initial_state$components, summaries, n_weighted)
+    }
     trial_failures <- list()
     empty_trace <- data.frame()
     if (!isTRUE(current$ok)) {
@@ -549,12 +584,13 @@
                 alpha <- 2^(-backtrack)
                 candidate_ratios <- current$ratios + alpha * direction
                 candidate <- .metric_profile_once(candidate_ratios, summaries,
-                    previous_fits = current$fits, baseline = baseline, templates = templates)
+                    previous_fits = current$fits, baseline = baseline, templates = templates,
+                    n_weighted = n_weighted)
                 evaluations <- evaluations + 1L
-                armijo_bound <- current$chisq - 2 * control$armijo * alpha * predicted_ascent
-                 good <- isTRUE(candidate$ok) && eligible(candidate) &&
+                armijo_bound <- current$objective - 2 * control$armijo * alpha * predicted_ascent
+                good <- isTRUE(candidate$ok) && eligible(candidate) &&
                     candidate$max_nuisance_decrement <= control$nuisance_tolerance &&
-                    candidate$chisq <= armijo_bound
+                    candidate$objective <= armijo_bound
                 if (good) {
                     candidate$ratios <- candidate_ratios
                     accepted <- TRUE
@@ -565,14 +601,14 @@
                     reason = if (!isTRUE(candidate$ok)) candidate$failures else
                          if (!eligible(candidate)) "Conditional state is inadmissible." else
                         if (candidate$max_nuisance_decrement > control$nuisance_tolerance) "Conditional nuisance scores exceed tolerance." else
-                        paste0("Armijo objective condition failed (trial = ", signif(candidate$chisq, 7),
+                        paste0("Armijo objective condition failed (trial = ", signif(candidate$objective, 7),
                                ", bound = ", signif(armijo_bound, 7), ")."))
             }
             if (!accepted) {
                 status <- "line_search_failed"
                 break
             }
-            improvement <- current$chisq - candidate$chisq
+            improvement <- current$objective - candidate$objective
             current <- candidate
             accepted_updates <- accepted_updates + 1L
             trace <- rbind(trace, trace_row(current, iteration, alpha, backtrack))
@@ -646,5 +682,326 @@
                 all(vapply(current$fits, .profile_fit_interior, logical(1)))),
         trace = trace, failures = trial_failures, initial_failure = NULL,
         cluster_diagnostics = cluster_diagnostics,
-        fits = current$fits, lr = lr, lr_note = lr_note)
+        fits = current$fits, lr = lr, lr_note = lr_note, state = current)
+}
+
+# MLM inference has its own n-weighted endpoint. The reported nominal LR,
+# common estimates, retained fits, and profile covariance remain n-1 weighted.
+.metric_mlm_inference <- function(cfg, summaries, profiling, admissibility, metric_rmsea_swain = FALSE,
+                                  cfi_robust = FALSE, cfi_robust_swain = FALSE) {
+    unavailable <- function(reason) {
+        diagnostic <- .profile_index_unavailable(reason)
+        indices <- c(diagnostic, list(vs_configural = diagnostic))
+        if (metric_rmsea_swain) indices$swain <- diagnostic
+        indices <- c(indices, .profile_cfi_unavailable(reason, cfi_robust, cfi_robust_swain))
+        list(likelihood_ratio_scaled = diagnostic, fit_indices = indices)
+    }
+    if (admissibility != "require") {
+        return(unavailable("Unrestricted sensitivity profiles do not support the scaled test."))
+    }
+    issue <- .profile_mlm_issue(profiling)
+    if (!is.null(issue)) return(unavailable(issue))
+    fits <- .stored_cluster_lavaan_fits(cfg)[names(summaries)]
+    vars <- summaries[[1L]]$indicators
+    n <- vapply(summaries, function(z) z$moments$n, numeric(1))
+    gammas <- .profile_index_guard(Map(.profile_mlm_case_gamma, fits, summaries, names(summaries)))
+    if (identical(gammas$status, "unavailable")) return(unavailable(gammas$reason))
+    cov_gammas <- Map(.profile_mlm_cov_gamma, gammas, summaries)
+    fit <- .profile_index_guard(.metric_mlm_endpoint(cfg, summaries, profiling$ratios, cov_gammas,
+                                                    initial_state = profiling$state))
+    if (identical(fit$status, "unavailable")) return(unavailable(fit$reason))
+    metric <- fit$stats
+
+    configural <- .profile_index_guard(.profile_mlm_configural_endpoint(fits, summaries, gammas))
+    scaled <- if (identical(configural$status, "unavailable")) configural else
+        .profile_index_guard(.metric_mlm_sb(configural, metric, profiling$lr$df, n))
+    if (identical(scaled$status, "ok")) scaled$endpoint <- fit$endpoint
+    indices <- .profile_mlm_absolute_rmsea(metric, n, "metric")
+    difference <- if (identical(scaled$status, "unavailable")) scaled else
+        .profile_index_guard(.metric_mlm_fit_indices(configural, metric, n))
+    if (identical(difference$status, "ok")) {
+        indices$rmsea_diff_robust <- difference$rmsea_diff_robust
+        difference$rmsea_robust <- NULL
+    }
+    indices$vs_configural <- difference
+    if (metric_rmsea_swain || cfi_robust_swain) {
+        correction <- .profile_index_guard(.metric_mlm_swain_factor(fit$fits, metric, n, vars))
+        if (metric_rmsea_swain) {
+            indices$swain <- .profile_mlm_absolute_rmsea(metric, n, "metric", correction)
+        }
+    } else {
+        correction <- NULL
+    }
+    indices <- c(indices, .profile_mlm_cfi_indices(metric, summaries, cov_gammas,
+                                                 cfi_robust, cfi_robust_swain, correction))
+    list(likelihood_ratio_scaled = scaled, fit_indices = indices)
+}
+
+.metric_mlm_endpoint <- function(cfg, summaries, start, gammas, initial_state = NULL) {
+    polished <- .metric_run_profile(start, summaries, cfg, max_steps = 25L,
+        control = .profile_mlm_polish_control(), baseline = FALSE, initial_state = initial_state,
+        n_weighted = TRUE)
+    .profile_mlm_certify_polish(polished, "metric")
+    blocks <- Map(function(fit, s, gamma) {
+        if (!.metric_mlm_at_sample_means(fit, s)) {
+            stop("The metric endpoint does not reproduce the unrestricted observed means.", call. = FALSE)
+        }
+        block <- .metric_mlm_trace_block(fit, s, polished$ratios, gamma)
+        if (!isTRUE(lavaan::lavInspect(fit, "test")$standard$df == block$df)) {
+            stop("Conditional metric degrees of freedom do not match the covariance tangent.", call. = FALSE)
+        }
+        block
+    }, polished$fits, summaries, gammas)
+    list(stats = .profile_mlm_endpoint_stats(blocks, summaries, polished, length(start)),
+         endpoint = c(.profile_mlm_provenance(polished), list(ratios = polished$ratios)),
+         fits = polished$fits)
+}
+
+.metric_mlm_sb <- function(configural, metric, expected_df, n) {
+    c(.profile_mlm_sb(configural, metric, expected_df, n, "configural"),
+      list(joint_configural_chisq = configural$chisq, joint_metric_chisq = metric$chisq,
+           configural_trace = configural$trace, metric_trace = metric$trace))
+}
+
+.metric_mlm_solve <- function(info, rhs) {
+    # Check rank in parameter-standardized coordinates, not in the units
+    # of variances, residual covariances, or the chosen loading marker.
+    if (any(!is.finite(info)) || any(diag(info) <= 0)) {
+        stop("Expected information is not positive definite.", call. = FALSE)
+    }
+    sd <- sqrt(diag(info))
+    scaled <- info / outer(sd, sd)
+    if (rcond(scaled) <= sqrt(.Machine$double.eps)) {
+        stop("Expected information is rank-deficient.", call. = FALSE)
+    }
+    R <- chol(scaled)
+    backsolve(R, forwardsolve(t(R), rhs / sd)) / sd
+}
+
+# All means are free at fixed covariance, so their residualized rows in U
+# vanish, including contributions from Gamma's mean/covariance cross block.
+# In covariance-vech coordinates, W = D' (K x K) D / 2 (D duplicates the
+# symmetric entries). P removes each cluster's own nuisance directions.
+.metric_mlm_trace_block <- function(fit, summary, ratios, gamma, marker_scale = 1) {
+    vars <- summary$indicators
+    tangent <- .metric_cov_tangent(ratios, fit, summary$factor, vars,
+                                   summary$residual_pair_names, marker_scale)
+    lower <- lower.tri(tangent$sigma, diag = TRUE)
+    W <- .profile_mlm_cov_weight(tangent$precision, lower)
+    D <- vapply(tangent$derivatives, function(d) d[lower], numeric(sum(lower)))
+    q <- length(ratios)
+    .profile_mlm_trace_block(W, D, q, gamma)
+}
+
+.profile_mlm_cov_weight <- function(K, lower) {
+    pairs <- which(lower, arr.ind = TRUE)
+    i <- pairs[, 1L]
+    j <- pairs[, 2L]
+    half_diag <- ifelse(i == j, 0.5, 1)
+    outer(half_diag, half_diag) * (K[i, i] * K[j, j] + K[i, j] * K[j, i])
+}
+
+.profile_mlm_trace_block <- function(W, D, q, gamma) {
+    A <- D[, seq_len(q), drop = FALSE]
+    Z <- D[, -seq_len(q), drop = FALSE]
+    WZ <- W %*% Z
+    B <- crossprod(Z, WZ)
+    projected <- A - Z %*% .metric_mlm_solve(B, crossprod(WZ, A))
+    WP <- W %*% projected
+    list(trace = sum(W * gamma) -
+             sum(diag(.metric_mlm_solve(B, crossprod(WZ, gamma %*% WZ)))),
+         information = crossprod(projected, WP), meat = crossprod(WP, gamma %*% WP),
+         df = nrow(D) - ncol(Z))
+}
+
+.metric_mlm_at_sample_means <- function(fit, s) {
+    if (!s$mean_structure) return(TRUE)
+    implied <- lavaan::lavInspect(fit, "implied")$mean
+    means <- implied[s$indicators]
+    length(means) == length(s$indicators) &&
+        isTRUE(all(abs(means - s$moments$mean) <= 1e-5 * sqrt(diag(s$moments$covariance))))
+}
+
+.profile_mlm_case_gamma <- function(fit, s, id) {
+    fail <- function(reason) stop(reason, " in cluster '", id, "'.", call. = FALSE)
+    opts <- lavaan::lavInspect(fit, "options")
+    required <- list(estimator = "ML", estimator.orig = "MLM", likelihood = "wishart",
+        missing = "listwise", meanstructure = s$mean_structure, conditional.x = FALSE,
+        categorical = FALSE, std.ov = FALSE, mimic = "lavaan", ridge = FALSE,
+        gamma.n.minus.one = FALSE, gamma.unbiased = FALSE, gamma.vcov.mplus = FALSE,
+        gamma.wls.mplus = FALSE, information = rep("expected", 2L),
+        h1.information = rep("structured", 2L), information.expected.mplus = FALSE,
+        observed.information = c("hessian", "h1"), standard.test = "standard",
+        scaled.test = "standard", group.w.free = FALSE, correlation = FALSE)
+    mismatch <- names(required)[!vapply(names(required), function(key) {
+        identical(opts[[key]], required[[key]])
+    }, logical(1))]
+    if (!"satorra.bentler" %in% opts$test) mismatch <- c(mismatch, "test")
+    if (isTRUE(opts$ridge.x)) mismatch <- c(mismatch, "ridge.x")
+    if (length(fit@Data@cluster) || .lavaan_has_sampling_weights(fit)) {
+        fail("Cannot verify independent unweighted MLM cases")
+    }
+    if (length(mismatch)) {
+        fail(paste0("Cannot verify default structured expected MLM test options (",
+                    paste(mismatch, collapse = ", "), ")"))
+    }
+    if (!.profile_fit_interior(fit)) fail("Configural endpoint is not interior")
+    if (!.metric_mlm_at_sample_means(fit, s)) {
+        fail("The configural endpoint does not reproduce the unrestricted observed means")
+    }
+    vars <- s$indicators
+    p <- length(vars)
+    n <- s$moments$n
+    cases <- if (identical(fit@Data@data.type, "full")) lavaan::lavInspect(fit, "data")
+    if (!is.matrix(cases) || !all(vars %in% colnames(cases)) || nrow(cases) != n ||
+        any(!is.finite(cases[, vars, drop = FALSE]))) {
+        fail("Retained complete-case observations unavailable")
+    }
+    cases <- cases[, vars, drop = FALSE]
+    center <- colMeans(cases)
+    centered <- sweep(cases, 2L, center, "-")
+    sd <- sqrt(diag(s$moments$covariance))
+    if (any(abs(crossprod(centered) / (n - 1) - s$moments$covariance) >
+            1e-8 * outer(sd, sd)) ||
+        (s$mean_structure && any(abs(center - s$moments$mean) > 1e-8 * sd))) {
+        fail("Retained complete-case observations do not reproduce the Wishart sample moments")
+    }
+    lower <- which(lower.tri(matrix(0, p, p), diag = TRUE), arr.ind = TRUE)
+    products <- centered[, lower[, 1L], drop = FALSE] * centered[, lower[, 2L], drop = FALSE]
+    cov_labels <- paste(vars[lower[, 2L]], vars[lower[, 1L]], sep = "~~")
+    moments <- if (s$mean_structure) cbind(centered, products) else products
+    colnames(moments) <- c(if (s$mean_structure) paste0(vars, "~1"), cov_labels)
+    gamma <- crossprod(sweep(moments, 2L, colMeans(moments), "-")) / n
+    if (!identical(fit@SampleStats@NACOV.user, FALSE) ||
+        !.metric_mlm_same_gamma(lavaan::lavInspect(fit, "gamma"), gamma)) {
+        fail("The retained Gamma differs from empirical Gamma or cannot be verified; custom `nacov` is unsupported")
+    }
+    gamma
+}
+
+.metric_mlm_configural_block <- function(fit, s, id, gamma = .profile_mlm_case_gamma(fit, s, id)) {
+    fail <- function(reason) stop(reason, " in cluster '", id, "'.", call. = FALSE)
+    # Configural observed means are unrestricted, so only the covariance
+    # block contributes to the verified local configural trace.
+    gamma <- .profile_mlm_cov_gamma(gamma, s)
+    ratios <- .metric_ratios(s$loadings, s$marker)
+    if (is.null(ratios)) fail("Configural loading ratios are not verified at the requested marker")
+    local <- .metric_mlm_trace_block(fit, s, ratios, gamma, s$loadings[[s$marker]])
+    df <- local$df - length(ratios)
+    reconstructed <- local$trace - sum(diag(.metric_mlm_solve(local$information, local$meat)))
+    test <- lavaan::lavInspect(fit, "test")
+    sb <- test$satorra.bentler
+    chisq <- test$standard$stat
+    if (!isTRUE(test$standard$df == df && sb$df == df && df >= 0 &&
+                is.finite(chisq) && abs(chisq - s$configural_chisq) <= 1e-8)) {
+        fail("Invalid configural endpoint degrees of freedom or Wishart discrepancy")
+    }
+    trace <- if (df == 0) 0 else sb$trace.UGamma
+    valid <- if (df == 0) {
+        abs(chisq) <= 1e-8
+    } else {
+        isTRUE(is.finite(sb$stat) && is.finite(trace) && trace > 0 &&
+               is.finite(sb$scaling.factor) && sb$scaling.factor > 0) &&
+            isTRUE(all.equal(trace, df * sb$scaling.factor, tolerance = 1e-8))
+    }
+    if (!valid || !isTRUE(abs(reconstructed - trace) <= 1e-7 * max(1, trace))) {
+        fail("The retained configural Satorra-Bentler trace cannot be verified")
+    }
+    list(chisq = if (df == 0) 0 else chisq, df = df, trace = trace, gamma = gamma)
+}
+
+.profile_mlm_cov_gamma <- function(gamma, s) {
+    if (!s$mean_structure) return(gamma)
+    mean <- seq_along(s$indicators)
+    gamma[-mean, -mean, drop = FALSE]
+}
+
+.metric_mlm_swain_factor <- function(fits, metric, n, vars) {
+    if (!all(vapply(fits, .metric_mlm_swain_free_means, logical(1), vars = vars, j = 1L))) {
+        return(.profile_index_unavailable(
+            "Cannot verify unrestricted observed means at fixed covariance in every group."))
+    }
+    .profile_mlm_swain_factor(metric, n, length(vars), "metric")
+}
+
+# The loading equalities leave all conditional intercept directions intact.
+# Verify they span the group's means while leaving all covariances unchanged.
+.metric_mlm_swain_free_means <- function(fit, vars, j) {
+    has_means <- lavaan::lavInspect(fit, "meanstructure")
+    if (identical(has_means, FALSE)) return(TRUE)
+    if (!identical(has_means, TRUE)) return(FALSE)
+    pt <- lavaan::parTable(fit)
+    if (length(fit@Model@ceq.nonlinear.idx) || any(pt$op %in% c("<", ">"))) return(FALSE)
+    rows <- pt$op == "~1" & pt$lhs %in% vars
+    p <- length(vars)
+    by_group <- lapply(seq_len(j), function(g) {
+        i <- which(rows & pt$group == g)
+        if (length(i) != p || !setequal(pt$lhs[i], vars)) return(integer())
+        pt$free[i]
+    })
+    free <- unlist(by_group, use.names = FALSE)
+    if (length(free) != p * j || anyNA(free) || any(free <= 0) || anyDuplicated(free) ||
+        anyDuplicated(pt$free[pt$free %in% free]) ||
+        any(is.finite(pt$lower[pt$free %in% free])) ||
+        any(is.finite(pt$upper[pt$free %in% free]))) return(FALSE)
+    eq <- lavaan::lavInspect(fit, "constraints")$ceq.jac
+    if (!is.matrix(eq) || (!nrow(eq) && any(pt$op == "==")) || (nrow(eq) &&
+        (ncol(eq) < max(free) || !isTRUE(all(eq[, free, drop = FALSE] == 0))))) return(FALSE)
+    delta <- lavaan::lavInspect(fit, "delta")
+    if (j == 1L && is.matrix(delta)) delta <- list(delta)
+    if (length(delta) != j) return(FALSE)
+    all(vapply(seq_len(j), function(g) {
+        d <- delta[[g]]
+        if (!is.matrix(d) || nrow(d) != p + p * (p + 1L) / 2L ||
+            ncol(d) < max(free) || (nrow(eq) && ncol(d) != ncol(eq))) return(FALSE)
+        own <- d[seq_len(p), by_group[[g]], drop = FALSE]
+        other <- d[seq_len(p), setdiff(free, by_group[[g]]), drop = FALSE]
+        cov <- d[-seq_len(p), free, drop = FALSE]
+        isTRUE(all(own %in% 0:1) && all(rowSums(own) == 1) && all(colSums(own) == 1) &&
+            all(other == 0) && all(cov == 0))
+    }, logical(1)))
+}
+
+.metric_mlm_fit_indices <- function(configural, metric, n) {
+    # Work on the unscaled discrepancy scale. Subtract the joint trace
+    # before truncation, not endpoint RMSEAs, scaled statistics or p-values.
+    j <- length(n)
+    n_eff <- sum(n - 1)
+    df <- c(metric$df, metric$df - configural$df)
+    excess <- c(metric$chisq - metric$trace,
+                (metric$chisq - configural$chisq) - (metric$trace - configural$trace))
+    if (!isTRUE(n_eff > 0 && is.finite(n_eff)) ||
+        any(!is.finite(df) | df <= 0) || any(!is.finite(excess))) {
+        return(list(status = "unavailable",
+                    reason = "Invalid joint degrees of freedom, discrepancies, traces, or sample size."))
+    }
+    rmsea <- sqrt(j * pmax(excess, 0) / (n_eff * df))
+    if (any(!is.finite(rmsea))) {
+        return(list(status = "unavailable", reason = "Non-finite joint robust RMSEA."))
+    }
+    list(status = "ok", rmsea_robust = rmsea[1L], rmsea_diff_robust = rmsea[2L])
+}
+
+.metric_mlm_same_gamma <- function(retained, joint) {
+    # Marker changes can reorder moments and reverse covariance labels.
+    # Compare effective Gamma, since a supplied nacov is not a lavaan option.
+    retained_names <- rownames(retained)
+    joint_names <- rownames(joint)
+    if (is.null(retained_names) || is.null(joint_names) ||
+        length(retained_names) != length(joint_names) ||
+        !identical(retained_names, colnames(retained)) ||
+        !identical(joint_names, colnames(joint)) ||
+        !all(is.finite(retained)) || !all(is.finite(joint))) return(FALSE)
+    index <- match(retained_names, joint_names)
+    missing <- is.na(index)
+    reversed <- sub("^(.+)~~(.+)$", "\\2~~\\1", retained_names[missing])
+    index[missing] <- match(reversed, joint_names)
+    if (anyNA(index) || anyDuplicated(index)) return(FALSE)
+    joint <- joint[index, index]
+    # Gamma entries have the product of the two moments' units. Use their
+    # standard deviations so small moments are checked on the same footing.
+    joint_var <- diag(joint)
+    if (any(joint_var < 0) || any(diag(retained) < 0)) return(FALSE)
+    sd <- sqrt(joint_var)
+    all(abs(retained - joint) <= 1e-8 * outer(sd, sd))
 }

@@ -23,7 +23,11 @@ cluster_invariance(
   adjust = "BH",
   ...,
   estimator = NULL,
-  likelihood = NULL
+  likelihood = NULL,
+  metric_rmsea_swain = FALSE,
+  scalar_rmsea_swain = FALSE,
+  cfi_robust = FALSE,
+  cfi_robust_swain = FALSE
 )
 }
 \arguments{
@@ -91,7 +95,7 @@ see \code{\link[=cluster_fit]{cluster_fit()}}.}
 moment input they are passed to \code{\link[=cluster_fit]{cluster_fit()}}. Swain is on by default
 for fresh ordinary-ML fits and off by default for fresh robust fits.
 Set \code{swain_correction = TRUE} to add per-cluster sensitivity diagnostics
-for a fresh robust fit. Reused \code{cluster_fit} input is never refitted or
+for a fresh robust fit. A reused \code{cluster_fit} table is not replaced or
 readjusted: existing Swain columns are preserved even with \code{FALSE}, and
 explicit \code{TRUE} requires a stored \code{chisq.scaled.swain} column for robust fits.}
 
@@ -107,7 +111,29 @@ against the selected stored fits and never cause a refit.}
 
 \item{likelihood}{Optional likelihood for raw-data configural fits. \code{NULL}
 resolves to \code{"wishart"} for ordinary ML and \code{"normal"} for robust aliases.
-This release supports only \code{"wishart"} with \code{estimator = "ML"}.}
+Ordinary \code{estimator = "ML"} requires \code{likelihood = "wishart"}.
+For metric or scalar models fitted from raw data, robust
+\code{method = "profile"} requires \code{estimator = "MLM"} and explicit
+\code{likelihood = "wishart"}. Robust \code{method = "md"} supports the robust
+aliases listed under \code{estimator}.}
+
+\item{metric_rmsea_swain}{Logical. Request the experimental Swain-adjusted
+absolute robust metric RMSEA for a verified MLM Wishart metric profile.
+Default \code{FALSE}; independent of the configural \code{swain_correction} setting.
+See \code{\link[=cluster_metric]{cluster_metric()}} for eligibility and the point estimate's limits.}
+
+\item{scalar_rmsea_swain}{Logical. Request the experimental Swain
+sensitivity estimate of absolute robust scalar RMSEA for a verified
+MLM Wishart scalar profile. Default \code{FALSE}, independent of
+\code{swain_correction} and \code{metric_rmsea_swain}. See \code{\link[=cluster_scalar]{cluster_scalar()}} for
+eligibility and the limits of this extrapolation to mean restrictions.}
+
+\item{cfi_robust}{Logical. Request absolute robust CFI for a verified MLM
+Wishart metric or scalar profile. Default \code{FALSE}.}
+
+\item{cfi_robust_swain}{Logical. Request both ordinary robust CFI and a
+separate experimental Swain sensitivity estimate. Default \code{FALSE}.
+Independent of the configural and absolute RMSEA Swain switches.}
 }
 \value{
 A list of class \code{cluster_invariance} with elements \code{call} (the
@@ -129,9 +155,10 @@ for scalar, common intercept contrasts using the distributed estimators of
 }
 \details{
 Raw-data input fits the model separately within each cluster (Wishart
-likelihood, ordinary ML, expected information) with a mean structure so the
-same fits support metric and scalar models; no pooled reference model is
-estimated, and at least two clusters are required in every input mode.
+likelihood and ordinary ML by default, expected information) with a mean
+structure so the same fits support metric and scalar models; no pooled
+reference model is estimated, and at least two clusters are required in every
+input mode.
 Covariance-moment input uses the \code{\link[=cluster_fit]{cluster_fit()}} moment interface: supply
 \code{sample.cov} (unbiased covariance matrices), optionally \code{sample.mean}, and
 the required \code{sample.nobs}, with one entry per cluster. Means are required
@@ -190,9 +217,35 @@ single-level fits without inequalities or parameter bounds. A successful
 inference targets the complete-case population; missingness and selection of
 clusters (especially by fit) can change the target and invalidate nominal
 reference probabilities. It is not an automatic full-population inference.
-Metric and scalar models support robust estimators
-only with \code{method = "md"}; the profile optimizer remains ordinary-ML
-Wishart machinery. Robust MD uses the complete delta-method covariance from
+Metric and scalar models support robust estimators with \code{method = "md"}.
+For metric and scalar models, \code{method = "profile"} also supports continuous,
+listwise, unweighted MLM with Wishart likelihood. It uses the same
+model-based profile optimizer as ordinary ML and, when verified, adds a
+joint Satorra-Bentler (2001) difference test against configural under
+\code{result$profile$likelihood_ratio_scaled}. Both profiles compute the
+joint traces from the retained cases and distributed fits, without a
+multigroup refit. Scalar profiles also compare against an internally
+fitted distributed metric endpoint in
+\code{result$profile$likelihood_ratio_scaled_vs_metric}. If robust scalar MD
+covariance is unavailable, the scalar MLM profile can use a covariance-free
+start without reporting an MD test. The MLM profile method
+provides absolute robust RMSEA and robust RMSEA-D point estimates in
+\code{result$profile$fit_indices}. These results are distinct from the
+exploratory \code{configural_test}; \code{swain_correction} does not affect the
+joint test, the fit indices, or the unscaled profile LR. See
+\code{\link[=cluster_metric]{cluster_metric()}} and \code{\link[=cluster_scalar]{cluster_scalar()}} for eligibility and
+unavailable-test diagnostics.
+With \code{metric_rmsea_swain = TRUE} for metric profiles or
+\code{scalar_rmsea_swain = TRUE} for scalar profiles, the separate experimental
+estimate and its availability are reported in \code{result$profile$fit_indices$swain}.
+For metric or scalar \code{method = "profile"}, request \code{cfi_robust = TRUE}
+for robust absolute CFI or \code{cfi_robust_swain = TRUE} for both ordinary and
+experimental Swain CFI. The results and availability diagnostics are in
+\code{result$profile$fit_indices$cfi} and \code{result$profile$fit_indices$cfi_swain},
+respectively. Both use the same analytic independence baseline on the
+selected complete cases. These requests do not enable either RMSEA
+sensitivity estimate or the configural Swain correction.
+Robust MD uses the complete delta-method covariance from
 lavaan's robust parameter covariance and reports an asymptotic Wald-type
 equality test. It does not apply configural scaling factors, shifts, Swain, or
 multiple-testing corrections to Q.
