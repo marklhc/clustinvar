@@ -352,9 +352,10 @@ if (hb_define_only) {
                                session_info = utils::sessionInfo())),
           path, compress = "gzip")
   message("Saved: ", path)
-  print(hb_results[, c("N", "model",
-                       "RelMeanBias_ML", "RelMeanBias_MLs",
-                       "RelSDBias_ML", "RelSDBias_MLs",
-                       "MeanRMSEA_ML", "MeanRMSEA_MLs",
-                       "Coverage_ML", "Coverage_MLs", "Valid_Reps")])
+  print(hb_results[, c(
+    "N", "model",
+    "RelMeanBias_MLb", "RelMeanBias_MLy", "RelMeanBias_MLs", "RelMeanBias_ML",
+    "Coverage_MLb", "Coverage_MLy", "Coverage_MLs", "Coverage_ML",
+    "Valid_Reps"
+  )])
 }

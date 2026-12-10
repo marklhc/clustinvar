@@ -79,6 +79,19 @@ y8`) with correlated within factors (`rho = .30`). The grid keeps `J` in `{10, 5
 and `n_j` in `{20, 50}` for `k = 2`, and the full `n_j = 500` cells for `k = 1`,
 so the two arms are comparable in cost.
 
+## Pilot check of the H&B design
+
+A 100-replication pilot (`SIM_REPS=100 SIM_CORES=8`) reproduces the ordering in
+H&B: for every M0-M4 condition the relative mean bias satisfies
+`T_MLb < T_MLy < T_MLs < T_ML`. At the null model (M0) with `N = 50`, the
+90% CI coverage of the true RMSEA is 0.13 for uncorrected ML, 0.97 for Bartlett
+and Yuan, and 0.90 for Swain; at `N = 200` it is 0.88, 1.00, 0.98, and 0.98.
+The uncorrected statistic is badly anticonservative at small `N`, Swain is close to
+nominal, and Bartlett/Yuan overcorrect at `N = 50`. This is the pattern H&B
+report, and it is the reason Swain remains the package's default. The full
+production grid (2500 replications) is not bundled; the pilot output stays in
+`data-local/`.
+
 ## Interpretation caveats
 
 Yuan's factor is derived for ordinary ML covariance structure models. Applying it to
