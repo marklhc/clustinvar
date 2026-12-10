@@ -153,6 +153,7 @@ test_that("scalar MLM profiles reproduce independent joint fits and both nested 
     expect_null(lr$p_value)
     expect_equal(lr$nominal_p_value, stats::pchisq(lr$statistic, 12, lower.tail = FALSE))
     expect_match(prof$common$profile_uncertainty_source, "model-based")
+    expect_output(print(prof), "nominal unscaled p")
 
     d <- raw[raw$cluster != "unused" & stats::complete.cases(raw), ]
     groups <- c("3", "1", "2") # alternate latent-mean reference group
@@ -201,6 +202,8 @@ test_that("scalar MLM profiles reproduce independent joint fits and both nested 
         swain_correction = FALSE, scalar_rmsea_swain = TRUE, cfi_robust_swain = TRUE,
         max_steps = 25)
     expect_false("chisq.scaled.swain" %in% names(adjusted$configural))
+    expect_output(print(adjusted$result), "Robust CFI =")
+    expect_output(print(adjusted$result), "Swain-adjusted robust CFI =")
     swain <- adjusted$result$profile$fit_indices$swain
     expect_identical(swain$status, "ok", info = swain$reason)
     n_j <- as.numeric(table(d$cluster))
@@ -430,6 +433,23 @@ test_that("robust CFI clips a weak independence baseline without suppressing the
     expect_false(clipped$weak_baseline)
     expect_gt(clipped$baseline_excess, 0)
     expect_identical(clipped$cfi_robust, 0)
+})
+
+test_that("print methods report requested CFI entries", {
+    indices <- list(
+        cfi = list(status = "ok", cfi_robust = .91, weak_baseline = TRUE),
+        cfi_swain = list(status = "ok", cfi_robust = .95, weak_baseline = FALSE)
+    )
+    out <- capture.output(.profile_print_cfi(indices))
+    expect_true(any(grepl("Robust CFI = 0.91", out)))
+    expect_true(any(grepl("Weak baseline", out)))
+    expect_true(any(grepl("Swain-adjusted robust CFI = 0.95", out)))
+    expect_length(capture.output(.profile_print_cfi(list())), 0)
+
+    unavailable <- list(cfi = list(status = "unavailable", reason = "simulated baseline failure"))
+    out <- capture.output(.profile_print_cfi(unavailable))
+    expect_true(any(grepl("Robust CFI unavailable: simulated baseline failure", out)))
+    expect_false(any(grepl("Swain", out)))
 })
 
 test_that("absolute robust indices survive a failed difference scale", {

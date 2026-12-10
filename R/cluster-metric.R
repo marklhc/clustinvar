@@ -214,10 +214,12 @@
 #'   a `reason`. The joint discrepancies are computed without a multigroup
 #'   refit and can differ from the corresponding nominal profile discrepancies.
 #'   For MLM profiles, `profile$fit_indices` contains `status = "ok"` with
-#'   `rmsea_robust` (absolute metric fit) and `rmsea_diff_robust` (metric
-#'   versus configural) when available. A failed comparison is reported in
-#'   `vs_configural` with a `reason` and does not suppress absolute indices
-#'   from a verified target. An unavailable target gives
+#'   `rmsea_robust` (absolute metric fit) and, when available, a top-level
+#'   `rmsea_diff_robust` (metric versus configural). The `vs_configural`
+#'   entry always reports that comparison, with `status = "ok"` and
+#'   `rmsea_diff_robust`, or `status = "unavailable"` and a `reason`; a failed
+#'   comparison does not suppress absolute indices from a verified target. An
+#'   unavailable target gives
 #'   `status = "unavailable"` with a `reason`. Zero after truncation is an
 #'   estimate, not an unavailable result. With `metric_rmsea_swain = TRUE`,
 #'   `profile$fit_indices$swain`
@@ -400,7 +402,8 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
 #' @param ... Unused.
 #' @return Invisibly returns `x`. Prints a header (method, marker, number of
 #'   clusters), the MD Q test if available, and, for the profile method, the
-#'   status, accepted updates, and any unscaled, unrestricted, or MLM scaled LR.
+#'   status, accepted updates, any unscaled, unrestricted, or MLM scaled LR, and
+#'   requested robust CFI estimates or their unavailability.
 #' @export
 print.cluster_metric <- function(x, ...) {
     cat("<cluster_metric>", x$method, "method; marker =", x$marker,
@@ -430,6 +433,7 @@ print.cluster_metric <- function(x, ...) {
     } else if (!is.null(scaled)) {
         cat("Joint Satorra-Bentler scaled LR unavailable:", scaled$reason, "\n")
     }
+    .profile_print_cfi(x$profile$fit_indices)
     invisible(x)
 }
 

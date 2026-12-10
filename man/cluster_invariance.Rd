@@ -228,8 +228,8 @@ multigroup refit. Scalar profiles also compare against an internally
 fitted distributed metric endpoint in
 \code{result$profile$likelihood_ratio_scaled_vs_metric}. If robust scalar MD
 covariance is unavailable, the scalar MLM profile can use a covariance-free
-start without reporting an MD test. Both methods
-provide absolute robust RMSEA and robust RMSEA-D point estimates in
+start without reporting an MD test. The MLM profile method
+provides absolute robust RMSEA and robust RMSEA-D point estimates in
 \code{result$profile$fit_indices}. These results are distinct from the
 exploratory \code{configural_test}; \code{swain_correction} does not affect the
 joint test, the fit indices, or the unscaled profile LR. See

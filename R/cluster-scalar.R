@@ -406,8 +406,9 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
 #' @param x A `cluster_scalar` object from [cluster_scalar()].
 #' @param ... Unused.
 #' @return Invisibly returns `x`. Prints a header (method, marker, number of
-#'   clusters), the MD Q test, and, for the profile method, the status and
-#'   accepted updates and any joint MLM comparisons or unavailable diagnostics.
+#'   clusters), the MD Q test, and, for the profile method, the status, accepted
+#'   updates, the unscaled LR, any joint MLM comparisons or unavailable
+#'   diagnostics, and requested robust CFI estimates or their unavailability.
 #' @export
 print.cluster_scalar <- function(x, ...) {
     cat("<cluster_scalar>", x$method, "method; marker =", x$marker,
@@ -421,6 +422,12 @@ print.cluster_scalar <- function(x, ...) {
     if (x$method == "profile") cat("Profile status:", x$profile$status,
         "; accepted updates =", x$profile$accepted_updates, "\n")
     if (!is.null(x$profile$likelihood_ratio_note)) cat(x$profile$likelihood_ratio_note, "\n")
+    lr <- x$profile[["likelihood_ratio"]]
+    if (!is.null(lr)) {
+        cat("Profile LR =", format(lr$statistic), "on", lr$df,
+            if (is.null(lr$nominal_p_value)) "df; p =" else "df; nominal unscaled p =",
+            format.pval(lr$nominal_p_value %||% lr$p_value), "\n")
+    }
     for (slot in c("likelihood_ratio_scaled", "likelihood_ratio_scaled_vs_metric")) {
         scaled <- x$profile[[slot]]
         if (is.null(scaled)) next
@@ -432,6 +439,7 @@ print.cluster_scalar <- function(x, ...) {
             cat("Joint Satorra-Bentler scalar vs", reference, "LR unavailable:", scaled$reason, "\n")
         }
     }
+    .profile_print_cfi(x$profile$fit_indices)
     invisible(x)
 }
 

@@ -76,10 +76,12 @@ ratios, and convergence diagnostics), or \code{status = "unavailable"} with
 a \code{reason}. The joint discrepancies are computed without a multigroup
 refit and can differ from the corresponding nominal profile discrepancies.
 For MLM profiles, \code{profile$fit_indices} contains \code{status = "ok"} with
-\code{rmsea_robust} (absolute metric fit) and \code{rmsea_diff_robust} (metric
-versus configural) when available. A failed comparison is reported in
-\code{vs_configural} with a \code{reason} and does not suppress absolute indices
-from a verified target. An unavailable target gives
+\code{rmsea_robust} (absolute metric fit) and, when available, a top-level
+\code{rmsea_diff_robust} (metric versus configural). The \code{vs_configural}
+entry always reports that comparison, with \code{status = "ok"} and
+\code{rmsea_diff_robust}, or \code{status = "unavailable"} and a \code{reason}; a failed
+comparison does not suppress absolute indices from a verified target. An
+unavailable target gives
 \code{status = "unavailable"} with a \code{reason}. Zero after truncation is an
 estimate, not an unavailable result. With \code{metric_rmsea_swain = TRUE},
 \code{profile$fit_indices$swain}

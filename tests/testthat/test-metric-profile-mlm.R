@@ -74,6 +74,8 @@ test_that("MLM metric profiles match a joint multigroup SB test", {
     expect_gt(increment, 0)
     expect_equal(indices$rmsea_robust, unname(absolute), tolerance = 3e-6)
     expect_equal(indices$rmsea_diff_robust, unname(increment), tolerance = 3e-6)
+    expect_identical(indices$vs_configural$status, "ok")
+    expect_equal(indices$vs_configural$rmsea_diff_robust, unname(increment), tolerance = 3e-6)
     expect_equal(indices$rmsea_robust, unname(lavaan::fitMeasures(jmetric, "rmsea.robust")),
                  tolerance = 3e-6)
     expect_equal(indices$rmsea_diff_robust, lrt[2, "RMSEA"] * sqrt(n / (n - j)),
@@ -137,6 +139,8 @@ test_that("MLM metric profiles match a joint multigroup SB test", {
     expect_identical(cfi_swain$target, cfi$target)
     expect_identical(cfi_swain$correction_factor, swain$correction_factor)
     expect_equal(adj$profile$fit_indices[names(indices)], indices)
+    expect_output(print(adj), "Robust CFI =")
+    expect_output(print(adj), "Swain-adjusted robust CFI =")
     expect_equal(adj$profile$likelihood_ratio_scaled, sb)
     expect_equal(adj$profile$likelihood_ratio, lr)
     expect_equal(adj$md, prof$md)
@@ -389,7 +393,8 @@ test_that("saturated MLM configural endpoints work without a mean structure", {
     sb_metric <- lavaan::lavInspect(jmetric, "test")$satorra.bentler
     expect_lt(sb_metric$scaled.test.stat, sb_metric$trace.UGamma)
     expect_identical(prof$profile$fit_indices,
-        list(status = "ok", rmsea_robust = 0, rmsea_diff_robust = 0))
+        list(status = "ok", rmsea_robust = 0, rmsea_diff_robust = 0,
+             vs_configural = list(status = "ok", rmsea_diff_robust = 0)))
     with_swain <- cluster_metric(cfg, "x2", metric_rmsea_swain = TRUE)
     expect_identical(with_swain$profile$fit_indices$swain$status, "ok")
     expect_identical(with_swain$profile$fit_indices$swain$rmsea_robust, 0)
@@ -469,4 +474,5 @@ test_that("experimental metric Swain verifies group-specific free means and fail
     expect_identical(ordinary$profile$fit_indices$cfi$status, "unavailable")
     expect_match(ordinary$profile$fit_indices$cfi$reason, "MLM Wishart")
     expect_identical(ordinary$profile$fit_indices$cfi_swain$status, "unavailable")
+    expect_output(print(ordinary), "Robust CFI unavailable")
 })

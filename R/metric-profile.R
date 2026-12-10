@@ -721,9 +721,9 @@
         .profile_index_guard(.metric_mlm_fit_indices(configural, metric, n))
     if (identical(difference$status, "ok")) {
         indices$rmsea_diff_robust <- difference$rmsea_diff_robust
-    } else {
-        indices$vs_configural <- difference
+        difference$rmsea_robust <- NULL
     }
+    indices$vs_configural <- difference
     if (metric_rmsea_swain || cfi_robust_swain) {
         correction <- .profile_index_guard(.metric_mlm_swain_factor(fit$fits, metric, n, vars))
         if (metric_rmsea_swain) {

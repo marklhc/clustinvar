@@ -65,6 +65,24 @@
     result
 }
 
+# Print only requested CFI entries; unavailable entries carry their own reason.
+.profile_print_cfi <- function(indices) {
+    labels <- c(cfi = "Robust CFI", cfi_swain = "Swain-adjusted robust CFI")
+    for (slot in names(labels)) {
+        entry <- indices[[slot]]
+        if (is.null(entry)) next
+        if (identical(entry$status, "ok")) {
+            cat(labels[[slot]], "=", format(entry$cfi_robust), "\n")
+            if (isTRUE(entry$weak_baseline)) {
+                cat("  Weak baseline: the clipped denominator cannot distinguish relative fit.\n")
+            }
+        } else {
+            cat(labels[[slot]], "unavailable:", entry$reason, "\n")
+        }
+    }
+    invisible(NULL)
+}
+
 # Metric and scalar callers have different eligibility rules; the Swain
 # formula is extrapolated to mean restrictions for scalar.
 .profile_mlm_swain_factor <- function(endpoint, n, p, level) {

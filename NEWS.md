@@ -58,6 +58,8 @@
   of the RMSEA and configural Swain switches and extrapolates to scalar mean
   restrictions without scalar validation. Baseline failures affect only CFI;
   a failed nested comparison does not suppress verified absolute fit indices.
+  Metric fit indices also report a stable `vs_configural` comparison entry, and
+  the print methods show requested CFI estimates or their unavailability.
 
 * `cluster_metric()` and `cluster_scalar()` support minimum-distance tests
   from retained normal-likelihood MLR FIML configural fits with the default
