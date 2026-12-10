@@ -219,8 +219,8 @@
 #'   entry always reports that comparison, with `status = "ok"` and
 #'   `rmsea_diff_robust`, or `status = "unavailable"` and a `reason`; a failed
 #'   comparison does not suppress absolute indices from a verified target. An
-#'   unavailable target gives
-#'   `status = "unavailable"` with a `reason`. Zero after truncation is an
+#'   unavailable target gives `status = "unavailable"` with a `reason`, and
+#'   `vs_configural` carries the same diagnostic. Zero after truncation is an
 #'   estimate, not an unavailable result. With `metric_rmsea_swain = TRUE`,
 #'   `profile$fit_indices$swain`
 #'   reports `status = "ok"`, `rmsea_robust`, `correction_factor`, `df_local`,

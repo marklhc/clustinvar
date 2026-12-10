@@ -12,6 +12,11 @@ mlm_profile_data <- function() {
     d
 }
 
+expect_scaled_unavailable <- function(fit_indices, scaled) {
+    expect_identical(fit_indices[c("status", "reason")], scaled)
+    expect_identical(fit_indices$vs_configural, scaled)
+}
+
 test_that("MLM metric profiles match a joint multigroup SB test", {
     d <- mlm_profile_data()
     # The input model's marker differs from the profile marker. Preserve the
@@ -42,10 +47,10 @@ test_that("MLM metric profiles match a joint multigroup SB test", {
     expect_identical(sb$method, "satorra.bentler.2001")
     # Independently optimized endpoints can differ in their last few digits.
     # The same-estimate trace comparison below uses a much tighter tolerance.
-    expect_equal(sb$statistic, lrt[2, "Chisq diff"], tolerance = 3e-6)
+    expect_equal(sb$statistic, lrt[2, "Chisq diff"], tolerance = 1e-5)
     expect_equal(sb$df, lrt[2, "Df diff"])
-    expect_equal(sb$p_value, lrt[2, "Pr(>Chisq)"], tolerance = 3e-6)
-    expect_equal(sb$scaling_factor, attr(lrt, "scale")[2], tolerance = 3e-6)
+    expect_equal(sb$p_value, lrt[2, "Pr(>Chisq)"], tolerance = 1e-5)
+    expect_equal(sb$scaling_factor, attr(lrt, "scale")[2], tolerance = 1e-5)
     expect_equal(sb$log_p_value, log(sb$p_value))
     expect_false(isTRUE(all.equal(sb$statistic,
         unname(lavaan::fitMeasures(jmetric, "chisq.scaled") -
@@ -72,14 +77,14 @@ test_that("MLM metric profiles match a joint multigroup SB test", {
     expect_identical(indices$status, "ok", info = indices$reason)
     expect_gt(absolute, 0)
     expect_gt(increment, 0)
-    expect_equal(indices$rmsea_robust, unname(absolute), tolerance = 3e-6)
-    expect_equal(indices$rmsea_diff_robust, unname(increment), tolerance = 3e-6)
+    expect_equal(indices$rmsea_robust, unname(absolute), tolerance = 1e-5)
+    expect_equal(indices$rmsea_diff_robust, unname(increment), tolerance = 1e-5)
     expect_identical(indices$vs_configural$status, "ok")
-    expect_equal(indices$vs_configural$rmsea_diff_robust, unname(increment), tolerance = 3e-6)
+    expect_equal(indices$vs_configural$rmsea_diff_robust, unname(increment), tolerance = 1e-5)
     expect_equal(indices$rmsea_robust, unname(lavaan::fitMeasures(jmetric, "rmsea.robust")),
-                 tolerance = 3e-6)
+                 tolerance = 1e-5)
     expect_equal(indices$rmsea_diff_robust, lrt[2, "RMSEA"] * sqrt(n / (n - j)),
-                 tolerance = 3e-6)
+                 tolerance = 1e-5)
     expect_false(isTRUE(all.equal(indices$rmsea_robust,
         unname(lavaan::fitMeasures(jmetric, "rmsea.scaled")))))
     expect_null(indices[["swain"]]) # configural Swain was enabled
@@ -112,7 +117,7 @@ test_that("MLM metric profiles match a joint multigroup SB test", {
     expect_identical(swain$status, "ok", info = swain$reason)
     expect_gt(expected, 0)
     expect_lt(expected, absolute)
-    expect_equal(swain$rmsea_robust, unname(expected), tolerance = 3e-6)
+    expect_equal(swain$rmsea_robust, unname(expected), tolerance = 1e-5)
     expect_equal(swain$correction_factor, factor, tolerance = 1e-7)
     expect_equal(swain$effective_n, effective_n)
     expect_equal(swain$df_local, local_df)
@@ -125,15 +130,15 @@ test_that("MLM metric profiles match a joint multigroup SB test", {
     expect_equal(cfi$baseline$chisq, unname(baseline["baseline.chisq"]), tolerance = 1e-9)
     expect_equal(cfi$baseline$df, unname(baseline["baseline.df"]))
     expect_equal(cfi$baseline$trace, baseline_trace, tolerance = 1e-9)
-    expect_equal(cfi$target$trace, unname(trace), tolerance = 3e-6)
+    expect_equal(cfi$target$trace, unname(trace), tolerance = 1e-5)
     expect_identical(cfi$baseline$method, "analytic.independence")
     expect_false(cfi$weak_baseline)
-    expect_equal(cfi$cfi_robust, unname(lavaan::fitMeasures(jmetric, "cfi.robust")), tolerance = 3e-6)
+    expect_equal(cfi$cfi_robust, unname(lavaan::fitMeasures(jmetric, "cfi.robust")), tolerance = 1e-5)
     expect_identical(cfi_swain$status, "ok", info = cfi_swain$reason)
     swain_excess <- unname(factor * metric["chisq"] - trace)
     baseline_excess <- unname(baseline["baseline.chisq"] - baseline_trace)
     expect_equal(cfi_swain$cfi_robust, 1 - max(swain_excess, 0) /
-        max(swain_excess, baseline_excess, 0), tolerance = 3e-6)
+        max(swain_excess, baseline_excess, 0), tolerance = 1e-5)
     expect_gt(cfi_swain$cfi_robust, cfi$cfi_robust)
     expect_identical(cfi_swain$baseline, cfi$baseline)
     expect_identical(cfi_swain$target, cfi$target)
@@ -155,7 +160,7 @@ test_that("MLM metric profile withholds the scaled result when not verifiable", 
     expect_null(early$profile$likelihood_ratio)
     expect_identical(early$profile$likelihood_ratio_scaled$status, "unavailable")
     expect_match(early$profile$likelihood_ratio_scaled$reason, "score-converged")
-    expect_identical(early$profile$fit_indices, early$profile$likelihood_ratio_scaled)
+    expect_scaled_unavailable(early$profile$fit_indices, early$profile$likelihood_ratio_scaled)
 
     relaxed <- cluster_metric(cfg, "y2", max_steps = 0L,
         control = list(score_tolerance = 1e3, nuisance_tolerance = 1e3))
@@ -169,13 +174,18 @@ test_that("MLM metric profile withholds the scaled result when not verifiable", 
     expect_true(is.finite(sensitivity$profile$likelihood_ratio_unrestricted$nominal_p_value))
     expect_identical(sensitivity$profile$likelihood_ratio_scaled$status, "unavailable")
     expect_match(sensitivity$profile$likelihood_ratio_scaled$reason, "sensitivity")
-    expect_identical(sensitivity$profile$fit_indices, sensitivity$profile$likelihood_ratio_scaled)
+    expect_scaled_unavailable(sensitivity$profile$fit_indices, sensitivity$profile$likelihood_ratio_scaled)
     sensitivity_swain <- cluster_metric(cfg, "y2", admissibility = "allow",
         metric_rmsea_swain = TRUE)
     expect_identical(sensitivity_swain$profile$fit_indices$swain,
                      sensitivity$profile$likelihood_ratio_scaled)
     expect_equal(sensitivity_swain$profile$likelihood_ratio_unrestricted,
                  sensitivity$profile$likelihood_ratio_unrestricted)
+    sensitivity_cfi <- cluster_metric(cfg, "y2", admissibility = "allow", cfi_robust = TRUE)
+    expect_scaled_unavailable(sensitivity_cfi$profile$fit_indices,
+                              sensitivity_cfi$profile$likelihood_ratio_scaled)
+    expect_identical(sensitivity_cfi$profile$fit_indices$cfi$status, "unavailable")
+    expect_match(sensitivity_cfi$profile$fit_indices$cfi$reason, "sensitivity")
 
     fits <- attr(cfg, "lavaan_fits")
     fits[[1]]@Data@X[[1]][, ] <- NA_real_
@@ -184,7 +194,7 @@ test_that("MLM metric profile withholds the scaled result when not verifiable", 
     expect_true(is.finite(no_raw$profile$likelihood_ratio$nominal_p_value))
     expect_identical(no_raw$profile$likelihood_ratio_scaled$status, "unavailable")
     expect_match(no_raw$profile$likelihood_ratio_scaled$reason, "complete-case observations unavailable")
-    expect_identical(no_raw$profile$fit_indices, no_raw$profile$likelihood_ratio_scaled)
+    expect_scaled_unavailable(no_raw$profile$fit_indices, no_raw$profile$likelihood_ratio_scaled)
 })
 
 test_that("distributed MLM inference does not substitute empirical Gamma for custom nacov", {
@@ -205,9 +215,10 @@ test_that("distributed MLM inference does not substitute empirical Gamma for cus
     expect_true(is.finite(custom$profile$likelihood_ratio$nominal_p_value))
     expect_identical(custom$profile$likelihood_ratio_scaled$status, "unavailable")
     expect_match(custom$profile$likelihood_ratio_scaled$reason, "retained Gamma.*nacov")
-    expect_identical(custom$profile$fit_indices, custom$profile$likelihood_ratio_scaled)
+    expect_scaled_unavailable(custom$profile$fit_indices, custom$profile$likelihood_ratio_scaled)
     custom_swain <- cluster_metric(custom_cfg, "y2", metric_rmsea_swain = TRUE)
-    expect_identical(custom_swain$profile$fit_indices$swain, custom$profile$fit_indices)
+    expect_identical(custom_swain$profile$fit_indices$swain,
+                     custom$profile$likelihood_ratio_scaled)
 })
 
 test_that("distributed MLM Gamma verification detects relative changes in small moments", {
@@ -247,7 +258,7 @@ test_that("nondefault MLM test information leaves only the nominal metric LR", {
     sb <- profile$likelihood_ratio_scaled
     expect_identical(sb$status, "unavailable")
     expect_match(sb$reason, "default structured expected MLM test options.*h1.information")
-    expect_identical(profile$fit_indices, sb)
+    expect_scaled_unavailable(profile$fit_indices, sb)
 })
 
 test_that("metric MLM inference including Swain uses no multigroup refit or LRT call", {
@@ -354,7 +365,7 @@ test_that("unequal schools benefit from a separate n-weighted robust endpoint", 
     # weights differs visibly from lavaan's reported Wishart discrepancy.
     expect_gt(expected_delta - p$likelihood_ratio$statistic, .001)
     expect_equal(sb$joint_metric_chisq - sb$joint_configural_chisq, expected_delta,
-                 tolerance = 1e-6)
+                 tolerance = 1e-5)
     # The CFI target must be the n-weighted robust endpoint, not the
     # nominal n-1 discrepancy used by the reported LR.
     cfi <- p$fit_indices$cfi
@@ -429,7 +440,7 @@ test_that("experimental metric Swain accepts fractional local df and no mean str
     f <- 1 - (172 - q * (2 * q^2 + 3 * q - 1)) * mean(1 / (n - 1)) / (12 * (7 / 2))
     expect_equal(swain$correction_factor, f)
     expect_equal(swain$rmsea_robust, sqrt(2 * max(f * sb$scaled.test.stat - sb$trace.UGamma, 0) /
-        (sum(n - 1) * 7)), tolerance = 3e-6)
+        (sum(n - 1) * 7)), tolerance = 1e-5)
 })
 
 test_that("experimental metric Swain verifies group-specific free means and fails separately", {

@@ -23,8 +23,8 @@
                  (reference$df > 0 && is.finite(reference$trace) && reference$trace > 0)) &&
                 is.finite(target$trace) && target$trace > 0 &&
                 is.finite(scale) && scale > 0)) stop(invalid, call. = FALSE)
-    # lavaan's SB2001 drops the less restricted endpoint's trace at
-    # positive-df perfect fit. This would not use the trace difference.
+    # lavaan's SB2001 uses the target's unscaled statistic instead of the
+    # trace difference when the less restricted endpoint fits perfectly.
     if (reference$df > 0 && isTRUE(all.equal(reference$chisq, 0))) {
         stop(invalid, " The positive-df ", level, " statistic is numerically zero ",
              "and lavaan's perfect-fit override would drop its nonzero trace.", call. = FALSE)

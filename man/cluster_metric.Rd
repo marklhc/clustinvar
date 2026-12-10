@@ -81,8 +81,8 @@ For MLM profiles, \code{profile$fit_indices} contains \code{status = "ok"} with
 entry always reports that comparison, with \code{status = "ok"} and
 \code{rmsea_diff_robust}, or \code{status = "unavailable"} and a \code{reason}; a failed
 comparison does not suppress absolute indices from a verified target. An
-unavailable target gives
-\code{status = "unavailable"} with a \code{reason}. Zero after truncation is an
+unavailable target gives \code{status = "unavailable"} with a \code{reason}, and
+\code{vs_configural} carries the same diagnostic. Zero after truncation is an
 estimate, not an unavailable result. With \code{metric_rmsea_swain = TRUE},
 \code{profile$fit_indices$swain}
 reports \code{status = "ok"}, \code{rmsea_robust}, \code{correction_factor}, \code{df_local},

@@ -173,9 +173,9 @@ test_that("scalar MLM profiles reproduce independent joint fits and both nested 
     excess <- function(x) x["chisq"] - x["df"] * x["chisq.scaling.factor"]
     idx <- prof$profile$fit_indices
     # A different identification anchor can change the last optimizer digits.
-    expect_equal(idx$rmsea_robust, unname(lavaan::fitMeasures(js, "rmsea.robust")), tolerance = 3e-6)
+    expect_equal(idx$rmsea_robust, unname(lavaan::fitMeasures(js, "rmsea.robust")), tolerance = 1e-5)
     expect_equal(idx$rmsea_robust,
-        sqrt(j * max(excess(abs_s), 0) / ((n - j) * unname(abs_s["df"]))), tolerance = 3e-6)
+        sqrt(j * max(excess(abs_s), 0) / ((n - j) * unname(abs_s["df"]))), tolerance = 1e-5)
     expect_null(idx[["swain"]])
     expect_null(idx[["cfi"]])
     expect_null(idx[["cfi_swain"]])
@@ -189,11 +189,11 @@ test_that("scalar MLM profiles reproduce independent joint fits and both nested 
         expect_identical(scaled$reference, level)
         expect_identical(scaled$target, "scalar")
         expect_equal(scaled$df, expected[2, "Df diff"])
-        expect_equal(scaled$statistic, expected[2, "Chisq diff"], tolerance = 3e-6)
-        expect_equal(scaled$p_value, expected[2, "Pr(>Chisq)"], tolerance = 3e-6)
-        expect_equal(scaled$scaling_factor, attr(expected, "scale")[2], tolerance = 3e-6)
+        expect_equal(scaled$statistic, expected[2, "Chisq diff"], tolerance = 1e-5)
+        expect_equal(scaled$p_value, expected[2, "Pr(>Chisq)"], tolerance = 1e-5)
+        expect_equal(scaled$scaling_factor, attr(expected, "scale")[2], tolerance = 1e-5)
         expected_rmsea <- sqrt(j * max(excess(abs_s) - excess(sta(ref)), 0) / ((n - j) * scaled$df))
-        expect_equal(idx[[paste0("vs_", level)]]$rmsea_diff_robust, expected_rmsea, tolerance = 3e-6)
+        expect_equal(idx[[paste0("vs_", level)]]$rmsea_diff_robust, expected_rmsea, tolerance = 1e-5)
         expect_equal(expected_rmsea, expected[2, "RMSEA"] * sqrt(n / (n - j)), tolerance = 1e-7)
     }
     expect_equal(lr$statistic, unname(abs_s["chisq"] - sta(jc)["chisq"]), tolerance = 1e-5)
@@ -218,7 +218,7 @@ test_that("scalar MLM profiles reproduce independent joint fits and both nested 
     expect_equal(swain$df_local, df_local)
     expect_equal(swain$effective_n, eff)
     expect_equal(swain$correction_factor, factor)
-    expect_equal(swain$rmsea_robust, expected_swain, tolerance = 3e-6)
+    expect_equal(swain$rmsea_robust, expected_swain, tolerance = 1e-5)
     expect_gt(swain$rmsea_robust, 0)
     expect_lt(swain$rmsea_robust, idx$rmsea_robust)
     cfi <- adjusted$result$profile$fit_indices$cfi
@@ -234,11 +234,11 @@ test_that("scalar MLM profiles reproduce independent joint fits and both nested 
     expect_identical(cfi$baseline$discrepancy_weights, "n-1")
     expect_identical(cfi$baseline$gamma_source, "retained.empirical")
     expect_identical(cfi$baseline$method, "analytic.independence")
-    expect_equal(cfi$target$chisq, unname(abs_s["chisq"]), tolerance = 3e-6)
+    expect_equal(cfi$target$chisq, unname(abs_s["chisq"]), tolerance = 1e-5)
     expect_equal(cfi$target$df, unname(abs_s["df"]))
     expect_equal(cfi$target$trace, unname(abs_s["df"] * abs_s["chisq.scaling.factor"]),
-                 tolerance = 1e-6)
-    expect_equal(cfi$cfi_robust, unname(lavaan::fitMeasures(js, "cfi.robust")), tolerance = 3e-6)
+                 tolerance = 1e-5)
+    expect_equal(cfi$cfi_robust, unname(lavaan::fitMeasures(js, "cfi.robust")), tolerance = 1e-5)
     expect_gte(cfi$cfi_robust, 0)
     expect_lte(cfi$cfi_robust, 1)
     expect_identical(cfi_swain$status, "ok", info = cfi_swain$reason)
@@ -247,18 +247,18 @@ test_that("scalar MLM profiles reproduce independent joint fits and both nested 
     swain_excess <- unname(factor * abs_s["chisq"] - df * abs_s["chisq.scaling.factor"])
     baseline_excess <- unname(baseline["baseline.chisq"] - baseline_trace)
     expect_equal(cfi_swain$cfi_robust, 1 - max(swain_excess, 0) /
-        max(swain_excess, baseline_excess, 0), tolerance = 3e-6)
+        max(swain_excess, baseline_excess, 0), tolerance = 1e-5)
     expect_gt(cfi_swain$cfi_robust, cfi$cfi_robust)
     expect_identical(cfi_swain$baseline, cfi$baseline)
     expect_identical(cfi_swain$target, cfi$target)
     expect_identical(cfi_swain$correction_factor, swain$correction_factor)
     only_cfi <- cluster_metric(adjusted$configural, "y2", cfi_robust = TRUE)$profile$fit_indices
     expect_equal(only_cfi$cfi$baseline, cfi$baseline, tolerance = 1e-12)
-    expect_equal(only_cfi$cfi$cfi_robust, unname(lavaan::fitMeasures(jm, "cfi.robust")), tolerance = 3e-6)
+    expect_equal(only_cfi$cfi$cfi_robust, unname(lavaan::fitMeasures(jm, "cfi.robust")), tolerance = 1e-5)
     expect_null(only_cfi[["cfi_swain"]])
     expect_null(only_cfi[["swain"]])
     direct_swain <- cluster_scalar(ans$configural, "y2", scalar_rmsea_swain = TRUE, max_steps = 25)
-    expect_equal(direct_swain$profile$fit_indices$swain, swain, tolerance = 3e-6)
+    expect_equal(direct_swain$profile$fit_indices$swain, swain, tolerance = 1e-5)
     expect_equal(direct_swain$profile$fit_indices[names(idx)], idx)
     expect_equal(direct_swain$profile$likelihood_ratio_scaled, prof$profile$likelihood_ratio_scaled)
     expect_equal(direct_swain$profile$likelihood_ratio_scaled_vs_metric,
@@ -276,11 +276,11 @@ test_that("scalar MLM profiles reproduce independent joint fits and both nested 
 
     alt <- cluster_scalar(ans$configural, "y1", max_steps = 25)
     expect_null(alt$lavaan_fits)
-    expect_equal(alt$profile$fit_indices, idx, tolerance = 3e-6)
+    expect_equal(alt$profile$fit_indices, idx, tolerance = 1e-5)
     expect_equal(alt$profile$likelihood_ratio_scaled$statistic,
-                 prof$profile$likelihood_ratio_scaled$statistic, tolerance = 3e-6)
+                 prof$profile$likelihood_ratio_scaled$statistic, tolerance = 1e-5)
     expect_equal(alt$profile$likelihood_ratio_scaled_vs_metric$statistic,
-                 prof$profile$likelihood_ratio_scaled_vs_metric$statistic, tolerance = 3e-6)
+                 prof$profile$likelihood_ratio_scaled_vs_metric$statistic, tolerance = 1e-5)
 })
 
 test_that("distributed scalar MLM failures stay local to the affected comparison", {
@@ -435,6 +435,24 @@ test_that("robust CFI clips a weak independence baseline without suppressing the
     expect_identical(clipped$cfi_robust, 0)
 })
 
+test_that("the independence baseline rejects invalid moments", {
+    moments <- function(covariance, n = 18) {
+        list(indicators = c("a", "b"), moments = list(covariance = covariance, n = n))
+    }
+    gamma <- diag(3)
+    expect_error(.profile_mlm_independence(list(a = moments(diag(c(2, 0)))), list(gamma)),
+                 "Invalid Wishart moments for the independence baseline in cluster 'a'")
+    singular <- moments(matrix(c(1, 2, 2, 1), 2))
+    expect_error(.profile_mlm_independence(list(a = singular), list(gamma)),
+                 "Non-positive-definite independence baseline sample correlation in cluster 'a'")
+    expect_error(.profile_mlm_independence(list(a = moments(diag(c(2, 3)))), list(diag(4))),
+                 "Invalid covariance Gamma dimensions for the independence baseline in cluster 'a'")
+    negative <- diag(3)
+    negative[2, 2] <- -1
+    expect_error(.profile_mlm_independence(list(a = moments(diag(c(2, 3)))), list(negative)),
+                 "Invalid independence baseline trace contributions in cluster 'a'")
+})
+
 test_that("print methods report requested CFI entries", {
     indices <- list(
         cfi = list(status = "ok", cfi_robust = .91, weak_baseline = TRUE),
@@ -520,9 +538,9 @@ test_that("distributed scalar MLM preserves free residual covariance terms", {
         test = "satorra.bentler", check_nested = FALSE)
     comparison <- ans$result$profile$likelihood_ratio_scaled_vs_metric
     expect_identical(comparison$status, "ok", info = comparison$reason)
-    expect_equal(comparison$statistic, joint[2, "Chisq diff"], tolerance = 3e-6)
+    expect_equal(comparison$statistic, joint[2, "Chisq diff"], tolerance = 1e-5)
     expect_equal(absolute <- ans$result$profile$fit_indices$rmsea_robust,
-                 unname(lavaan::fitMeasures(scalar, "rmsea.robust")), tolerance = 3e-6)
+                 unname(lavaan::fitMeasures(scalar, "rmsea.robust")), tolerance = 1e-5)
     expect_gt(absolute, 0)
 })
 

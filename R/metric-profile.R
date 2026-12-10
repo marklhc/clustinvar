@@ -681,8 +681,8 @@
             interior = current$admissible &&
                 all(vapply(current$fits, .profile_fit_interior, logical(1)))),
         trace = trace, failures = trial_failures, initial_failure = NULL,
-         cluster_diagnostics = cluster_diagnostics,
-         fits = current$fits, lr = lr, lr_note = lr_note, state = current)
+        cluster_diagnostics = cluster_diagnostics,
+        fits = current$fits, lr = lr, lr_note = lr_note, state = current)
 }
 
 # MLM inference has its own n-weighted endpoint. The reported nominal LR,
@@ -691,7 +691,7 @@
                                   cfi_robust = FALSE, cfi_robust_swain = FALSE) {
     unavailable <- function(reason) {
         diagnostic <- .profile_index_unavailable(reason)
-        indices <- diagnostic
+        indices <- c(diagnostic, list(vs_configural = diagnostic))
         if (metric_rmsea_swain) indices$swain <- diagnostic
         indices <- c(indices, .profile_cfi_unavailable(reason, cfi_robust, cfi_robust_swain))
         list(likelihood_ratio_scaled = diagnostic, fit_indices = indices)
