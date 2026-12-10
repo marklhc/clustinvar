@@ -85,7 +85,7 @@ combos <- expand.grid(
 combo_suffixes <- paste(combos$likelihood, combos$label, sep = "_")
 
 arms <- c("raw", "swain", "yuan", "bartlett")
-arm_stats <- c("T", "df", "p", "rmsea", "ci_lower", "ci_upper")
+arm_stats <- c("T", "df", "p", "rmsea", "ci_lower", "ci_upper", "n")
 analyze_names <- unlist(lapply(combo_suffixes, function(s) {
   paste0(rep(arms, each = length(arm_stats)), "_", arm_stats, "_", s)
 }), use.names = FALSE)
@@ -228,6 +228,7 @@ Analyze <- function(condition, dat, fixed_objects = NULL) {
 
     res <- attempt(cluster_fit(
       fit, constraint = constraints[[label]], likelihood = likelihood,
+      swain_correction = TRUE, adjust = NULL,
       check.gradient = FALSE, warn = FALSE
     ))
     if (inherits(res, "try-error")) next
@@ -240,6 +241,18 @@ Analyze <- function(condition, dat, fixed_objects = NULL) {
       if (!is.finite(pooled[[chisq_col]]) || !is.finite(pooled$df) ||
           pooled$df <= 0) next
 
+      # Never compare arms that pooled different statistics. Explicit
+      # Yuan/Bartlett requests cannot fall back, but the Swain request can.
+      source <- attr(pooled, "chisq_source")
+      base_col <- attr(res, "chisq_family")$chisq
+      expected <- switch(arm,
+        raw = base_col,
+        swain = paste0(base_col, ".swain"),
+        yuan = "chisq.yuan",
+        bartlett = "chisq.bartlett"
+      )
+      if (!identical(source, expected)) next
+
       n_eff <- if (identical(likelihood, "normal")) pooled$n_total else
         pooled$n_total - pooled$n_clusters
 
@@ -248,6 +261,7 @@ Analyze <- function(condition, dat, fixed_objects = NULL) {
       out[paste0(prefix, "df_", suffix)] <- pooled$df
       out[paste0(prefix, "p_", suffix)] <- pooled$p.value
       out[paste0(prefix, "rmsea_", suffix)] <- pooled$rmsea
+      out[paste0(prefix, "n_", suffix)] <- length(attr(pooled, "included_clusters"))
 
       ci <- clustinvar:::.pooled_rmsea_ci(
         pooled[[chisq_col]], pooled$df, n_eff, pooled$n_clusters, 0.90
@@ -294,8 +308,21 @@ Summarize <- function(condition, results, fixed_objects = NULL) {
   for (suffix in combo_suffixes) {
     out_vec <- c(out_vec, summarize_combo(suffix))
   }
-  valid <- sum(!is.na(results[[paste0("raw_T_", combo_suffixes[1])]])) / nrow(results)
-  c(out_vec, Valid_Reps = valid)
+  # Availability per arm, not just the normal-configural raw reference.
+  valid <- vapply(arms, function(arm) {
+    cols <- paste0(arm, "_T_", combo_suffixes)
+    mean(vapply(seq_len(nrow(results)), function(i) {
+      all(vapply(cols, function(cl) is.finite(results[[cl]][i]), logical(1)))
+    }, logical(1)))
+  }, numeric(1))
+  names(valid) <- paste0("Valid_", arms)
+  all_cols <- unlist(lapply(arms, function(arm) {
+    paste0(arm, "_T_", combo_suffixes)
+  }))
+  valid_reps <- mean(vapply(seq_len(nrow(results)), function(i) {
+    all(vapply(all_cols, function(cl) is.finite(results[[cl]][i]), logical(1)))
+  }, logical(1)))
+  c(out_vec, valid, Valid_Reps = valid_reps)
 }
 
 # -------------------------------------------------------------------

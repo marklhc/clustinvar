@@ -318,14 +318,21 @@ extract_pool <- function(res, arm, k, include_robust = FALSE) {
     )
     col <- "chisq.scaled.swain"
   } else if (arm == "yuan") {
-    res <- clustinvar:::.with_yuan_correction(res, k = k)
+    # Yuan is derived for ordinary ML; applying it to a robust scaled
+    # statistic is an explicit research opt-in, not a verified
+    # covariance-only application, so all rows are eligible here.
+    res <- clustinvar:::.with_yuan_correction(
+      res, k = k, eligible = rep(TRUE, nrow(res))
+    )
     p <- clustinvar::pool_cluster_chisq(
       res, use_swain = FALSE, chisq_col = "chisq.scaled.yuan",
       fit_indices = if (include_robust) "rmsea.robust" else NULL
     )
     col <- "chisq.scaled.yuan"
   } else {
-    res <- clustinvar:::.with_bartlett_correction(res, k = k)
+    res <- clustinvar:::.with_bartlett_correction(
+      res, k = k, eligible = rep(TRUE, nrow(res))
+    )
     p <- clustinvar::pool_cluster_chisq(
       res, use_swain = FALSE, chisq_col = "chisq.scaled.bartlett",
       fit_indices = if (include_robust) "rmsea.robust" else NULL
@@ -346,8 +353,7 @@ extract_pool <- function(res, arm, k, include_robust = FALSE) {
 }
 
 # A pooled draw is usable when all key quantities are finite and well-formed.
-# Corrected unscaled-family columns (yuan/bartlett) have no scaling factor, so
-# `require_scaling` is relaxed for those arms.
+# Corrected scaled columns retain the scaled family and its scaling factor.
 pool_is_valid <- function(x, require_scaling = TRUE) {
   if (is.null(x)) return(FALSE)
   v <- x
@@ -476,7 +482,7 @@ Analyze <- function(condition, dat, fixed_objects = NULL) {
     # matching J, df, and N.
     cohort_ok <- length(unique(lapply(cohorts, identity))) == 1L
     valid_ok <- all(vapply(arms, function(arm) {
-      pool_is_valid(vals[[arm]], require_scaling = arm %in% c("raw", "swain"))
+      pool_is_valid(vals[[arm]], require_scaling = TRUE)
     }, logical(1)))
     matched_ok <- cohort_ok &&
       all(vapply(vals, function(v) v$J == length(cohorts$raw), logical(1))) &&
@@ -576,7 +582,18 @@ Summarize <- function(condition, results, fixed_objects = NULL) {
   for (i in seq_along(combo_suffixes)) {
     out[paste0("Valid_Reps_", combo_suffixes[i])] <- mean(finite_col[, i])
   }
-  out["Valid_Reps"] <- mean(rowSums(finite_col) == length(combo_suffixes))
+  # Per-arm availability and strict all-arm/all-combo validity, so a raw-only
+  # count cannot be mistaken for a complete four-arm comparison.
+  for (arm in arms) {
+    cols <- paste0("T_", arm, "_", combo_suffixes)
+    out[paste0("Valid_", arm)] <- mean(vapply(seq_len(nrow(results)),
+      function(i) all(vapply(cols, function(cl) is.finite(results[[cl]][i]), logical(1))),
+      logical(1)))
+  }
+  all_cols <- unlist(lapply(arms, function(arm) paste0("T_", arm, "_", combo_suffixes)))
+  out["Valid_Reps"] <- mean(vapply(seq_len(nrow(results)),
+    function(i) all(vapply(all_cols, function(cl) is.finite(results[[cl]][i]), logical(1))),
+    logical(1)))
   out
 }
 
@@ -753,7 +770,7 @@ sanity_check_mlr_yuan <- function() {
         ))
         names(vals) <- arms
         stopifnot(all(vapply(arms, function(arm) {
-          pool_is_valid(vals[[arm]], require_scaling = arm %in% c("raw", "swain"))
+          pool_is_valid(vals[[arm]], require_scaling = TRUE)
         }, logical(1))))
         u <- vals$raw
         expected_df <- if (k == 1L) {

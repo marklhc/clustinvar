@@ -111,7 +111,7 @@ hb_models <- list(
   M4 = list(main = hb_main, cross = hb_cross_m4, drop_main = c(7L, 13L, 19L))
 )
 
-# Population F0 from H&B Table 1; used for the asymptotic moments.
+# Population F0 from H&B Table 1 (reported values), kept for comparison.
 hb_population_f0 <- c(M0 = 0.000, M1 = 0.241, M2 = 0.480, M3 = 1.349, M4 = 2.264)
 hb_population_df <- c(M0 = 240L, M1 = 241L, M2 = 242L, M3 = 246L, M4 = 246L)
 
@@ -153,13 +153,36 @@ hb_model_syntax <- function(model) {
   paste(c(main, cross), collapse = "\n")
 }
 
+# The implemented population models are fitted to their own population
+# covariance matrix. Their minimum discrepancies are close to, but not identical
+# to, the rounded Table 1 values, so bias and coverage use the fitted target.
+hb_population_f0_fitted <- local({
+  S <- hb_sigma0
+  dimnames(S) <- list(hb_indicators, hb_indicators)
+  vapply(names(hb_models), function(model) {
+    fit <- lavaan::cfa(
+      hb_model_syntax(hb_models[[model]]), sample.cov = S,
+      sample.nobs = 1e6, std.lv = TRUE, estimator = "ML",
+      likelihood = "wishart", se = "none"
+    )
+    unname(lavaan::fitMeasures(fit, "chisq")[["chisq"]]) / (1e6 - 1)
+  }, numeric(1))
+})
+
 # Fit one model to one data set with ordinary ML.
 hb_fit <- function(model, dat) {
   fit <- try(suppressWarnings(lavaan::cfa(
     hb_model_syntax(model), data = dat, std.lv = TRUE,
-    estimator = "ML", se = "none", baseline = FALSE
+    estimator = "ML", likelihood = "wishart", se = "none", baseline = FALSE
   )), silent = TRUE)
   if (inherits(fit, "try-error") || !isTRUE(lavaan::lavInspect(fit, "converged"))) {
+    return(NULL)
+  }
+  # H&B replaced improper solutions with fresh draws. Filtering them here
+  # makes the replication conservative and keeps the failure rate visible as
+  # `1 - Valid_Reps`.
+  if (!isTRUE(tryCatch(lavaan::lavInspect(fit, "post.check"),
+                        error = function(e) FALSE))) {
     return(NULL)
   }
   fm <- lavaan::fitMeasures(fit, c("chisq", "df"))
@@ -262,7 +285,7 @@ hb_analyze <- function(condition, dat) {
 
 hb_summarize <- function(condition, results) {
   out <- numeric()
-  true_f0 <- hb_population_f0[[condition$model]]
+  true_f0 <- hb_population_f0_fitted[[condition$model]]
   true_rmsea <- sqrt(true_f0 / hb_population_df[[condition$model]])
   for (arm in hb_arm_names) {
     T <- results[[paste0(arm, "_T")]]
@@ -337,6 +360,8 @@ sanity_check_hb2009_yuan <- function() {
 if (hb_define_only) {
   cat("Definitions loaded. Call validate_hb_example() or sanity_check_hb2009_yuan().\n")
 } else {
+  # Fail fast if the reported worked example no longer reproduces.
+  validate_hb_example()
   RNGkind("Mersenne-Twister", "Inversion", "Rejection")
   hb_results <- hb_run(hb_design, hb_reps, hb_seed, hb_cores)
   dir.create("data-local", showWarnings = FALSE)

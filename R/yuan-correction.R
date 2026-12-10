@@ -284,9 +284,11 @@
 #' @param results A `cluster_fit` object.
 #' @param k Number of latent variables in the fitted model.
 #' @param eligible Optional logical vector of rows eligible for the correction.
-#'   Defaults to all rows, matching the Swain correction's structural
-#'   eligibility. Admissibility remains visible in the base columns and does not
-#'   by itself remove a correction.
+#'   Defaults to the covariance-only verdict recorded by
+#'   `cluster_fit(..., swain_correction = TRUE)`; retained lavaan fits are
+#'   used when the verdict is absent. Rows that fail verification are left
+#'   uncorrected. Admissibility remains visible in the base columns and does
+#'   not by itself remove a correction.
 #'
 #' @return A `cluster_fit` object with the Yuan columns added and a
 #'   `yuan_correction` attribute set to `TRUE`.
@@ -294,6 +296,28 @@
 .with_yuan_correction <- function(results, k, eligible = NULL) {
     .with_correction(results, k, eligible = eligible, suffix = "yuan",
                     factor_fun = .yuan_correction_factor)
+}
+
+#' Apply Bartlett correction to fit measures for all clusters
+#'
+#' Vectorized post-loop step that adds Bartlett-corrected versions of the
+#' chi-square, p-value, and RMSEA columns as new columns with a `.bartlett`
+#' suffix. The base columns are never overwritten or renamed.
+#'
+#' @inheritParams .apply_correction_columns
+#' @param k Number of latent variables in the fitted model.
+#'
+#' @return Data frame with the base columns unchanged and the Bartlett columns
+#'   added, following the same contract as [.apply_swain_correction()].
+#' @keywords internal
+.apply_bartlett_correction <- function(results, chisq_family, P, k, n_minus = FALSE,
+                                      eligible = rep(TRUE, nrow(results)),
+                                      configural_provenance = NULL) {
+    .apply_correction_columns(
+        results, chisq_family, P, k, n_minus = n_minus, eligible = eligible,
+        configural_provenance = configural_provenance, suffix = "bartlett",
+        factor_fun = .bartlett_correction_factor
+    )
 }
 
 #' Add a Bartlett correction to a cluster_fit object
@@ -325,7 +349,27 @@
         stop("`results` lacks the P or chisq_family metadata needed for the correction.",
              call. = FALSE)
     }
-    if (is.null(eligible)) eligible <- rep(TRUE, nrow(results))
+    if (is.null(eligible)) {
+        issue <- attr(results, "swain_issue", exact = TRUE)
+        if (is.null(issue)) {
+            fits <- attr(results, "lavaan_fits", exact = TRUE)
+            if (is.list(fits) && length(fits) == nrow(results)) {
+                issue <- vapply(fits, function(fit) {
+                    if (is.null(fit)) "covariance-only eligibility unavailable" else
+                        .ordinary_swain_issue(fit)
+                }, character(1))
+            }
+        }
+        if (is.null(issue)) {
+            stop("Cannot verify covariance-only eligibility for this correction. ",
+                 "Use `cluster_fit(..., swain_correction = TRUE)` to record it, ",
+                 "or pass `eligible` explicitly.", call. = FALSE)
+        }
+        eligible <- !nzchar(issue)
+    }
+    if (length(eligible) != nrow(results)) {
+        stop("`eligible` must have one element per cluster row.", call. = FALSE)
+    }
     n_minus <- identical(attr(results, "likelihood"), "wishart")
     configural_provenance <- if (identical(attr(results, "constraint"), "none")) {
         attr(results, "provenance")

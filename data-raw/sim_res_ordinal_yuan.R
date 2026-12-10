@@ -278,10 +278,17 @@ ordinal_extract <- function(res, method, planned_ids, diagnostics) {
   # labelled heuristic for the ordinal DGP. Apply them to the full structurally
   # eligible set before any admissible-only subsetting.
   if (method$correction %in% c("yuan", "bartlett")) {
+    # The ordinal DGP violates the continuous-ML derivation, so this is an
+    # explicit research opt-in over all rows rather than a verified
+    # covariance-only application.
     res <- if (method$correction == "yuan") {
-      clustinvar:::.with_yuan_correction(res, k = 1L)
+      clustinvar:::.with_yuan_correction(
+        res, k = 1L, eligible = rep(TRUE, nrow(res))
+      )
     } else {
-      clustinvar:::.with_bartlett_correction(res, k = 1L)
+      clustinvar:::.with_bartlett_correction(
+        res, k = 1L, eligible = rep(TRUE, nrow(res))
+      )
     }
   }
   provenance <- attr(res, "provenance")

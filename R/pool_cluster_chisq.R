@@ -757,7 +757,6 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     if (is.null(chisq_col)) {
         stop("Input data frame must contain chi-square and df columns.")
     }
-    correction <- .chisq_correction_suffix(chisq_col)
     allowed <- c(
         "chisq", "chisq.scaled", "chisq.sb.fiml",
         "chisq.yuan", "chisq.bartlett",
@@ -768,6 +767,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
              "'chisq.yuan', 'chisq.bartlett', 'chisq.scaled.yuan', or ",
              "'chisq.scaled.bartlett'.")
     }
+    correction <- .chisq_correction_suffix(chisq_col)
     if (nzchar(correction) && isTRUE(use_swain)) {
         stop("`use_swain` is not supported when `chisq_col` already selects a ",
              "'", correction, "' correction. Select the corrected column directly.",
@@ -786,13 +786,16 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         # Corrected columns are pooled as-is: they already carry their own
         # correction and their df column. A second Swain correction would be
         # a different statistic, not a correction of the selected one.
+        # A corrected scaled statistic remains a scaled statistic, so it uses the
+        # same df-weighted rescaling as the raw scaled arm.
         pool_col <- chisq_col
-        df_col <- if (grepl("^chisq\\.scaled\\.", chisq_col)) "df.scaled" else "df"
+        scaled_col <- grepl("^chisq\\.scaled\\.", chisq_col)
+        df_col <- if (scaled_col) "df.scaled" else "df"
         if (!all(c(pool_col, df_col) %in% names(results))) {
             stop("Cannot pool: chi-square/df columns not found. Expected '", pool_col,
                  "' and '", df_col, "'.")
         }
-        return(list(chisq = pool_col, df = df_col, is_scaled = FALSE,
+        return(list(chisq = pool_col, df = df_col, is_scaled = scaled_col,
                     is_fiml_sb = FALSE))
     }
     swain_col <- paste0(chisq_col, ".swain")
@@ -1398,7 +1401,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     notes <- character(0)
     methods <- character(0)
 
-    chisq_col <- sub("\\.swain$", "", target_col)
+    chisq_col <- sub("\\.(swain|yuan|bartlett)$", "", target_col)
     df_col <- if (chisq_col == "chisq.scaled") "df.scaled" else "df"
     # Never mix raw and scaled families in the incremental indices.
     scaled_family <- chisq_col == "chisq.scaled"
@@ -1702,6 +1705,21 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 
     methods <- character(0)
     notes <- character(0)
+    correction <- .chisq_correction_suffix(columns$chisq)
+    if (correction %in% c("yuan", "bartlett")) {
+        incremental <- intersect(requested, c("cfi", "tli"))
+        if (length(incremental)) {
+            note <- paste0(
+                "Pooled CFI/TLI are not supported for ", correction,
+                "-corrected statistics: the baseline correction policy is undefined."
+            )
+            for (idx in incremental) {
+                pooled[[idx]] <- NA_real_
+                notes[[idx]] <- note
+            }
+            requested <- setdiff(requested, incremental)
+        }
+    }
     if (isTRUE(columns$is_fiml_sb)) {
         unsupported <- setdiff(requested, "srmr.rms")
         for (idx in unsupported) {
@@ -1762,7 +1780,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
                 sum(omnibus)
             )
         } else {
-            base_chisq_col <- sub("\\.swain$", "", columns$chisq)
+            base_chisq_col <- sub("\\.(swain|yuan|bartlett)$", "", columns$chisq)
             selected_target <- columns$chisq
             scaled_family <- base_chisq_col == "chisq.scaled"
             baseline_chisq_col <- if (scaled_family) {

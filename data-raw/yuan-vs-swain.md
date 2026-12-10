@@ -24,15 +24,15 @@ s = 1 - \frac{p(2p^2 + 3p - 1) - q(2q^2 + 3q - 1)}{12dn}
 where
 
 ```latex
-q = \frac{1}{2}\left(1 + \sqrt{4p(p + 1) - 8d - 1}\right)
+q = \frac{\sqrt{1 + 4p(p + 1) - 8d} - 1}{2}
 ```
 
 Each factor multiplies the ordinary ML chi-square: `T_c = c * T_ML`. Because
 `4k + 2p + 5 > 2k + 2p + 7` for `k > 1`, the factors satisfy
 `b < y`. Yuan and Bartlett coincide exactly when `k = 1`. Swain does not use
-`k`; its factor can be smaller or larger than one depending on `p`, `d`, and `n`,
-but for the models studied by Herzog and Boomsma it is the most corrective
-(`T_MLb < T_MLy < T_MLs < T_ML`).
+`k`; its factor depends on `p`, `d`, and `n`. In the models studied by Herzog
+and Boomsma the ordering is `b < y < s < 1`, so Swain is the least corrective
+of the three (`T_MLb < T_MLy < T_MLs < T_ML`); that ordering is not universal.
 
 The package's Swain factor is `.swain_correction_factor(df, n, p, n_minus)`. The new
 internal helpers are `.bartlett_correction_factor()` and
@@ -81,22 +81,38 @@ so the two arms are comparable in cost.
 
 ## Pilot check of the H&B design
 
-A 100-replication pilot (`SIM_REPS=100 SIM_CORES=8`) reproduces the ordering in
-H&B: for every M0-M4 condition the relative mean bias satisfies
-`T_MLb < T_MLy < T_MLs < T_ML`. At the null model (M0) with `N = 50`, the
-90% CI coverage of the true RMSEA is 0.13 for uncorrected ML, 0.97 for Bartlett
-and Yuan, and 0.90 for Swain; at `N = 200` it is 0.88, 1.00, 1.00, and 0.98.
-The uncorrected statistic is badly anticonservative at small `N`, Swain is close to
-nominal, and Bartlett/Yuan overcorrect at `N = 50`. This is the pattern H&B
-report, and it is the reason Swain remains the package's default. The full
-production grid (2500 replications) is not bundled; the pilot output stays in
-`data-local/`.
+A 100-replication pilot (`SIM_REPS=100 SIM_CORES=16`) reproduces the ordering in
+H&B: the correction factors satisfy `b < y < s < 1` in every M0-M4 condition, and
+the empirical relative mean bias satisfies `T_MLb < T_MLy < T_MLs` in all 25 cells.
+At the null model (M0) with `N = 50`, the 90% CI coverage of the true RMSEA is
+0.19 for uncorrected ML, 0.88 for Bartlett, 0.91 for Yuan, and 0.88 for Swain;
+at `N = 200` it is 0.89, 0.95, 0.97, and 0.96. The uncorrected statistic is
+badly anticonservative at small `N`. The package's lower bound is truncated at
+zero, so the ideal coverage at M0 is 95%, not 90%; the M0 rows are therefore not
+directly comparable to H&B's Tables 3-5, which use an untruncated noncentrality
+interval. For the misspecified models (M1-M4), where the ideal is 90%, the pilot
+tracks H&B's ordering and approximate coverage (for example M4 at `N = 50`: 0.70,
+0.80, and 0.89 versus H&B's 0.76, 0.83, and 0.89 for Bartlett, Yuan, and
+Swain). The pilot fits use the Wishart likelihood with `n = N - 1`, matching the
+`N - 1` statistic in H&B; bias and coverage are evaluated against the minimum
+discrepancy of the implemented population model (0.239, 0.469, 1.340, 2.266 for
+M1-M4), which is close to but not identical to H&B's rounded Table 1 values
+(0.241, 0.480, 1.349, 2.264). This is the pattern H&B report, and it is the
+reason Swain remains the package's default. Fits with nonconvergence or an
+improper solution are dropped and reported through `Valid_Reps` rather than
+replaced by fresh draws as in H&B, which makes the pilot slightly conservative;
+`validate_hb_example()` reproduces the reported Swain factor, statistic, RMSEA, and
+interval before the grid runs. The full production grid (2500
+replications) is not bundled; the pilot output stays in `data-local/`.
 
 ## Pilot check of the clustered studies
 
-A 100-replication pilot of the robust MLR generator produced valid pooled draws in
-all 20 design cells (mean `Valid_Reps` = 0.934; the lowest cells are the severely
-unbalanced `J = 50, n_j = 50` conditions). At `J = 10, n_j = 20, balanced` the
+A 100-replication pilot of the robust MLR generator produced a usable raw
+pooled draw in all 20 design cells. Strict four-arm paired validity (all four
+corrected pools on the same cohort with matching `J`, `df`, and `N`) is 0.934 overall
+and is lowest in the severely unbalanced `J = 50, n_j` conditions (0.22-0.77); the
+summary reports `Valid_<arm>` and `Valid_Reps` separately so raw availability is not
+mistaken for a complete four-arm comparison. At `J = 10, n_j = 20, balanced` the
 rejection rates at `alpha = .05` are:
 
 | Arm | normal config | wishart config | normal metric | wishart metric |
@@ -116,8 +132,8 @@ The ordinal generator pools the Swain arm through `use_swain = TRUE` (the correc
 column is not a legal `chisq_col`), and the ordinal `k = 1` model makes Yuan and
 Bartlett identical. Ordinal corrected arms remain labelled heuristics.
 
-A 100-replication pilot of the ordinary-ML generator produced all 20 design cells
-with `Valid_Reps = 1`. Averaged over the cells, the Wishart configural
+A 100-replication pilot of the ordinary-ML generator produced a usable raw
+pooled draw in all 20 design cells. Averaged over the cells, the Wishart configural
 rejection rates are 0.372 (raw), 0.337 (Swain), 0.325 (Yuan), and 0.325
 (Bartlett) at `k = 1`, and 0.834, 0.522, 0.448, and 0.424 at `k = 2`. The
 ordering `raw > Swain > Yuan > Bartlett` holds at `k = 2`; at `k = 1` Yuan and

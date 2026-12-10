@@ -282,5 +282,11 @@
     saturated <- attr(results, "swain_saturated", exact = TRUE)
     results <- .adjust_cluster_pvalues(results, adjust)
     attr(results, "swain_saturated") <- saturated
+    # Record the covariance-only eligibility verdict so post-hoc corrections
+    # can require the same positive evidence as the Swain correction. Only
+    # store it when it was actually verified.
+    if (!is.null(swain_issue)) {
+        attr(results, "swain_issue") <- swain_issue
+    }
     results
 }

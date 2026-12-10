@@ -105,7 +105,7 @@ test_that(".apply_yuan_correction adds the expected columns", {
 })
 
 test_that(".with_yuan_correction works on a retained cluster_fit", {
-    result <- test_demo_fit()
+    result <- test_demo_fit(swain_correction = TRUE)
     out <- clustinvar:::.with_yuan_correction(result, k = 1)
 
     expect_true(all(c("chisq.yuan", "pvalue.yuan", "rmsea.yuan", "c.yuan") %in%
@@ -127,4 +127,64 @@ test_that(".with_yuan_correction requires a cluster_fit", {
         clustinvar:::.with_yuan_correction(data.frame(chisq = 1), k = 1),
         "cluster_fit"
     )
+})
+
+test_that(".apply_yuan_correction uses each row's own n_j", {
+    rows <- data.frame(
+        cluster = c("a", "b"), n_j = c(20, 200),
+        chisq = c(10, 20), df = c(5, 5),
+        pvalue = c(0.1, 0.001), rmsea = c(0.1, 0.2),
+        admissible = c(TRUE, TRUE), stringsAsFactors = FALSE
+    )
+    family <- list(chisq = "chisq", df = "df", pvalue = "pvalue",
+                   rmsea = "rmsea", rmsea.robust = NULL,
+                   scaling.factor = NULL)
+    out <- clustinvar:::.apply_yuan_correction(
+        rows, family, P = 4, k = 2, n_minus = FALSE
+    )
+    expected <- clustinvar:::.yuan_correction_factor(c(5, 5), c(20, 200), 4, 2)
+    expect_equal(out$c.yuan, expected)
+    expect_equal(out$chisq.yuan, rows$chisq * expected)
+})
+
+test_that("nonfinite inputs and nonpositive factors yield NA corrections", {
+    rows <- data.frame(
+        cluster = c("a", "b", "c", "d"), n_j = c(0, -1, NA, 100),
+        chisq = c(10, 20, 30, Inf), df = c(5, 5, 5, 5),
+        pvalue = c(0.1, 0.1, 0.1, 0.1), rmsea = c(0.1, 0.1, 0.1, 0.1),
+        admissible = c(TRUE, TRUE, TRUE, TRUE), stringsAsFactors = FALSE
+    )
+    family <- list(chisq = "chisq", df = "df", pvalue = "pvalue",
+                   rmsea = "rmsea", rmsea.robust = NULL,
+                   scaling.factor = NULL)
+    out <- clustinvar:::.apply_yuan_correction(
+        rows, family, P = 4, k = 2, n_minus = FALSE
+    )
+    expect_true(all(is.na(out$c.yuan[1:3])))
+    expect_true(is.finite(out$c.yuan[4]))
+    expect_true(all(is.na(out$chisq.yuan[1:3])))
+})
+
+test_that("partial Bartlett omissions are reported, not filled", {
+    rows <- data.frame(
+        cluster = c("a", "b", "c"), n_j = c(100, 200, 300),
+        chisq = c(10, 20, 30), df = c(5, 5, 5),
+        pvalue = c(0.1, 0.1, 0.1), rmsea = c(0.1, 0.1, 0.1),
+        admissible = c(TRUE, TRUE, TRUE), stringsAsFactors = FALSE
+    )
+    family <- list(chisq = "chisq", df = "df", pvalue = "pvalue",
+                   rmsea = "rmsea", rmsea.robust = NULL,
+                   scaling.factor = NULL)
+    out <- clustinvar:::.apply_bartlett_correction(rows, family, P = 4, k = 2)
+    expect_true(all(is.finite(out$c.bartlett)))
+    expect_equal(out$chisq.bartlett, rows$chisq * out$c.bartlett)
+
+    out$chisq.bartlett[2] <- NA_real_
+    expect_warning(
+        pooled <- pool_cluster_chisq(
+            out, chisq_col = "chisq.bartlett", use_swain = FALSE
+        ),
+        "remaining 2 cluster"
+    )
+    expect_equal(pooled$chisq.bartlett, sum(out$chisq.bartlett, na.rm = TRUE))
 })
