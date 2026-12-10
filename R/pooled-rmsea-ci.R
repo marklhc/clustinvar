@@ -71,8 +71,13 @@
     if (!inherits(results, "cluster_fit")) {
         return(unavailable("RMSEA CI requires cluster_fit provenance metadata."))
     }
-    if (!identical(pool_col, "chisq") || isTRUE(use_swain)) {
-        return(unavailable("RMSEA CI is supported only for unscaled, uncorrected chi-square pooling (chisq with use_swain = FALSE)."))
+    ci_columns <- c("chisq", "chisq.yuan", "chisq.bartlett")
+    if (!pool_col %in% ci_columns || isTRUE(use_swain)) {
+        return(unavailable(paste0(
+            "RMSEA CI is supported only for unscaled, uncorrected or ",
+            "Yuan/Bartlett-corrected chi-square pooling (",
+            paste(ci_columns, collapse = ", "), " with use_swain = FALSE)."
+        )))
     }
     n_constrained <- attr(results, "n_constrained")
     if (!identical(attr(results, "constraint"), "none") ||

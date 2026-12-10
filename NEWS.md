@@ -77,6 +77,18 @@
   unavailable. Swain omission diagnostics report both invalid and unavailable
   corrections and use retained cluster IDs after `cluster_fit` column selection.
 
+## Small-sample corrections
+
+* Internal `.with_yuan_correction()` and `.with_bartlett_correction()` add
+  `.yuan` and `.bartlett` columns to a retained `cluster_fit` without refitting.
+  The factors follow Herzog and Boomsma (2009): Yuan is
+  `1 - (2k + 2p + 7)/(6n)` and Bartlett is `1 - (4k + 2p + 5)/(6n)`,
+  where `k` is the number of latent variables. `pool_cluster_chisq()` accepts
+  `chisq.yuan`, `chisq.bartlett`, `chisq.scaled.yuan`, and
+  `chisq.scaled.bartlett`, and pooled RMSEA intervals support the unscaled
+  corrected columns. These are research helpers; Swain remains the default
+  applied correction.
+
 ## Profile estimation
 
 * `cluster_metric(method = "profile")` supports deterministic alternate MD

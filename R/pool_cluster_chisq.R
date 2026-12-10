@@ -441,17 +441,23 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 
     valid_results <- cluster_results[valid_idx, , drop = FALSE]
     J <- nrow(valid_results)
-    omitted <- .swain_omitted(cluster_results, pool_col, df_col, valid_idx, scaling)
+    correction <- .chisq_correction_suffix(pool_col)
+    correction_label <- if (nzchar(correction)) {
+        paste0(toupper(substring(correction, 1L, 1L)), substring(correction, 2L))
+    } else {
+        "corrected"
+    }
+    omitted <- .correction_omitted(cluster_results, pool_col, df_col, valid_idx, scaling)
 
     if (J == 0) {
         if (!is.null(omitted)) {
             stop(sprintf(
                 paste0(
-                    "No clusters have a valid Swain-corrected statistic in the selected ",
+                    "No clusters have a valid %s-corrected statistic in the selected ",
                     "column%s. Pool the uncorrected statistic with ",
                     "`use_swain = FALSE`."
                 ),
-                omitted$id_text
+                correction_label, omitted$id_text
             ), call. = FALSE)
         }
         stop("No valid clusters with non-missing chi-square and df values.")
@@ -538,9 +544,10 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     result_df <- .record_pool_source(
         result_df, cluster_results, pool_col, use_swain, valid_idx
     )
-    saturated <- valid_idx & .retained_swain_saturated(cluster_results, pool_col)
+    saturated <- valid_idx & .retained_correction_saturated(cluster_results, pool_col)
     if (any(saturated)) {
-        attr(result_df, "swain_saturated_clusters") <- .pool_cluster_ids(cluster_results)[saturated]
+        attr(result_df, paste0(correction, "_saturated_clusters")) <-
+            .pool_cluster_ids(cluster_results)[saturated]
     }
     result_df <- .apply_stage_c_indices(
         cluster_results, result_df, fit_indices, columns, use_swain, n_constrained,
@@ -549,7 +556,9 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     result_df <- .report_constrained_cohorts(result_df, cluster_results, n_constrained,
                                               original_ids, clusters)
 
-    if (!is.null(omitted)) result_df <- .report_swain_omitted(result_df, omitted)
+    if (!is.null(omitted)) {
+        result_df <- .report_correction_omitted(result_df, omitted, correction)
+    }
     if (sb_fiml) {
         attr(result_df, "p_value_note") <- "nominal p-value, not a calibrated joint test"
     } else if (is_scaled_input && n_constrained > 0L) {
@@ -637,13 +646,18 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     length(n_j_vec) > 0 && all(is.finite(n_j_vec) & n_j_vec > 0)
 }
 
-.retained_swain_saturated <- function(results, chisq_col) {
-    records <- attr(results, "swain_saturated", exact = TRUE)
+.retained_correction_saturated <- function(results, chisq_col) {
+    suffix <- .chisq_correction_suffix(chisq_col)
+    records <- attr(results, paste0(suffix, "_saturated"), exact = TRUE)
     ids <- .pool_cluster_ids(results)
-    if (chisq_col != "chisq.swain" || is.null(ids) || !length(records)) {
+    if (!nzchar(suffix) || is.null(ids) || !length(records)) {
         return(rep(FALSE, nrow(results)))
     }
-    ids %in% names(records) & results[["chisq.swain"]] %in% 0 & results[["df"]] %in% 0
+    ids %in% names(records) & results[[chisq_col]] %in% 0 & results[["df"]] %in% 0
+}
+
+.retained_swain_saturated <- function(results, chisq_col) {
+    .retained_correction_saturated(results, chisq_col)
 }
 
 # Record the input statistic separately from the pooled output column (the
@@ -665,9 +679,10 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 # A selected Swain correction can be invalid or unavailable even when the
 # uncorrected statistic is usable. Pooling drops those rows, so report
 # which clusters left the cohort and how many remain.
-.swain_omitted <- function(results, chisq_col, df_col, valid, scaling = NULL) {
-    if (!grepl("\\.swain$", chisq_col)) return(NULL)
-    base_col <- sub("\\.swain$", "", chisq_col)
+.correction_omitted <- function(results, chisq_col, df_col, valid, scaling = NULL) {
+    suffix <- .chisq_correction_suffix(chisq_col)
+    if (!nzchar(suffix)) return(NULL)
+    base_col <- sub(paste0("\\.", suffix, "$"), "", chisq_col)
     if (!base_col %in% names(results) || !df_col %in% names(results)) {
         return(NULL)
     }
@@ -689,26 +704,36 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     } else {
         ""
     }
+    label <- paste0(toupper(substring(suffix, 1L, 1L)), substring(suffix, 2L))
     list(
         n = n,
         ids = ids,
         included = included,
         id_text = id_text,
+        suffix = suffix,
         text = sprintf(
             paste0(
-                "Swain-corrected pooling omitted %d cluster(s) with invalid or ",
-                "unavailable Swain corrections%s; the pooled statistic uses the ",
+                "%s-corrected pooling omitted %d cluster(s) with invalid or ",
+                "unavailable %s corrections%s; the pooled statistic uses the ",
                 "remaining %d cluster(s)."
             ),
-            n, id_text, included
+            label, n, label, id_text, included
         )
     )
 }
 
-.report_swain_omitted <- function(pooled, omitted) {
-    attr(pooled, "swain_omitted") <- omitted
+.swain_omitted <- function(results, chisq_col, df_col, valid, scaling = NULL) {
+    .correction_omitted(results, chisq_col, df_col, valid, scaling)
+}
+
+.report_correction_omitted <- function(pooled, omitted, suffix = omitted$suffix %||% "swain") {
+    attr(pooled, paste0(suffix, "_omitted")) <- omitted
     warning(omitted$text, call. = FALSE)
     pooled
+}
+
+.report_swain_omitted <- function(pooled, omitted) {
+    .report_correction_omitted(pooled, omitted, suffix = "swain")
 }
 
 .pool_chisq_columns <- function(results, use_swain, chisq_col, warn_swain = TRUE) {
@@ -729,9 +754,21 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     if (is.null(chisq_col)) {
         stop("Input data frame must contain chi-square and df columns.")
     }
-    if (length(chisq_col) != 1L || is.na(chisq_col) ||
-        !chisq_col %in% c("chisq", "chisq.scaled", "chisq.sb.fiml")) {
-        stop("Invalid chisq_col; must be 'chisq', 'chisq.scaled', or 'chisq.sb.fiml'.")
+    correction <- .chisq_correction_suffix(chisq_col)
+    allowed <- c(
+        "chisq", "chisq.scaled", "chisq.sb.fiml",
+        "chisq.yuan", "chisq.bartlett",
+        "chisq.scaled.yuan", "chisq.scaled.bartlett"
+    )
+    if (length(chisq_col) != 1L || is.na(chisq_col) || !chisq_col %in% allowed) {
+        stop("Invalid chisq_col; must be 'chisq', 'chisq.scaled', 'chisq.sb.fiml', ",
+             "'chisq.yuan', 'chisq.bartlett', 'chisq.scaled.yuan', or ",
+             "'chisq.scaled.bartlett'.")
+    }
+    if (nzchar(correction) && isTRUE(use_swain)) {
+        stop("`use_swain` is not supported when `chisq_col` already selects a ",
+             "'", correction, "' correction. Select the corrected column directly.",
+             call. = FALSE)
     }
     sb_fiml <- identical(chisq_col, "chisq.sb.fiml")
     if (sb_fiml && !"n_j" %in% names(results)) {
@@ -741,6 +778,19 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         (.has_fiml_sb(results) || any(.fiml_sb_columns(FALSE) %in% names(results)))) {
         stop("SB-FIML does not support scaled pooling; select 'chisq.sb.fiml'.",
              call. = FALSE)
+    }
+    if (nzchar(correction)) {
+        # Corrected columns are pooled as-is: they already carry their own
+        # correction and their df column. A second Swain correction would be
+        # a different statistic, not a correction of the selected one.
+        pool_col <- chisq_col
+        df_col <- if (grepl("^chisq\\.scaled\\.", chisq_col)) "df.scaled" else "df"
+        if (!all(c(pool_col, df_col) %in% names(results))) {
+            stop("Cannot pool: chi-square/df columns not found. Expected '", pool_col,
+                 "' and '", df_col, "'.")
+        }
+        return(list(chisq = pool_col, df = df_col, is_scaled = FALSE,
+                    is_fiml_sb = FALSE))
     }
     swain_col <- paste0(chisq_col, ".swain")
     pool_col <- if (isTRUE(use_swain) && swain_col %in% names(results)) {
@@ -770,6 +820,15 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     }
     list(chisq = pool_col, df = df_col, is_scaled = chisq_col == "chisq.scaled",
          is_fiml_sb = sb_fiml)
+}
+
+# Return the correction family encoded in a pooled column name, or "" for a
+# base (uncorrected) family. Corrected columns are pooled as-is.
+.chisq_correction_suffix <- function(chisq_col) {
+    for (suffix in c("swain", "yuan", "bartlett")) {
+        if (endsWith(chisq_col, paste0(".", suffix))) return(suffix)
+    }
+    ""
 }
 
 #' Validate optional pooled fit-index requests
@@ -2389,7 +2448,8 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
 .identify_chisq_col <- function(df, required = TRUE) {
     candidates <- c(
         "chisq.sb.fiml.swain", "chisq.sb.fiml",
-        "chisq.scaled.swain", "chisq.diff.swain", "chisq.swain",
+        "chisq.scaled.swain", "chisq.scaled.yuan", "chisq.scaled.bartlett",
+        "chisq.diff.swain", "chisq.swain", "chisq.yuan", "chisq.bartlett",
         "chisq.scaled", "chisq.diff.pooled",
         "chisq"
     )
