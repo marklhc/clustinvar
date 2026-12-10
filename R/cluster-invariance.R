@@ -70,8 +70,11 @@
 #'   against the selected stored fits and never cause a refit.
 #' @param likelihood Optional likelihood for raw-data configural fits. `NULL`
 #'   resolves to `"wishart"` for ordinary ML and `"normal"` for robust aliases.
-#'   This release supports only `"wishart"` with `estimator = "ML"`.
-#'   For a fresh MLM profile, specify `likelihood = "wishart"` explicitly.
+#'   Ordinary `estimator = "ML"` requires `likelihood = "wishart"`.
+#'   For metric or scalar models fitted from raw data, robust
+#'   `method = "profile"` requires `estimator = "MLM"` and explicit
+#'   `likelihood = "wishart"`. Robust `method = "md"` supports the robust
+#'   aliases listed under `estimator`.
 #' @param metric_rmsea_swain Logical. Request the experimental Swain-adjusted
 #'   absolute robust metric RMSEA for a verified MLM Wishart metric profile.
 #'   Default `FALSE`; independent of the configural `swain_correction` setting.

@@ -109,8 +109,11 @@ against the selected stored fits and never cause a refit.}
 
 \item{likelihood}{Optional likelihood for raw-data configural fits. \code{NULL}
 resolves to \code{"wishart"} for ordinary ML and \code{"normal"} for robust aliases.
-This release supports only \code{"wishart"} with \code{estimator = "ML"}.
-For a fresh MLM profile, specify \code{likelihood = "wishart"} explicitly.}
+Ordinary \code{estimator = "ML"} requires \code{likelihood = "wishart"}.
+For metric or scalar models fitted from raw data, robust
+\code{method = "profile"} requires \code{estimator = "MLM"} and explicit
+\code{likelihood = "wishart"}. Robust \code{method = "md"} supports the robust
+aliases listed under \code{estimator}.}
 
 \item{metric_rmsea_swain}{Logical. Request the experimental Swain-adjusted
 absolute robust metric RMSEA for a verified MLM Wishart metric profile.
