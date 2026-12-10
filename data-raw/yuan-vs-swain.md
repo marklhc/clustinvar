@@ -116,6 +116,16 @@ The ordinal generator pools the Swain arm through `use_swain = TRUE` (the correc
 column is not a legal `chisq_col`), and the ordinal `k = 1` model makes Yuan and
 Bartlett identical. Ordinal corrected arms remain labelled heuristics.
 
+A 100-replication pilot of the ordinary-ML generator produced all 20 design cells
+with `Valid_Reps = 1`. Averaged over the cells, the Wishart configural
+rejection rates are 0.372 (raw), 0.337 (Swain), 0.325 (Yuan), and 0.325
+(Bartlett) at `k = 1`, and 0.834, 0.522, 0.448, and 0.424 at `k = 2`. The
+ordering `raw > Swain > Yuan > Bartlett` holds at `k = 2`; at `k = 1` Yuan and
+Bartlett coincide. In the smallest cell (`J = 10, n_j = 20`, balanced) the
+corrections overcorrect sharply because the between-cluster sample is tiny: the
+Wishart configural rates are 0.090 (raw), 0.040 (Swain), 0.020 (Yuan), and
+0.020 (Bartlett) at `k = 1`, and 0.850, 0.060, 0.010, and 0.000 at `k = 2`.
+
 ## Interpretation caveats
 
 Yuan's factor is derived for ordinary ML covariance structure models. Applying it to
