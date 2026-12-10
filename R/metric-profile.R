@@ -687,12 +687,13 @@
 
 # MLM inference has its own n-weighted endpoint. The reported nominal LR,
 # common estimates, retained fits, and profile covariance remain n-1 weighted.
-.metric_mlm_inference <- function(cfg, summaries, profiling, admissibility, metric_rmsea_swain = FALSE) {
-    fail <- function(reason) stop(reason, call. = FALSE)
+.metric_mlm_inference <- function(cfg, summaries, profiling, admissibility, metric_rmsea_swain = FALSE,
+                                  cfi_robust = FALSE, cfi_robust_swain = FALSE) {
     unavailable <- function(reason) {
-        diagnostic <- list(status = "unavailable", reason = reason)
+        diagnostic <- .profile_index_unavailable(reason)
         indices <- diagnostic
         if (metric_rmsea_swain) indices$swain <- diagnostic
+        indices <- c(indices, .profile_cfi_unavailable(reason, cfi_robust, cfi_robust_swain))
         list(likelihood_ratio_scaled = diagnostic, fit_indices = indices)
     }
     if (admissibility != "require") {
@@ -700,30 +701,40 @@
     }
     issue <- .profile_mlm_issue(profiling)
     if (!is.null(issue)) return(unavailable(issue))
-    tryCatch(withCallingHandlers({
-        fits <- .stored_cluster_lavaan_fits(cfg)[names(summaries)]
-        spec <- summaries[[1L]]
-        vars <- spec$indicators
-        n <- vapply(summaries, function(z) z$moments$n, numeric(1))
-        local <- Map(.metric_mlm_configural_block, fits, summaries, names(summaries))
-        configural <- list(
-            chisq = sum(vapply(local, `[[`, numeric(1), "chisq")),
-            trace = sum(vapply(local, `[[`, numeric(1), "trace")),
-            df = sum(vapply(local, `[[`, numeric(1), "df")))
+    fits <- .stored_cluster_lavaan_fits(cfg)[names(summaries)]
+    vars <- summaries[[1L]]$indicators
+    n <- vapply(summaries, function(z) z$moments$n, numeric(1))
+    gammas <- .profile_index_guard(Map(.profile_mlm_case_gamma, fits, summaries, names(summaries)))
+    if (identical(gammas$status, "unavailable")) return(unavailable(gammas$reason))
+    cov_gammas <- Map(.profile_mlm_cov_gamma, gammas, summaries)
+    fit <- .profile_index_guard(.metric_mlm_endpoint(cfg, summaries, profiling$ratios, cov_gammas,
+                                                    initial_state = profiling$state))
+    if (identical(fit$status, "unavailable")) return(unavailable(fit$reason))
+    metric <- fit$stats
 
-        fit <- .metric_mlm_endpoint(cfg, summaries, profiling$ratios, lapply(local, `[[`, "gamma"),
-                                    initial_state = profiling$state)
-        metric <- fit$stats
-        scaled <- .metric_mlm_sb(configural, metric, profiling$lr$df, n)
-        scaled$endpoint <- fit$endpoint
-        indices <- .metric_mlm_fit_indices(configural, metric, n)
+    configural <- .profile_index_guard(.profile_mlm_configural_endpoint(fits, summaries, gammas))
+    scaled <- if (identical(configural$status, "unavailable")) configural else
+        .profile_index_guard(.metric_mlm_sb(configural, metric, profiling$lr$df, n))
+    if (identical(scaled$status, "ok")) scaled$endpoint <- fit$endpoint
+    indices <- .profile_mlm_absolute_rmsea(metric, n, "metric")
+    difference <- if (identical(scaled$status, "unavailable")) scaled else
+        .profile_index_guard(.metric_mlm_fit_indices(configural, metric, n))
+    if (identical(difference$status, "ok")) {
+        indices$rmsea_diff_robust <- difference$rmsea_diff_robust
+    } else {
+        indices$vs_configural <- difference
+    }
+    if (metric_rmsea_swain || cfi_robust_swain) {
+        correction <- .profile_index_guard(.metric_mlm_swain_factor(fit$fits, metric, n, vars))
         if (metric_rmsea_swain) {
-            indices$swain <- .metric_mlm_swain_index(fit$fits, metric, n, vars)
+            indices$swain <- .profile_mlm_absolute_rmsea(metric, n, "metric", correction)
         }
-        list(likelihood_ratio_scaled = scaled, fit_indices = indices)
-    }, warning = function(w) fail(conditionMessage(w))), error = function(e) {
-        unavailable(conditionMessage(e))
-    })
+    } else {
+        correction <- NULL
+    }
+    indices <- c(indices, .profile_mlm_cfi_indices(metric, summaries, cov_gammas,
+                                                 cfi_robust, cfi_robust_swain, correction))
+    list(likelihood_ratio_scaled = scaled, fit_indices = indices)
 }
 
 .metric_mlm_endpoint <- function(cfg, summaries, start, gammas, initial_state = NULL) {
@@ -905,17 +916,12 @@
     gamma[-mean, -mean, drop = FALSE]
 }
 
-.metric_mlm_swain_index <- function(fits, metric, n, vars) {
-    unavailable <- function(reason) list(status = "unavailable", reason = reason)
-    # Keep failures of the optional mean-space check or correction separate
-    # from the already certified comparison and uncorrected fit indices.
-    tryCatch({
-        if (!all(vapply(fits, .metric_mlm_swain_free_means, logical(1), vars = vars, j = 1L))) {
-            return(unavailable("Cannot verify unrestricted observed means at fixed covariance in every group."))
-        }
-        .profile_mlm_swain_index(metric, n, length(vars), "metric")
-    }, warning = function(w) unavailable(conditionMessage(w)),
-       error = function(e) unavailable(conditionMessage(e)))
+.metric_mlm_swain_factor <- function(fits, metric, n, vars) {
+    if (!all(vapply(fits, .metric_mlm_swain_free_means, logical(1), vars = vars, j = 1L))) {
+        return(.profile_index_unavailable(
+            "Cannot verify unrestricted observed means at fixed covariance in every group."))
+    }
+    .profile_mlm_swain_factor(metric, n, length(vars), "metric")
 }
 
 # The loading equalities leave all conditional intercept directions intact.

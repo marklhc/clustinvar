@@ -50,6 +50,15 @@
   mean restrictions without scalar simulation validation. The default
   indices, RMSEA-D, and tests are unchanged.
 
+* Metric and scalar MLM Wishart profiles optionally report absolute robust
+  CFI (`cfi_robust = TRUE`) and experimental target-only Swain CFI
+  (`cfi_robust_swain = TRUE`, which also requests robust CFI). The two
+  estimates share an analytic same-case independence baseline and its
+  empirical trace, without additional fits. The Swain estimate is independent
+  of the RMSEA and configural Swain switches and extrapolates to scalar mean
+  restrictions without scalar validation. Baseline failures affect only CFI;
+  a failed nested comparison does not suppress verified absolute fit indices.
+
 * `cluster_metric()` and `cluster_scalar()` support minimum-distance tests
   from retained normal-likelihood MLR FIML configural fits with the default
   Huber–White covariance. This does not enable fresh FIML fitting or a

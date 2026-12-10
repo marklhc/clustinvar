@@ -84,6 +84,7 @@
 #'   MLM Wishart scalar profile. Default `FALSE`, independent of
 #'   `swain_correction` and `metric_rmsea_swain`. See [cluster_scalar()] for
 #'   eligibility and the limits of this extrapolation to mean restrictions.
+#' @inheritParams cluster_metric
 #' @param ... Reserved; additional arguments are not accepted. Use
 #'   `cluster.equal`, not lavaan's `group.equal`, to select the invariance level.
 #'
@@ -171,6 +172,13 @@
 #' With `metric_rmsea_swain = TRUE` for metric profiles or
 #' `scalar_rmsea_swain = TRUE` for scalar profiles, the separate experimental
 #' estimate and its availability are reported in `result$profile$fit_indices$swain`.
+#' For metric or scalar `method = "profile"`, request `cfi_robust = TRUE`
+#' for robust absolute CFI or `cfi_robust_swain = TRUE` for both ordinary and
+#' experimental Swain CFI. The results and availability diagnostics are in
+#' `result$profile$fit_indices$cfi` and `result$profile$fit_indices$cfi_swain`,
+#' respectively. Both use the same analytic independence baseline on the
+#' selected complete cases. These requests do not enable either RMSEA
+#' sensitivity estimate or the configural Swain correction.
 #' Robust MD uses the complete delta-method covariance from
 #' lavaan's robust parameter covariance and reports an asymptotic Wald-type
 #' equality test. It does not apply configural scaling factors, shifts, Swain, or
@@ -223,7 +231,8 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
                                sample.cov.rescale = FALSE,
                                swain_correction = TRUE, adjust = "BH", ...,
                                estimator = NULL, likelihood = NULL,
-                               metric_rmsea_swain = FALSE, scalar_rmsea_swain = FALSE) {
+                               metric_rmsea_swain = FALSE, scalar_rmsea_swain = FALSE,
+                               cfi_robust = FALSE, cfi_robust_swain = FALSE) {
     call <- match.call(expand.dots = FALSE)
     .reject_invariance_wrapper(data, "`data`", require_fits = FALSE)
     dots <- call[["..."]]
@@ -274,6 +283,7 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         stop("`scalar_rmsea_swain = TRUE` requires a scalar model with `method = \"profile\"`.",
              call. = FALSE)
     }
+    .profile_validate_cfi(cfi_robust, cfi_robust_swain, method, level)
     if (level != "configural" &&
         (!is.character(marker) || length(marker) != 1L || is.na(marker) || !nzchar(marker))) {
         stop("`marker` is required for metric and scalar models.", call. = FALSE)
@@ -374,12 +384,14 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         cluster_metric(configural, marker = marker, method = method,
             max_steps = max_steps, control = control,
             return_lavaan = return_lavaan && method == "profile",
-            metric_rmsea_swain = metric_rmsea_swain)
+            metric_rmsea_swain = metric_rmsea_swain,
+            cfi_robust = cfi_robust, cfi_robust_swain = cfi_robust_swain)
     } else {
         cluster_scalar(configural, marker = marker, method = method,
             max_steps = max_steps, control = control,
             return_lavaan = return_lavaan && method == "profile",
-            scalar_rmsea_swain = scalar_rmsea_swain)
+            scalar_rmsea_swain = scalar_rmsea_swain,
+            cfi_robust = cfi_robust, cfi_robust_swain = cfi_robust_swain)
     }
     out <- list(call = call, level = level, method = method,
         configural = configural, result = result,

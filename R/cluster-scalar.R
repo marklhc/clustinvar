@@ -19,6 +19,7 @@
 #'   sensitivity estimate for absolute robust scalar RMSEA in a verified MLM
 #'   Wishart profile. Default `FALSE`, independent of configural or metric
 #'   Swain settings.
+#' @inheritParams cluster_metric
 #' @details
 #' The common coordinates are the loading ratios `lambda_i/lambda_marker` and
 #' intercept contrasts `nu_i - (lambda_i/lambda_marker) * nu_marker` for each
@@ -106,6 +107,14 @@
 #' It does not change the unadjusted RMSEA, either RMSEA-D, any test, or any
 #' p-value.
 #'
+#' Robust CFI uses the absolute scalar endpoint and the same analytic
+#' independence baseline as the metric profile on the same cases (see
+#' [cluster_metric()]). It does not require either nested comparison to
+#' succeed. Experimental Swain CFI changes only the scalar target
+#' discrepancy, using the same factor and eligibility as experimental
+#' absolute scalar RMSEA, with the same unvalidated extrapolation to mean
+#' restrictions. Both traces and the independence baseline are unchanged.
+#'
 #' @return An object of class `cluster_scalar`. `common` contains MD and final
 #'   estimates and model-based uncertainty; `md` contains Q, degrees of
 #'   freedom, tail probabilities, covariance, and descriptive contributions,
@@ -135,7 +144,10 @@
 #'   reports `status = "ok"`, `rmsea_robust`, `correction_factor`, `df_local`,
 #'   and `effective_n`, or `status = "unavailable"` with a `reason`.
 #'   The experimental estimate only requires the verified scalar endpoint,
-#'   not a valid difference test. `trace` records accepted
+#'   not a valid difference test. Requested `fit_indices$cfi` and
+#'   `fit_indices$cfi_swain` entries use the same value and diagnostic
+#'   fields as the metric profile. An unavailable baseline affects only
+#'   these entries. `trace` records accepted
 #'   states. Optional `lavaan_fits` contains conditional fits. Profile
 #'   statuses include `finite_step`, `score_converged`, `maximum_steps`,
 #'   `objective_stalled`, `line_search_failed`, `nuisance_not_converged`,
@@ -152,11 +164,13 @@
 #' @export
 cluster_scalar <- function(x, marker, method = c("profile", "md"),
                            clusters = NULL, max_steps = 10L, control = list(),
-                           return_lavaan = FALSE, scalar_rmsea_swain = FALSE) {
+                           return_lavaan = FALSE, scalar_rmsea_swain = FALSE,
+                           cfi_robust = FALSE, cfi_robust_swain = FALSE) {
     call <- match.call()
     .reject_invariance_wrapper(x, "`x`")
     method <- match.arg(method)
     .validate_logical_flag(scalar_rmsea_swain, "scalar_rmsea_swain")
+    .profile_validate_cfi(cfi_robust, cfi_robust_swain, method, "scalar")
     if (scalar_rmsea_swain && method != "profile") {
         stop("`scalar_rmsea_swain = TRUE` requires `method = \"profile\"`.", call. = FALSE)
     }
@@ -309,16 +323,22 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
         if (isTRUE(return_lavaan) && !is.null(profiling$fits)) result$lavaan_fits <- profiling$fits
         lr <- profiling$lr
         if (identical(covariance_mode, "robust")) {
-            robust <- .scalar_mlm_inference(selected, scalar_summaries, profiling, scalar_rmsea_swain)
+            robust <- .scalar_mlm_inference(selected, scalar_summaries, profiling, scalar_rmsea_swain,
+                                            cfi_robust, cfi_robust_swain)
             result$profile <- c(result$profile, robust)
             if (!is.null(lr)) {
                 lr <- list(statistic = lr$statistic, df = lr$df,
                            nominal_p_value = lr$p_value, nominal_log_p_value = lr$log_p_value,
                            inference = "nominal unscaled chi-square reference under MLM")
             }
-        } else if (scalar_rmsea_swain) {
-            result$profile$fit_indices <- list(swain = list(status = "unavailable",
-                reason = "Experimental Swain scalar RMSEA requires a verified MLM Wishart profile."))
+        } else if (scalar_rmsea_swain || cfi_robust || cfi_robust_swain) {
+            indices <- .profile_cfi_unavailable("Robust CFI requires a verified MLM Wishart profile.",
+                                                cfi_robust, cfi_robust_swain)
+            if (scalar_rmsea_swain) {
+                indices$swain <- .profile_index_unavailable(
+                    "Experimental Swain scalar RMSEA requires a verified MLM Wishart profile.")
+            }
+            result$profile$fit_indices <- indices
         }
         result$profile["likelihood_ratio"] <- list(lr)
         if (!is.null(profiling$lr_note)) result$profile$likelihood_ratio_note <- profiling$lr_note

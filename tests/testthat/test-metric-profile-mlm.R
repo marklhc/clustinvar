@@ -81,6 +81,8 @@ test_that("MLM metric profiles match a joint multigroup SB test", {
     expect_false(isTRUE(all.equal(indices$rmsea_robust,
         unname(lavaan::fitMeasures(jmetric, "rmsea.scaled")))))
     expect_null(indices[["swain"]]) # configural Swain was enabled
+    expect_null(indices[["cfi"]])
+    expect_null(indices[["cfi_swain"]])
 
     direct <- cluster_metric(cfg, "y2")
     expect_equal(direct$profile$likelihood_ratio_scaled, sb)
@@ -93,7 +95,8 @@ test_that("MLM metric profiles match a joint multigroup SB test", {
     # heuristic. Check against the standalone multigroup fits above.
     adjusted <- cluster_invariance(mlm_profile_data(), "cluster", m,
         cluster.equal = "loadings", marker = "y2", estimator = "MLM",
-        likelihood = "wishart", swain_correction = FALSE, metric_rmsea_swain = TRUE)
+        likelihood = "wishart", swain_correction = FALSE, metric_rmsea_swain = TRUE,
+        cfi_robust_swain = TRUE)
     expect_false("chisq.scaled.swain" %in% names(adjusted$configural))
     adj <- adjusted$result
     swain <- adj$profile$fit_indices$swain
@@ -111,6 +114,28 @@ test_that("MLM metric profiles match a joint multigroup SB test", {
     expect_equal(swain$correction_factor, factor, tolerance = 1e-7)
     expect_equal(swain$effective_n, effective_n)
     expect_equal(swain$df_local, local_df)
+    cfi <- adj$profile$fit_indices$cfi
+    cfi_swain <- adj$profile$fit_indices$cfi_swain
+    baseline <- lavaan::fitMeasures(jmetric,
+        c("baseline.chisq", "baseline.df", "baseline.chisq.scaling.factor"))
+    baseline_trace <- unname(baseline["baseline.df"] * baseline["baseline.chisq.scaling.factor"])
+    expect_identical(cfi$status, "ok", info = cfi$reason)
+    expect_equal(cfi$baseline$chisq, unname(baseline["baseline.chisq"]), tolerance = 1e-9)
+    expect_equal(cfi$baseline$df, unname(baseline["baseline.df"]))
+    expect_equal(cfi$baseline$trace, baseline_trace, tolerance = 1e-9)
+    expect_equal(cfi$target$trace, unname(trace), tolerance = 3e-6)
+    expect_identical(cfi$baseline$method, "analytic.independence")
+    expect_false(cfi$weak_baseline)
+    expect_equal(cfi$cfi_robust, unname(lavaan::fitMeasures(jmetric, "cfi.robust")), tolerance = 3e-6)
+    expect_identical(cfi_swain$status, "ok", info = cfi_swain$reason)
+    swain_excess <- unname(factor * metric["chisq"] - trace)
+    baseline_excess <- unname(baseline["baseline.chisq"] - baseline_trace)
+    expect_equal(cfi_swain$cfi_robust, 1 - max(swain_excess, 0) /
+        max(swain_excess, baseline_excess, 0), tolerance = 3e-6)
+    expect_gt(cfi_swain$cfi_robust, cfi$cfi_robust)
+    expect_identical(cfi_swain$baseline, cfi$baseline)
+    expect_identical(cfi_swain$target, cfi$target)
+    expect_identical(cfi_swain$correction_factor, swain$correction_factor)
     expect_equal(adj$profile$fit_indices[names(indices)], indices)
     expect_equal(adj$profile$likelihood_ratio_scaled, sb)
     expect_equal(adj$profile$likelihood_ratio, lr)

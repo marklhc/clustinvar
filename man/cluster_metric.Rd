@@ -13,7 +13,9 @@ cluster_metric(
   control = list(),
   return_lavaan = FALSE,
   admissibility = c("require", "allow"),
-  metric_rmsea_swain = FALSE
+  metric_rmsea_swain = FALSE,
+  cfi_robust = FALSE,
+  cfi_robust_swain = FALSE
 )
 }
 \arguments{
@@ -48,6 +50,13 @@ does not bypass unrelated row or lavaan post-check failures.}
 \item{metric_rmsea_swain}{Logical. Request the experimental Swain-adjusted
 absolute robust metric RMSEA for a verified MLM Wishart profile. Default
 \code{FALSE}. This is independent of any configural Swain correction.}
+
+\item{cfi_robust}{Logical. Request absolute robust CFI for a verified MLM
+Wishart metric or scalar profile. Default \code{FALSE}.}
+
+\item{cfi_robust_swain}{Logical. Request both ordinary robust CFI and a
+separate experimental Swain sensitivity estimate. Default \code{FALSE}.
+Independent of the configural and absolute RMSEA Swain switches.}
 }
 \value{
 An object of class \code{cluster_metric}. \code{common} holds MD and final
@@ -68,14 +77,25 @@ a \code{reason}. The joint discrepancies are computed without a multigroup
 refit and can differ from the corresponding nominal profile discrepancies.
 For MLM profiles, \code{profile$fit_indices} contains \code{status = "ok"} with
 \code{rmsea_robust} (absolute metric fit) and \code{rmsea_diff_robust} (metric
-versus configural), or \code{status = "unavailable"} with a \code{reason} and no
-estimates. The estimates share the joint scaled test's verification
-requirements; zero after truncation is an estimate, not an unavailable
-result. With \code{metric_rmsea_swain = TRUE}, \code{profile$fit_indices$swain}
+versus configural) when available. A failed comparison is reported in
+\code{vs_configural} with a \code{reason} and does not suppress absolute indices
+from a verified target. An unavailable target gives
+\code{status = "unavailable"} with a \code{reason}. Zero after truncation is an
+estimate, not an unavailable result. With \code{metric_rmsea_swain = TRUE},
+\code{profile$fit_indices$swain}
 reports \code{status = "ok"}, \code{rmsea_robust}, \code{correction_factor}, \code{df_local},
 and \code{effective_n} or \code{status = "unavailable"} and a \code{reason}, without
-affecting the unadjusted estimates. \code{fit_indices} is absent for
-\code{method = "md"} and for ordinary ML without the Swain request.
+affecting the unadjusted estimates. Requested CFI results are in
+\code{profile$fit_indices$cfi} and, for the experimental estimate,
+\code{profile$fit_indices$cfi_swain}. Each reports \code{status = "ok"},
+\code{cfi_robust}, \code{weak_baseline}, the unclipped target and baseline
+excesses, the clipped denominator, and target/baseline discrepancies,
+degrees of freedom and traces, with baseline provenance. The Swain
+entry also reports \code{correction_factor}, \code{df_local} and \code{effective_n}.
+Unavailable CFI entries instead give \code{status = "unavailable"} and a
+\code{reason}; a baseline failure does not affect RMSEA or tests.
+\code{fit_indices} is absent for \code{method = "md"} and for ordinary ML without
+an optional fit-index request.
 Under \code{"allow"}, only the unscaled \code{profile$likelihood_ratio_unrestricted}
 test is populated on success; it records affected clusters by endpoint, the
 nonpositive variance estimates, and nominal chi-square sensitivity tail
@@ -233,6 +253,27 @@ models with 3 or 30 groups motivated this heuristic; they do not
 establish general bias reduction or reliable thresholds. The correction
 can produce additional zero estimates even when population misfit is
 nonzero.
+
+Robust CFI compares the verified target endpoint with a same-case
+independence baseline. The baseline allows variances and, when modeled,
+means to vary freely by cluster. Its joint discrepancy is the sum of
+\code{(n_j - 1) * -log(det(cor(S_j)))}, with \code{S_j} the Wishart sample
+covariance, and its degrees of freedom are \code{J * p * (p - 1) / 2}.
+The baseline trace sums the verified empirical Gamma diagonal entries for
+off-diagonal covariance moments, divided by the corresponding sample
+variance products. No additional fits are needed.
+
+Write \code{e} and \code{e0} for discrepancy minus robust trace at the target
+and baseline. Robust CFI is \code{1 - max(e, 0) / max(e, e0, 0)}, with a
+value of one when both clipped quantities are zero. A nonpositive
+baseline excess is flagged as weak: the clipped CFI then cannot
+distinguish degrees of relative fit. The package always uses the
+verified traces; lavaan instead subtracts ordinary degrees of freedom
+at both endpoints if either scaling factor is exactly one.
+The experimental Swain CFI multiplies only the target discrepancy by
+the same factor used for experimental absolute metric RMSEA, with
+the same eligibility rules. Both traces and the entire independence
+baseline are unchanged. Neither CFI changes any estimate or test.
 }
 \examples{
 \dontrun{

@@ -25,7 +25,9 @@ cluster_invariance(
   estimator = NULL,
   likelihood = NULL,
   metric_rmsea_swain = FALSE,
-  scalar_rmsea_swain = FALSE
+  scalar_rmsea_swain = FALSE,
+  cfi_robust = FALSE,
+  cfi_robust_swain = FALSE
 )
 }
 \arguments{
@@ -125,6 +127,13 @@ sensitivity estimate of absolute robust scalar RMSEA for a verified
 MLM Wishart scalar profile. Default \code{FALSE}, independent of
 \code{swain_correction} and \code{metric_rmsea_swain}. See \code{\link[=cluster_scalar]{cluster_scalar()}} for
 eligibility and the limits of this extrapolation to mean restrictions.}
+
+\item{cfi_robust}{Logical. Request absolute robust CFI for a verified MLM
+Wishart metric or scalar profile. Default \code{FALSE}.}
+
+\item{cfi_robust_swain}{Logical. Request both ordinary robust CFI and a
+separate experimental Swain sensitivity estimate. Default \code{FALSE}.
+Independent of the configural and absolute RMSEA Swain switches.}
 }
 \value{
 A list of class \code{cluster_invariance} with elements \code{call} (the
@@ -228,6 +237,13 @@ unavailable-test diagnostics.
 With \code{metric_rmsea_swain = TRUE} for metric profiles or
 \code{scalar_rmsea_swain = TRUE} for scalar profiles, the separate experimental
 estimate and its availability are reported in \code{result$profile$fit_indices$swain}.
+For metric or scalar \code{method = "profile"}, request \code{cfi_robust = TRUE}
+for robust absolute CFI or \code{cfi_robust_swain = TRUE} for both ordinary and
+experimental Swain CFI. The results and availability diagnostics are in
+\code{result$profile$fit_indices$cfi} and \code{result$profile$fit_indices$cfi_swain},
+respectively. Both use the same analytic independence baseline on the
+selected complete cases. These requests do not enable either RMSEA
+sensitivity estimate or the configural Swain correction.
 Robust MD uses the complete delta-method covariance from
 lavaan's robust parameter covariance and reports an asymptotic Wald-type
 equality test. It does not apply configural scaling factors, shifts, Swain, or

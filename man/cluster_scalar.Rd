@@ -12,7 +12,9 @@ cluster_scalar(
   max_steps = 10L,
   control = list(),
   return_lavaan = FALSE,
-  scalar_rmsea_swain = FALSE
+  scalar_rmsea_swain = FALSE,
+  cfi_robust = FALSE,
+  cfi_robust_swain = FALSE
 )
 }
 \arguments{
@@ -35,6 +37,13 @@ allowed. Verified MLM inference may separately polish the robust endpoints.}
 sensitivity estimate for absolute robust scalar RMSEA in a verified MLM
 Wishart profile. Default \code{FALSE}, independent of configural or metric
 Swain settings.}
+
+\item{cfi_robust}{Logical. Request absolute robust CFI for a verified MLM
+Wishart metric or scalar profile. Default \code{FALSE}.}
+
+\item{cfi_robust_swain}{Logical. Request both ordinary robust CFI and a
+separate experimental Swain sensitivity estimate. Default \code{FALSE}.
+Independent of the configural and absolute RMSEA Swain switches.}
 }
 \value{
 An object of class \code{cluster_scalar}. \code{common} contains MD and final
@@ -66,7 +75,10 @@ fit or the other comparison. If requested, \code{profile$fit_indices$swain}
 reports \code{status = "ok"}, \code{rmsea_robust}, \code{correction_factor}, \code{df_local},
 and \code{effective_n}, or \code{status = "unavailable"} with a \code{reason}.
 The experimental estimate only requires the verified scalar endpoint,
-not a valid difference test. \code{trace} records accepted
+not a valid difference test. Requested \code{fit_indices$cfi} and
+\code{fit_indices$cfi_swain} entries use the same value and diagnostic
+fields as the metric profile. An unavailable baseline affects only
+these entries. \code{trace} records accepted
 states. Optional \code{lavaan_fits} contains conditional fits. Profile
 statuses include \code{finite_step}, \code{score_converged}, \code{maximum_steps},
 \code{objective_stalled}, \code{line_search_failed}, \code{nuisance_not_converged},
@@ -166,6 +178,14 @@ mean-covariance test. It has no scalar simulation validation; the metric
 pilots do not establish better bias or calibration for scalar models.
 It does not change the unadjusted RMSEA, either RMSEA-D, any test, or any
 p-value.
+
+Robust CFI uses the absolute scalar endpoint and the same analytic
+independence baseline as the metric profile on the same cases (see
+\code{\link[=cluster_metric]{cluster_metric()}}). It does not require either nested comparison to
+succeed. Experimental Swain CFI changes only the scalar target
+discrepancy, using the same factor and eligibility as experimental
+absolute scalar RMSEA, with the same unvalidated extrapolation to mean
+restrictions. Both traces and the independence baseline are unchanged.
 }
 \examples{
 \dontrun{
