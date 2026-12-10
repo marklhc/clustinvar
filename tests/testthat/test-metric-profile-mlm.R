@@ -1,15 +1,16 @@
 mlm_profile_data <- function() {
-    set.seed(1124)
-    n <- c(120, 193, 310)
-    d <- do.call(rbind, lapply(seq_along(n), function(j) {
-        e <- matrix(stats::rchisq(n[j] * 4, 6) - 6, n[j], 4) / sqrt(12)
-        f <- stats::rnorm(n[j])
-        data.frame(cluster = letters[j], y1 = f + e[, 1],
-            y2 = (.8 + .10 * j) * f + e[, 2] + j,
-            y3 = (1.25 - .08 * j) * f + e[, 3] + 2, y4 = .75 * f + e[, 4] - j)
-    }))
-    d$y3[c(2, 130, 512)] <- NA_real_
-    d
+    withr::with_seed(1124, {
+        n <- c(120, 193, 310)
+        d <- do.call(rbind, lapply(seq_along(n), function(j) {
+            e <- matrix(stats::rchisq(n[j] * 4, 6) - 6, n[j], 4) / sqrt(12)
+            f <- stats::rnorm(n[j])
+            data.frame(cluster = letters[j], y1 = f + e[, 1],
+                y2 = (.8 + .10 * j) * f + e[, 2] + j,
+                y3 = (1.25 - .08 * j) * f + e[, 3] + 2, y4 = .75 * f + e[, 4] - j)
+        }))
+        d$y3[c(2, 130, 512)] <- NA_real_
+        d
+    })
 }
 
 expect_scaled_unavailable <- function(fit_indices, scaled) {
@@ -338,7 +339,7 @@ test_that("the distributed trace matches lavaan at identical n-weighted estimate
 })
 
 test_that("unequal schools benefit from a separate n-weighted robust endpoint", {
-    set.seed(453)
+    withr::local_seed(453)
     n <- c(36L, 64L, 190L, 610L)
     d <- do.call(rbind, lapply(seq_along(n), function(j) {
         f <- stats::rnorm(n[j])

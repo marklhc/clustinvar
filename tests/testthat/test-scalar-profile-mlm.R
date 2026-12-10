@@ -1,16 +1,17 @@
 scalar_mlm_data <- function() {
-    set.seed(20261116)
-    d <- do.call(rbind, lapply(1:3, function(j) {
-        n <- c(120, 180, 240)[j]
-        eta <- rnorm(n, c(-.8, .3, 1.2)[j], c(.9, 1.1, .8)[j])
-        y <- outer(eta, c(1, .8, 1.2, .7)) + matrix(rnorm(n * 4, sd = .7), n, 4)
-        y <- sweep(y, 2, c(0, .4, -.3, .2), "+")
-        if (j == 3) y[, 2] <- y[, 2] + .25
-        colnames(y) <- paste0("y", 1:4)
-        data.frame(cluster = as.character(j), y)
-    }))
-    d$y3[c(2, 125, 500)] <- NA_real_
-    d
+    withr::with_seed(20261116, {
+        d <- do.call(rbind, lapply(1:3, function(j) {
+            n <- c(120, 180, 240)[j]
+            eta <- rnorm(n, c(-.8, .3, 1.2)[j], c(.9, 1.1, .8)[j])
+            y <- outer(eta, c(1, .8, 1.2, .7)) + matrix(rnorm(n * 4, sd = .7), n, 4)
+            y <- sweep(y, 2, c(0, .4, -.3, .2), "+")
+            if (j == 3) y[, 2] <- y[, 2] + .25
+            colnames(y) <- paste0("y", 1:4)
+            data.frame(cluster = as.character(j), y)
+        }))
+        d$y3[c(2, 125, 500)] <- NA_real_
+        d
+    })
 }
 
 test_that("MLM scalar certification is invariant to centering the marker", {
@@ -72,7 +73,7 @@ test_that("a large common marker translation preserves the scalar profile and ra
 })
 
 test_that("exact fits allow robust absolute indices and only valid SB references", {
-    set.seed(1204)
+    withr::local_seed(1204)
     n <- c(71L, 119L)
     a <- c(1, .8, 1.15)
     b <- c(2, -.2, .3)
@@ -560,7 +561,7 @@ test_that("scalar inference including Swain makes no joint lavaan calls", {
 })
 
 test_that("scalar distributed trace includes Gamma's cross-block at identical estimates", {
-    set.seed(2208)
+    withr::local_seed(2208)
     vars <- c("y2", "y1", "y3", "y4")
     n <- c(86L, 173L, 490L)
     d <- do.call(rbind, lapply(seq_along(n), function(g) {
