@@ -303,7 +303,13 @@ ordinal_extract <- function(res, method, planned_ids, diagnostics) {
   if (!provenance_ok) stop("Estimator/test/likelihood provenance mismatch.")
   base <- if (method$estimator == "MLR") "chisq.scaled" else "chisq"
   col <- if (method$correction == "raw") base else paste0(base, ".", method$correction)
-  p <- clustinvar::pool_cluster_chisq(res, use_swain = FALSE, chisq_col = col)
+  # Swain is pooled through the use_swain flag (chisq.swain is not a legal
+  # chisq_col); Yuan and Bartlett are pre-corrected columns pooled as-is.
+  p <- if (method$correction == "swain") {
+    clustinvar::pool_cluster_chisq(res, use_swain = TRUE, chisq_col = base)
+  } else {
+    clustinvar::pool_cluster_chisq(res, use_swain = FALSE, chisq_col = col)
+  }
   stopifnot(identical(attr(p, "chisq_col"), col), p$n_clusters == length(ids))
   valid <- is.finite(p[[col]]) && p[[col]] >= 0 && is.finite(p$df) && p$df > 0 &&
     is.finite(p$p.value) && p$p.value >= 0 && p$p.value <= 1 &&
