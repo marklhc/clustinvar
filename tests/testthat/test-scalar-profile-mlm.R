@@ -36,7 +36,7 @@ test_that("a large common marker translation preserves the scalar profile and ra
         cluster_invariance(data, "cluster", "f =~ y1 + y2 + y3 + y4",
             cluster.equal = c("loadings", "intercepts"), marker = "y2",
             estimator = "MLM", likelihood = "wishart", return_lavaan = TRUE,
-            scalar_rmsea_swain = TRUE, max_steps = 25)$result
+            scalar_rmsea_swain = TRUE, cfi_robust_swain = TRUE, max_steps = 25)$result
     }
     a <- fit(d)
     b <- fit(transform(d, y2 = y2 + shift))
@@ -111,31 +111,34 @@ test_that("robust endpoint cancellation uses the Wishart sample-size tolerance",
                  "Invalid robust endpoint discrepancy")
 })
 
-test_that("MLM scalar certification preserves rank under a change of units", {
+test_that("MLM scalar certification preserves rank under unequal changes of units", {
     d <- scalar_mlm_data()
     fit <- function(data) {
         cluster_invariance(data, "cluster", "f =~ y1 + y2 + y3 + y4",
             cluster.equal = c("loadings", "intercepts"), marker = "y2",
-            estimator = "MLM", likelihood = "wishart", max_steps = 25)$result$profile
+            estimator = "MLM", likelihood = "wishart",
+            cfi_robust_swain = TRUE, max_steps = 25)$result$profile
     }
     original <- fit(d)
     vars <- paste0("y", 1:4)
-    d[vars] <- lapply(d[vars], function(x) .01 * x)
+    d[vars] <- Map(`*`, d[vars], c(.01, 2, .5, 3))
     rescaled <- fit(d)
     for (slot in c("likelihood_ratio_scaled", "likelihood_ratio_scaled_vs_metric", "fit_indices")) {
         expect_identical(rescaled[[slot]]$status, "ok", info = rescaled[[slot]]$reason)
         expect_equal(rescaled[[slot]], original[[slot]], tolerance = 1e-5)
     }
+    expect_true(is.finite(rescaled$fit_indices$cfi$cfi_robust))
+    expect_true(is.finite(rescaled$fit_indices$cfi_swain$cfi_robust))
 })
 
 test_that("scalar MLM profiles reproduce independent joint fits and both nested comparisons", {
-    d <- scalar_mlm_data()
+    raw <- scalar_mlm_data()
     # Shuffled cluster blocks and a fourth unselected cluster must not
     # participate in the inference or the Wishart normalization.
-    d <- rbind(d[d$cluster == "3", ], d[d$cluster != "3", ],
-               transform(d[1:30, ], cluster = "unused"))
+    raw <- rbind(raw[raw$cluster == "3", ], raw[raw$cluster != "3", ],
+                 transform(raw[1:30, ], cluster = "unused"))
     model <- "f =~ y1 + y2 + y3 + y4"
-    ans <- cluster_invariance(d, "cluster", model, cluster.equal = c("loadings", "intercepts"),
+    ans <- cluster_invariance(raw, "cluster", model, cluster.equal = c("loadings", "intercepts"),
         marker = "y2", estimator = "MLM", likelihood = "wishart", clusters = c("3", "1", "2"),
         swain_correction = TRUE, max_steps = 25)
     prof <- ans$result
@@ -151,7 +154,7 @@ test_that("scalar MLM profiles reproduce independent joint fits and both nested 
     expect_equal(lr$nominal_p_value, stats::pchisq(lr$statistic, 12, lower.tail = FALSE))
     expect_match(prof$common$profile_uncertainty_source, "model-based")
 
-    d <- d[d$cluster != "unused" & stats::complete.cases(d), ]
+    d <- raw[raw$cluster != "unused" & stats::complete.cases(raw), ]
     groups <- c("3", "1", "2") # alternate latent-mean reference group
     fit <- function(equal, marker) {
         vars <- c(marker, setdiff(paste0("y", 1:4), marker))
@@ -193,8 +196,8 @@ test_that("scalar MLM profiles reproduce independent joint fits and both nested 
         expect_equal(expected_rmsea, expected[2, "RMSEA"] * sqrt(n / (n - j)), tolerance = 1e-7)
     }
     expect_equal(lr$statistic, unname(abs_s["chisq"] - sta(jc)["chisq"]), tolerance = 1e-5)
-    adjusted <- cluster_invariance(d, "cluster", model, cluster.equal = c("loadings", "intercepts"),
-        marker = "y2", estimator = "MLM", likelihood = "wishart",
+    adjusted <- cluster_invariance(raw, "cluster", model, cluster.equal = c("loadings", "intercepts"),
+        marker = "y2", estimator = "MLM", likelihood = "wishart", clusters = c("3", "1", "2"),
         swain_correction = FALSE, scalar_rmsea_swain = TRUE, cfi_robust_swain = TRUE,
         max_steps = 25)
     expect_false("chisq.scaled.swain" %in% names(adjusted$configural))
@@ -225,8 +228,19 @@ test_that("scalar MLM profiles reproduce independent joint fits and both nested 
     expect_equal(cfi$baseline$df, unname(baseline["baseline.df"]))
     expect_equal(cfi$baseline$trace, baseline_trace, tolerance = 1e-9)
     expect_false(cfi$weak_baseline)
+    expect_identical(cfi$baseline$discrepancy_weights, "n-1")
+    expect_identical(cfi$baseline$gamma_source, "retained.empirical")
+    expect_identical(cfi$baseline$method, "analytic.independence")
+    expect_equal(cfi$target$chisq, unname(abs_s["chisq"]), tolerance = 3e-6)
+    expect_equal(cfi$target$df, unname(abs_s["df"]))
+    expect_equal(cfi$target$trace, unname(abs_s["df"] * abs_s["chisq.scaling.factor"]),
+                 tolerance = 1e-6)
     expect_equal(cfi$cfi_robust, unname(lavaan::fitMeasures(js, "cfi.robust")), tolerance = 3e-6)
+    expect_gte(cfi$cfi_robust, 0)
+    expect_lte(cfi$cfi_robust, 1)
     expect_identical(cfi_swain$status, "ok", info = cfi_swain$reason)
+    expect_gte(cfi_swain$cfi_robust, 0)
+    expect_lte(cfi_swain$cfi_robust, 1)
     swain_excess <- unname(factor * abs_s["chisq"] - df * abs_s["chisq.scaling.factor"])
     baseline_excess <- unname(baseline["baseline.chisq"] - baseline_trace)
     expect_equal(cfi_swain$cfi_robust, 1 - max(swain_excess, 0) /
@@ -328,21 +342,38 @@ test_that("optional profile CFI does not fit models and isolates baseline failur
     fitters <- list(metric = cluster_metric, scalar = cluster_scalar)
     profiles <- vector("list", length(fitters))
     lavaan_fit <- lavaan::lavaan
+    independence <- .profile_mlm_independence
     fit_calls <- 0L
+    independence_calls <- 0L
     local_mocked_bindings(lavaan = function(...) {
         fit_calls <<- fit_calls + 1L
         lavaan_fit(...)
     }, .package = "lavaan")
+    local_mocked_bindings(.profile_mlm_independence = function(...) {
+        independence_calls <<- independence_calls + 1L
+        independence(...)
+    })
+    trim <- function(profile) {
+        profile$fit_indices <- profile$fit_indices[
+            setdiff(names(profile$fit_indices), c("cfi", "cfi_swain"))]
+        profile$call <- NULL
+        profile[grepl("elapsed", names(profile))] <- NULL
+        profile
+    }
     for (i in seq_along(fitters)) {
         fit <- fitters[[i]]
         count <- function(...) {
             fit_calls <<- 0L
+            independence_calls <<- 0L
             result <- fit(cfg, "y2", max_steps = 25, ...)$profile
-            list(profile = result, fit_calls = fit_calls)
+            list(profile = result, fit_calls = fit_calls,
+                 independence_calls = independence_calls)
         }
         base <- count()
         adjusted <- count(cfi_robust_swain = TRUE)
         expect_gt(base$fit_calls, 0L)
+        expect_identical(base$independence_calls, 0L)
+        expect_identical(adjusted$independence_calls, 1L)
         expect_identical(adjusted$fit_calls, base$fit_calls)
         expect_identical(adjusted$profile$fit_indices$cfi$status, "ok")
         expect_identical(adjusted$profile$fit_indices$cfi_swain$status, "ok")
@@ -350,6 +381,8 @@ test_that("optional profile CFI does not fit models and isolates baseline failur
         indices <- adjusted$profile$fit_indices
         expect_equal(indices[names(base$profile$fit_indices)], base$profile$fit_indices)
         expect_equal(adjusted$profile$likelihood_ratio_scaled, base$profile$likelihood_ratio_scaled)
+        # Apart from the requested CFI entries, the profile must be unchanged.
+        expect_equal(trim(adjusted$profile), trim(base$profile))
         profiles[[i]] <- adjusted$profile
     }
     local_mocked_bindings(.profile_mlm_independence = function(...) stop("simulated baseline failure"))
@@ -389,24 +422,68 @@ test_that("robust CFI clips a weak independence baseline without suppressing the
     strong <- modifyList(baseline, list(chisq = 5))
     expect_equal(.profile_mlm_cfi(list(chisq = 2, trace = 1, df = 1), strong)$cfi_robust,
                  1 - 1 / (5 - 2 / 6))
+    # A positive baseline excess smaller than the target excess must clip to
+    # zero without being reported as a weak baseline.
+    near <- modifyList(baseline, list(chisq = 1.1))
+    clipped <- .profile_mlm_cfi(list(chisq = 3, trace = 1, df = 1), near)
+    expect_identical(clipped$status, "ok")
+    expect_false(clipped$weak_baseline)
+    expect_gt(clipped$baseline_excess, 0)
+    expect_identical(clipped$cfi_robust, 0)
 })
 
 test_that("absolute robust indices survive a failed difference scale", {
     cfg <- cluster_invariance(scalar_mlm_data(), "cluster", "f =~ y1 + y2 + y3 + y4",
         estimator = "MLM", likelihood = "wishart")$configural
+    base <- list(
+        metric = cluster_metric(cfg, "y2", max_steps = 25, cfi_robust_swain = TRUE)$profile,
+        scalar = cluster_scalar(cfg, "y2", max_steps = 25, cfi_robust_swain = TRUE)$profile
+    )
+    sb <- .profile_mlm_sb
     local_mocked_bindings(.profile_mlm_sb = function(...) stop("simulated difference scale failure"))
-    for (fit in list(cluster_metric, cluster_scalar)) {
+    for (level in names(base)) {
+        fit <- if (level == "metric") cluster_metric else cluster_scalar
         profile <- fit(cfg, "y2", max_steps = 25, cfi_robust_swain = TRUE)$profile
         expect_identical(profile$likelihood_ratio_scaled$status, "unavailable")
         expect_identical(profile$fit_indices$vs_configural$status, "unavailable")
         expect_match(profile$fit_indices$vs_configural$reason, "simulated difference scale failure")
+        expect_null(profile$fit_indices$vs_configural$rmsea_diff_robust)
         expect_identical(profile$fit_indices$status, "ok")
-        expect_true(is.finite(profile$fit_indices$rmsea_robust))
+        expect_equal(profile$fit_indices$rmsea_robust,
+                     base[[level]]$fit_indices$rmsea_robust)
         expect_identical(profile$fit_indices$cfi$status, "ok")
-        expect_identical(profile$fit_indices$cfi_swain$status, "ok")
+        expect_equal(profile$fit_indices$cfi, base[[level]]$fit_indices$cfi,
+                     tolerance = 1e-12)
+        expect_equal(profile$fit_indices$cfi_swain, base[[level]]$fit_indices$cfi_swain,
+                     tolerance = 1e-12)
+        if (level == "scalar") {
+            expect_identical(profile$likelihood_ratio_scaled_vs_metric$status, "unavailable")
+            expect_identical(profile$fit_indices$vs_metric$status, "unavailable")
+            expect_match(profile$fit_indices$vs_metric$reason,
+                         "simulated difference scale failure")
+        }
     }
+    # A failure confined to one reference must leave the other comparison.
+    local_mocked_bindings(.profile_mlm_sb = function(reference, target, expected_df, n, level) {
+        if (identical(level, "metric")) stop("simulated metric difference scale failure")
+        sb(reference, target, expected_df, n, level)
+    })
+    partial <- cluster_scalar(cfg, "y2", max_steps = 25)$profile
+    expect_identical(partial$likelihood_ratio_scaled$status, "ok")
+    expect_identical(partial$likelihood_ratio_scaled_vs_metric$status, "unavailable")
+    expect_match(partial$likelihood_ratio_scaled_vs_metric$reason,
+                 "simulated metric difference scale failure")
+    expect_identical(partial$fit_indices$vs_configural$status, "ok")
+    expect_identical(partial$fit_indices$vs_metric$status, "unavailable")
+    expect_equal(partial$fit_indices$rmsea_robust,
+                 base$scalar$fit_indices$rmsea_robust)
     expect_error(cluster_metric(cfg, "y2", method = "md", cfi_robust = TRUE), "Robust CFI requests")
     expect_error(cluster_scalar(cfg, "y2", cfi_robust = NA), "cfi_robust")
+    expect_error(cluster_scalar(cfg, "y2", cfi_robust_swain = 1), "cfi_robust_swain")
+    expect_error(cluster_scalar(cfg, "y2", cfi_robust_swain = c(TRUE, FALSE)),
+                 "cfi_robust_swain")
+    expect_error(cluster_invariance(cfg, cluster.equal = c("loadings", "intercepts"),
+        marker = "y2", cfi_robust_swain = NA), "cfi_robust_swain")
     expect_error(cluster_invariance(cfg, cfi_robust_swain = TRUE), "Robust CFI requests")
 })
 
@@ -590,17 +667,28 @@ test_that("scalar Swain rejects wrong requests and isolates invalid factors", {
     expect_error(cluster_invariance(cfg, cluster.equal = c("loadings", "intercepts"),
         marker = "y2", method = "md", scalar_rmsea_swain = TRUE), "scalar_rmsea_swain.*profile")
     ordinary <- cluster_invariance(d, "cluster", model, cluster.equal = c("loadings", "intercepts"),
-        marker = "y2", swain_correction = FALSE, scalar_rmsea_swain = TRUE)$result$profile
+        marker = "y2", swain_correction = FALSE, scalar_rmsea_swain = TRUE,
+        cfi_robust_swain = TRUE)$result$profile
     expect_true(is.finite(ordinary$likelihood_ratio$p_value))
     expect_identical(ordinary$fit_indices$swain$status, "unavailable")
     expect_match(ordinary$fit_indices$swain$reason, "MLM Wishart")
+    expect_identical(ordinary$fit_indices$cfi$status, "unavailable")
+    expect_match(ordinary$fit_indices$cfi$reason, "MLM Wishart")
+    expect_identical(ordinary$fit_indices$cfi_swain$status, "unavailable")
 
     base <- cluster_scalar(cfg, "y2", max_steps = 25)$profile
+    base_cfi <- cluster_scalar(cfg, "y2", max_steps = 25, cfi_robust = TRUE)$profile
     local_mocked_bindings(.swain_correction_factor = function(...) NA_real_,
                           .package = "clustinvar")
-    bad <- cluster_scalar(cfg, "y2", max_steps = 25, scalar_rmsea_swain = TRUE)$profile
+    bad <- cluster_scalar(cfg, "y2", max_steps = 25, scalar_rmsea_swain = TRUE,
+                          cfi_robust_swain = TRUE)$profile
     expect_identical(bad$fit_indices$swain$status, "unavailable")
     expect_match(bad$fit_indices$swain$reason, "Invalid experimental Swain factor")
+    expect_identical(bad$fit_indices$cfi$status, "ok")
+    expect_equal(bad$fit_indices$cfi$cfi_robust,
+                 base_cfi$fit_indices$cfi$cfi_robust, tolerance = 1e-12)
+    expect_identical(bad$fit_indices$cfi_swain$status, "unavailable")
+    expect_match(bad$fit_indices$cfi_swain$reason, "Invalid experimental Swain factor")
     expect_equal(bad$fit_indices[names(base$fit_indices)], base$fit_indices)
     expect_equal(bad$likelihood_ratio_scaled, base$likelihood_ratio_scaled)
     expect_equal(bad$likelihood_ratio_scaled_vs_metric, base$likelihood_ratio_scaled_vs_metric)

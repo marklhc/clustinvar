@@ -90,9 +90,10 @@
 #'
 #' @details
 #' Raw-data input fits the model separately within each cluster (Wishart
-#' likelihood, ordinary ML, expected information) with a mean structure so the
-#' same fits support metric and scalar models; no pooled reference model is
-#' estimated, and at least two clusters are required in every input mode.
+#' likelihood and ordinary ML by default, expected information) with a mean
+#' structure so the same fits support metric and scalar models; no pooled
+#' reference model is estimated, and at least two clusters are required in every
+#' input mode.
 #' Covariance-moment input uses the [cluster_fit()] moment interface: supply
 #' `sample.cov` (unbiased covariance matrices), optionally `sample.mean`, and
 #' the required `sample.nobs`, with one entry per cluster. Means are required

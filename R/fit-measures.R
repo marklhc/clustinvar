@@ -409,8 +409,7 @@
     }
     if (!robust && !identical(likelihood, "wishart")) {
         stop(
-            "This release supports only `likelihood = \"wishart\"` with ",
-            "`estimator = \"ML\"`.",
+            "Ordinary `estimator = \"ML\"` requires `likelihood = \"wishart\"`.",
             call. = FALSE
         )
     }

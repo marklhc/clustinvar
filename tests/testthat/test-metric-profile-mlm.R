@@ -333,7 +333,7 @@ test_that("unequal schools benefit from a separate n-weighted robust endpoint", 
     }))
     m <- "f =~ y1 + y2 + y3 + y4"
     p <- cluster_invariance(d, "school", m, cluster.equal = "loadings", marker = "y1",
-        estimator = "MLM", likelihood = "wishart")$result$profile
+        estimator = "MLM", likelihood = "wishart", cfi_robust = TRUE)$result$profile
     sb <- p$likelihood_ratio_scaled
     expect_identical(sb$status, "ok", info = sb$reason)
     expect_gt(sb$endpoint$initial_score_decrement, 1e-4)
@@ -351,6 +351,19 @@ test_that("unequal schools benefit from a separate n-weighted robust endpoint", 
     expect_gt(expected_delta - p$likelihood_ratio$statistic, .001)
     expect_equal(sb$joint_metric_chisq - sb$joint_configural_chisq, expected_delta,
                  tolerance = 1e-6)
+    # The CFI target must be the n-weighted robust endpoint, not the
+    # nominal n-1 discrepancy used by the reported LR.
+    cfi <- p$fit_indices$cfi
+    metric_fit <- joint("loadings")
+    expect_identical(cfi$status, "ok", info = cfi$reason)
+    expect_equal(cfi$target$chisq, unname(lavaan::fitMeasures(metric_fit, "chisq")),
+                 tolerance = 1e-5)
+    expect_equal(cfi$target$trace,
+                 unname(lavaan::lavInspect(metric_fit, "test")$satorra.bentler$trace.UGamma),
+                 tolerance = 1e-5)
+    expect_identical(cfi$target$df, as.numeric(lavaan::fitMeasures(metric_fit, "df")))
+    nominal_metric <- sb$joint_configural_chisq + p$likelihood_ratio$statistic
+    expect_gt(abs(cfi$target$chisq - nominal_metric), .001)
 })
 
 test_that("saturated MLM configural endpoints work without a mean structure", {
@@ -427,12 +440,18 @@ test_that("experimental metric Swain verifies group-specific free means and fail
     cfg <- cluster_invariance(d, "cluster", model, estimator = "MLM",
         likelihood = "wishart")$configural
     base <- cluster_metric(cfg, "y2")
+    base_cfi <- cluster_metric(cfg, "y2", cfi_robust = TRUE)
     local_mocked_bindings(.metric_mlm_swain_free_means = function(...) FALSE)
-    withheld <- cluster_metric(cfg, "y2", metric_rmsea_swain = TRUE)
+    withheld <- cluster_metric(cfg, "y2", metric_rmsea_swain = TRUE, cfi_robust_swain = TRUE)
     indices <- withheld$profile$fit_indices
     expect_identical(indices$swain$status, "unavailable")
     expect_match(indices$swain$reason, "unrestricted observed means")
     expect_null(indices$swain$rmsea_robust)
+    expect_identical(indices$cfi$status, "ok")
+    expect_equal(indices$cfi$cfi_robust, base_cfi$profile$fit_indices$cfi$cfi_robust,
+                 tolerance = 1e-12)
+    expect_identical(indices$cfi_swain$status, "unavailable")
+    expect_match(indices$cfi_swain$reason, "unrestricted observed means")
     expect_equal(indices[names(base$profile$fit_indices)], base$profile$fit_indices)
     expect_equal(withheld$profile$likelihood_ratio_scaled, base$profile$likelihood_ratio_scaled)
     expect_equal(withheld$profile$likelihood_ratio, base$profile$likelihood_ratio)
@@ -442,8 +461,12 @@ test_that("experimental metric Swain verifies group-specific free means and fail
     expect_error(cluster_invariance(cfg, cluster.equal = c("loadings", "intercepts"),
         marker = "y2", metric_rmsea_swain = TRUE), "metric_rmsea_swain.*metric model")
     ordinary <- cluster_invariance(d, "cluster", model, cluster.equal = "loadings",
-        marker = "y2", swain_correction = FALSE, metric_rmsea_swain = TRUE)$result
+        marker = "y2", swain_correction = FALSE, metric_rmsea_swain = TRUE,
+        cfi_robust_swain = TRUE)$result
     expect_true(is.finite(ordinary$profile$likelihood_ratio$p_value))
     expect_identical(ordinary$profile$fit_indices$swain$status, "unavailable")
     expect_match(ordinary$profile$fit_indices$swain$reason, "MLM Wishart")
+    expect_identical(ordinary$profile$fit_indices$cfi$status, "unavailable")
+    expect_match(ordinary$profile$fit_indices$cfi$reason, "MLM Wishart")
+    expect_identical(ordinary$profile$fit_indices$cfi_swain$status, "unavailable")
 })

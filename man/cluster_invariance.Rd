@@ -155,9 +155,10 @@ for scalar, common intercept contrasts using the distributed estimators of
 }
 \details{
 Raw-data input fits the model separately within each cluster (Wishart
-likelihood, ordinary ML, expected information) with a mean structure so the
-same fits support metric and scalar models; no pooled reference model is
-estimated, and at least two clusters are required in every input mode.
+likelihood and ordinary ML by default, expected information) with a mean
+structure so the same fits support metric and scalar models; no pooled
+reference model is estimated, and at least two clusters are required in every
+input mode.
 Covariance-moment input uses the \code{\link[=cluster_fit]{cluster_fit()}} moment interface: supply
 \code{sample.cov} (unbiased covariance matrices), optionally \code{sample.mean}, and
 the required \code{sample.nobs}, with one entry per cluster. Means are required
