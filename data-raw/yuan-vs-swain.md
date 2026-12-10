@@ -65,10 +65,13 @@ forking.
 | `sim_res_ordinal_yuan.R` | ordinal category codes, ML and MLR | raw, swain, yuan, bartlett | categorical data violate the continuous-ML derivation, so all corrected arms are empirical extrapolations |
 | `sim_hb2009_yuan.R` | faithful H&B (2009) single-level study | T_ML, T_MLb, T_MLy, T_MLs | 24 indicators, four factors, M0-M4, `N` in `{50, 75, 100, 150, 200}`; validates the reported example and reproduces relative bias and coverage |
 
-The clustered studies are correctly specified under the configural and metric
-nulls, so rejection rates at `alpha = .05` are size estimates. The H&B study
-uses the population misspecifications in their Table 1 and reports relative mean
-bias, relative SD bias, RMSEA, and 90% CI coverage for each estimator.
+The Gaussian clustered studies generate data under the configural and metric
+covariance nulls. Metric fits reuse estimated reference loadings, so their
+rejection rates assess the calibration of that nominal pooled procedure. The
+ordinal study separates observed-score null calibration from sensitivity to
+thresholding. The H&B study uses the population misspecifications in their
+Table 1 and reports relative mean bias, relative SD bias, RMSEA, and 90% CI
+coverage for each estimator.
 
 ## The `k = 2` design
 
@@ -106,68 +109,33 @@ H&B started from population values.
 interval before the grid runs. The full production grid (2500
 replications) is not bundled; the pilot output stays in `data-local/`.
 
-## Pilot check of the clustered studies
+## Calibration of the clustered studies
 
-### Robust MLR
+Earlier Gaussian ML and MLR pilot rates are superseded: matrix recycling mixed
+item intercepts across observations within a cluster. Both scripts now use the
+same generator, which applies one intercept per cluster and item and constructs
+factor contributions from the loading matrix. Before simulation, both scripts
+verify that the fitted within-factor syntax reproduces the population covariance
+at `k = 1` and `k = 2`, with free or population-fixed loadings.
 
-A 100-replication pilot of the robust MLR generator produced a usable raw
-pooled draw in all 20 design cells. Strict four-arm paired validity (all four
-corrected pools on the same cohort with matching `J`, `df`, and `N`) is 0.934 overall
-and is lowest in the severely unbalanced `J = 50, n_j = 50` conditions (0.23
-at `k = 2` and 0.78 at `k = 1`); the
-summary reports `Valid_<arm>` and `Valid_Reps` separately so raw availability is not
-mistaken for a complete four-arm comparison. At `J = 10, n_j = 20, balanced` the
-rejection rates at `alpha = .05` are:
+Gaussian rejection rates are conditional on all four arms being usable on the
+same clusters for that likelihood and constraint. Report those rates beside
+`Valid_Reps_<likelihood>_<constraint>`, the fraction of paired replications.
+`Valid_Reps` requires paired results for all likelihood and constraint
+combinations. Compare the rates with 0.05 rather than ranking corrections by
+how much they reduce rejection.
 
-| Arm | normal config | wishart config | normal metric | wishart metric |
-| --- | --- | --- | --- | --- |
-| raw | 0.310 | 0.360 | 0.380 | 0.470 |
-| Swain | 0.190 | 0.230 | 0.200 | 0.310 |
-| Yuan | 0.160 | 0.190 | 0.150 | 0.200 |
-| Bartlett | 0.160 | 0.190 | 0.150 | 0.200 |
-
-The `k = 1` rows confirm Yuan equals Bartlett. In the `k = 2` two-factor model the
-same cell gives configural rejection rates of 1.000 (raw), 0.727 (Swain),
-0.566 (Yuan), and 0.444 (Bartlett) under the normal likelihood.
-
-### Ordinal scores
-
-The 100-replication rerun completed all 56 cells. Every arm produced a pooled
-result in every replication when pooling over available clusters. Requiring
-every planned cluster to contribute was more restrictive: in only 22 of the 48
-latent-response cells did every method retain at least 95% of replications under
-that requirement. For some small, unbalanced conditions, no replication retained
-every cluster. All usable MLR pools reported finite positive scaling factors.
-At `k = 1`, Yuan and Bartlett produced identical statistics and contributing
-clusters throughout the grid.
-
-The table gives equal-cell averages of rejection rates at `alpha = .05` over
-the 48 latent-response cells, using the available-cluster policy. Each rate is
-computed on its arm's contributing clusters. Thresholding can change the
-observed-score covariance model, so these rates are descriptive.
-
-| Estimator | Likelihood | Constraint | Raw | Swain | Yuan = Bartlett |
-| --- | --- | --- | --- | --- | --- |
-| ML | normal | configural | 0.568 | 0.505 | 0.477 |
-| ML | normal | metric | 0.810 | 0.756 | 0.722 |
-| ML | Wishart | configural | 0.537 | 0.462 | 0.431 |
-| ML | Wishart | metric | 0.785 | 0.721 | 0.691 |
-| MLR | normal | configural | 0.392 | 0.317 | 0.288 |
-| MLR | normal | metric | 0.834 | 0.780 | 0.746 |
-| MLR | Wishart | configural | 0.420 | 0.339 | 0.314 |
-| MLR | Wishart | metric | 0.856 | 0.806 | 0.771 |
-
-### Ordinary ML
-
-A 100-replication pilot of the ordinary-ML generator produced a usable raw
-pooled draw in all 20 design cells. Averaged over the cells, the Wishart configural
-rejection rates are 0.372 (raw), 0.337 (Swain), 0.325 (Yuan), and 0.325
-(Bartlett) at `k = 1`, and 0.834, 0.522, 0.448, and 0.424 at `k = 2`. The
-ordering `raw > Swain > Yuan > Bartlett` holds at `k = 2`; at `k = 1` Yuan and
-Bartlett coincide. In the smallest cell (`J = 10, n_j = 20`, balanced) the
-corrections overcorrect sharply because the between-cluster sample is tiny: the
-Wishart configural rates are 0.090 (raw), 0.040 (Swain), 0.020 (Yuan), and
-0.020 (Bartlett) at `k = 1`, and 0.850, 0.060, 0.010, and 0.000 at `k = 2`.
+The ordinal calibration design sets item-specific cluster shifts to zero.
+Conditional on a cluster's shared shift, its observed item scores are exchangeable
+and have compound-symmetric covariance, which satisfies the one-factor
+configural and metric covariance models. The calibration and latent-response
+sensitivity designs each have 48 cells, including small and unbalanced
+conditions. With item-specific shifts, thresholding can violate the
+observed-score models, so rejection in the sensitivity design is not a size
+estimate. Use the ordinal matched-cohort contrasts for method comparisons and
+report their paired fractions; the full-cluster summaries show how often every
+planned cluster contributes. The ordinal model has one factor, so Yuan and
+Bartlett coincide.
 
 ## Interpretation caveats
 

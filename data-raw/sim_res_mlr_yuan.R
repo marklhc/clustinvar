@@ -23,8 +23,9 @@
 ## k = 1 the two factors coincide exactly. Each condition crosses likelihood
 ## {normal, wishart} x invariance {config, metric} x correction
 ## {raw, swain, yuan, bartlett}, always pooled on the scaled column. Metric
-## invariance holds in the DGP, so Rej at alpha = .05 is a null size indicator
-## for the implemented (approximate) scaled omnibus.
+## invariance holds in the DGP. Rej at alpha = .05 measures calibration of
+## the implemented scaled omnibus; metric fits reuse estimated reference
+## loadings and use nominal pooled tail areas.
 ##
 ## The data-generating model has zero loading heterogeneity and nonzero
 ## intercept heterogeneity, so both the configural and metric covariance nulls
@@ -59,6 +60,7 @@ for (pkg in c("SimDesign", "devtools", "lavaan")) {
   if (!requireNamespace(pkg, quietly = TRUE)) stop("Missing package: ", pkg)
 }
 devtools::load_all(".", quiet = TRUE)
+source("data-raw/yuan-gaussian-design.R", local = TRUE)
 
 env_flag <- function(name, default = FALSE) {
   x <- tolower(Sys.getenv(name, if (default) "true" else "false"))
@@ -162,6 +164,7 @@ mcfa_model <- function(k) {
       "  level: 1",
       "    fw1 =~ y1 + y2 + y3 + y4",
       "    fw2 =~ y5 + y6 + y7 + y8",
+      "    fw1 ~~ fw2",
       "  level: 2",
       between
     ),
@@ -172,58 +175,7 @@ mcfa_model <- function(k) {
 # -------------------------------------------------------------------
 # 2. Generate: k-factor two-level CFA (correlated within factors for k = 2)
 # -------------------------------------------------------------------
-correlated_normals <- function(n, rho, sd) {
-  z1 <- rnorm(n)
-  z2 <- rho * z1 + sqrt(1 - rho^2) * rnorm(n)
-  cbind(sd * z1, sd * z2)
-}
-
-Generate <- function(condition, fixed_objects = NULL) {
-  k <- condition$k
-  J <- condition$J
-  n_j_base <- condition$n_j_base
-
-  if (condition$balance == "balanced") {
-    clus_size <- rep(n_j_base, J)
-  } else {
-    clus_size <- rep(c(n_j_base / 5, 9 * n_j_base / 5), each = J / 2)
-  }
-
-  icc_eta <- .20
-  rho <- .30
-  num_items <- 4L * k
-  nu <- rep(0, num_items)
-  theta_lambda <- rep(0, num_items)
-  theta_nu <- rep(0.1, num_items)
-  theta <- rep(0.5, num_items)
-
-  clus_id <- rep(seq_len(J), times = clus_size)
-  eta_b <- correlated_normals(J, rho, sqrt(icc_eta / (1 - icc_eta)))
-  eta_w <- correlated_normals(sum(clus_size), rho, 1)
-
-  y_list <- lapply(seq_len(J), function(j) {
-    rows <- which(clus_id == j)
-    nj_current <- length(rows)
-    nu_j <- nu + rnorm(num_items, sd = sqrt(theta_nu))
-    lambda_j <- rep(1, num_items) + rnorm(num_items, sd = sqrt(theta_lambda))
-    eta1 <- eta_b[j, 1] + eta_w[rows, 1]
-    eta2 <- eta_b[j, 2] + eta_w[rows, 2]
-    err <- matrix(rnorm(num_items * nj_current, sd = sqrt(theta)),
-                   nrow = nj_current, ncol = num_items)
-    y <- err
-    y[, 1:4] <- y[, 1:4] + nu_j[1:4] + eta1 * lambda_j[1:4]
-    if (k == 2L) {
-      y[, 5:8] <- y[, 5:8] + nu_j[5:8] + eta2 * lambda_j[5:8]
-    }
-    y
-  })
-
-  dat <- do.call(rbind, y_list) |>
-    as.data.frame() |>
-    setNames(paste0("y", seq_len(num_items))) |>
-    cbind(cluster = clus_id)
-  dat
-}
+Generate <- yuan_gaussian_generate
 
 # -------------------------------------------------------------------
 # 3. Helpers
@@ -691,7 +643,7 @@ run_sim_forking <- function(design, replications, generate, analyse, summarise,
 }
 
 capture_source_identity <- function() {
-  files <- c("data-raw/sim_res_mlr_yuan.R",
+  files <- c("data-raw/sim_res_mlr_yuan.R", "data-raw/yuan-gaussian-design.R",
              sort(list.files("R", pattern = "\\.R$", full.names = TRUE)))
   files <- files[file.exists(files)]
   git_commit <- tryCatch(
@@ -726,6 +678,7 @@ validate_production <- function(run) {
 # 6. Deterministic one-dataset smoke check (definitions-only; fits one dataset)
 # -------------------------------------------------------------------
 sanity_check_mlr_yuan <- function() {
+  validate_yuan_gaussian_null(mcfa_model)
   for (k in c(1L, 2L)) {
     set.seed(12346L)
     dat <- Generate(data.frame(k = k, J = 10, n_j_base = 20, balance = "balanced"))
@@ -815,6 +768,7 @@ if (define_only) {
     cat("SIM_DEFINE_ONLY=true: definitions loaded. Call sanity_check_mlr_yuan() to fit one dataset.\n")
   }
 } else {
+  validate_yuan_gaussian_null(mcfa_model)
   RNGkind("Mersenne-Twister", "Inversion", "Rejection")
   source_identity <- capture_source_identity()
   run <- run_sim_forking(Design, n_reps, Generate, Analyze, Summarize,

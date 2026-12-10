@@ -12,7 +12,8 @@
 ## specified (configural and metric nulls hold), so the comparison targets null
 ## calibration: rejection rate at alpha = .05, relative mean and SD bias against
 ## the central chi-square moments, and 90% CI coverage for a zero
-## noncentrality parameter.
+## noncentrality parameter. Metric fits reuse estimated reference loadings;
+## their rejection rates assess calibration of the nominal pooled procedure.
 ##
 ## Run from the package root.
 ##   Definitions and a single fit only:
@@ -22,7 +23,8 @@
 ##   Production (only after reviewing the pilot):
 ##     SIM_PRODUCTION=true SIM_REPS=2500 SIM_SEED=12345 Rscript data-raw/sim_res_yuan.R
 ##
-## Controls: SIM_REPS, SIM_SEED, SIM_CORES, SIM_PRODUCTION, SIM_DEFINE_ONLY.
+## Controls: SIM_REPS, SIM_SEED, SIM_CORES, SIM_PRODUCTION, SIM_DEFINE_ONLY,
+## SIM_OUTPUT (summary RDS path).
 
 if (!file.exists("DESCRIPTION") || !dir.exists("R")) {
   stop("Run this script from the clustinvar package root.")
@@ -31,6 +33,7 @@ for (pkg in c("devtools", "lavaan")) {
   if (!requireNamespace(pkg, quietly = TRUE)) stop("Missing package: ", pkg)
 }
 devtools::load_all(".", quiet = TRUE)
+source("data-raw/yuan-gaussian-design.R", local = TRUE)
 
 env_flag <- function(name, default = FALSE) {
   x <- tolower(Sys.getenv(name, if (default) "true" else "false"))
@@ -120,6 +123,7 @@ mcfa_model <- function(k) {
       "level: 1",
       "  fw1 =~ y1 + y2 + y3 + y4",
       "  fw2 =~ y5 + y6 + y7 + y8",
+      "  fw1 ~~ fw2",
       "level: 2",
       between
     ),
@@ -130,58 +134,7 @@ mcfa_model <- function(k) {
 # -------------------------------------------------------------------
 # 2. Generate: correlated within and between factors
 # -------------------------------------------------------------------
-correlated_normals <- function(n, rho, sd) {
-  z1 <- rnorm(n)
-  z2 <- rho * z1 + sqrt(1 - rho^2) * rnorm(n)
-  cbind(sd * z1, sd * z2)
-}
-
-Generate <- function(condition, fixed_objects = NULL) {
-  k <- condition$k
-  J <- condition$J
-  n_j_base <- condition$n_j_base
-
-  if (condition$balance == "balanced") {
-    clus_size <- rep(n_j_base, J)
-  } else {
-    clus_size <- rep(c(n_j_base / 5, 9 * n_j_base / 5), each = J / 2)
-  }
-
-  icc_eta <- .20
-  rho <- .30
-  num_items <- 4L * k
-  nu <- rep(0, num_items)
-  theta_lambda <- rep(0, num_items)
-  theta_nu <- rep(0.1, num_items)
-  theta <- rep(0.5, num_items)
-
-  clus_id <- rep(seq_len(J), times = clus_size)
-  eta_b <- correlated_normals(J, rho, sqrt(icc_eta / (1 - icc_eta)))
-  eta_w <- correlated_normals(sum(clus_size), rho, 1)
-
-  y_list <- lapply(seq_len(J), function(j) {
-    rows <- which(clus_id == j)
-    nj_current <- length(rows)
-    nu_j <- nu + rnorm(num_items, sd = sqrt(theta_nu))
-    lambda_j <- rep(1, num_items) + rnorm(num_items, sd = sqrt(theta_lambda))
-    eta1 <- eta_b[j, 1] + eta_w[rows, 1]
-    eta2 <- eta_b[j, 2] + eta_w[rows, 2]
-    err <- matrix(rnorm(num_items * nj_current, sd = sqrt(theta)),
-                   nrow = nj_current, ncol = num_items)
-    y <- err
-    y[, 1:4] <- y[, 1:4] + nu_j[1:4] + eta1 * lambda_j[1:4]
-    if (k == 2L) {
-      y[, 5:8] <- y[, 5:8] + nu_j[5:8] + eta2 * lambda_j[5:8]
-    }
-    y
-  })
-
-  dat <- do.call(rbind, y_list) |>
-    as.data.frame() |>
-    setNames(paste0("y", seq_len(num_items))) |>
-    cbind(cluster = clus_id)
-  dat
-}
+Generate <- yuan_gaussian_generate
 
 # -------------------------------------------------------------------
 # 3. Helpers
@@ -233,9 +186,12 @@ Analyze <- function(condition, dat, fixed_objects = NULL) {
     ))
     if (inherits(res, "try-error")) next
 
+    pooled_arms <- lapply(arms, function(arm) attempt(pool_arm(res, arm, suffix, k)))
+    if (any(vapply(pooled_arms, inherits, logical(1), what = "try-error"))) next
+    if (length(unique(lapply(pooled_arms, attr, "included_clusters"))) != 1L) next
+    arm_out <- out
     for (arm in arms) {
-      pooled <- attempt(pool_arm(res, arm, suffix, k))
-      if (inherits(pooled, "try-error")) next
+      pooled <- pooled_arms[[match(arm, arms)]]
       chisq_col <- attr(pooled, "chisq_col")
       if (is.null(chisq_col) || !chisq_col %in% names(pooled)) next
       if (!is.finite(pooled[[chisq_col]]) || !is.finite(pooled$df) ||
@@ -257,17 +213,22 @@ Analyze <- function(condition, dat, fixed_objects = NULL) {
         pooled$n_total - pooled$n_clusters
 
       prefix <- paste0(arm, "_")
-      out[paste0(prefix, "T_", suffix)] <- pooled[[chisq_col]]
-      out[paste0(prefix, "df_", suffix)] <- pooled$df
-      out[paste0(prefix, "p_", suffix)] <- pooled$p.value
-      out[paste0(prefix, "rmsea_", suffix)] <- pooled$rmsea
-      out[paste0(prefix, "n_", suffix)] <- length(attr(pooled, "included_clusters"))
+      arm_out[paste0(prefix, "T_", suffix)] <- pooled[[chisq_col]]
+      arm_out[paste0(prefix, "df_", suffix)] <- pooled$df
+      arm_out[paste0(prefix, "p_", suffix)] <- pooled$p.value
+      arm_out[paste0(prefix, "rmsea_", suffix)] <- pooled$rmsea
+      arm_out[paste0(prefix, "n_", suffix)] <- length(attr(pooled, "included_clusters"))
 
       ci <- clustinvar:::.pooled_rmsea_ci(
         pooled[[chisq_col]], pooled$df, n_eff, pooled$n_clusters, 0.90
       )
-      out[paste0(prefix, "ci_lower_", suffix)] <- ci$lower
-      out[paste0(prefix, "ci_upper_", suffix)] <- ci$upper
+      arm_out[paste0(prefix, "ci_lower_", suffix)] <- ci$lower
+      arm_out[paste0(prefix, "ci_upper_", suffix)] <- ci$upper
+    }
+    paired_p <- arm_out[paste0(arms, "_p_", suffix)]
+    paired_df <- arm_out[paste0(arms, "_df_", suffix)]
+    if (all(is.finite(paired_p)) && length(unique(paired_df)) == 1L) {
+      out <- arm_out
     }
   }
 
@@ -279,7 +240,7 @@ Analyze <- function(condition, dat, fixed_objects = NULL) {
 # -------------------------------------------------------------------
 Summarize <- function(condition, results, fixed_objects = NULL) {
   summarize_combo <- function(suffix) {
-    out <- numeric()
+    out <- c(Valid_Reps = mean(is.finite(results[[paste0("raw_T_", suffix)]])))
     for (arm in arms) {
       prefix <- paste0(arm, "_")
       T <- results[[paste0(prefix, "T_", suffix)]]
@@ -368,6 +329,7 @@ run_sim_forking <- function(design, replications, generate, analyse, summarise,
 }
 
 sanity_check_yuan <- function() {
+  validate_yuan_gaussian_null(mcfa_model)
   set.seed(2026)
   for (k in c(1L, 2L)) {
     dat <- Generate(data.frame(k = k, J = 10L, n_j_base = 20L,
@@ -376,7 +338,7 @@ sanity_check_yuan <- function() {
                        estimator = "ML", se = "none")
     stopifnot(isTRUE(lavaan::lavInspect(fit, "converged")))
     res <- cluster_fit(fit, likelihood = "wishart", check.gradient = FALSE,
-                       warn = FALSE)
+                       warn = FALSE, swain_correction = TRUE)
     for (arm in arms) {
       pooled <- pool_arm(res, arm, "wishart_config", k)
       cat(k, arm, attr(pooled, "chisq_col"), pooled[[attr(pooled, "chisq_col")]],
@@ -389,6 +351,7 @@ sanity_check_yuan <- function() {
 if (define_only) {
   cat("Definitions loaded. Call sanity_check_yuan() to fit one data set.\n")
 } else {
+  validate_yuan_gaussian_null(mcfa_model)
   sim_res_yuan <- run_sim_forking(
     design = Design,
     replications = n_reps,
@@ -398,7 +361,8 @@ if (define_only) {
     ncores = n_cores,
     seed = sim_seed
   )
-  dir.create("data-local", showWarnings = FALSE)
-  saveRDS(sim_res_yuan, file.path("data-local", "sim_res_yuan.rds"))
-  cat("Wrote data-local/sim_res_yuan.rds\n")
+  output <- Sys.getenv("SIM_OUTPUT", "data-local/sim_res_yuan.rds")
+  dir.create(dirname(output), recursive = TRUE, showWarnings = FALSE)
+  saveRDS(sim_res_yuan, output)
+  cat("Wrote ", output, "\n", sep = "")
 }

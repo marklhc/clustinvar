@@ -5,14 +5,15 @@
 ## Run from the package root. ML and MLR both treat category codes as NUMERIC;
 ## neither is an ordinal likelihood estimator. Latent-response metric invariance
 ## holds, but thresholding can violate observed-score configural/metric models.
-## Rejection in the primary DGP is therefore not automatically Type I error.
+## The observed-score covariance null is the calibration design. Rejection in
+## the latent-response-null sensitivity design is not automatically Type I error.
 ## Wishart is an N-1 scaling convention here. Swain (especially with MLR) and the
 ## Yuan/Bartlett factors are empirical extrapolations for categorical data, not
 ## established categorical corrections; the Yuan/Bartlett arms are HEURISTIC and
 ## descriptive only.
 ##
-## Primary design: original 12 sampling cells x K={4,5} x symmetric/skewed.
-## Eight targeted covariance-null controls remove item-specific cluster shifts.
+## Both designs cross 12 sampling cells x K={4,5} x symmetric/skewed.
+## The observed-score null removes item-specific cluster shifts.
 ## Both estimators cross normal/Wishart x configural/metric x
 ## {raw, swain, yuan, bartlett} x {available, admissible} cohorts, with
 ## full-cluster replication summaries and same-cohort paired method contrasts.
@@ -56,24 +57,24 @@ ordinal_integer <- function(name, default, lower = 1L) {
 }
 
 ordinal_design <- function(include_controls = TRUE) {
-  primary <- expand.grid(
+  sensitivity <- expand.grid(
     J = c(10L, 50L), n_j_base = c(20L, 50L, 500L),
     balance = c("balanced", "unbalanced"), K = c(4L, 5L),
     shape = c("symmetric", "skewed"),
     KEEP.OUT.ATTRS = FALSE, stringsAsFactors = FALSE
   )
-  primary$dgp <- "latent_response_null"
-  primary$item_shift_var <- .10
-  control <- expand.grid(
-    J = 50L, n_j_base = c(50L, 500L), balance = "balanced",
-    K = c(4L, 5L), shape = c("symmetric", "skewed"),
-    KEEP.OUT.ATTRS = FALSE, stringsAsFactors = FALSE
-  )
+  sensitivity$dgp <- "latent_response_null"
+  sensitivity$item_shift_var <- .10
+  calibration <- sensitivity
   # Exchangeable item scores have compound-symmetric covariances in each
   # cluster, hence satisfy both observed-score covariance models.
-  control$dgp <- "observed_covariance_null"
-  control$item_shift_var <- 0
-  design <- if (include_controls) rbind(primary, control) else primary
+  calibration$dgp <- "observed_covariance_null"
+  calibration$item_shift_var <- 0
+  # Preserve IDs for the original 48 sensitivity and eight null cells.
+  original_controls <- with(calibration, J == 50L & n_j_base >= 50L & balance == "balanced")
+  design <- if (include_controls) {
+    rbind(sensitivity, calibration[original_controls, ], calibration[!original_controls, ])
+  } else sensitivity
   design$cell_id <- seq_len(nrow(design))
   design
 }
@@ -311,13 +312,19 @@ ordinal_extract <- function(res, method, planned_ids, diagnostics) {
   base <- if (method$estimator == "MLR") "chisq.scaled" else "chisq"
   col <- if (method$correction == "raw") base else paste0(base, ".", method$correction)
   # Swain is pooled through the use_swain flag (chisq.swain is not a legal
-  # chisq_col); Yuan and Bartlett are pre-corrected columns pooled as-is.
+  # chisq_col); Yuan and Bartlett select their pre-corrected columns directly.
   p <- if (method$correction == "swain") {
     clustinvar::pool_cluster_chisq(res, use_swain = TRUE, chisq_col = base)
   } else {
     clustinvar::pool_cluster_chisq(res, use_swain = FALSE, chisq_col = col)
   }
-  stopifnot(identical(attr(p, "chisq_col"), col), p$n_clusters == length(ids))
+  stopifnot(identical(attr(p, "chisq_col"), col),
+            identical(attr(p, "chisq_source"), col),
+            setequal(attr(p, "included_clusters"), ids),
+            p$n_clusters == length(ids))
+  if (method$estimator == "MLR") {
+    stopifnot(is.finite(p$scaling.factor), p$scaling.factor > 0)
+  }
   valid <- is.finite(p[[col]]) && p[[col]] >= 0 && is.finite(p$df) && p$df > 0 &&
     is.finite(p$p.value) && p$p.value >= 0 && p$p.value <= 1 &&
     is.finite(p$n_total) && p$n_total > 0
@@ -751,7 +758,10 @@ run_ordinal_simulation <- function() {
   if (.Platform$OS.type == "windows" && cores > 1L) stop("Use SIM_CORES=1 on Windows.")
   design <- ordinal_design(controls)
   selected <- Sys.getenv("SIM_CELLS", "")
-  cells <- if (!nzchar(selected)) design$cell_id else {
+  cells <- if (!nzchar(selected)) {
+    c(design$cell_id[design$dgp == "observed_covariance_null"],
+      design$cell_id[design$dgp == "latent_response_null"])
+  } else {
     suppressWarnings(as.integer(strsplit(selected, ",", fixed = TRUE)[[1L]]))
   }
   if (!length(cells) || anyNA(cells) || anyDuplicated(cells) ||
