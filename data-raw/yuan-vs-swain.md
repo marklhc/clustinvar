@@ -156,6 +156,27 @@ clusters and nominal size 50, only 29 of 100 replications supported a matched
 comparison. Yuan's rejection rate there was 2 of 29, so the estimate is
 conditional on substantial attrition. The nominal target is 5%.
 
+### Gaussian MLR pilot
+
+In the corrected 100-replication pilot, the scaled configural test remained
+liberal under the Gaussian covariance null. These are equal-cell averages
+of rejection rates on matched replications:
+
+| Factors | Likelihood | Raw | Swain | Yuan | Bartlett |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | Normal | 25.6% | 16.7% | 14.1% | 14.1% |
+| 1 | Wishart | 29.4% | 20.2% | 16.5% | 16.5% |
+| 2 | Normal | 85.9% | 64.8% | 54.1% | 50.2% |
+| 2 | Wishart | 87.8% | 71.4% | 61.6% | 56.0% |
+
+None of the four arms was close to the 5% target on average. The nominal
+metric tests were also liberal on average. Across the grid, 95.5% of
+replications had matched results for all four likelihood/constraint
+combinations; that fraction dropped to 38% for two factors in the
+unbalanced cell with 50 clusters and nominal size 50. The configural rates
+in that cell are conditional on 44 usable replications for normal scaling
+and 40 for Wishart scaling.
+
 ## Interpretation caveats
 
 Yuan's factor is derived for ordinary ML covariance structure models. Applying it to
