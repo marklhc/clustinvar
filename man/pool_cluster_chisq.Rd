@@ -75,8 +75,11 @@ Details). An entirely unusable selected \code{.swain} column is an error.}
 \item{chisq_col}{Character. Name of the base chi-square column to pool
 from. One of \code{"chisq"} (unscaled ML), \code{"chisq.scaled"} (e.g., MLR),
 or \code{"chisq.sb.fiml"} (custom SB-FIML). The corresponding \code{.swain}
-column is used when available and \code{use_swain = TRUE}. Defaults to
-\code{NULL}, which auto-detects the column from the \code{chisq_family} attribute
+column is used when available and \code{use_swain = TRUE}. The pre-corrected
+columns \code{"chisq.yuan"}, \code{"chisq.bartlett"}, \code{"chisq.scaled.yuan"}, and
+\code{"chisq.scaled.bartlett"} are pooled as-is (without a second
+correction); \code{use_swain} must then be \code{FALSE}. Defaults to \code{NULL},
+which auto-detects the column from the \code{chisq_family} attribute
 (backward compatible). Use \code{"chisq"} to pool the raw ML statistic.}
 
 \item{fit_indices}{Character or NULL. Optional pooled fit indices to compute.

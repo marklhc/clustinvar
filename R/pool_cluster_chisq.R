@@ -20,8 +20,11 @@
 #' @param chisq_col Character. Name of the base chi-square column to pool
 #'   from. One of `"chisq"` (unscaled ML), `"chisq.scaled"` (e.g., MLR),
 #'   or `"chisq.sb.fiml"` (custom SB-FIML). The corresponding `.swain`
-#'   column is used when available and `use_swain = TRUE`. Defaults to
-#'   `NULL`, which auto-detects the column from the `chisq_family` attribute
+#'   column is used when available and `use_swain = TRUE`. The pre-corrected
+#'   columns `"chisq.yuan"`, `"chisq.bartlett"`, `"chisq.scaled.yuan"`, and
+#'   `"chisq.scaled.bartlett"` are pooled as-is (without a second
+#'   correction); `use_swain` must then be `FALSE`. Defaults to `NULL`,
+#'   which auto-detects the column from the `chisq_family` attribute
 #'   (backward compatible). Use `"chisq"` to pool the raw ML statistic.
 #'
 #' @details For `chisq_col = "chisq.sb.fiml"`, pooling sums the available
