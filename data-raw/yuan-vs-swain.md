@@ -177,6 +177,31 @@ unbalanced cell with 50 clusters and nominal size 50. The configural rates
 in that cell are conditional on 44 usable replications for normal scaling
 and 40 for Wishart scaling.
 
+### Ordinal observed-score null pilot
+
+The 100-replication ordinal pilot completed all 96 cells. The table gives
+equal-cell average rejection rates across the 48 observed-score null cells.
+Within each cell, rates are calculated on replications where all four arms
+pooled the same available clusters.
+
+| Estimator | Likelihood | Constraint | Raw | Swain | Yuan = Bartlett |
+| --- | --- | --- | ---: | ---: | ---: |
+| ML | Normal | Configural | 56.3% | 49.5% | 47.1% |
+| ML | Wishart | Configural | 53.2% | 46.1% | 42.9% |
+| MLR | Normal | Configural | 35.3% | 28.4% | 25.3% |
+| MLR | Wishart | Configural | 38.0% | 31.0% | 27.8% |
+| ML | Normal | Metric | 57.8% | 51.1% | 48.2% |
+| ML | Wishart | Metric | 54.6% | 47.9% | 46.1% |
+| MLR | Normal | Metric | 44.9% | 36.3% | 31.1% |
+| MLR | Wishart | Metric | 47.8% | 39.8% | 34.6% |
+
+All arms exceeded the nominal 5% rate on average. The four-arm configural
+match rate averaged 95.5–96.1%, with individual cells as low as 65%; metric
+arms matched in all replications under the available-cluster policy.
+Every usable MLR pool had a positive finite scaling factor, and Yuan and
+Bartlett agreed exactly. The separate latent-response sensitivity results
+are excluded from the table.
+
 ## Interpretation caveats
 
 Yuan's factor is derived for ordinary ML covariance structure models. Applying it to
