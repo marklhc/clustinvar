@@ -772,7 +772,7 @@ ref_fit_r <- cfa(
 )
 #> Warning: lavaan->lav_model_vcov():  
 #>    The variance-covariance matrix of the estimated parameters (vcov) does not 
-#>    appear to be positive definite! The smallest eigenvalue (= -2.809088e-15) 
+#>    appear to be positive definite! The smallest eigenvalue (= -1.467478e-15) 
 #>    is smaller than zero. This may be a symptom that the model is not 
 #>    identified.
 
@@ -797,9 +797,9 @@ robust_res
 #>                  NA      NA                 NA            NA                NA
 #>                16.2   0.478               1.33        <0.001            <0.001
 #>  pvalue.scaled.swain pvalue.scaled.swain.adj admissible
-#>                0.790                 0.79013      FALSE
+#>                0.790                 0.79007      FALSE
 #>                0.210                 0.42071      FALSE
-#>                0.737                 0.79013       TRUE
+#>                0.737                 0.79007       TRUE
 #>                   NA                      NA      FALSE
 #>               <0.001                 0.00119      FALSE
 #>                                     admissibility_note

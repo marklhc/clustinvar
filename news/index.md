@@ -28,6 +28,52 @@
 ### Measurement invariance
 
 - [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
+  and metric
+  [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+  profiles support continuous, unweighted listwise MLM fits with Wishart
+  likelihood. The joint trace is calculated from the exact retained
+  cases and distributed fits, without multigroup refits. The
+  Satorra-Bentler configural-versus-metric difference test is reported
+  separately from the unscaled profile LR, whose MLM tail areas are
+  nominal. The robust metric endpoint matches lavaan’s sample-size
+  optimization weights while reporting the Wishart discrepancy with
+  sample-size-minus-one weights. The same robust endpoint reports robust
+  metric RMSEA and robust RMSEA-D point estimates with Wishart
+  normalization. `metric_rmsea_swain = TRUE` adds a separate
+  experimental Swain-adjusted absolute robust metric RMSEA; it does not
+  adjust RMSEA-D or inference. The profile uncertainty remains
+  model-based.
+
+- [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)
+  and scalar
+  [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+  profiles also support continuous, unweighted listwise MLM with Wishart
+  likelihood. Distributed traces from the full empirical mean–covariance
+  Gamma provide separate Satorra-Bentler tests and robust RMSEA-D
+  estimates against configural and an internal distributed metric
+  endpoint, plus absolute robust scalar RMSEA. No multigroup refits are
+  required. If scalar MD covariance is unavailable, median configural
+  coordinates start the profile without dropping clusters or reporting
+  MD inference. The unscaled scalar-versus-configural LR has nominal
+  tail areas under MLM. `scalar_rmsea_swain = TRUE` reports a separate
+  experimental absolute robust RMSEA estimate, extrapolating Swain’s
+  covariance-only algebra to scalar mean restrictions without scalar
+  simulation validation. The default indices, RMSEA-D, and tests are
+  unchanged.
+
+- Metric and scalar MLM Wishart profiles optionally report absolute
+  robust CFI (`cfi_robust = TRUE`) and experimental target-only Swain
+  CFI (`cfi_robust_swain = TRUE`, which also requests robust CFI). The
+  two estimates share an analytic same-case independence baseline and
+  its empirical trace, without additional fits. The Swain estimate is
+  independent of the RMSEA and configural Swain switches and
+  extrapolates to scalar mean restrictions without scalar validation.
+  Baseline failures affect only CFI; a failed nested comparison does not
+  suppress verified absolute fit indices. Metric fit indices also report
+  a stable `vs_configural` comparison entry, and the print methods show
+  requested CFI estimates or their unavailability.
+
+- [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
   and
   [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)
   support minimum-distance tests from retained normal-likelihood MLR

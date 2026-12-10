@@ -57,7 +57,7 @@ fit <- lavaan::cfa(
 cf <- cluster_fit(fit, return_lavaan = TRUE)
 cluster_lavaan_fits(cf)
 #> $`1`
-#> lavaan 0.7-4 ended normally after 81 iterations
+#> lavaan 0.7-4 ended normally after 83 iterations
 #> 
 #>   Estimator                                         ML
 #>   Optimization method                           NLMINB

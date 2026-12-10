@@ -75,7 +75,11 @@ for scalar, common intercept contrasts using the distributed estimators of
 <span>  adjust <span class="op">=</span> <span class="st">"BH"</span>,</span>
 <span>  <span class="va">...</span>,</span>
 <span>  estimator <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  likelihood <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  likelihood <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  metric_rmsea_swain <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  scalar_rmsea_swain <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  cfi_robust <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  cfi_robust_swain <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -172,7 +176,7 @@ see <code><a href="cluster_fit.html">cluster_fit()</a></code>.</p></dd>
 moment input they are passed to <code><a href="cluster_fit.html">cluster_fit()</a></code>. Swain is on by default
 for fresh ordinary-ML fits and off by default for fresh robust fits.
 Set <code>swain_correction = TRUE</code> to add per-cluster sensitivity diagnostics
-for a fresh robust fit. Reused <code>cluster_fit</code> input is never refitted or
+for a fresh robust fit. A reused <code>cluster_fit</code> table is not replaced or
 readjusted: existing Swain columns are preserved even with <code>FALSE</code>, and
 explicit <code>TRUE</code> requires a stored <code>chisq.scaled.swain</code> column for robust fits.</p></dd>
 
@@ -194,7 +198,37 @@ against the selected stored fits and never cause a refit.</p></dd>
 <dt id="arg-likelihood">likelihood<a class="anchor" aria-label="anchor" href="#arg-likelihood"></a></dt>
 <dd><p>Optional likelihood for raw-data configural fits. <code>NULL</code>
 resolves to <code>"wishart"</code> for ordinary ML and <code>"normal"</code> for robust aliases.
-This release supports only <code>"wishart"</code> with <code>estimator = "ML"</code>.</p></dd>
+Ordinary <code>estimator = "ML"</code> requires <code>likelihood = "wishart"</code>.
+For metric or scalar models fitted from raw data, robust
+<code>method = "profile"</code> requires <code>estimator = "MLM"</code> and explicit
+<code>likelihood = "wishart"</code>. Robust <code>method = "md"</code> supports the robust
+aliases listed under <code>estimator</code>.</p></dd>
+
+
+<dt id="arg-metric-rmsea-swain">metric_rmsea_swain<a class="anchor" aria-label="anchor" href="#arg-metric-rmsea-swain"></a></dt>
+<dd><p>Logical. Request the experimental Swain-adjusted
+absolute robust metric RMSEA for a verified MLM Wishart metric profile.
+Default <code>FALSE</code>; independent of the configural <code>swain_correction</code> setting.
+See <code><a href="cluster_metric.html">cluster_metric()</a></code> for eligibility and the point estimate's limits.</p></dd>
+
+
+<dt id="arg-scalar-rmsea-swain">scalar_rmsea_swain<a class="anchor" aria-label="anchor" href="#arg-scalar-rmsea-swain"></a></dt>
+<dd><p>Logical. Request the experimental Swain
+sensitivity estimate of absolute robust scalar RMSEA for a verified
+MLM Wishart scalar profile. Default <code>FALSE</code>, independent of
+<code>swain_correction</code> and <code>metric_rmsea_swain</code>. See <code><a href="cluster_scalar.html">cluster_scalar()</a></code> for
+eligibility and the limits of this extrapolation to mean restrictions.</p></dd>
+
+
+<dt id="arg-cfi-robust">cfi_robust<a class="anchor" aria-label="anchor" href="#arg-cfi-robust"></a></dt>
+<dd><p>Logical. Request absolute robust CFI for a verified MLM
+Wishart metric or scalar profile. Default <code>FALSE</code>.</p></dd>
+
+
+<dt id="arg-cfi-robust-swain">cfi_robust_swain<a class="anchor" aria-label="anchor" href="#arg-cfi-robust-swain"></a></dt>
+<dd><p>Logical. Request both ordinary robust CFI and a
+separate experimental Swain sensitivity estimate. Default <code>FALSE</code>.
+Independent of the configural and absolute RMSEA Swain switches.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -211,9 +245,10 @@ object unchanged.</p>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Raw-data input fits the model separately within each cluster (Wishart
-likelihood, ordinary ML, expected information) with a mean structure so the
-same fits support metric and scalar models; no pooled reference model is
-estimated, and at least two clusters are required in every input mode.
+likelihood and ordinary ML by default, expected information) with a mean
+structure so the same fits support metric and scalar models; no pooled
+reference model is estimated, and at least two clusters are required in every
+input mode.
 Covariance-moment input uses the <code><a href="cluster_fit.html">cluster_fit()</a></code> moment interface: supply
 <code>sample.cov</code> (unbiased covariance matrices), optionally <code>sample.mean</code>, and
 the required <code>sample.nobs</code>, with one entry per cluster. Means are required
@@ -268,9 +303,35 @@ single-level fits without inequalities or parameter bounds. A successful
 inference targets the complete-case population; missingness and selection of
 clusters (especially by fit) can change the target and invalidate nominal
 reference probabilities. It is not an automatic full-population inference.
-Metric and scalar models support robust estimators
-only with <code>method = "md"</code>; the profile optimizer remains ordinary-ML
-Wishart machinery. Robust MD uses the complete delta-method covariance from
+Metric and scalar models support robust estimators with <code>method = "md"</code>.
+For metric and scalar models, <code>method = "profile"</code> also supports continuous,
+listwise, unweighted MLM with Wishart likelihood. It uses the same
+model-based profile optimizer as ordinary ML and, when verified, adds a
+joint Satorra-Bentler (2001) difference test against configural under
+<code>result$profile$likelihood_ratio_scaled</code>. Both profiles compute the
+joint traces from the retained cases and distributed fits, without a
+multigroup refit. Scalar profiles also compare against an internally
+fitted distributed metric endpoint in
+<code>result$profile$likelihood_ratio_scaled_vs_metric</code>. If robust scalar MD
+covariance is unavailable, the scalar MLM profile can use a covariance-free
+start without reporting an MD test. The MLM profile method
+provides absolute robust RMSEA and robust RMSEA-D point estimates in
+<code>result$profile$fit_indices</code>. These results are distinct from the
+exploratory <code>configural_test</code>; <code>swain_correction</code> does not affect the
+joint test, the fit indices, or the unscaled profile LR. See
+<code><a href="cluster_metric.html">cluster_metric()</a></code> and <code><a href="cluster_scalar.html">cluster_scalar()</a></code> for eligibility and
+unavailable-test diagnostics.
+With <code>metric_rmsea_swain = TRUE</code> for metric profiles or
+<code>scalar_rmsea_swain = TRUE</code> for scalar profiles, the separate experimental
+estimate and its availability are reported in <code>result$profile$fit_indices$swain</code>.
+For metric or scalar <code>method = "profile"</code>, request <code>cfi_robust = TRUE</code>
+for robust absolute CFI or <code>cfi_robust_swain = TRUE</code> for both ordinary and
+experimental Swain CFI. The results and availability diagnostics are in
+<code>result$profile$fit_indices$cfi</code> and <code>result$profile$fit_indices$cfi_swain</code>,
+respectively. Both use the same analytic independence baseline on the
+selected complete cases. These requests do not enable either RMSEA
+sensitivity estimate or the configural Swain correction.
+Robust MD uses the complete delta-method covariance from
 lavaan's robust parameter covariance and reports an asymptotic Wald-type
 equality test. It does not apply configural scaling factors, shifts, Swain, or
 multiple-testing corrections to Q.

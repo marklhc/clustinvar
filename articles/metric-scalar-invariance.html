@@ -287,10 +287,22 @@ supported lavaan convention. Ordinary ML fits return
 to robust fits. Check <code>configural_test$status</code>: an
 unsupported or inadmissible cluster makes the omnibus unavailable rather
 than being silently dropped.</p>
-<p>Metric and scalar robust models use <code>method = "md"</code>, which
-propagates lavaan’s robust parameter covariance through the same
-delta-method transformations. The profile (likelihood-ratio) method
-remains ordinary-ML Wishart machinery and rejects robust input.</p>
+<p>Metric and scalar robust models support <code>method = "md"</code>,
+which propagates lavaan’s robust parameter covariance through the same
+delta-method transformations. Among robust estimators,
+<code>method = "profile"</code> supports only continuous listwise
+unweighted MLM with Wishart likelihood. Its unscaled likelihood-ratio
+tail areas are nominal. The separate Satorra–Bentler metric test and
+robust RMSEA diagnostics use the exact retained complete cases and a
+distributed trace calculation, without fitting a multigroup model. The
+robust endpoint uses cluster size as its objective weight to match
+lavaan, but the reported discrepancy uses cluster size minus one; the
+nominal profile uses cluster size minus one for both. Scalar also
+computes its trace without a multigroup refit, using the full empirical
+covariance of the means and covariances and fitting its metric reference
+internally. If scalar MLM minimum-distance covariance is unavailable,
+the profile can start from median configural ratios and contrasts
+without dropping clusters or reporting an MD test.</p>
 <p>A few requirements shape what is eligible: independent clusters;
 unweighted, single-group, single-level fits with effective ML; and
 continuous outcomes. <code>std.ov = TRUE</code> is unsupported because

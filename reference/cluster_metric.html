@@ -73,7 +73,10 @@ see <code><a href="cluster_scalar.html">cluster_scalar()</a></code>.</p>
 <span>  max_steps <span class="op">=</span> <span class="fl">10L</span>,</span>
 <span>  control <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  return_lavaan <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  admissibility <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"require"</span>, <span class="st">"allow"</span><span class="op">)</span></span>
+<span>  admissibility <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"require"</span>, <span class="st">"allow"</span><span class="op">)</span>,</span>
+<span>  metric_rmsea_swain <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  cfi_robust <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  cfi_robust_swain <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -98,7 +101,8 @@ see <code><a href="cluster_scalar.html">cluster_scalar()</a></code>.</p>
 
 
 <dt id="arg-max-steps">max_steps<a class="anchor" aria-label="anchor" href="#arg-max-steps"></a></dt>
-<dd><p>Maximum profile scoring updates. Zero is allowed.</p></dd>
+<dd><p>Maximum scoring updates for the nominal profile. Zero is
+allowed. Verified MLM inference may separately polish its robust endpoint.</p></dd>
 
 
 <dt id="arg-control">control<a class="anchor" aria-label="anchor" href="#arg-control"></a></dt>
@@ -123,6 +127,23 @@ admissible interior configural and conditional fits. <code>"allow"</code> permit
 nonpositive variances for an unrestricted sensitivity analysis, but
 does not bypass unrelated row or lavaan post-check failures.</p></dd>
 
+
+<dt id="arg-metric-rmsea-swain">metric_rmsea_swain<a class="anchor" aria-label="anchor" href="#arg-metric-rmsea-swain"></a></dt>
+<dd><p>Logical. Request the experimental Swain-adjusted
+absolute robust metric RMSEA for a verified MLM Wishart profile. Default
+<code>FALSE</code>. This is independent of any configural Swain correction.</p></dd>
+
+
+<dt id="arg-cfi-robust">cfi_robust<a class="anchor" aria-label="anchor" href="#arg-cfi-robust"></a></dt>
+<dd><p>Logical. Request absolute robust CFI for a verified MLM
+Wishart metric or scalar profile. Default <code>FALSE</code>.</p></dd>
+
+
+<dt id="arg-cfi-robust-swain">cfi_robust_swain<a class="anchor" aria-label="anchor" href="#arg-cfi-robust-swain"></a></dt>
+<dd><p>Logical. Request both ordinary robust CFI and a
+separate experimental Swain sensitivity estimate. Default <code>FALSE</code>.
+Independent of the configural and absolute RMSEA Swain switches.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -133,9 +154,40 @@ If MD is unavailable in a profile, <code>md$status</code> is <code>"unavailable"
 <code>md$note</code> explains why, and no MD test is reported.
 <code>profile</code> holds optimization status and an <code>attempts</code> log (starting
 patterns, termination, accepted updates, and final discrepancies).
-<code>profile$likelihood_ratio</code> holds the regular LR under <code>"require"</code>.
-Under <code>"allow"</code>, only <code>profile$likelihood_ratio_unrestricted</code> is
-populated on success; it records affected clusters by endpoint, the
+<code>profile$likelihood_ratio</code> holds the unscaled LR under <code>"require"</code>.
+With MLM its tail areas are <code>nominal_p_value</code> and <code>nominal_log_p_value</code>.
+With MLM, <code>profile$likelihood_ratio_scaled</code> separately reports
+<code>status = "ok"</code>, <code>method</code>, <code>statistic</code>, <code>df</code>, <code>p_value</code>, <code>log_p_value</code>,
+<code>scaling_factor</code>, <code>joint_configural_chisq</code>, <code>joint_metric_chisq</code>,
+<code>configural_trace</code>, <code>metric_trace</code>, and <code>endpoint</code> provenance (weights,
+ratios, and convergence diagnostics), or <code>status = "unavailable"</code> with
+a <code>reason</code>. The joint discrepancies are computed without a multigroup
+refit and can differ from the corresponding nominal profile discrepancies.
+For MLM profiles, <code>profile$fit_indices</code> contains <code>status = "ok"</code> with
+<code>rmsea_robust</code> (absolute metric fit) and, when available, a top-level
+<code>rmsea_diff_robust</code> (metric versus configural). The <code>vs_configural</code>
+entry always reports that comparison, with <code>status = "ok"</code> and
+<code>rmsea_diff_robust</code>, or <code>status = "unavailable"</code> and a <code>reason</code>; a failed
+comparison does not suppress absolute indices from a verified target. An
+unavailable target gives <code>status = "unavailable"</code> with a <code>reason</code>, and
+<code>vs_configural</code> carries the same diagnostic. Zero after truncation is an
+estimate, not an unavailable result. With <code>metric_rmsea_swain = TRUE</code>,
+<code>profile$fit_indices$swain</code>
+reports <code>status = "ok"</code>, <code>rmsea_robust</code>, <code>correction_factor</code>, <code>df_local</code>,
+and <code>effective_n</code> or <code>status = "unavailable"</code> and a <code>reason</code>, without
+affecting the unadjusted estimates. Requested CFI results are in
+<code>profile$fit_indices$cfi</code> and, for the experimental estimate,
+<code>profile$fit_indices$cfi_swain</code>. Each reports <code>status = "ok"</code>,
+<code>cfi_robust</code>, <code>weak_baseline</code>, the unclipped target and baseline
+excesses, the clipped denominator, and target/baseline discrepancies,
+degrees of freedom and traces, with baseline provenance. The Swain
+entry also reports <code>correction_factor</code>, <code>df_local</code> and <code>effective_n</code>.
+Unavailable CFI entries instead give <code>status = "unavailable"</code> and a
+<code>reason</code>; a baseline failure does not affect RMSEA or tests.
+<code>fit_indices</code> is absent for <code>method = "md"</code> and for ordinary ML without
+an optional fit-index request.
+Under <code>"allow"</code>, only the unscaled <code>profile$likelihood_ratio_unrestricted</code>
+test is populated on success; it records affected clusters by endpoint, the
 nonpositive variance estimates, and nominal chi-square sensitivity tail
 areas, not a regular test. Negative LR differences within a small
 machine-precision tolerance scaled by the underlying sample size are
@@ -146,8 +198,8 @@ rejected trial reasons. Optional <code>lavaan_fits</code> contains conditional f
 Profile statuses include <code>finite_step</code>, <code>score_converged</code>, <code>maximum_steps</code>,
 <code>objective_stalled</code>, <code>line_search_failed</code>, <code>nuisance_not_converged</code>,
 <code>initial_inadmissible</code>, <code>initial_profile_failed</code>, and <code>no_usable_start</code>.</p>
-<p>Underlying uncorrected ML fits are used even when <code>x</code> contains Swain
-columns. Poor configural fit makes the metric comparison a conditional
+<p>Underlying uncorrected discrepancies are used even when <code>x</code> contains
+Swain columns. Poor configural fit makes the metric comparison a conditional
 diagnostic. Cluster contributions are not independent local tests.</p>
     </div>
     <div class="section level2">
@@ -162,8 +214,9 @@ optimization approximations; the metric-versus-configural likelihood-ratio
 test is included only at score convergence. Profile standard errors use the
 inverse expected efficient information and are not robust to misspecification.</p>
 <p>Both methods require converged configural fits with stored lavaan
-objects. Profiles require ordinary continuous ML/Wishart with the standard
-test, finite discrepancies, and positive-definite implied observed
+objects. Profiles require continuous ordinary ML or MLM with Wishart
+likelihood, listwise observations, and the standard test. They require
+finite discrepancies and positive-definite implied observed
 covariances under either policy. Both policies reject forced configural
 convergence and verify a near-zero configural optimizer gradient, even when
 the MD covariance is unavailable. Conditional nuisance stationarity and
@@ -226,6 +279,72 @@ separate <code>test = "fiml.sb"</code> are not supported. FIML inference assumes
 ignorable missingness (MCAR or MAR under the modeled likelihood); robust
 covariance does not correct bias from a misspecified likelihood or MNAR.
 Only profile fitting uses retained sample moments.</p>
+<p>With MLM, available MD covariance is robust but the profile optimizer and
+profile uncertainty remain model-based. The unscaled LR has only nominal
+chi-square tail areas. Its estimates, nominal LR, and returned conditional
+fits use the Wishart <code>n_j - 1</code> objective weights. The separate joint
+Satorra-Bentler (2001) difference test does not fit a multigroup model.
+For this test, the metric endpoint is verified or further optimized by
+distributed profiling with <code>n_j</code> objective weights, matching lavaan's
+multigroup optimizer. Its reported Wishart discrepancy still uses <code>n_j - 1</code>.
+Each cluster's covariance nuisance directions are projected out before
+combining the loading information and robust moment contributions;
+the test is not a combination of individually scaled chi-squares.
+It uses default structured expected information and verifies empirical
+Gamma from the exact retained complete cases. Custom <code>nacov</code> is not
+supported. The robust comparison is withheld for unrestricted profiles,
+unverifiable inputs or endpoints, or invalid scaling. It is also withheld
+when lavaan's zero-statistic override for a positive-df configural model
+would discard a nonzero endpoint trace. Relaxing <code>control</code> does not relax
+the robust inference checks. None of these requirements invalidate an
+otherwise available profile estimate or nominal LR.</p>
+<p>The same distributed endpoints and traces provide point estimates of absolute
+robust metric RMSEA and robust RMSEA-D for adding the loading constraints.
+For absolute fit, the estimate is
+<code>sqrt(J * max(T - trace, 0) / ((N - J) * df))</code>, where <code>T</code> is the joint
+unscaled metric discrepancy, <code>trace</code> is its robust trace of <code>U Gamma</code>,
+and <code>df</code> is its model degrees of freedom. For RMSEA-D, use the metric
+minus configural differences in <code>T</code>, <code>trace</code>, and <code>df</code>; do not subtract
+endpoint RMSEAs. <code>N</code> counts the exact complete cases across the <code>J</code>
+selected clusters. The Wishart normalization <code>N - J</code> agrees with lavaan's
+absolute robust RMSEA under Wishart likelihood, but differs from the <code>N</code>
+used for the RMSEA-D column in <code><a href="https://rdrr.io/pkg/lavaan/man/lavTestLRT.html" class="external-link">lavaan::lavTestLRT()</a></code>. These
+trace-corrected estimates are not RMSEAs obtained by treating a scaled
+statistic as an ordinary chi-square. They have no intervals and do not
+change any test or p-value.</p>
+<p>With <code>metric_rmsea_swain = TRUE</code>, an additional experimental point
+estimate applies the single-group Swain factor with <code>p</code> indicators,
+possibly fractional local degrees of freedom <code>df / J</code>, and harmonic effective
+sample size <code>1 / mean(1 / (n_j - 1))</code> across the exact complete-case
+group sizes <code>n_j</code>. It multiplies only the raw joint metric discrepancy
+<code>T</code> before subtracting the unchanged robust trace. This requires a
+verified MLM Wishart metric profile with no mean structure or with
+independently unrestricted observed means at fixed covariance in every
+group. It does not adjust robust RMSEA-D, confidence intervals, tests,
+or p-values. Limited covariance-only simulations of four-indicator
+models with 3 or 30 groups motivated this heuristic; they do not
+establish general bias reduction or reliable thresholds. The correction
+can produce additional zero estimates even when population misfit is
+nonzero.</p>
+<p>Robust CFI compares the verified target endpoint with a same-case
+independence baseline. The baseline allows variances and, when modeled,
+means to vary freely by cluster. Its joint discrepancy is the sum of
+<code>(n_j - 1) * -log(det(cor(S_j)))</code>, with <code>S_j</code> the Wishart sample
+covariance, and its degrees of freedom are <code>J * p * (p - 1) / 2</code>.
+The baseline trace sums the verified empirical Gamma diagonal entries for
+off-diagonal covariance moments, divided by the corresponding sample
+variance products. No additional fits are needed.</p>
+<p>Write <code>e</code> and <code>e0</code> for discrepancy minus robust trace at the target
+and baseline. Robust CFI is <code>1 - max(e, 0) / max(e, e0, 0)</code>, with a
+value of one when both clipped quantities are zero. A nonpositive
+baseline excess is flagged as weak: the clipped CFI then cannot
+distinguish degrees of relative fit. The package always uses the
+verified traces; lavaan instead subtracts ordinary degrees of freedom
+at both endpoints if either scaling factor is exactly one.
+The experimental Swain CFI multiplies only the target discrepancy by
+the same factor used for experimental absolute metric RMSEA, with
+the same eligibility rules. Both traces and the entire independence
+baseline are unchanged. Neither CFI changes any estimate or test.</p>
     </div>
 
     <div class="section level2">

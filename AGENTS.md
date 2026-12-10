@@ -20,11 +20,12 @@ distributed invariance estimation from independent configural fits.
   approximate in finite samples. `likelihood = "normal"` is available
   for raw-data and fitted-lavaan inputs. Moment input is Wishart-only
   and supports only `constraint = "none"`.
-- Swain corrections add `.swain` columns alongside the base statistics,
-  using each statistic family’s own df. Outside SB-FIML, the correction
-  requires a verified covariance-only test. A mean structure is allowed
-  if all observed means vary freely at fixed covariance. An unavailable
-  correction leaves the base statistic and admissibility unchanged. See
+- Per-cluster Swain corrections add `.swain` columns alongside the base
+  statistics, using each statistic family’s own df. Outside SB-FIML,
+  these corrections require a verified covariance-only test. A mean
+  structure is allowed if all observed means vary freely at fixed
+  covariance. An unavailable correction leaves the base statistic and
+  admissibility unchanged. See
   [`R/fit_cluster_mcfa.R`](https://marklhc.github.io/clustinvar/R/fit_cluster_mcfa.R)
   and
   [`R/swain-correction.R`](https://marklhc.github.io/clustinvar/R/swain-correction.R).
@@ -56,12 +57,27 @@ distributed invariance estimation from independent configural fits.
   default Huber–White covariance. The latter do not enable a configural
   omnibus or fresh FIML fitting in
   [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md).
-  Profiles require ordinary ML/Wishart and report an LR only after score
-  convergence and valid endpoints. Metric profiles support
-  `control$retry_markers` and `admissibility = "allow"` for a
-  variance-only sensitivity analysis. The unrestricted LR and its
-  nominal tails are reported separately; a covariance-free start does
-  not restore MD inference.
+  Both profiles support ordinary ML and continuous listwise unweighted
+  MLM under Wishart likelihood and report an LR only after score
+  convergence and valid endpoints. MLM unscaled LR tails are nominal.
+  Both compute their joint SB traces by projecting out cluster nuisance
+  directions and pooling the shared derivatives without multigroup
+  refits. Scalar uses the full mean–covariance Gamma and fits its metric
+  reference internally. Robust endpoints optimize with `n_j` weights and
+  report Wishart discrepancies with `n_j - 1` weights; nominal profiles
+  use `n_j - 1` for both. Scalar MLM can start from median configural
+  ratios and contrasts if MD covariance is unavailable; it does not drop
+  selected clusters or report an MD test. The independent opt-ins
+  `metric_rmsea_swain` and `scalar_rmsea_swain` add absolute RMSEA
+  sensitivity estimates only; scalar extrapolates the covariance-only
+  rule to mean restrictions without scalar simulation validation.
+  `cfi_robust` reports absolute robust CFI against an analytic same-case
+  independence baseline, and `cfi_robust_swain` adds a target-only Swain
+  sensitivity estimate; both are off by default, independent of the
+  RMSEA and configural Swain switches, and a baseline failure affects
+  only CFI. Metric alone offers `control$retry_markers` and
+  `admissibility = "allow"`. The unrestricted LR has nominal tails and
+  no scaled test; a covariance-free start does not restore MD inference.
 - [`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md)
   compares nested per-cluster models with compatible estimator, test,
   likelihood, and data.
@@ -120,7 +136,7 @@ distributed invariance estimation from independent configural fits.
 | Fit dispatch and input | `R/fit_cluster_mcfa.R`, `R/fit_cluster_data.R`, `R/cluster-fit-moments.R` |
 | Per-cluster fitting and diagnostics | `R/cluster-fit.R`, `R/cluster-fit-shared.R`, `R/cluster-partable.R`, `R/lavaan-options.R`, `R/fit-measures.R` |
 | Result classes, row selection, and metadata | `R/classes.R`, `R/filter-valid-clusters.R`, `R/summarize-cluster-fit.R` |
-| Distributed invariance and profiles | `R/cluster-invariance.R`, `R/cluster-metric.R`, `R/cluster-scalar.R`, `R/metric-profile.R`, `R/scalar-profile.R` |
+| Distributed invariance and profiles | `R/cluster-invariance.R`, `R/cluster-metric.R`, `R/cluster-scalar.R`, `R/metric-profile.R`, `R/scalar-profile.R`, `R/profile-mlm.R` |
 | Nested comparisons, corrections, and adjustment | `R/cluster-lrt.R`, `R/swain-correction.R`, `R/fiml-sb.R`, `R/p-adjust.R` |
 | Pooling and intervals | `R/pool_cluster_chisq.R`, `R/pooled-rmsea-ci.R`, `R/pool_cluster_mi.R` |
 

@@ -23,5 +23,7 @@ print(x, ...)
 ## Value
 
 Invisibly returns `x`. Prints a header (method, marker, number of
-clusters), the MD Q test, and, for the profile method, the status and
-accepted updates.
+clusters), the MD Q test, and, for the profile method, the status,
+accepted updates, the unscaled LR, any joint MLM comparisons or
+unavailable diagnostics, and requested robust CFI estimates or their
+unavailability.

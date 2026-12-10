@@ -3,8 +3,8 @@
 Estimates scalar invariance for independent single-factor configural
 fits. The minimum-distance (MD) method pools the full covariance of
 loading-ratio and intercept-contrast estimates. The profile method
-starts from that MD estimate and refines it using separate conditional
-cluster fits. For loadings only, see
+starts from that MD estimate when available and refines it using
+separate conditional cluster fits. For loadings only, see
 [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md);
 for a single entry point covering the configural, metric, and scalar
 stages, see
@@ -20,7 +20,10 @@ cluster_scalar(
   clusters = NULL,
   max_steps = 10L,
   control = list(),
-  return_lavaan = FALSE
+  return_lavaan = FALSE,
+  scalar_rmsea_swain = FALSE,
+  cfi_robust = FALSE,
+  cfi_robust_swain = FALSE
 )
 ```
 
@@ -46,7 +49,8 @@ cluster_scalar(
 
 - max_steps:
 
-  Maximum profile scoring updates. Zero is allowed.
+  Maximum scoring updates for the nominal profile. Zero is allowed.
+  Verified MLM inference may separately polish the robust endpoints.
 
 - control:
 
@@ -57,22 +61,62 @@ cluster_scalar(
 
   Retain final conditional lavaan fits (profile only).
 
+- scalar_rmsea_swain:
+
+  Logical. Request a separate experimental Swain sensitivity estimate
+  for absolute robust scalar RMSEA in a verified MLM Wishart profile.
+  Default `FALSE`, independent of configural or metric Swain settings.
+
+- cfi_robust:
+
+  Logical. Request absolute robust CFI for a verified MLM Wishart metric
+  or scalar profile. Default `FALSE`.
+
+- cfi_robust_swain:
+
+  Logical. Request both ordinary robust CFI and a separate experimental
+  Swain sensitivity estimate. Default `FALSE`. Independent of the
+  configural and absolute RMSEA Swain switches.
+
 ## Value
 
 An object of class `cluster_scalar`. `common` contains MD and final
 estimates and model-based uncertainty; `md` contains Q, degrees of
-freedom, tail probabilities, covariance, and descriptive contributions.
-`profile` contains optimization diagnostics and (at score convergence) a
+freedom, tail probabilities, covariance, and descriptive contributions,
+or `status = "unavailable"` and a `note` when an MLM profile uses the
+covariance-free start. `common$source` describes the start. `profile`
+contains optimization diagnostics and (at score convergence) a
 configural-versus-scalar likelihood-ratio test. Negative LR differences
 within a small machine-precision tolerance scaled by the underlying
 sample size are treated as zero; a more negative difference gives a
 `likelihood_ratio_note` instead of a test. The profile's
-`likelihood_ratio` entry is `NULL` when the test is unavailable. `trace`
-records accepted states. Optional `lavaan_fits` contains conditional
-fits. Profile statuses include `finite_step`, `score_converged`,
-`maximum_steps`, `objective_stalled`, `line_search_failed`,
-`nuisance_not_converged`, `initial_inadmissible`, and
-`initial_profile_failed`.
+`likelihood_ratio` entry is `NULL` when the test is unavailable. With
+MLM, its tail areas are `nominal_p_value` and `nominal_log_p_value`. For
+MLM, `profile$likelihood_ratio_scaled` compares scalar against
+configural, and `profile$likelihood_ratio_scaled_vs_metric` compares
+scalar against metric. Each names the `reference` and `target` and
+reports `status = "ok"` with `method`, `statistic`, `df`, `p_value`,
+`log_p_value`, `scaling_factor`, `joint_reference_chisq`, and
+`joint_scalar_chisq`, `reference_trace`, and `scalar_trace`, or
+`status = "unavailable"` with a `reason`. `profile$robust_endpoints`
+records the successful scalar and metric endpoints' coordinates,
+objective weights, and convergence diagnostics. `profile$fit_indices`
+contains its own `status` and the absolute scalar `rmsea_robust` when
+available. Its `vs_configural` and `vs_metric` entries each give a
+`status` with `rmsea_diff_robust` or a `reason`. A failed reference
+endpoint or comparison does not suppress the absolute fit or the other
+comparison. If requested, `profile$fit_indices$swain` reports
+`status = "ok"`, `rmsea_robust`, `correction_factor`, `df_local`, and
+`effective_n`, or `status = "unavailable"` with a `reason`. The
+experimental estimate only requires the verified scalar endpoint, not a
+valid difference test. Requested `fit_indices$cfi` and
+`fit_indices$cfi_swain` entries use the same value and diagnostic fields
+as the metric profile. An unavailable baseline affects only these
+entries. `trace` records accepted states. Optional `lavaan_fits`
+contains conditional fits. Profile statuses include `finite_step`,
+`score_converged`, `maximum_steps`, `objective_stalled`,
+`line_search_failed`, `nuisance_not_converged`, `initial_inadmissible`,
+and `initial_profile_failed`.
 
 ## Details
 
@@ -86,11 +130,20 @@ common loadings and intercepts and refines the coordinates by damped
 expected-information scoring. A likelihood-ratio test against configural
 fits is reported only after score convergence. Profiling verifies a
 near-zero gradient and the full Wishart discrepancy (covariance and
-means) at each configural endpoint, and rejects forced convergence.
+means) at each configural endpoint, and rejects forced convergence. For
+a marker with a large common offset, the solver changes its internal
+coordinates to avoid numerical ill-conditioning. Estimates, uncertainty,
+and retained fits still use the original observed origin.
 
-Requires converged, admissible configural fits with stored covariance
-matrices. The `"profile"` method requires ordinary ML Wishart fits with
-expected-information standard errors. The `"md"` method additionally
+Requires converged, admissible configural fits. The `"profile"` method
+requires ordinary ML or MLM Wishart fits with listwise handling. MD
+requires a usable parameter covariance in every selected cluster. When
+this requirement fails for an MLM profile, the starting coordinates are
+componentwise medians of the available configural loading ratios and
+intercept contrasts. The full selected cohort is still fitted; no MD
+test or MD uncertainty is reported. This includes cohorts that differ
+only in retained SE settings with otherwise compatible MLM tests.
+Ordinary ML profiles still require MD. The `"md"` method additionally
 supports the continuous-data robust ML aliases `"MLM"`, `"MLR"`,
 `"MLMV"`, and `"MLMVS"`, using the full joint loading/intercept
 delta-method covariance including the loading-intercept cross-blocks.
@@ -115,6 +168,58 @@ fits. Complete-case and cluster selection can change the inferential
 target; `post.check` is not proof of regularity. See
 [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
 for these assumptions in detail.
+
+With MLM, the distributed optimizer still uses the ML Wishart
+discrepancy, and its profile uncertainty remains model-based. The
+nominal profile uses `n_j - 1` objective weights and its unscaled LR has
+only nominal tails. For joint Satorra-Bentler (2001) inference, the
+scalar endpoint and a separate internal metric endpoint are found by
+distributed profiling with the `n_j` objective weights used by lavaan's
+multigroup optimizer. Their reported Wishart discrepancies still use
+`n_j - 1` weights. No multigroup refit or separate user metric profile
+is required. The scalar trace projects out cluster-specific nuisance
+directions before combining the information for the shared ratios and
+contrasts. It uses default structured expected information and the full
+verified empirical Gamma of the exact retained complete cases, including
+the cross-covariance of the observed means and covariances. Custom
+`nacov` is unsupported. Relaxing `control` does not relax the robust
+endpoint checks. A comparison can be unavailable even when the scalar
+endpoint and its absolute index are valid, including when a positive-df
+reference model triggers lavaan's zero-statistic scaling override.
+
+Robust absolute RMSEA subtracts the scalar trace of `U Gamma` from the
+unscaled scalar discrepancy. Robust RMSEA-D subtracts the difference of
+the joint traces from the unscaled discrepancy difference for the named
+reference model; it is not a difference of endpoint RMSEAs. Truncate the
+resulting excess at zero, multiply by the number of groups `J`, divide
+by `(N - J) * df`, and take the square root. `N` counts the exact
+complete cases, and `df` is the endpoint or difference degrees of
+freedom, respectively. The Wishart RMSEA-D denominator differs from the
+`N` used in
+[`lavaan::lavTestLRT()`](https://rdrr.io/pkg/lavaan/man/lavTestLRT.html).
+No intervals are computed.
+
+With `scalar_rmsea_swain = TRUE`, the experimental estimate multiplies
+only the unscaled joint scalar discrepancy by the Swain factor before
+subtracting the unchanged scalar robust trace. The factor uses the
+indicator count, joint scalar degrees of freedom divided by `J`
+(including the mean restrictions), and the harmonic mean of `n_j - 1`
+for the retained complete-case group sizes `n_j`. The absolute RMSEA
+denominator remains `(N - J) * df` using the full scalar endpoint `df`.
+This extrapolates the covariance-only Swain algebra to a joint
+mean-covariance test. It has no scalar simulation validation; the metric
+pilots do not establish better bias or calibration for scalar models. It
+does not change the unadjusted RMSEA, either RMSEA-D, any test, or any
+p-value.
+
+Robust CFI uses the absolute scalar endpoint and the same analytic
+independence baseline as the metric profile on the same cases (see
+[`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)).
+It does not require either nested comparison to succeed. Experimental
+Swain CFI changes only the scalar target discrepancy, using the same
+factor and eligibility as experimental absolute scalar RMSEA, with the
+same unvalidated extrapolation to mean restrictions. Both traces and the
+independence baseline are unchanged.
 
 ## Examples
 

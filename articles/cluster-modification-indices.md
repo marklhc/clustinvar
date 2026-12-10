@@ -176,7 +176,7 @@ participant_mi <- participant_mi[is.finite(participant_mi$mi), ]
 summary(participant_mi[, c("mi", "sepc.all")])
 #>        mi               sepc.all         
 #>  Min.   : 0.000001   Min.   :-11.003645  
-#>  1st Qu.: 0.183196   1st Qu.: -0.006659  
+#>  1st Qu.: 0.183197   1st Qu.: -0.006659  
 #>  Median : 1.245589   Median :  0.235365  
 #>  Mean   : 4.692713   Mean   :  0.790790  
 #>  3rd Qu.: 5.881388   3rd Qu.:  0.753496  
