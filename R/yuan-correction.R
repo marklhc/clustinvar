@@ -41,8 +41,9 @@
 #' corrections.
 #'
 #' For a model with one latent variable the Yuan factor equals the Bartlett
-#' factor exactly. For `k > 1` it is less corrective than Bartlett and more
-#' corrective than Swain's factor for covariance structure models.
+#' factor exactly. For `k > 1` it is less corrective than Bartlett. Its
+#' ordering relative to Swain's factor depends on the model dimensions and
+#' degrees of freedom; neither factor is uniformly more corrective.
 #'
 #' @inheritParams .bartlett_correction_factor
 #'
@@ -238,7 +239,7 @@
         if (length(saturated)) {
             results[[paste0("chisq.", suffix)]][saturated] <- 0
             attr(results, paste0(suffix, "_saturated")) <- stats::setNames(
-                rep(list(TRUE), length(saturated)), as.character(results$cluster[saturated])
+                rep(list(TRUE), length(saturated)), .pool_cluster_ids(results)[saturated]
             )
         }
     }
@@ -274,6 +275,65 @@
     )
 }
 
+# Public Yuan is for the ordinary covariance-structure test. Do not infer
+# eligibility from a requested fit-measure name or from the reference fit.
+.yuan_fit_info <- function(fit, provenance, is_wishart, verify_zero_df) {
+    likelihood <- if (is_wishart) "wishart" else "normal"
+    if (!identical(provenance$estimator, "ML") ||
+        !identical(provenance$estimator.effective, "ML") ||
+        !identical(.provenance_test_parts(provenance), "standard") ||
+        !identical(provenance$likelihood, likelihood) ||
+        !identical(provenance$missing, "listwise") ||
+        !identical(provenance$categorical, "FALSE")) {
+        return(list(issue = "Yuan unavailable: requires ordinary continuous listwise ML"))
+    }
+    pt <- lavaan::partable(fit)
+    free <- pt$free > 0L
+    # Inequalities and bounds can put the optimum on a boundary, where the
+    # ordinary chi-square reference need not hold.
+    if (any(pt$op %in% c("<", ">")) || any(is.finite(pt$lower[free])) ||
+        any(is.finite(pt$upper[free]))) {
+        return(list(issue = "Yuan unavailable: inequality constraints or parameter bounds"))
+    }
+    issue <- .ordinary_swain_issue(fit, verify_zero_df = verify_zero_df)
+    if (nzchar(issue)) return(list(issue = sub("^Swain", "Yuan", issue)))
+    list(issue = "", P = length(lavaan::lavNames(fit, "ov")),
+         k = length(lavaan::lavNames(fit, "lv")))
+}
+
+.apply_public_yuan <- function(results, info, n_minus, configural_provenance) {
+    issue <- vapply(info, function(row) {
+        row$issue %||% "Yuan unavailable: no verified cluster fit"
+    }, character(1))
+    P <- vapply(info, function(row) row$P %||% NA_integer_, integer(1))
+    k <- vapply(info, function(row) row$k %||% NA_integer_, integer(1))
+    eligible <- !nzchar(issue) & is.finite(results$chisq) & results$chisq >= 0
+    # For a verified df-zero model, the saturation check below accepts tiny
+    # negative roundoff as well as tiny positive roundoff.
+    eligible <- eligible | (!nzchar(issue) & results$df %in% 0)
+    family <- list(chisq = "chisq", df = "df", pvalue = "pvalue", rmsea = "rmsea")
+    results <- .apply_yuan_correction(results, family, P, k, n_minus,
+                                      eligible, configural_provenance)
+    unavailable <- is.na(results$chisq.yuan)
+    issue[unavailable & !nzchar(issue)] <-
+        "Yuan unavailable: no valid statistic or correction factor"
+    results$note <- .append_fit_note(results$note, issue)
+    results
+}
+
+# A verified saturation record is keyed by cluster ID and survives column
+# projection. Consumers check the current statistic and df separately.
+.verified_correction_saturation <- function(results, suffix) {
+    records <- attr(results, paste0(suffix, "_saturated"), exact = TRUE)
+    ids <- .pool_cluster_ids(results)
+    if (!nzchar(suffix) || length(ids) != nrow(results) ||
+        !is.list(records) || is.null(names(records))) {
+        return(rep(FALSE, nrow(results)))
+    }
+    verified <- names(records)[vapply(records, isTRUE, logical(1))]
+    !is.na(ids) & ids %in% verified
+}
+
 #' Add a Yuan correction to a cluster_fit object
 #'
 #' Convenience wrapper around [.apply_yuan_correction()] for adding `.yuan`
@@ -284,11 +344,14 @@
 #' @param results A `cluster_fit` object.
 #' @param k Number of latent variables in the fitted model.
 #' @param eligible Optional logical vector of rows eligible for the correction.
-#'   Defaults to the covariance-only verdict recorded by
-#'   `cluster_fit(..., swain_correction = TRUE)`; retained lavaan fits are
-#'   used when the verdict is absent. Rows that fail verification are left
-#'   uncorrected. Admissibility remains visible in the base columns and does
-#'   not by itself remove a correction.
+#'   Defaults to the verified covariance-only verdict recorded when ordinary
+#'   Swain was enabled; retained lavaan fits are used when the verdict is
+#'   absent. A saturated zero contribution requires a keyed, verified Swain
+#'   saturation record or a new verification using a retained fit. A record
+#'   can be reused after dropping the Swain columns if the base chi-square and
+#'   df are retained. An explicit mask alone does not verify saturation.
+#'   Rows that fail verification are left uncorrected. Admissibility remains
+#'   visible in the base columns and does not by itself remove a correction.
 #'
 #' @return A `cluster_fit` object with the Yuan columns added and a
 #'   `yuan_correction` attribute set to `TRUE`.
@@ -349,32 +412,49 @@
         stop("`results` lacks the P or chisq_family metadata needed for the correction.",
              call. = FALSE)
     }
-    if (is.null(eligible)) {
-        issue <- attr(results, "swain_issue", exact = TRUE)
-        if (is.null(issue)) {
-            fits <- attr(results, "lavaan_fits", exact = TRUE)
-            if (is.list(fits) && length(fits) == nrow(results)) {
-                issue <- vapply(fits, function(fit) {
-                    if (is.null(fit)) "covariance-only eligibility unavailable" else
-                        .ordinary_swain_issue(fit)
-                }, character(1))
-            }
+    configural <- identical(attr(results, "constraint"), "none")
+    verify_zero_df <- configural && identical(chisq_family$chisq, "chisq")
+    issue <- if (isTRUE(attr(results, "swain_correction", exact = TRUE)) &&
+                 !identical(chisq_family$family, "fiml.sb")) {
+        attr(results, "swain_issue", exact = TRUE)
+    }
+    if (length(issue) != nrow(results)) issue <- NULL
+    checked_retained_fits <- FALSE
+    if (is.null(issue) && (is.null(eligible) || verify_zero_df)) {
+        fits <- attr(results, "lavaan_fits", exact = TRUE)
+        if (is.list(fits)) {
+            fits <- .correction_row_records(results, fits)
+            checked_retained_fits <- TRUE
+            issue <- vapply(fits, function(fit) {
+                if (inherits(fit, "lavaan")) {
+                    .ordinary_swain_issue(fit, verify_zero_df = verify_zero_df)
+                } else NA_character_
+            }, character(1))
         }
+    }
+    verified <- if (is.null(issue)) rep(FALSE, nrow(results)) else
+        !is.na(issue) & !nzchar(issue)
+    if (is.null(eligible)) {
         if (is.null(issue)) {
             stop("Cannot verify covariance-only eligibility for this correction. ",
                  "Use `cluster_fit(..., swain_correction = TRUE)` to record it, ",
-                 "or pass `eligible` explicitly.", call. = FALSE)
+                 "retain lavaan fits, or pass `eligible` explicitly.", call. = FALSE)
         }
-        eligible <- !nzchar(issue)
+        eligible <- verified
     }
     if (length(eligible) != nrow(results)) {
         stop("`eligible` must have one element per cluster row.", call. = FALSE)
     }
     n_minus <- identical(attr(results, "likelihood"), "wishart")
-    configural_provenance <- if (identical(attr(results, "constraint"), "none")) {
-        attr(results, "provenance")
-    } else {
-        NULL
+    configural_provenance <- if (verify_zero_df) {
+        # A stored covariance-only verdict is not itself evidence of a
+        # full-rank saturated fit. Reuse recorded saturation, or the fresh
+        # full-rank check on retained fits.
+        saturated <- if (checked_retained_fits) verified else
+            verified & .verified_correction_saturation(results, "swain")
+        records <- .correction_row_records(results, attr(results, "provenance"))
+        records[!saturated] <- list(NULL)
+        records
     }
     out <- .apply_correction_columns(
         results, chisq_family, P, k, n_minus = n_minus,
@@ -383,4 +463,13 @@
     )
     attr(out, paste0(suffix, "_correction")) <- TRUE
     out
+}
+
+.correction_row_records <- function(results, records) {
+    if (!is.list(records)) return(rep(list(NULL), nrow(results)))
+    keys <- names(records)
+    if (is.null(keys) && length(records) == nrow(results)) return(records)
+    ids <- .cluster_row_ids(results)
+    if (is.null(keys) || is.null(ids)) return(rep(list(NULL), nrow(results)))
+    records[match(ids, keys)]
 }

@@ -20,10 +20,13 @@
 #' @param chisq_col Character. Name of the base chi-square column to pool
 #'   from. One of `"chisq"` (unscaled ML), `"chisq.scaled"` (e.g., MLR),
 #'   or `"chisq.sb.fiml"` (custom SB-FIML). The corresponding `.swain`
-#'   column is used when available and `use_swain = TRUE`. The pre-corrected
-#'   columns `"chisq.yuan"`, `"chisq.bartlett"`, `"chisq.scaled.yuan"`, and
-#'   `"chisq.scaled.bartlett"` are pooled as-is (without a second
-#'   correction); `use_swain` must then be `FALSE`. Defaults to `NULL`,
+#'   column is used when available and `use_swain = TRUE`. Use
+#'   `chisq_col = "chisq.yuan", use_swain = FALSE` to sum the Yuan-corrected
+#'   statistics from [cluster_fit()], without a second correction or
+#'   substitution for unavailable corrections. The research-only inputs
+#'   `"chisq.bartlett"`, `"chisq.scaled.yuan"`, and `"chisq.scaled.bartlett"`
+#'   also require `use_swain = FALSE`; scaled inputs still use the legacy
+#'   scaled reweighting. Defaults to `NULL`,
 #'   which auto-detects the column from the `chisq_family` attribute
 #'   (backward compatible). Use `"chisq"` to pool the raw ML statistic.
 #'
@@ -114,6 +117,9 @@
 #' size and can contribute their matching baseline statistics to CFI/TLI.
 #' When all retained blocks are saturated, pooled p-value and RMSEA are
 #' undefined. Unverified zero-df rows without a correction remain omitted.
+#' Yuan pooling likewise retains zero-df rows only when a saturated configural
+#' fit was verified and recorded. Unavailable Yuan corrections are omitted
+#' rather than replaced with uncorrected statistics.
 #' Per-cluster Swain calculations can use fractional MLMVS df; neither that
 #' application nor the extension to robust-adjusted tests has been separately
 #' validated. Use MLMVS without Swain for robust inference. This does not
@@ -196,7 +202,9 @@
 #' With scaled statistics, the printed summary labels ordinary `cfi` and `tli`
 #' as "scaled statistic" indices, distinct from `cfi.robust` and `tli.robust`.
 #' When only the other family's baseline pair is available, CFI/TLI are
-#' `NA` with a diagnostic; omnibus inference is unchanged. `srmr.rms` is a
+#' `NA` with a diagnostic; omnibus inference is unchanged. Ordinary CFI/TLI
+#' are also unavailable for Yuan- or Bartlett-corrected statistics because
+#' a baseline correction is not defined. `srmr.rms` is a
 #' sample-size-weighted residual summary, `sqrt(sum(w_j * srmr_j^2) /
 #' sum(w_j))` with `w_j = n_j - 1` under Wishart and `w_j = n_j` under normal
 #' likelihood; it is not automatically the conventional multilevel
@@ -215,7 +223,9 @@
 #' `n_constrained = 0`. Other robust paths, constrained fits, mismatched or
 #' unknown provenance, and invalid required scaling factors return `NA`
 #' with diagnostics. The uncorrected robust indices also return `NA` when
-#' the selected statistic is Swain-corrected. These are descriptive approximations, not
+#' the selected statistic is Swain-corrected. When used with pre-corrected
+#' research columns, uncorrected robust indices still use the raw target
+#' rather than the corrected target. These are descriptive approximations, not
 #' validated joint multigroup inference or exact finite-sample corrections.
 #' `rmsea.robust` does not need baseline statistics; robust CFI/TLI do, for the
 #' same complete matched cohort.
@@ -441,10 +451,14 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     scaling <- if (is_scaled_input) cluster_results[["chisq.scaling.factor"]]
     cohort <- .pool_chisq_cohort(cluster_results[[pool_col]], cluster_results[[df_col]], scaling)
     valid_idx <- cohort$valid
+    correction <- .chisq_correction_suffix(pool_col)
+    if (correction %in% c("yuan", "bartlett")) {
+        valid_idx <- valid_idx & (!(cluster_results[[df_col]] %in% 0) |
+            .retained_correction_saturated(cluster_results, pool_col))
+    }
 
     valid_results <- cluster_results[valid_idx, , drop = FALSE]
     J <- nrow(valid_results)
-    correction <- .chisq_correction_suffix(pool_col)
     correction_label <- if (nzchar(correction)) {
         paste0(toupper(substring(correction, 1L, 1L)), substring(correction, 2L))
     } else {
@@ -458,9 +472,13 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
                 paste0(
                     "No clusters have a valid %s-corrected statistic in the selected ",
                     "column%s. Pool the uncorrected statistic with ",
-                    "`use_swain = FALSE`."
+                    "%s."
                 ),
-                correction_label, omitted$id_text
+                correction_label, omitted$id_text,
+                if (correction %in% c("yuan", "bartlett")) {
+                    paste0('`chisq_col = "', sub("\\.[^.]+$", "", pool_col),
+                           '", use_swain = FALSE`')
+                } else "`use_swain = FALSE`"
             ), call. = FALSE)
         }
         stop("No valid clusters with non-missing chi-square and df values.")
@@ -650,13 +668,12 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 }
 
 .retained_correction_saturated <- function(results, chisq_col) {
-    suffix <- .chisq_correction_suffix(chisq_col)
-    records <- attr(results, paste0(suffix, "_saturated"), exact = TRUE)
-    ids <- .pool_cluster_ids(results)
-    if (!nzchar(suffix) || is.null(ids) || !length(records)) {
+    if (!all(c(chisq_col, "df") %in% names(results))) {
         return(rep(FALSE, nrow(results)))
     }
-    ids %in% names(records) & results[[chisq_col]] %in% 0 & results[["df"]] %in% 0
+    suffix <- .chisq_correction_suffix(chisq_col)
+    .verified_correction_saturation(results, suffix) &
+        results[[chisq_col]] %in% 0 & results[["df"]] %in% 0
 }
 
 .retained_swain_saturated <- function(results, chisq_col) {

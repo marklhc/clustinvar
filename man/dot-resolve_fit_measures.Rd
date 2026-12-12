@@ -9,7 +9,8 @@
   lav_opts,
   swain_correction = TRUE,
   dots = list(),
-  fiml_sb_test = FALSE
+  fiml_sb_test = FALSE,
+  yuan_requested = FALSE
 )
 }
 \arguments{
@@ -26,6 +27,9 @@ that override the fast-fit options.}
 
 \item{fiml_sb_test}{Logical. If \code{TRUE}, append the custom SB-FIML family
 after resolving ordinary lavaan measures.}
+
+\item{yuan_requested}{Logical. If \code{TRUE}, collect the ordinary chi-square
+and its dependencies for Yuan, even when not requested explicitly.}
 }
 \value{
 A list with:
@@ -33,6 +37,7 @@ A list with:
 \item \code{fit_measures}: The resolved fit measure names.
 \item \code{swain_measures}: Explicitly requested derived names to check after
 postprocessing.
+\item \code{yuan_measures}: Explicitly requested Yuan-derived names.
 \item \code{lav_opts}: The updated lavaan options (baseline, fast-fit options,
 and user overrides applied).
 \item \code{chisq_family}: Named list identifying the chi-square family, as

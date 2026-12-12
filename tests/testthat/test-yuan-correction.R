@@ -24,7 +24,7 @@ test_that("Yuan and Bartlett coincide when k = 1", {
     )
 })
 
-test_that("Yuan lies strictly between Bartlett and Swain when k > 1", {
+test_that("Yuan is less corrective than Bartlett but is not ordered against Swain", {
     p <- 8
     d <- 22
     n <- 20
@@ -36,6 +36,9 @@ test_that("Yuan lies strictly between Bartlett and Swain when k > 1", {
     expect_lt(bartlett, yuan)
     expect_lt(yuan, swain)
     expect_lt(swain, 1)
+
+    expect_lt(.swain_correction_factor(1, 100, 25),
+              .yuan_correction_factor(1, 100, 25, 2))
 })
 
 test_that("Swain matches the Herzog and Boomsma worked example", {

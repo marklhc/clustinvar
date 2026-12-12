@@ -12,9 +12,14 @@
 \item{k}{Number of latent variables in the fitted model.}
 
 \item{eligible}{Optional logical vector of rows eligible for the correction.
-Defaults to all rows, matching the Swain correction's structural
-eligibility. Admissibility remains visible in the base columns and does not
-by itself remove a correction.}
+Defaults to the verified covariance-only verdict recorded when ordinary
+Swain was enabled; retained lavaan fits are used when the verdict is
+absent. A saturated zero contribution requires a keyed, verified Swain
+saturation record or a new verification using a retained fit. A record
+can be reused after dropping the Swain columns if the base chi-square and
+df are retained. An explicit mask alone does not verify saturation.
+Rows that fail verification are left uncorrected. Admissibility remains
+visible in the base columns and does not by itself remove a correction.}
 }
 \value{
 A \code{cluster_fit} object with the Yuan columns added and a

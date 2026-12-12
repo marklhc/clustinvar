@@ -47,8 +47,12 @@
 #'   `srmr` here and `fit_indices = "srmr.rms"` in [pool_cluster_chisq()]
 #'   for pooled SRMR. Swain columns are derived from base measures when
 #'   correction is enabled; requesting their names does not enable correction
-#'   or add the base measures.
-#' @param swain_correction A single `TRUE` or `FALSE`. If `TRUE` (default), applies Swain's (1975)
+#'   or add the base measures. With Yuan selected, the base chi-square, df,
+#'   and p-value are always included; `rmsea` or `rmsea.yuan` also requests
+#'   the base RMSEA.
+#' @param swain_correction A single `TRUE` or `FALSE`. If
+#'   `small_sample_correction` is omitted, `TRUE` (default) selects Swain
+#'   and `FALSE` disables correction. Swain's (1975) method applies a
 #'   small-sample correction to chi-square statistics for each cluster and
 #'   adds the corrected values as new columns, alongside the always-present
 #'   uncorrected statistics. For unscaled fit measures this adds `chisq.swain`,
@@ -59,8 +63,8 @@
 #'   `rmsea.robust.swain`) are added too. If both raw and scaled families
 #'   are present, each uses its own degrees of freedom; `c.swain` records
 #'   the active (scaled) family's factor. The base columns (`chisq`,
-#'   `chisq.scaled`, etc.) are never overwritten. If `FALSE`, no correction
-#'   columns are added. Outside `test = "fiml.sb"`, Swain requires a verified
+#'   `chisq.scaled`, etc.) are never overwritten. Outside
+#'   `test = "fiml.sb"`, Swain requires a verified
 #'   covariance-only test. A mean structure is allowed if all observed means
 #'   can vary freely at fixed covariance. If means are restricted or this
 #'   condition cannot be verified, the corrected values are `NA` and `note`
@@ -88,6 +92,11 @@
 #'   calls to [cluster_metric()], [cluster_scalar()], or [cluster_invariance()].
 #'   `test = "fiml.sb"` selects the custom SB-FIML correction for raw
 #'   observations (see Details).
+#' @param small_sample_correction A single string, named exactly:
+#'   `"swain"` (default), `"none"`, or `"yuan"` (Yuan's 2005 small-sample
+#'   correction, not a Yuan–Bentler robust test). If both selectors are
+#'   supplied, `swain_correction` must be `TRUE` for `"swain"` and `FALSE`
+#'   for `"none"` or `"yuan"`.
 #'
 #' @return A data frame with class `"cluster_fit"` (inherits `"data.frame"`)
 #'   with one row per reported cluster containing:
@@ -95,12 +104,16 @@
 #'   * `n_j`: Sample size in that cluster
 #'   * Fit measure columns as requested, using lavaan's native (dot-style)
 #'     naming, e.g. `chisq`, `df`, `pvalue`, `rmsea` for unscaled measures.
-#'   * When `swain_correction = TRUE`, additional `chisq.swain` /
+#'   * When Swain is selected, additional `chisq.swain` /
 #'     `chisq.scaled.swain`, `pvalue.swain` / `pvalue.scaled.swain`,
 #'     `rmsea.swain` / `rmsea.scaled.swain` / `rmsea.robust.swain` (as
 #'     applicable), and `c.swain` columns. When `df <= 0` (saturated cluster
 #'     model), the Swain correction is not applied and `c.swain = NA` for
 #'     that row.
+#'   * When Yuan is selected, additional `chisq.yuan`, `pvalue.yuan`, and
+#'     `c.yuan` columns, plus `rmsea.yuan` when base RMSEA is returned.
+#'     Ineligible corrections are `NA` and explained in `note`, without
+#'     changing the base statistics or admissibility.
 #'   * When `adjust` is not `"none"` or `NULL`, adjusted p-value columns with
 #'     an `.adj` suffix (e.g., `pvalue.adj`, `pvalue.scaled.swain.adj`).
 #'   * `note`: Any warnings (e.g., `"n_j <= P"`, `"Fit failed"`)
@@ -113,6 +126,21 @@
 #'     inadmissible, or empty if admissible.
 #'
 #' @details
+#' Yuan is available for ordinary standard-test, continuous ML covariance-
+#' structure tests using complete observations (after any listwise deletion)
+#' or Wishart covariance moments. The normal and Wishart likelihoods use
+#' effective cluster sizes of N and N minus 1, respectively. The correction
+#' uses the numbers of observed and latent variables in the actual cluster
+#' model; between-level factors in a multilevel reference are not counted.
+#' Mean structures are allowed only when observed means can vary freely at
+#' fixed covariance. Robust tests, FIML (including SB-FIML), inequality
+#' constraints, finite bounds on free parameters, and unverified
+#' covariance-only tests receive no Yuan correction; no other correction
+#' is substituted. To pool Yuan explicitly, use
+#' `pool_cluster_chisq(result, chisq_col = "chisq.yuan", use_swain = FALSE)`.
+#' A verified saturated configural fit can contribute zero to this pooled
+#' statistic, but has no local correction factor, p-value, or RMSEA.
+#'
 #' Calling `cluster_fit()` on an existing `cluster_fit` object is an error;
 #' use [cluster_invariance()] for invariance analysis or [filter_clusters()]
 #' to select clusters.
@@ -343,10 +371,13 @@ cluster_fit.lavaan <- function(
     swain_correction = TRUE,
     adjust = "BH",
     return_lavaan = FALSE,
-    ...
+    ...,
+    small_sample_correction = "swain"
 ) {
     constraint <- match.arg(constraint)
-    .validate_logical_flag(swain_correction, "swain_correction")
+    correction <- .resolve_small_sample_correction(small_sample_correction,
+        swain_correction, !missing(swain_correction), !missing(small_sample_correction))
+    yuan_requested <- identical(correction, "yuan")
     .validate_adjust(adjust)
     dots <- .normalize_lavaan_args(list(...), lavaan::lavaan)
     .reject_unsupported_lavaan_scope(dots, fit = x)
@@ -378,9 +409,10 @@ cluster_fit.lavaan <- function(
     resolved <- .resolve_fit_measures(
         fit_measures = fit_measures,
         lav_opts = lav_opts,
-        swain_correction = swain_correction,
+        swain_correction = identical(correction, "swain"),
         dots = dots,
-        fiml_sb_test = fiml_sb_test
+        fiml_sb_test = fiml_sb_test,
+        yuan_requested = yuan_requested
     )
     fit_measures <- resolved$fit_measures
     lav_opts <- resolved$lav_opts
@@ -451,13 +483,15 @@ cluster_fit.lavaan <- function(
             is_wishart = is_wishart,
             complete_data = complete_data,
             check_swain = swain_enabled,
-            verify_zero_df = constraint == "none" && !is_scaled,
-            check_identification = constraint %in% c("intercepts", "lv.means")
+            verify_zero_df = constraint == "none" && (!is_scaled || yuan_requested),
+            check_identification = constraint %in% c("intercepts", "lv.means"),
+            check_yuan = yuan_requested
         )
 
         row <- c(list(cluster = cl, n_j = cluster_result$n_j %||% n_j), as.list(cluster_result$fm))
         row$note <- cluster_result$note
         row$swain_issue <- cluster_result$swain_issue
+        row$yuan_info <- cluster_result$yuan_info
         row$admissible <- cluster_result$admissible
         row$admissibility_note <- cluster_result$admissibility_note
         result_rows[[i]] <- row
@@ -483,10 +517,12 @@ cluster_fit.lavaan <- function(
         P = P,
         adjust = adjust,
         n_minus = is_wishart,
-        swain_issue = .collect_swain_issues(result_rows),
-        configural_provenance = if (constraint == "none") cluster_provenance
+        swain_issue = if (swain_enabled) .collect_swain_issues(result_rows),
+        configural_provenance = if (constraint == "none") cluster_provenance,
+        yuan_info = if (yuan_requested) lapply(result_rows, `[[`, "yuan_info")
     )
     .report_unavailable_swain_measures(results, resolved$swain_measures)
+    .report_unavailable_yuan_measures(results, resolved$yuan_measures)
 
     out <- new_cluster_fit(
         df = results,
@@ -516,8 +552,10 @@ cluster_fit.default <- function(x = NULL, model = NULL, sample.cov = NULL,
                                 sample.cov.rescale = FALSE,
                                 constraint = "none", fit_measures = NULL,
                                 swain_correction = TRUE, adjust = "BH",
-                                return_lavaan = FALSE, ...) {
-    .validate_logical_flag(swain_correction, "swain_correction")
+                                return_lavaan = FALSE, ...,
+                                small_sample_correction = "swain") {
+    correction <- .resolve_small_sample_correction(small_sample_correction,
+        swain_correction, !missing(swain_correction), !missing(small_sample_correction))
     .validate_adjust(adjust)
     if (!is.null(x)) {
         stop("Unsupported `x` input. Use a fitted lavaan object, a data.frame, or the lavaan-style `sample.cov` arguments.", call. = FALSE)
@@ -542,9 +580,10 @@ cluster_fit.default <- function(x = NULL, model = NULL, sample.cov = NULL,
     moments <- .align_cluster_moments(sample.cov, sample.mean, sample.nobs)
     .cluster_fit_moments(moments, model = model,
         sample.cov.rescale = sample.cov.rescale,
-        fit_measures = fit_measures, swain_correction = swain_correction,
+        fit_measures = fit_measures, swain_correction = identical(correction, "swain"),
         adjust = adjust, return_lavaan = return_lavaan,
-        call = match.call(), ...)
+        call = match.call(), ...,
+        yuan_requested = identical(correction, "yuan"))
 }
 
 # Normalize the input IDs and align ancillary moments before fitting or

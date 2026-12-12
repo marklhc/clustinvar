@@ -36,7 +36,8 @@ corrections.
 }
 \details{
 For a model with one latent variable the Yuan factor equals the Bartlett
-factor exactly. For \code{k > 1} it is less corrective than Bartlett and more
-corrective than Swain's factor for covariance structure models.
+factor exactly. For \code{k > 1} it is less corrective than Bartlett. Its
+ordering relative to Swain's factor depends on the model dimensions and
+degrees of freedom; neither factor is uniformly more corrective.
 }
 \keyword{internal}
