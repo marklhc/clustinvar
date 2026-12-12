@@ -1,4 +1,4 @@
-## Faithful validation of Herzog and Boomsma (2009) small-sample corrections.
+## Worked example and Monte Carlo adaptation of Herzog and Boomsma (2009).
 ##
 ## This script has two parts.
 ##
@@ -8,14 +8,16 @@
 ##    helper `validate_hb_example()` checks these values against the package's
 ##    Swain factor and noncentral-chi-square interval.
 ##
-## 2. Monte Carlo reproduction of the H&B design: a four-factor, 24-indicator
+## 2. Monte Carlo adaptation of the H&B design: a four-factor, 24-indicator
 ##    population model M0 with loadings 0.70, cross-loadings 0.35, factor
 ##    correlations 0.30, factor variances 1, and error variances 0.2405 for
 ##    x6/x7/x12/x13/x18/x19 and 0.5100 otherwise. Models M0-M4 introduce
 ##    the misspecifications in H&B Table 1. Sample sizes are N in
 ##    {50, 75, 100, 150, 200}. For each fit the script compares T_ML,
 ##    T_MLb (Bartlett), T_MLy (Yuan), and T_MLs (Swain) on relative mean
-##    bias, relative SD bias, RMSEA, and 90% CI coverage.
+##    bias, relative SD bias, RMSEA, and 90% CI coverage. Fits use lavaan's
+##    default starts and omit failed or improper fits; H&B used population
+##    starts and replacement draws for improper fits.
 ##
 ## Yuan and Bartlett are derived for ordinary ML covariance structure models, so
 ## their performance here is a direct check of H&B's single-level claims, not a

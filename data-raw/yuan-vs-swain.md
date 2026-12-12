@@ -7,7 +7,8 @@ existing Swain (1975) correction and Bartlett's (1950) reference factor.
 ## Correction factors
 
 For a covariance structure model with `k` latent variables, `p` observed variables,
-`d` degrees of freedom, and `n = N - 1`:
+`d` degrees of freedom, and effective sample size `n` (`N - 1` for Wishart;
+`N` for normal likelihood):
 
 ```latex
 b = 1 - \frac{4k + 2p + 5}{6n} \qquad \text{(Bartlett)}
@@ -34,36 +35,41 @@ Each factor multiplies the ordinary ML chi-square: `T_c = c * T_ML`. Because
 and Boomsma the ordering is `b < y < s < 1`, so Swain is the least corrective
 of the three (`T_MLb < T_MLy < T_MLs < T_ML`); that ordering is not universal.
 
-The package's Swain factor is `.swain_correction_factor(df, n, p, n_minus)`. The new
-internal helpers are `.bartlett_correction_factor()` and
-`.yuan_correction_factor()`, with `.with_yuan_correction()` and
-`.with_bartlett_correction()` adding `.yuan` / `.bartlett` columns to a retained
-`cluster_fit`. `pool_cluster_chisq()` accepts `chisq.yuan`, `chisq.bartlett`,
-`chisq.scaled.yuan`, and `chisq.scaled.bartlett`.
+For eligible ordinary ML fits, `cluster_fit(small_sample_correction = "yuan")`
+adds Yuan statistics alongside the original fit statistics. Pool them with
+`pool_cluster_chisq(fit, chisq_col = "chisq.yuan", use_swain = FALSE)`, which
+sums the available corrected statistics. The simulation scripts also use
+internal post-hoc helpers for Bartlett and for corrections to scaled tests.
+The scaled arms keep the original df-weighted legacy pooling rule.
 
 ## Herzog and Boomsma (2009) worked example
 
 Their application has `p = 25`, `d = 265`, and `N = 54` (`n = 53`). With
 `T_ML = 398.291`, the Swain factor is `0.819`, giving `T_MLs = 326.240`,
-`RMSEA_s = 0.066`, and a 90% CI `[0.037, 0.089]`. These values are reproduced
-exactly by `.swain_correction_factor()` and `.pooled_rmsea_ci()`, and are checked
+`RMSEA_s = 0.066`, and a 90% CI `[0.037, 0.089]`. These Swain results are
+reproduced to the reported precision and are checked
 in `tests/testthat/test-yuan-correction.R` and by
 `validate_hb_example()` in `data-raw/sim_hb2009_yuan.R`.
 
 ## Study families
 
-All scripts run from the package root and write replicate-level provenance to the
-gitignored `data-local/` directory. `SIM_DEFINE_ONLY=true` loads definitions
-without running the grid; `SIM_REPS=100` runs a pilot; `SIM_PRODUCTION=true
-SIM_REPS=2500 SIM_SEED=12345` runs the production grid. `SIM_CORES` controls
-forking.
+Run these scripts from the package root. `SIM_DEFINE_ONLY=true` loads
+definitions without running the grid; `SIM_REPS=100` runs a pilot. Use
+`SIM_PRODUCTION=true SIM_REPS=2500 SIM_SEED=12345` for the three clustered
+production grids, and `SIM_PRODUCTION=true SIM_REPS=10000 SIM_SEED=12345`
+for the H&B grid. `SIM_CORES` controls forking. The pilot outputs are local;
+the ordinal runner also writes a separate `data/sim_res_ordinal_yuan.rda`
+after a complete production grid. Only pilots have been run for these four
+scripts. The completed robust studies are separate:
+[two-factor MLM](sim_res_mlm_yuan.md) and
+[one-factor Gaussian companion](sim_res_robust_gaussian.md).
 
 | Script | Family | Arms | Notes |
 | --- | --- | --- | --- |
 | `sim_res_yuan.R` | ordinary ML, clustered two-level CFA | raw, swain, yuan, bartlett | `k` in `{1, 2}`; `k = 1` makes Yuan equal Bartlett, so the `k = 2` arm is the informative comparison |
 | `sim_res_mlr_yuan.R` | robust MLR, scaled omnibus | raw, swain, yuan, bartlett | Yuan/Bartlett applied to the scaled statistic are labelled heuristic; the `k = 2` arm again separates Yuan from Bartlett |
 | `sim_res_ordinal_yuan.R` | ordinal category codes, ML and MLR | raw, swain, yuan, bartlett | categorical data violate the continuous-ML derivation, so all corrected arms are empirical extrapolations |
-| `sim_hb2009_yuan.R` | faithful H&B (2009) single-level study | T_ML, T_MLb, T_MLy, T_MLs | 24 indicators, four factors, M0-M4, `N` in `{50, 75, 100, 150, 200}`; validates the reported example and reproduces relative bias and coverage |
+| `sim_hb2009_yuan.R` | single-level adaptation of H&B (2009) | T_ML, T_MLb, T_MLy, T_MLs | 24 indicators, four factors, M0-M4, `N` in `{50, 75, 100, 150, 200}`; checks the reported Swain example and compares relative bias and coverage |
 
 The Gaussian clustered studies generate data under the configural and metric
 covariance nulls. Metric fits reuse estimated reference loadings, so their
@@ -106,8 +112,8 @@ improper solution are dropped and reported through `Valid_Reps` rather than
 replaced by fresh draws as in H&B. The fits start from lavaan's defaults;
 H&B started from population values.
 `validate_hb_example()` reproduces the reported Swain factor, statistic, RMSEA, and
-interval before the grid runs. The full production grid (2500
-replications) is not bundled; the pilot output stays in `data-local/`.
+interval before the grid runs. The 10,000-replication production grid has
+not been run; pilot output stays in `data-local/`.
 
 ## Calibration of the clustered studies
 
