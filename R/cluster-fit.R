@@ -191,6 +191,8 @@
 #'   model spans the full covariance moment space.
 #' @param check_identification Logical. Whether to verify local identification
 #'   of the conditional scalar model.
+#' @param check_yuan Logical. Whether to collect eligibility and dimensions
+#'   for public Yuan from the effective fit.
 #'
 #' @return A list with:
 #'   * `fm`: Named numeric vector of fit measures (or `NULL` if fitting failed).
@@ -198,7 +200,8 @@
 #'   * `n_j`: Retained sample size for a successful fit.
 #'   * `note`: Character string describing any issues, or empty string if none.
 #'   * `swain_issue`: Character string explaining why ordinary Swain is
-#'     unavailable, or empty if no issue was found or no check was requested.
+#'     unavailable, or empty if it was verified. Absent if not checked.
+#'   * `yuan_info`: Eligibility and dimensions for public Yuan when requested.
 #'   * `admissible`: Logical. `TRUE` if the cluster fit is structurally valid.
 #'   * `admissibility_note`: Character string explaining why inadmissible, or
 #'     empty string if admissible.
@@ -222,7 +225,8 @@
     complete_data = !anyNA(data_j),
     check_swain = FALSE,
     verify_zero_df = FALSE,
-    check_identification = FALSE
+    check_identification = FALSE,
+    check_yuan = FALSE
 ) {
     n_j <- nrow(data_j)
     fiml_sb_test <- identical(chisq_family$family, "fiml.sb")
@@ -406,7 +410,7 @@
     note <- .append_fit_note(note, .fit_measure_note(extracted, lav_measures))
     swain_issue <- if (check_swain && !fiml_sb_test) {
         .ordinary_swain_issue(cluster_result, verify_zero_df = verify_zero_df)
-    } else ""
+    }
 
     provenance <- if (fiml_sb_test) sb_provenance(cluster_result) else
         .fit_provenance(cluster_result, lav_opts, is_wishart = is_wishart)
@@ -420,6 +424,9 @@
         n_j = lavaan::lavInspect(cluster_result, "nobs"),
         note = note,
         swain_issue = swain_issue,
+        yuan_info = if (check_yuan) .yuan_fit_info(
+            cluster_result, provenance, is_wishart, verify_zero_df
+        ),
         admissible = adm$admissible,
         admissibility_note = adm$reason,
         provenance = provenance,

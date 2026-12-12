@@ -19,12 +19,16 @@
 #'   admissibility filter and only apply fit-quality thresholds. Older objects
 #'   without an `admissible` column skip the admissibility filter.
 #' @param rmsea_cutoff `NULL` or a single finite real number. If supplied, also require RMSEA at or below this
-#'   threshold. Column priority: `rmsea.sb.fiml.swain` > `rmsea.scaled.swain` >
+#'   threshold. Yuan fits from [cluster_fit()] use `rmsea.yuan`, which
+#'   must be present to apply the cutoff. Otherwise the column priority is
+#'   `rmsea.sb.fiml.swain` > `rmsea.scaled.swain` >
 #'   `rmsea.robust.swain` > `rmsea.swain` > `rmsea.sb.fiml` >
 #'   `rmsea.scaled` > `rmsea.robust` > `rmsea` (first found is used).
 #'   Defaults to `NULL` (no filter).
 #' @param p_cutoff `NULL` or a single finite real number. If supplied, also require p-value at or above this
-#'   threshold. Column priority: `pvalue.sb.fiml.swain` > `pvalue.scaled.swain` >
+#'   threshold. Yuan fits from [cluster_fit()] use `pvalue.yuan`, which
+#'   must be present to apply the cutoff. Otherwise the column priority is
+#'   `pvalue.sb.fiml.swain` > `pvalue.scaled.swain` >
 #'   `pvalue.swain` > `pvalue.sb.fiml` > `pvalue.scaled` > `pvalue`
 #'   (first found is used). Missing values in that column are excluded without
 #'   falling back to another column. Multiplicity-adjusted columns are not used
@@ -95,6 +99,17 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
 
     x <- .select_cluster_rows(x, clusters)
     n_original <- nrow(x)
+    use_yuan <- isTRUE(attr(x, "yuan_correction", exact = TRUE)) &&
+        !isTRUE(attr(x, "swain_correction", exact = TRUE))
+    if (use_yuan) {
+        needed <- c(if (!is.null(rmsea_cutoff)) "rmsea.yuan",
+                    if (!is.null(p_cutoff)) "pvalue.yuan")
+        missing_cols <- setdiff(needed, names(x))
+        if (length(missing_cols)) {
+            stop("Yuan fit cutoffs require the corresponding corrected column(s): ",
+                 paste(missing_cols, collapse = ", "), ".", call. = FALSE)
+        }
+    }
 
     # Older objects may not contain admissibility diagnostics.
     keep_adm <- if (
@@ -110,6 +125,7 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
     if (!is.null(rmsea_cutoff)) {
         rmsea_cols <- c("rmsea.sb.fiml.swain", "rmsea.scaled.swain", "rmsea.robust.swain",
                         "rmsea.swain", "rmsea.sb.fiml", "rmsea.scaled", "rmsea.robust", "rmsea")
+        if (use_yuan) rmsea_cols <- "rmsea.yuan"
         rmsea_cols <- rmsea_cols[rmsea_cols %in% names(x)]
 
         if (length(rmsea_cols) == 0) {
@@ -128,6 +144,7 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
     if (!is.null(p_cutoff)) {
         p_cols <- c("pvalue.sb.fiml.swain", "pvalue.scaled.swain", "pvalue.swain",
                     "pvalue.sb.fiml", "pvalue.scaled", "pvalue")
+        if (use_yuan) p_cols <- "pvalue.yuan"
         p_cols <- p_cols[p_cols %in% names(x)]
 
         if (length(p_cols) == 0) {

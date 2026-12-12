@@ -20,7 +20,8 @@
   complete_data = !anyNA(data_j),
   check_swain = FALSE,
   verify_zero_df = FALSE,
-  check_identification = FALSE
+  check_identification = FALSE,
+  check_yuan = FALSE
 )
 }
 \arguments{
@@ -72,6 +73,9 @@ model spans the full covariance moment space.}
 
 \item{check_identification}{Logical. Whether to verify local identification
 of the conditional scalar model.}
+
+\item{check_yuan}{Logical. Whether to collect eligibility and dimensions
+for public Yuan from the effective fit.}
 }
 \value{
 A list with:
@@ -81,7 +85,8 @@ A list with:
 \item \code{n_j}: Retained sample size for a successful fit.
 \item \code{note}: Character string describing any issues, or empty string if none.
 \item \code{swain_issue}: Character string explaining why ordinary Swain is
-unavailable, or empty if no issue was found or no check was requested.
+unavailable, or empty if it was verified. Absent if not checked.
+\item \code{yuan_info}: Eligibility and dimensions for public Yuan when requested.
 \item \code{admissible}: Logical. \code{TRUE} if the cluster fit is structurally valid.
 \item \code{admissibility_note}: Character string explaining why inadmissible, or
 empty string if admissible.

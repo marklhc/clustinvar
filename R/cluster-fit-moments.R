@@ -1,7 +1,7 @@
 .cluster_fit_moments <- function(moments, model, sample.cov.rescale = FALSE,
                                  fit_measures = NULL, swain_correction = TRUE,
                                  adjust = "BH", return_lavaan = TRUE,
-                                 call = match.call(), ...) {
+                                 call = match.call(), ..., yuan_requested = FALSE) {
     if (!is.list(moments) || !length(moments) || is.null(names(moments)) ||
         anyNA(names(moments)) || any(!nzchar(names(moments))) || anyDuplicated(names(moments))) {
         stop("Moment input must be a non-empty named list of uniquely named clusters.", call. = FALSE)
@@ -126,8 +126,12 @@
         chisq_family = chisq_family, P = P, adjust = adjust, n_minus = TRUE,
         swain_issue = if (swain_enabled) vapply(fits, .ordinary_swain_issue,
             character(1), verify_zero_df = TRUE),
-        configural_provenance = provenance)
+        configural_provenance = provenance,
+        yuan_info = if (yuan_requested) Map(function(fit, prov) {
+            .yuan_fit_info(fit, prov, is_wishart = TRUE, verify_zero_df = TRUE)
+        }, fits, provenance))
     .report_unavailable_swain_measures(result, request$swain)
+    .report_unavailable_yuan_measures(result, request$yuan)
     new_cluster_fit(result, constraint = "none", fit_measures = fit_measures,
         is_scaled = FALSE, chisq_family = chisq_family,
         swain_correction = swain_enabled, adjust = adjust, P = P,

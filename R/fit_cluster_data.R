@@ -43,10 +43,13 @@ cluster_fit.data.frame <- function(
     adjust = "BH",
     return_lavaan = FALSE,
     fit_function_args = list(),
-    ...
+    ...,
+    small_sample_correction = "swain"
 ) {
     constraint <- match.arg(constraint)
-    .validate_logical_flag(swain_correction, "swain_correction")
+    correction <- .resolve_small_sample_correction(small_sample_correction,
+        swain_correction, !missing(swain_correction), !missing(small_sample_correction))
+    yuan_requested <- identical(correction, "yuan")
     .validate_adjust(adjust)
     cluster_input <- .raw_cluster_ids(x, cluster)
     cluster_vec <- cluster_input$ids
@@ -149,9 +152,10 @@ cluster_fit.data.frame <- function(
     resolved <- .resolve_fit_measures(
         fit_measures = fit_measures,
         lav_opts = lav_opts,
-        swain_correction = swain_correction,
+        swain_correction = identical(correction, "swain"),
         dots = explicit,
-        fiml_sb_test = fiml_sb_test
+        fiml_sb_test = fiml_sb_test,
+        yuan_requested = yuan_requested
     )
     fit_measures <- resolved$fit_measures
     lav_opts <- resolved$lav_opts
@@ -238,13 +242,15 @@ cluster_fit.data.frame <- function(
             is_wishart = is_wishart,
             complete_data = complete_data,
             check_swain = swain_enabled,
-            verify_zero_df = constraint == "none" && !is_scaled,
-            check_identification = constraint %in% c("intercepts", "lv.means")
+            verify_zero_df = constraint == "none" && (!is_scaled || yuan_requested),
+            check_identification = constraint %in% c("intercepts", "lv.means"),
+            check_yuan = yuan_requested
         )
 
         row <- c(list(cluster = cl, n_j = cluster_result$n_j %||% n_j), as.list(cluster_result$fm))
         row$note <- cluster_result$note
         row$swain_issue <- cluster_result$swain_issue
+        row$yuan_info <- cluster_result$yuan_info
         row$admissible <- cluster_result$admissible
         row$admissibility_note <- cluster_result$admissibility_note
         result_rows[[i]] <- row
@@ -270,10 +276,12 @@ cluster_fit.data.frame <- function(
         P = P,
         adjust = adjust,
         n_minus = is_wishart,
-        swain_issue = .collect_swain_issues(result_rows),
-        configural_provenance = if (constraint == "none") cluster_provenance
+        swain_issue = if (swain_enabled) .collect_swain_issues(result_rows),
+        configural_provenance = if (constraint == "none") cluster_provenance,
+        yuan_info = if (yuan_requested) lapply(result_rows, `[[`, "yuan_info")
     )
     .report_unavailable_swain_measures(results, resolved$swain_measures)
+    .report_unavailable_yuan_measures(results, resolved$yuan_measures)
 
     out <- new_cluster_fit(
         df = results,

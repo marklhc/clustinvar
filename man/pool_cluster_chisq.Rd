@@ -75,8 +75,14 @@ Details). An entirely unusable selected \code{.swain} column is an error.}
 \item{chisq_col}{Character. Name of the base chi-square column to pool
 from. One of \code{"chisq"} (unscaled ML), \code{"chisq.scaled"} (e.g., MLR),
 or \code{"chisq.sb.fiml"} (custom SB-FIML). The corresponding \code{.swain}
-column is used when available and \code{use_swain = TRUE}. Defaults to
-\code{NULL}, which auto-detects the column from the \code{chisq_family} attribute
+column is used when available and \code{use_swain = TRUE}. Use
+\verb{chisq_col = "chisq.yuan", use_swain = FALSE} to sum the Yuan-corrected
+statistics from \code{\link[=cluster_fit]{cluster_fit()}}, without a second correction or
+substitution for unavailable corrections. The research-only inputs
+\code{"chisq.bartlett"}, \code{"chisq.scaled.yuan"}, and \code{"chisq.scaled.bartlett"}
+also require \code{use_swain = FALSE}; scaled inputs still use the legacy
+scaled reweighting. Defaults to \code{NULL},
+which auto-detects the column from the \code{chisq_family} attribute
 (backward compatible). Use \code{"chisq"} to pool the raw ML statistic.}
 
 \item{fit_indices}{Character or NULL. Optional pooled fit indices to compute.
@@ -233,6 +239,9 @@ as zero. Retained blocks count toward the pooled cluster count and sample
 size and can contribute their matching baseline statistics to CFI/TLI.
 When all retained blocks are saturated, pooled p-value and RMSEA are
 undefined. Unverified zero-df rows without a correction remain omitted.
+Yuan pooling likewise retains zero-df rows only when a saturated configural
+fit was verified and recorded. Unavailable Yuan corrections are omitted
+rather than replaced with uncorrected statistics.
 Per-cluster Swain calculations can use fractional MLMVS df; neither that
 application nor the extension to robust-adjusted tests has been separately
 validated. Use MLMVS without Swain for robust inference. This does not
@@ -313,7 +322,9 @@ Raw and scaled target statistics require their respective baseline pairs.
 With scaled statistics, the printed summary labels ordinary \code{cfi} and \code{tli}
 as "scaled statistic" indices, distinct from \code{cfi.robust} and \code{tli.robust}.
 When only the other family's baseline pair is available, CFI/TLI are
-\code{NA} with a diagnostic; omnibus inference is unchanged. \code{srmr.rms} is a
+\code{NA} with a diagnostic; omnibus inference is unchanged. Ordinary CFI/TLI
+are also unavailable for Yuan- or Bartlett-corrected statistics because
+a baseline correction is not defined. \code{srmr.rms} is a
 sample-size-weighted residual summary, \code{sqrt(sum(w_j * srmr_j^2) / sum(w_j))} with \code{w_j = n_j - 1} under Wishart and \code{w_j = n_j} under normal
 likelihood; it is not automatically the conventional multilevel
 SRMR-within and is computed over its own cohort of clusters with finite,
@@ -331,7 +342,9 @@ complete/listwise data, known homogeneous likelihood, and known
 \code{n_constrained = 0}. Other robust paths, constrained fits, mismatched or
 unknown provenance, and invalid required scaling factors return \code{NA}
 with diagnostics. The uncorrected robust indices also return \code{NA} when
-the selected statistic is Swain-corrected. These are descriptive approximations, not
+the selected statistic is Swain-corrected. When used with pre-corrected
+research columns, uncorrected robust indices still use the raw target
+rather than the corrected target. These are descriptive approximations, not
 validated joint multigroup inference or exact finite-sample corrections.
 \code{rmsea.robust} does not need baseline statistics; robust CFI/TLI do, for the
 same complete matched cohort.

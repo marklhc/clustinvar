@@ -507,7 +507,9 @@
 # Keep package-derived columns out of lavaan's request. They are added only
 # by the relevant postprocessor, so placeholders cannot mask a correction.
 .prepare_fit_measure_request <- function(measures, fiml_sb_test = FALSE) {
-    if (is.null(measures)) return(list(measures = NULL, swain = character()))
+    if (is.null(measures)) {
+        return(list(measures = NULL, swain = character(), yuan = character()))
+    }
     if (!is.character(measures) || !is.null(dim(measures)) ||
         anyNA(measures) || any(!nzchar(measures))) {
         stop("`fit_measures` must be NULL or a character vector of fit measure names.",
@@ -529,10 +531,13 @@
                 call. = FALSE)
     }
     swain <- measures[grepl("\\.swain($|\\.adj$)", measures)]
+    yuan <- measures[grepl("\\.yuan($|\\.adj$)", measures)]
     if (fiml_sb_test) {
         measures <- setdiff(measures, .fiml_sb_columns())
     }
-    list(measures = setdiff(measures, swain), swain = swain)
+    base <- setdiff(measures, c(swain, yuan))
+    if ("rmsea.yuan" %in% yuan) base <- unique(c(base, "rmsea"))
+    list(measures = base, swain = swain, yuan = yuan)
 }
 
 .report_unavailable_swain_measures <- function(results, requested) {
@@ -540,6 +545,15 @@
     if (length(missing)) {
         warning("Swain-derived fit measure(s) not produced: ", paste(missing, collapse = ", "),
                 ". Request the corresponding base measures and set `swain_correction = TRUE`.",
+                call. = FALSE)
+    }
+}
+
+.report_unavailable_yuan_measures <- function(results, requested) {
+    missing <- setdiff(requested, names(results))
+    if (length(missing)) {
+        warning("Yuan-derived fit measure(s) not produced: ", paste(missing, collapse = ", "),
+                '. Use `small_sample_correction = "yuan"` for ordinary ML.',
                 call. = FALSE)
     }
 }

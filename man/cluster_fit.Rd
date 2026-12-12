@@ -19,7 +19,8 @@
   adjust = "BH",
   return_lavaan = FALSE,
   fit_function_args = list(),
-  ...
+  ...,
+  small_sample_correction = "swain"
 )
 
 cluster_fit(x = NULL, ...)
@@ -32,7 +33,8 @@ cluster_fit(x = NULL, ...)
   swain_correction = TRUE,
   adjust = "BH",
   return_lavaan = FALSE,
-  ...
+  ...,
+  small_sample_correction = "swain"
 )
 
 \method{cluster_fit}{default}(
@@ -47,7 +49,8 @@ cluster_fit(x = NULL, ...)
   swain_correction = TRUE,
   adjust = "BH",
   return_lavaan = FALSE,
-  ...
+  ...,
+  small_sample_correction = "swain"
 )
 }
 \arguments{
@@ -84,7 +87,9 @@ numeric \code{NA} and omitted measures are identified in \code{note}. Request
 \code{srmr} here and \code{fit_indices = "srmr.rms"} in \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}}
 for pooled SRMR. Swain columns are derived from base measures when
 correction is enabled; requesting their names does not enable correction
-or add the base measures.}
+or add the base measures. With Yuan selected, the base chi-square, df,
+and p-value are always included; \code{rmsea} or \code{rmsea.yuan} also requests
+the base RMSEA.}
 
 \item{constraint}{A single constraint level: \code{"none"} (configural: no
 parameters fixed to reference estimates), \code{"loadings"} (metric: loadings
@@ -98,7 +103,9 @@ pattern across clusters, use \code{\link[=cluster_invariance]{cluster_invariance
 \code{cluster.equal = c("loadings", "intercepts")}. Covariance-moment input
 currently supports only \code{"none"}.}
 
-\item{swain_correction}{A single \code{TRUE} or \code{FALSE}. If \code{TRUE} (default), applies Swain's (1975)
+\item{swain_correction}{A single \code{TRUE} or \code{FALSE}. If
+\code{small_sample_correction} is omitted, \code{TRUE} (default) selects Swain
+and \code{FALSE} disables correction. Swain's (1975) method applies a
 small-sample correction to chi-square statistics for each cluster and
 adds the corrected values as new columns, alongside the always-present
 uncorrected statistics. For unscaled fit measures this adds \code{chisq.swain},
@@ -109,8 +116,8 @@ Swain-corrected versions (\code{rmsea.swain}, \code{rmsea.scaled.swain},
 \code{rmsea.robust.swain}) are added too. If both raw and scaled families
 are present, each uses its own degrees of freedom; \code{c.swain} records
 the active (scaled) family's factor. The base columns (\code{chisq},
-\code{chisq.scaled}, etc.) are never overwritten. If \code{FALSE}, no correction
-columns are added. Outside \code{test = "fiml.sb"}, Swain requires a verified
+\code{chisq.scaled}, etc.) are never overwritten. Outside
+\code{test = "fiml.sb"}, Swain requires a verified
 covariance-only test. A mean structure is allowed if all observed means
 can vary freely at fixed covariance. If means are restricted or this
 condition cannot be verified, the corrected values are \code{NA} and \code{note}
@@ -151,6 +158,12 @@ calls to \code{\link[=cluster_metric]{cluster_metric()}}, \code{\link[=cluster_s
 \code{test = "fiml.sb"} selects the custom SB-FIML correction for raw
 observations (see Details).}
 
+\item{small_sample_correction}{A single string, named exactly:
+\code{"swain"} (default), \code{"none"}, or \code{"yuan"} (Yuan's 2005 small-sample
+correction, not a Yuan–Bentler robust test). If both selectors are
+supplied, \code{swain_correction} must be \code{TRUE} for \code{"swain"} and \code{FALSE}
+for \code{"none"} or \code{"yuan"}.}
+
 \item{sample.cov}{A named covariance matrix for one cluster, or a named list
 of covariance matrices for multiple clusters. Matrices should use the
 unbiased \code{(n - 1)} denominator. With multiple matrices, their names become
@@ -177,12 +190,16 @@ with one row per reported cluster containing:
 \item \code{n_j}: Sample size in that cluster
 \item Fit measure columns as requested, using lavaan's native (dot-style)
 naming, e.g. \code{chisq}, \code{df}, \code{pvalue}, \code{rmsea} for unscaled measures.
-\item When \code{swain_correction = TRUE}, additional \code{chisq.swain} /
+\item When Swain is selected, additional \code{chisq.swain} /
 \code{chisq.scaled.swain}, \code{pvalue.swain} / \code{pvalue.scaled.swain},
 \code{rmsea.swain} / \code{rmsea.scaled.swain} / \code{rmsea.robust.swain} (as
 applicable), and \code{c.swain} columns. When \code{df <= 0} (saturated cluster
 model), the Swain correction is not applied and \code{c.swain = NA} for
 that row.
+\item When Yuan is selected, additional \code{chisq.yuan}, \code{pvalue.yuan}, and
+\code{c.yuan} columns, plus \code{rmsea.yuan} when base RMSEA is returned.
+Ineligible corrections are \code{NA} and explained in \code{note}, without
+changing the base statistics or admissibility.
 \item When \code{adjust} is not \code{"none"} or \code{NULL}, adjusted p-value columns with
 an \code{.adj} suffix (e.g., \code{pvalue.adj}, \code{pvalue.scaled.swain.adj}).
 \item \code{note}: Any warnings (e.g., \code{"n_j <= P"}, \code{"Fit failed"})
@@ -210,6 +227,21 @@ records their IDs, and one warning lists them unless \code{warn = FALSE} is
 explicitly supplied. This includes whole clusters dropped for missing
 fixed exogenous variables under ordinary FIML (\code{missing = "ml"}); the
 \code{missing = "ml.x"} option does not apply that deletion.
+
+Yuan is available for ordinary standard-test, continuous ML covariance-
+structure tests using complete observations (after any listwise deletion)
+or Wishart covariance moments. The normal and Wishart likelihoods use
+effective cluster sizes of N and N minus 1, respectively. The correction
+uses the numbers of observed and latent variables in the actual cluster
+model; between-level factors in a multilevel reference are not counted.
+Mean structures are allowed only when observed means can vary freely at
+fixed covariance. Robust tests, FIML (including SB-FIML), inequality
+constraints, finite bounds on free parameters, and unverified
+covariance-only tests receive no Yuan correction; no other correction
+is substituted. To pool Yuan explicitly, use
+\code{pool_cluster_chisq(result, chisq_col = "chisq.yuan", use_swain = FALSE)}.
+A verified saturated configural fit can contribute zero to this pooled
+statistic, but has no local correction factor, p-value, or RMSEA.
 
 Calling \code{cluster_fit()} on an existing \code{cluster_fit} object is an error;
 use \code{\link[=cluster_invariance]{cluster_invariance()}} for invariance analysis or \code{\link[=filter_clusters]{filter_clusters()}}

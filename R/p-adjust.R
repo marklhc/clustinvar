@@ -12,7 +12,7 @@
         return(results)
     }
 
-    pval_pattern <- "^pvalue(\\.scaled|\\.sb\\.fiml)?(\\.swain)?$"
+    pval_pattern <- "^pvalue((\\.scaled|\\.sb\\.fiml)?(\\.swain)?|\\.yuan)$"
     pval_cols <- grep(pval_pattern, names(results), value = TRUE)
 
     if (length(pval_cols) == 0) {

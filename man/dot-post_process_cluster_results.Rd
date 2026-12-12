@@ -12,7 +12,8 @@
   adjust,
   n_minus = FALSE,
   swain_issue = NULL,
-  configural_provenance = NULL
+  configural_provenance = NULL,
+  yuan_info = NULL
 )
 }
 \arguments{
@@ -34,17 +35,21 @@ the effective sample size (for coherence with the Wishart likelihood's
 \code{(n_j - 1)}-based reference chi-square). Default \code{FALSE}.}
 
 \item{swain_issue}{Optional character vector of reasons why the ordinary
-correction is unavailable in each row; use \code{""} for rows without an issue.}
+correction is unavailable in each row; \code{""} indicates a successful
+check and \code{NA} indicates no check.}
 
 \item{configural_provenance}{Optional per-row fit provenance, supplied only
 for configural fits to verify eligibility for saturated zero contributions.}
+
+\item{yuan_info}{Optional list of per-fit Yuan eligibility and dimension
+records. Supplying it selects Yuan.}
 }
 \value{
 The processed results data frame.
 }
 \description{
 Shared by both \code{\link[=cluster_fit.lavaan]{cluster_fit.lavaan()}} and \code{\link[=cluster_fit.data.frame]{cluster_fit.data.frame()}}.
-Applies the Swain small-sample correction (if enabled) and the p-value
+Applies the selected small-sample correction (if enabled) and the p-value
 adjustment to the assembled results data frame.
 }
 \keyword{internal}

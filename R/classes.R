@@ -143,9 +143,15 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
 }
 
 .align_cluster_metadata <- function(x, ids, rows, n) {
+    issue <- attr(x, "swain_issue", exact = TRUE)
+    if (!is.null(issue)) {
+        attr(x, "swain_issue") <- if (is.character(issue) && length(issue) == n)
+            issue[rows]
+    }
     keys <- ids[rows]
     for (attribute in c("lavaan_fits", "provenance", "robust_test", "test_components",
-                        "lrt_rmsea_checks", "swain_saturated")) {
+                        "lrt_rmsea_checks", "swain_saturated", "yuan_saturated",
+                        "bartlett_saturated")) {
         value <- attr(x, attribute, exact = TRUE)
         if (!is.list(value)) next
         value_names <- names(value)
