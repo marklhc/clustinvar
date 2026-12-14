@@ -5,6 +5,9 @@ their generators or bundled data. It is not an extension of the two-factor
 Gaussian/t10 experiment in `sim_res_mlm_yuan.R`. This study estimates empirical
 size under Gaussian sampling, not robustness to nonnormality.
 
+For a separate Yuan 2015 comparison against `sim_res`, see the
+[configural Wishart replay](sim-res-yuan2015-replay.md).
+
 ## Design
 
 - Reproduce the original draw order and one-factor, four-indicator,

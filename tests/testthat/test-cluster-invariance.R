@@ -49,7 +49,7 @@ test_that("fresh configural Yuan matches Wishart moment fits and retained sample
     model <- "f =~ y1 + y2 + y3 + y4"
     fit <- function(model, ...) cluster_invariance(dat, "country", model,
         clusters = c("c3", "c1"), return_lavaan = FALSE, ...)$configural
-    raw <- fit(model, small_sample_correction = "yuan")
+    raw <- fit(model, small_sample_correction = "yuan2005")
     plain <- fit(model, small_sample_correction = "none")
     base <- c("chisq", "df", "pvalue", "rmsea", "admissible", "admissibility_note")
     expect_equal(as.data.frame(raw)[base], as.data.frame(plain)[base])
@@ -65,7 +65,7 @@ test_that("fresh configural Yuan matches Wishart moment fits and retained sample
     args <- list(model = model, sample.cov = lapply(groups, stats::cov),
         sample.mean = lapply(groups, colMeans),
         sample.nobs = vapply(groups, nrow, integer(1)),
-        return_lavaan = FALSE, small_sample_correction = "yuan")
+        return_lavaan = FALSE, small_sample_correction = "yuan2005")
     moments <- do.call(cluster_invariance, c(args, list(clusters = raw$cluster)))$configural
     for (nm in c("sample.cov", "sample.mean", "sample.nobs")) {
         args[[nm]] <- args[[nm]][raw$cluster]
@@ -79,7 +79,7 @@ test_that("fresh configural Yuan matches Wishart moment fits and retained sample
     expect_equal(pooled$chisq.yuan, sum(raw$chisq.yuan))
 
     restricted <- fit(paste(model, "y1 ~ 0*1", sep = "\n"),
-        small_sample_correction = "yuan")
+        small_sample_correction = "yuan2005")
     expect_true(all(is.na(restricted$chisq.yuan)))
     expect_match(restricted$note, "restrictions on the observed means", all = TRUE)
 })
@@ -89,12 +89,12 @@ test_that("stored configural Yuan reuse preserves adjusted columns and keyed rec
     dat$y4 <- rowMeans(dat[c("y1", "y2", "y3")]) + rnorm(nrow(dat))
     model <- "f =~ y1 + y2 + y3 + y4"
     fresh <- cluster_invariance(dat, "country", model, return_lavaan = FALSE,
-        small_sample_correction = "yuan")
+        small_sample_correction = "yuan2005")
     expect_null(fresh$configural_test)
     cols <- setdiff(names(fresh$configural), "cluster")
     projected <- unserialize(serialize(fresh$configural[3:1, cols, drop = FALSE], NULL))
     reused <- cluster_invariance(projected, clusters = c("c1", "c3"), adjust = NULL,
-        small_sample_correction = "yuan")
+        small_sample_correction = "yuan2005")
     expect_identical(.pool_cluster_ids(reused$configural), c("c3", "c1"))
     expect_identical(names(attr(reused$configural, "yuan_info")), c("c3", "c1"))
     expect_identical(reused$configural$pvalue.yuan.adj, fresh$configural$pvalue.yuan.adj[c(3, 1)])
@@ -103,15 +103,17 @@ test_that("stored configural Yuan reuse preserves adjusted columns and keyed rec
     }
     no_record <- projected
     attr(no_record, "yuan_info") <- NULL
-    expect_error(cluster_invariance(no_record, small_sample_correction = "yuan"),
+    expect_error(cluster_invariance(no_record, small_sample_correction = "yuan2005"),
         "Yuan columns and records")
     expect_error(cluster_invariance(projected[, setdiff(cols, "chisq.yuan"), drop = FALSE],
-        small_sample_correction = "yuan"), "Yuan columns and records")
+        small_sample_correction = "yuan2005"), "Yuan columns and records")
 
     dat$y4[1L] <- NA_real_
     fiml <- cluster_fit(dat, "country", model, likelihood = "normal", missing = "ml",
-        small_sample_correction = "yuan", warn = FALSE)
-    expect_identical(cluster_invariance(fiml, small_sample_correction = "yuan")$configural, fiml)
+        small_sample_correction = "yuan2005", warn = FALSE)
+    expect_identical(cluster_invariance(fiml, small_sample_correction = "yuan2005")$configural, fiml)
+    expect_error(cluster_invariance(fiml, small_sample_correction = "yuan"),
+        "Yuan 2015 columns and records")
     expect_identical(vapply(.yuan_records(fiml), `[[`, character(1), "mode"),
         c("incomplete_fiml_sensitivity", "complete_fiml", "complete_fiml"))
 })
@@ -136,8 +138,8 @@ test_that("the configural Yuan selector preserves defaults and inference boundar
 
     cfg <- fit(small_sample_correction = "yuan")
     plain_cfg <- fit(small_sample_correction = "none")
-    expect_equal(cfg$configural$chisq.yuan, rep(0, 3))
-    expect_true(all(is.na(cfg$configural$c.yuan)))
+    expect_true(all(is.na(cfg$configural$chisq.yuan2015)))
+    expect_true(all(is.na(cfg$configural$c.yuan2015)))
     expect_null(cfg$configural_test)
     equal <- list("loadings", c("loadings", "intercepts"))
     profiles <- lapply(equal, function(z) fit(cluster.equal = z, marker = "y1",
@@ -145,7 +147,7 @@ test_that("the configural Yuan selector preserves defaults and inference boundar
     plain <- lapply(equal, function(z) fit(cluster.equal = z, marker = "y1",
         small_sample_correction = "none"))
     for (i in seq_along(equal)) {
-        expect_true("chisq.yuan" %in% names(profiles[[i]]$configural))
+        expect_true("chisq.yuan2015" %in% names(profiles[[i]]$configural))
         expect_identical(profiles[[i]]$result$md, plain[[i]]$result$md)
         expect_false(is.null(profiles[[i]]$result$profile$likelihood_ratio))
         expect_identical(profiles[[i]]$result$profile$likelihood_ratio,
@@ -167,7 +169,7 @@ test_that("standalone estimators expose only stored Yuan diagnostics for selecte
     dat$y4 <- rowMeans(dat[c("y1", "y2", "y3")]) + rnorm(nrow(dat))
     model <- "f =~ y1 + y2 + y3 + y4"
     cfg <- cluster_invariance(dat, "country", model,
-        small_sample_correction = "yuan")$configural
+        small_sample_correction = "yuan2005")$configural
     stored <- cfg[3:1, setdiff(names(cfg), "cluster"), drop = FALSE]
     records <- attr(stored, "yuan_info")
     attr(stored, "yuan_info") <- records[c("c3", "c1")]
@@ -198,7 +200,7 @@ test_that("standalone estimators expose only stored Yuan diagnostics for selecte
             }
         }
         expect_error(estimator(stored, "y1", method = "md", configural_diagnostics = "yuan"),
-            'Yuan columns and records.*small_sample_correction = "yuan".*return_lavaan = TRUE')
+            'Yuan columns and records.*small_sample_correction = "yuan2005".*return_lavaan = TRUE')
         expect_error(estimator(cfg, "y1", configural_diagnostics = "y"),
             'configural_diagnostics.*must be NULL or "yuan"')
     }
@@ -210,7 +212,7 @@ test_that("standalone Yuan diagnostics require public ordinary-ML Yuan output", 
     swain <- cluster_invariance(dat, "country", model)$configural
     robust <- cluster_invariance(dat, "country", model, estimator = "MLR")$configural
     yuan <- cluster_invariance(dat, "country", model,
-        small_sample_correction = "yuan")$configural
+        small_sample_correction = "yuan2005")$configural
     for (estimator in list(cluster_metric, cluster_scalar)) {
         expect_error(estimator(swain, "y1", method = "md", configural_diagnostics = "yuan"),
             "Yuan columns and records")

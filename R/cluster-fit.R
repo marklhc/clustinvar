@@ -193,6 +193,8 @@
 #'   of the conditional scalar model.
 #' @param check_yuan Logical. Whether to collect eligibility and dimensions
 #'   for public Yuan from the effective fit.
+#' @param check_yuan2015 Logical. Whether to verify the effective local test
+#'   for the Yuan, Tian, and Yanagihara (2015) correction.
 #'
 #' @return A list with:
 #'   * `fm`: Named numeric vector of fit measures (or `NULL` if fitting failed).
@@ -202,6 +204,7 @@
 #'   * `swain_issue`: Character string explaining why ordinary Swain is
 #'     unavailable, or empty if it was verified. Absent if not checked.
 #'   * `yuan_info`: Eligibility and dimensions for public Yuan when requested.
+#'   * `yuan2015_info`: Verified covariance test or an ineligibility reason.
 #'   * `admissible`: Logical. `TRUE` if the cluster fit is structurally valid.
 #'   * `admissibility_note`: Character string explaining why inadmissible, or
 #'     empty string if admissible.
@@ -226,7 +229,8 @@
     check_swain = FALSE,
     verify_zero_df = FALSE,
     check_identification = FALSE,
-    check_yuan = FALSE
+    check_yuan = FALSE,
+    check_yuan2015 = FALSE
 ) {
     n_j <- nrow(data_j)
     fiml_sb_test <- identical(chisq_family$family, "fiml.sb")
@@ -427,6 +431,9 @@
         yuan_info = if (check_yuan) .yuan_fit_info(
             cluster_result, provenance, is_wishart, verify_zero_df,
             complete_data = complete_data, input_n = n_j, fm = fm, sb_fiml = fiml_sb_test
+        ),
+        yuan2015_info = if (check_yuan2015) .yuan2015_fit_info(
+            cluster_result, provenance, adm$admissible, data = data_j
         ),
         admissible = adm$admissible,
         admissibility_note = adm$reason,

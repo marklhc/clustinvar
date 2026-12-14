@@ -181,8 +181,13 @@ fiml_sb <- function(fit, swain_correction = TRUE) {
                  call. = FALSE)
         }
     }
+    .verify_fiml_h1(fit, opts, internal)
+}
+
+.verify_fiml_h1 <- function(fit, opts, internal = NULL) {
     data <- fit@Data
     if (!anyNA(data@X[[1L]])) return(invisible(NULL))
+    if (is.null(internal)) internal <- .fiml_sb_internals()
 
     # lavaan 0.7-3 stores the H1 moments, but discards the EM convergence
     # flag. Replay the same H1 step and treat its warnings as failures.
@@ -299,10 +304,12 @@ fiml_sb <- function(fit, swain_correction = TRUE) {
 
 .has_fiml_sb <- function(x) {
     identical(attr(x, "chisq_family")$family, "fiml.sb") ||
-        any(.is_sb_chisq_col(names(x))) ||
         any(vapply(attr(x, "provenance"), function(p) {
             is.list(p) && identical(p$test, "fiml.sb")
-        }, logical(1)))
+        }, logical(1))) ||
+        (is.data.frame(x) && any(vapply(x[.is_sb_chisq_col(names(x))], function(column) {
+            is.numeric(column) && any(is.finite(column))
+        }, logical(1))))
 }
 
 .is_sb_chisq_col <- function(x) {

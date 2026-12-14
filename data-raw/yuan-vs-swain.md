@@ -35,7 +35,7 @@ Each factor multiplies the ordinary ML chi-square: `T_c = c * T_ML`. Because
 and Boomsma the ordering is `b < y < s < 1`, so Swain is the least corrective
 of the three (`T_MLb < T_MLy < T_MLs < T_ML`); that ordering is not universal.
 
-For eligible ordinary ML fits, `cluster_fit(small_sample_correction = "yuan")`
+For eligible ordinary ML fits, `cluster_fit(small_sample_correction = "yuan2005")`
 adds Yuan statistics alongside the original fit statistics. Pool them with
 `pool_cluster_chisq(fit, chisq_col = "chisq.yuan", use_swain = FALSE)`, which
 sums the available corrected statistics. The simulation scripts also use
@@ -209,6 +209,9 @@ Bartlett agreed exactly. The separate latent-response sensitivity results
 are excluded from the table.
 
 ## Interpretation caveats
+
+See the separate [Yuan 2015 production results](yuan2015-study-results.md)
+for the follow-up comparison on 24-indicator Gaussian Wishart ML models.
 
 Yuan's factor is derived for ordinary ML covariance structure models. Applying it to
 the robust scaled statistic (`sim_res_mlr_yuan.R`) or to ordinal category codes

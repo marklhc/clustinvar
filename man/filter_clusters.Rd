@@ -11,7 +11,8 @@ filter_clusters(
   p_cutoff = NULL,
   verbose = TRUE,
   ...,
-  clusters = NULL
+  clusters = NULL,
+  p_value_family = c("default", "yuan2015")
 )
 }
 \arguments{
@@ -51,6 +52,12 @@ many clusters were retained and dropped, broken down by reason.}
 before applying admissibility or fit thresholds. IDs are matched exactly
 after character conversion; duplicates are ignored, and unknown IDs error.
 Supply this argument by name.}
+
+\item{p_value_family}{\code{"default"} uses the priority described above (base
+tails for Yuan2015 fits). With \code{"yuan2015"}, \code{p_cutoff} uses only the
+unadjusted \code{pvalue.yuan2015}: an absent column is an error, and missing row
+values are excluded without fallback. This choice does not affect
+\code{rmsea_cutoff}; Yuan2015 does not provide a corrected RMSEA.}
 }
 \value{
 A subsetted \code{cluster_fit} object preserving class and attributes. The

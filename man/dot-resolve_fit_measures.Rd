@@ -10,7 +10,8 @@
   swain_correction = TRUE,
   dots = list(),
   fiml_sb_test = FALSE,
-  yuan_requested = FALSE
+  yuan_requested = FALSE,
+  yuan2015_requested = FALSE
 )
 }
 \arguments{
@@ -30,6 +31,9 @@ after resolving ordinary lavaan measures.}
 
 \item{yuan_requested}{Logical. If \code{TRUE}, collect the ordinary chi-square
 and its dependencies for Yuan, even when not requested explicitly.}
+
+\item{yuan2015_requested}{Logical. Whether to collect the ordinary test
+and its dependencies for Yuan, Tian, and Yanagihara (2015).}
 }
 \value{
 A list with:

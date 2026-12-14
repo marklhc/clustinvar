@@ -509,7 +509,8 @@
 # by the relevant postprocessor, so placeholders cannot mask a correction.
 .yuan_index_names <- c("cfi.yuan", "tli.yuan")
 
-.prepare_fit_measure_request <- function(measures, fiml_sb_test = FALSE, yuan_requested = FALSE) {
+.prepare_fit_measure_request <- function(measures, fiml_sb_test = FALSE, yuan_requested = FALSE,
+                                         yuan2015_requested = FALSE) {
     if (is.null(measures)) {
         return(list(measures = NULL, swain = character(), yuan = character()))
     }
@@ -535,10 +536,17 @@
     }
     swain <- measures[grepl("\\.swain($|\\.adj$)", measures)]
     yuan <- measures[grepl("\\.yuan($|\\.adj$)", measures)]
+    yuan2015 <- measures[grepl("\\.yuan2015($|\\.adj$)", measures)]
+    if (length(yuan2015) && (!yuan2015_requested ||
+        !all(yuan2015 %in% c("chisq.yuan2015", "c.yuan2015", "pvalue.yuan2015",
+                             "pvalue.yuan2015.adj")))) {
+        stop('Yuan2015 provides only exact-fit statistics; select `small_sample_correction = "yuan2015"`.',
+             call. = FALSE)
+    }
     if (fiml_sb_test) {
         measures <- setdiff(measures, .fiml_sb_columns())
     }
-    base <- setdiff(measures, c(swain, yuan))
+    base <- setdiff(measures, c(swain, yuan, yuan2015))
     if ("rmsea.yuan" %in% yuan) base <- unique(c(base, "rmsea"))
     if (yuan_requested && !fiml_sb_test && any(.yuan_index_names %in% yuan)) {
         base <- unique(c(base, "baseline.chisq", "baseline.df"))
@@ -559,8 +567,10 @@
     missing <- setdiff(requested, names(results))
     if (length(missing)) {
         warning("Yuan-derived fit measure(s) not produced: ", paste(missing, collapse = ", "),
-                '. Use `small_sample_correction = "yuan"` for ordinary ML.',
-                call. = FALSE)
+                 if (isTRUE(attr(results, "yuan_correction"))) {
+                     ". The requested measures are not available for this statistic family."
+                  } else '. Use `small_sample_correction = "yuan2005"` for eligible fits.',
+                 call. = FALSE)
     }
 }
 

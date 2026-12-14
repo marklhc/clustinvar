@@ -1,7 +1,8 @@
 .cluster_fit_moments <- function(moments, model, sample.cov.rescale = FALSE,
                                  fit_measures = NULL, swain_correction = TRUE,
                                  adjust = "BH", return_lavaan = TRUE,
-                                 call = match.call(), ..., yuan_requested = FALSE) {
+                                 call = match.call(), ..., yuan_requested = FALSE,
+                                 yuan2015_requested = FALSE) {
     if (!is.list(moments) || !length(moments) || is.null(names(moments)) ||
         anyNA(names(moments)) || any(!nzchar(names(moments))) || anyDuplicated(names(moments))) {
         stop("Moment input must be a non-empty named list of uniquely named clusters.", call. = FALSE)
@@ -35,7 +36,8 @@
     if (is.character(fit_measures) && anyDuplicated(fit_measures)) {
         stop("`fit_measures` must be NULL or a character vector of unique fit measures.", call. = FALSE)
     }
-    request <- .prepare_fit_measure_request(fit_measures, yuan_requested = yuan_requested)
+    request <- .prepare_fit_measure_request(fit_measures, yuan_requested = yuan_requested,
+                                            yuan2015_requested = yuan2015_requested)
     requested_measures <- request$measures
     if (is.null(requested_measures)) requested_measures <- c("chisq", "df", "pvalue", "rmsea")
     fit_measures <- unique(c("chisq", "df", "pvalue", requested_measures))
@@ -132,7 +134,11 @@
                            fm = unlist(row[intersect(names(row),
                                c("baseline.chisq", "baseline.df"))]))
         }, fits, provenance, rows),
-        yuan_indices = intersect(request$yuan, .yuan_index_names))
+        yuan_indices = intersect(request$yuan, .yuan_index_names),
+        yuan2015_info = if (yuan2015_requested) Map(function(fit, prov, row, z) {
+            .yuan2015_fit_info(fit, prov, row$admissible, sample.cov = z$covariance,
+                               input_n = z$n)
+        }, fits, provenance, rows, moments))
     .report_unavailable_swain_measures(result, request$swain)
     .report_unavailable_yuan_measures(result, request$yuan)
     new_cluster_fit(result, constraint = "none", fit_measures = fit_measures,

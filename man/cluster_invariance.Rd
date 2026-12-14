@@ -111,12 +111,14 @@ resolves to \code{"wishart"} for ordinary ML and \code{"normal"} for robust alia
 This release supports only \code{"wishart"} with \code{estimator = "ML"}.}
 
 \item{small_sample_correction}{Configural-stage correction: \code{"swain"},
-\code{"none"}, or \code{"yuan"} (Yuan's 2005 small-sample correction). If omitted,
+\code{"none"}, \code{"yuan"} (alias for \code{"yuan2015"}), \code{"yuan2015"} (empirical
+exact-fit correction), or \code{"yuan2005"} (legacy correction). If omitted,
 the legacy \code{swain_correction} behavior applies. If both are supplied,
 \code{swain_correction} must be \code{TRUE} for \code{"swain"} and \code{FALSE} otherwise.
 For stored input, omission or \code{"none"} preserves the results as stored;
-\code{"yuan"} requires existing Yuan columns and records and does not refit
-or readjust them. Explicit \code{"swain"} follows the legacy \code{TRUE} behavior.}
+a Yuan selector requires stored columns and records for that version
+without refitting or readjusting. Explicit \code{"swain"} follows the legacy
+\code{TRUE} behavior. Yuan corrections affect configural fit statistics only.}
 }
 \value{
 A list of class \code{cluster_invariance} with elements \code{call} (the

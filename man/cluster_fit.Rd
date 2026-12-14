@@ -162,10 +162,11 @@ calls to \code{\link[=cluster_metric]{cluster_metric()}}, \code{\link[=cluster_s
 observations (see Details).}
 
 \item{small_sample_correction}{A single string, named exactly:
-\code{"swain"} (default), \code{"none"}, or \code{"yuan"} (Yuan's 2005 small-sample
-correction, not a Yuan–Bentler robust test). If both selectors are
+\code{"swain"} (default), \code{"none"}, \code{"yuan"} (an alias for \code{"yuan2015"}),
+\code{"yuan2015"} (empirical exact-fit correction), or \code{"yuan2005"} (legacy
+correction). Neither correction is a Yuan–Bentler robust test. If both selectors are
 supplied, \code{swain_correction} must be \code{TRUE} for \code{"swain"} and \code{FALSE}
-for \code{"none"} or \code{"yuan"}.}
+otherwise.}
 
 \item{sample.cov}{A named covariance matrix for one cluster, or a named list
 of covariance matrices for multiple clusters. Matrices should use the
@@ -199,7 +200,7 @@ naming, e.g. \code{chisq}, \code{df}, \code{pvalue}, \code{rmsea} for unscaled m
 applicable), and \code{c.swain} columns. When \code{df <= 0} (saturated cluster
 model), the Swain correction is not applied and \code{c.swain = NA} for
 that row.
-\item When Yuan is selected, additional \code{chisq.yuan}, \code{pvalue.yuan}, and
+\item With \code{"yuan2005"}, additional \code{chisq.yuan}, \code{pvalue.yuan}, and
 \code{c.yuan} columns, plus \code{rmsea.yuan} when base RMSEA is returned.
 For custom SB-FIML, the corrected columns are \code{chisq.sb.fiml.yuan},
 \code{pvalue.sb.fiml.yuan}, and \code{rmsea.sb.fiml.yuan} (factor \code{c.yuan}).
@@ -234,8 +235,31 @@ explicitly supplied. This includes whole clusters dropped for missing
 fixed exogenous variables under ordinary FIML (\code{missing = "ml"}); the
 \code{missing = "ml.x"} option does not apply that deletion.
 
-Yuan is available for ordinary standard-test, continuous ML covariance-
+The \code{"yuan"} and \code{"yuan2015"} options implement the \verb{q - 2p} variant
+of Yuan, Tian, and Yanagihara (2015, Table 3, \doi{10.1007/s11336-013-9386-5}).
+It multiplies the Wishart statistic by
+\code{(N - (2.381 + 0.367*p + 0.003*(q - 2*p))) / (N - 1)}, where \code{N} is
+retained sample size, \code{p} is the number of observed variables, and
+\code{q = p*(p + 1)/2 - df} is the verified covariance dimension.
+It adds \code{c.yuan2015}, \code{chisq.yuan2015}, and \code{pvalue.yuan2015} (an
+approximate chi-square tail), with the usual p-value adjustment if requested.
+It requires converged, structurally admissible, independent continuous covariance-only
+Wishart ML tests (\code{constraint = "none"}), with a standard test and listwise
+data or unrescaled covariance moments on the N-minus-one divisor. The
+retained sample covariance must be verifiably unmodified (no ridge). An
+unrestricted observed-mean structure is allowed; means do not count in \code{q}.
+No correction is reported for df zero or below the study's sample-size
+guidance (\code{N >= max(50, 2*p)}). The calibration models had at least six
+observed variables; using fewer is extrapolation even above the N cutoff.
+The correction assumes normality and does not change admissibility
+diagnostics. Ineligible rows retain their base results
+with a note. This option does not provide corrected fit indices or
+change invariance or nested tests. \code{\link[=filter_clusters]{filter_clusters()}} uses base p-values
+by default; opt in to the corrected tails with \code{p_value_family = "yuan2015"}.
+
+The legacy \code{"yuan2005"} option is available for ordinary standard-test, continuous ML covariance-
 structure tests using listwise observations or Wishart covariance moments.
+Yuan requires independent configural fits (\code{constraint = "none"}).
 The normal and Wishart likelihoods use
 effective cluster sizes of N and N minus 1, respectively. The correction
 uses the numbers of observed and latent variables in the actual cluster
@@ -252,8 +276,8 @@ statistic, but has no local correction factor, p-value, or RMSEA.
 For ordinary normal-ML FIML (\verb{likelihood = "normal", missing = "ml"}),
 Yuan uses the same complete-data correction as normal listwise ML when
 all modeled observations were complete before deletion and retained.
-With incomplete FIML, the same factor using the retained sample size
-is an empirical sensitivity analysis, not a pattern-specific calibration:
+With incomplete FIML and verified saturated H1 estimation, the same factor
+using the retained sample size is an empirical sensitivity analysis, not a pattern-specific calibration:
 the p-value is nominal and RMSEA is descriptive. The same sensitivity
 calculation can instead be applied to the custom SB-FIML statistic
 (\code{test = "fiml.sb"}); this is not a Yuan–Bentler robust test. Pool the

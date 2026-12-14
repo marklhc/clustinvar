@@ -96,10 +96,11 @@
 #'   `test = "fiml.sb"` selects the custom SB-FIML correction for raw
 #'   observations (see Details).
 #' @param small_sample_correction A single string, named exactly:
-#'   `"swain"` (default), `"none"`, or `"yuan"` (Yuan's 2005 small-sample
-#'   correction, not a Yuan–Bentler robust test). If both selectors are
+#'   `"swain"` (default), `"none"`, `"yuan"` (an alias for `"yuan2015"`),
+#'   `"yuan2015"` (empirical exact-fit correction), or `"yuan2005"` (legacy
+#'   correction). Neither correction is a Yuan–Bentler robust test. If both selectors are
 #'   supplied, `swain_correction` must be `TRUE` for `"swain"` and `FALSE`
-#'   for `"none"` or `"yuan"`.
+#'   otherwise.
 #'
 #' @return A data frame with class `"cluster_fit"` (inherits `"data.frame"`)
 #'   with one row per reported cluster containing:
@@ -113,7 +114,7 @@
 #'     applicable), and `c.swain` columns. When `df <= 0` (saturated cluster
 #'     model), the Swain correction is not applied and `c.swain = NA` for
 #'     that row.
-#'   * When Yuan is selected, additional `chisq.yuan`, `pvalue.yuan`, and
+#'   * With `"yuan2005"`, additional `chisq.yuan`, `pvalue.yuan`, and
 #'     `c.yuan` columns, plus `rmsea.yuan` when base RMSEA is returned.
 #'     For custom SB-FIML, the corrected columns are `chisq.sb.fiml.yuan`,
 #'     `pvalue.sb.fiml.yuan`, and `rmsea.sb.fiml.yuan` (factor `c.yuan`).
@@ -132,8 +133,31 @@
 #'     inadmissible, or empty if admissible.
 #'
 #' @details
-#' Yuan is available for ordinary standard-test, continuous ML covariance-
+#' The `"yuan"` and `"yuan2015"` options implement the `q - 2p` variant
+#' of Yuan, Tian, and Yanagihara (2015, Table 3, \doi{10.1007/s11336-013-9386-5}).
+#' It multiplies the Wishart statistic by
+#' `(N - (2.381 + 0.367*p + 0.003*(q - 2*p))) / (N - 1)`, where `N` is
+#' retained sample size, `p` is the number of observed variables, and
+#' `q = p*(p + 1)/2 - df` is the verified covariance dimension.
+#' It adds `c.yuan2015`, `chisq.yuan2015`, and `pvalue.yuan2015` (an
+#' approximate chi-square tail), with the usual p-value adjustment if requested.
+#' It requires converged, structurally admissible, independent continuous covariance-only
+#' Wishart ML tests (`constraint = "none"`), with a standard test and listwise
+#' data or unrescaled covariance moments on the N-minus-one divisor. The
+#' retained sample covariance must be verifiably unmodified (no ridge). An
+#' unrestricted observed-mean structure is allowed; means do not count in `q`.
+#' No correction is reported for df zero or below the study's sample-size
+#' guidance (`N >= max(50, 2*p)`). The calibration models had at least six
+#' observed variables; using fewer is extrapolation even above the N cutoff.
+#' The correction assumes normality and does not change admissibility
+#' diagnostics. Ineligible rows retain their base results
+#' with a note. This option does not provide corrected fit indices or
+#' change invariance or nested tests. [filter_clusters()] uses base p-values
+#' by default; opt in to the corrected tails with `p_value_family = "yuan2015"`.
+#'
+#' The legacy `"yuan2005"` option is available for ordinary standard-test, continuous ML covariance-
 #' structure tests using listwise observations or Wishart covariance moments.
+#' Yuan requires independent configural fits (`constraint = "none"`).
 #' The normal and Wishart likelihoods use
 #' effective cluster sizes of N and N minus 1, respectively. The correction
 #' uses the numbers of observed and latent variables in the actual cluster
@@ -150,8 +174,8 @@
 #' For ordinary normal-ML FIML (`likelihood = "normal", missing = "ml"`),
 #' Yuan uses the same complete-data correction as normal listwise ML when
 #' all modeled observations were complete before deletion and retained.
-#' With incomplete FIML, the same factor using the retained sample size
-#' is an empirical sensitivity analysis, not a pattern-specific calibration:
+#' With incomplete FIML and verified saturated H1 estimation, the same factor
+#' using the retained sample size is an empirical sensitivity analysis, not a pattern-specific calibration:
 #' the p-value is nominal and RMSEA is descriptive. The same sensitivity
 #' calculation can instead be applied to the custom SB-FIML statistic
 #' (`test = "fiml.sb"`); this is not a Yuan–Bentler robust test. Pool the
@@ -400,7 +424,9 @@ cluster_fit.lavaan <- function(
     constraint <- match.arg(constraint)
     correction <- .resolve_small_sample_correction(small_sample_correction,
         swain_correction, !missing(swain_correction), !missing(small_sample_correction))
-    yuan_requested <- identical(correction, "yuan")
+    yuan_requested <- identical(correction, "yuan2005")
+    yuan2015_requested <- identical(correction, "yuan2015")
+    .check_yuan2015_constraint(yuan2015_requested, constraint)
     .validate_adjust(adjust)
     dots <- .normalize_lavaan_args(list(...), lavaan::lavaan)
     .reject_unsupported_lavaan_scope(dots, fit = x)
@@ -428,6 +454,9 @@ cluster_fit.lavaan <- function(
     P <- length(vars)
 
     lav_opts <- .clean_lavaan_options(x)
+    # Changing the local option cannot undo standardization that already
+    # changed the observations stored by the reference fit.
+    verify_yuan2015_input <- yuan2015_requested && identical(lav_opts$std.ov, FALSE)
 
     resolved <- .resolve_fit_measures(
         fit_measures = fit_measures,
@@ -435,7 +464,8 @@ cluster_fit.lavaan <- function(
         swain_correction = identical(correction, "swain"),
         dots = dots,
         fiml_sb_test = fiml_sb_test,
-        yuan_requested = yuan_requested
+        yuan_requested = yuan_requested,
+        yuan2015_requested = yuan2015_requested
     )
     fit_measures <- resolved$fit_measures
     lav_opts <- resolved$lav_opts
@@ -508,13 +538,17 @@ cluster_fit.lavaan <- function(
             check_swain = swain_enabled,
             verify_zero_df = constraint == "none" && (!is_scaled || yuan_requested),
             check_identification = constraint %in% c("intercepts", "lv.means"),
-            check_yuan = yuan_requested
+            check_yuan = yuan_requested && constraint == "none",
+            check_yuan2015 = verify_yuan2015_input
         )
 
         row <- c(list(cluster = cl, n_j = cluster_result$n_j %||% n_j), as.list(cluster_result$fm))
         row$note <- cluster_result$note
         row$swain_issue <- cluster_result$swain_issue
         row$yuan_info <- cluster_result$yuan_info
+        row$yuan2015_info <- if (yuan2015_requested && !verify_yuan2015_input) {
+            list(issue = "Yuan2015 unavailable: requires unstandardized retained reference data")
+        } else cluster_result$yuan2015_info
         row$admissible <- cluster_result$admissible
         row$admissibility_note <- cluster_result$admissibility_note
         result_rows[[i]] <- row
@@ -542,8 +576,9 @@ cluster_fit.lavaan <- function(
         n_minus = is_wishart,
         swain_issue = if (swain_enabled) .collect_swain_issues(result_rows),
         configural_provenance = if (constraint == "none") cluster_provenance,
-        yuan_info = if (yuan_requested) lapply(result_rows, `[[`, "yuan_info"),
-        yuan_indices = intersect(resolved$yuan_measures, .yuan_index_names)
+        yuan_info = if (yuan_requested) .collect_yuan_info(result_rows, constraint),
+        yuan_indices = intersect(resolved$yuan_measures, .yuan_index_names),
+        yuan2015_info = if (yuan2015_requested) lapply(result_rows, `[[`, "yuan2015_info")
     )
     .report_unavailable_swain_measures(results, resolved$swain_measures)
     .report_unavailable_yuan_measures(results, resolved$yuan_measures)
@@ -607,7 +642,8 @@ cluster_fit.default <- function(x = NULL, model = NULL, sample.cov = NULL,
         fit_measures = fit_measures, swain_correction = identical(correction, "swain"),
         adjust = adjust, return_lavaan = return_lavaan,
         call = match.call(), ...,
-        yuan_requested = identical(correction, "yuan"))
+        yuan_requested = identical(correction, "yuan2005"),
+        yuan2015_requested = identical(correction, "yuan2015"))
 }
 
 # Normalize the input IDs and align ancillary moments before fitting or

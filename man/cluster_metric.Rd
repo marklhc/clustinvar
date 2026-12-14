@@ -47,7 +47,7 @@ does not bypass unrelated row or lavaan post-check failures.}
 \item{configural_diagnostics}{\code{NULL} (default) or \code{"yuan"}. To report stored
 Yuan diagnostics for the selected clusters, supply configural input from
 \code{\link[=cluster_fit]{cluster_fit()}} or the \verb{$configural} component of \code{\link[=cluster_invariance]{cluster_invariance()}}
-with \code{small_sample_correction = "yuan"} and \code{return_lavaan = TRUE}.
+with \code{small_sample_correction = "yuan2005"} and \code{return_lavaan = TRUE}.
 The selected rows must have stored Yuan columns and records from ordinary
 ML, not scaled tests. This does not compute a correction, readjust
 p-values, or change MD or profile inference.}

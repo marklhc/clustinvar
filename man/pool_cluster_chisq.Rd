@@ -80,7 +80,15 @@ column is used when available and \code{use_swain = TRUE}. Use
 statistics from \code{\link[=cluster_fit]{cluster_fit()}}, without a second correction or
 substitution for unavailable corrections. Select
 \verb{chisq_col = "chisq.sb.fiml.yuan", use_swain = FALSE} for empirical
-Yuan sensitivity on the custom SB-FIML statistic. The research-only inputs
+Yuan sensitivity on the custom SB-FIML statistic. Use
+\verb{chisq_col = "chisq.yuan2015", use_swain = FALSE} to sum the verified
+experimental Yuan, Tian, and Yanagihara (2015) tests and their df from a
+configural \code{cluster_fit} object. Only eligible, structurally admissible
+fits contribute. Unavailable corrections are not replaced with base
+statistics; omissions of otherwise usable base statistics are reported
+even after projecting out the base chi-square column. The pooled p-value
+is nominal; pooled fit indices and RMSEA intervals are unavailable for
+this family. The research-only inputs
 \code{"chisq.bartlett"}, \code{"chisq.scaled.yuan"}, and \code{"chisq.scaled.bartlett"}
 also require \code{use_swain = FALSE}; scaled inputs still use the legacy
 scaled reweighting. Defaults to \code{NULL},
@@ -348,7 +356,7 @@ they do not use the experimental target-only correction.
 Instead, \code{cfi.yuan} and \code{tli.yuan} compare the summed Yuan-corrected
 targets to the summed uncorrected ordinary ML independence baselines.
 Request a baseline-relative \code{fit_measures} name such as \code{"cfi.yuan"}
-in \code{\link[=cluster_fit]{cluster_fit()}} with \code{small_sample_correction = "yuan"}. Select
+in \code{\link[=cluster_fit]{cluster_fit()}} with \code{small_sample_correction = "yuan2005"}. Select
 \code{chisq_col = "chisq.yuan"} or \code{"chisq"} with \code{use_swain = FALSE}.
 The indices require verified matched corrected targets and baselines for
 every selected omnibus contributor; they never silently shrink that

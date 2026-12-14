@@ -14,7 +14,8 @@
   swain_issue = NULL,
   configural_provenance = NULL,
   yuan_info = NULL,
-  yuan_indices = character()
+  yuan_indices = character(),
+  yuan2015_info = NULL
 )
 }
 \arguments{
@@ -46,6 +47,8 @@ for configural fits to verify eligibility for saturated zero contributions.}
 records. Supplying it selects Yuan.}
 
 \item{yuan_indices}{Requested experimental target-only Yuan index names.}
+
+\item{yuan2015_info}{Optional verified per-fit records for the 2015 correction.}
 }
 \value{
 The processed results data frame.

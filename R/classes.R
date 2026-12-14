@@ -171,6 +171,16 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
             attr(x, attribute) <- value[index[keep]]
         }
     }
+    records <- attr(x, "yuan2015_records", exact = TRUE)
+    if (!is.null(records)) {
+        # Preserve duplicates introduced by row selection so pooling can
+        # reject them; do not silently repair malformed source keys.
+        attr(x, "yuan2015_records") <- if (is.list(records) &&
+            length(ids) == n && length(records) == n &&
+            !anyDuplicated(names(records)) && setequal(ids, names(records))) {
+            records[match(keys, names(records))]
+        } else list()
+    }
     x
 }
 
@@ -315,7 +325,10 @@ print.cluster_fit <- function(x, digits = 3, ...) {
 
     print.data.frame(formatted, row.names = FALSE, quote = FALSE)
 
-    if (any(.yuan_index_names %in% names(x))) cat("\n", .yuan_index_method, ".\n", sep = "")
+    yuan_indices <- intersect(.yuan_index_names, names(x))
+    if (any(vapply(x[yuan_indices], function(index) any(is.finite(index)), logical(1)))) {
+        cat("\n", .yuan_index_method, ".\n", sep = "")
+    }
 
     if (any(is.finite(x[["chisq.scaled.swain"]])) &&
         any(vapply(attr(x, "provenance", exact = TRUE), function(p) {
@@ -342,6 +355,8 @@ print.cluster_fit <- function(x, digits = 3, ...) {
 #' @param use_swain Logical. If `TRUE` (default), use Swain-corrected columns
 #'   when available. Passed to [pool_cluster_chisq()].
 #' @param ... Additional arguments passed to [pool_cluster_chisq()], such as `chisq_col`.
+#'   To summarize Yuan-corrected statistics, pass `use_swain = FALSE` with
+#'   `chisq_col = "chisq.yuan"` or `"chisq.sb.fiml.yuan"`.
 #'
 #' @return The result of [pool_cluster_chisq()], typically a one-row data frame
 #'   with class `"cluster_fit_pooled"`.
