@@ -19,7 +19,7 @@
 #'   admissibility filter and only apply fit-quality thresholds. Older objects
 #'   without an `admissible` column skip the admissibility filter.
 #' @param rmsea_cutoff `NULL` or a single finite real number. If supplied, also require RMSEA at or below this
-#'   threshold. Yuan fits from [cluster_fit()] use `rmsea.yuan` (or
+#'   threshold. Yuan 2005 fits use `rmsea.yuan` (or
 #'   `rmsea.sb.fiml.yuan` for custom SB-FIML), which
 #'   must be present to apply the cutoff. Otherwise the column priority is
 #'   `rmsea.sb.fiml.swain` > `rmsea.scaled.swain` >
@@ -27,7 +27,7 @@
 #'   `rmsea.scaled` > `rmsea.robust` > `rmsea` (first found is used).
 #'   Defaults to `NULL` (no filter).
 #' @param p_cutoff `NULL` or a single finite real number. If supplied, also require p-value at or above this
-#'   threshold. Yuan fits from [cluster_fit()] use `pvalue.yuan` (or
+#'   threshold. Under `p_value_family = "default"`, Yuan 2005 fits use `pvalue.yuan` (or
 #'   `pvalue.sb.fiml.yuan` for custom SB-FIML), which
 #'   must be present to apply the cutoff. Otherwise the column priority is
 #'   `pvalue.sb.fiml.swain` > `pvalue.scaled.swain` >
@@ -43,10 +43,10 @@
 #'   after character conversion; duplicates are ignored, and unknown IDs error.
 #'   Supply this argument by name.
 #' @param p_value_family `"default"` uses the priority described above (base
-#'   tails for Yuan2015 fits). With `"yuan2015"`, `p_cutoff` uses only the
+#'   tails for Yuan 2015 fits). With `"yuan2015"`, `p_cutoff` uses only the
 #'   unadjusted `pvalue.yuan2015`: an absent column is an error, and missing row
 #'   values are excluded without fallback. This choice does not affect
-#'   `rmsea_cutoff`; Yuan2015 does not provide a corrected RMSEA.
+#'   `rmsea_cutoff`; Yuan 2015 does not provide a corrected RMSEA.
 #' @param ... Unused, including extra positional arguments.
 #'
 #' @return A subsetted `cluster_fit` object preserving class and attributes. The

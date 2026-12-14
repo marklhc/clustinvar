@@ -48,17 +48,6 @@
 
 ## Pooling and fit diagnostics
 
-* `cluster_fit(small_sample_correction = "yuan")` now selects `"yuan2015"`, the
-  Yuan, Tian, and Yanagihara (2015) exact-fit correction for eligible
-  admissible independent Wishart ML fits with verified unmodified covariances
-  and retained N at least `max(50, 2*p)`.
-  Both selectors return `.yuan2015` columns. Explicit pooling with
-  `chisq_col = "chisq.yuan2015", use_swain = FALSE` sums the corrected
-  chi-squares and df with a nominal
-  reference tail; corrected fit indices and intervals are not provided.
-  `filter_clusters()` uses base tails by default and accepts
-  `p_value_family = "yuan2015"` to filter on the corrected tails.
-
 * `pool_cluster_chisq()` offers experimental `rmsea.robust.swain` and
   `cfi.robust.swain` for supported pure-scaling configural fits when a
   Swain-corrected target is pooled. Both adjust only the target statistic;
@@ -90,43 +79,20 @@
 
 ## Small-sample corrections
 
-* Use `small_sample_correction = "yuan2005"` to reproduce the results of the
-  earlier development version's `"yuan"` selector. Existing `.yuan` columns
-  and saved fits still identify the 2005 correction. Swain remains the default
-  and existing `swain_correction` calls still work. `"yuan2005"` adds corrected results
-  alongside the uncorrected statistics
-  for eligible independent configural ML covariance tests with listwise-complete
-  observations or Wishart moments. Verified complete normal-ML FIML uses the same
-  correction as normal listwise ML. Incomplete normal-ML FIML and custom
-  SB-FIML support empirical sensitivity analyses with retained N, nominal
-  p-values, and descriptive RMSEA (no validated confidence intervals).
-  Pool ordinary Yuan explicitly with
-  `chisq_col = "chisq.yuan", use_swain = FALSE`.
-  For independent configural custom SB-FIML, select `"chisq.sb.fiml.yuan"`
-  instead. Available per-cluster and pooled `cfi.yuan` and `tli.yuan`
-  compare Yuan-corrected targets to matching uncorrected independence
-  baselines for eligible complete/listwise ordinary ML. They are
-  experimental, and do not change ordinary CFI/TLI or SRMR.
-
-* `cluster_invariance(small_sample_correction = "yuan")` adds Yuan 2015 configural
-  diagnostics for eligible fresh Wishart fits or reuses stored Yuan 2015 results.
-  Select `"yuan2005"` for legacy diagnostics.
-  `cluster_metric()` and `cluster_scalar()` can return selected stored
-  diagnostics in `diagnostics$configural_yuan` with
-  `configural_diagnostics = "yuan"` for stored 2005 results. Equality tests are unchanged.
-* `filter_clusters()` uses the corrected family for fit thresholds on public
-  Yuan 2005 fits, and `summarize_cluster_fit()` includes available Yuan RMSEA
-  columns by default. Approximate pooled Yuan RMSEA intervals are available
-  for eligible configural fits, including verified complete ordinary FIML.
-
-* Internal `.with_yuan_correction()` and `.with_bartlett_correction()` add
-  `.yuan` and `.bartlett` columns to an existing `cluster_fit` without refitting.
-  The factors follow Herzog and Boomsma (2009): Yuan is
-  `1 - (2k + 2p + 7)/(6n)` and Bartlett is `1 - (4k + 2p + 5)/(6n)`,
-  where `k` is the number of latent variables. Bartlett and the application
-  of these factors to robust scaled tests remain research comparisons.
-  Approximate pooled RMSEA intervals support the unscaled corrected columns
-  for eligible configural fits.
+* In `cluster_fit()` and `cluster_invariance()`, `"yuan"` aliases `"yuan2015"`.
+  It adds `.yuan2015` exact-fit statistics to eligible configural Wishart ML
+  results with at least `max(50, 2*p)` retained observations. Equality tests
+  are unchanged. Swain remains the default for ordinary ML.
+* Pool Yuan 2015 with `chisq_col = "chisq.yuan2015", use_swain = FALSE`.
+  The pooled tail is nominal, with no pooled RMSEA, intervals, or fit indices.
+  `filter_clusters()` uses base p-values by default for these fits; use
+  `p_value_family = "yuan2015"` to filter on corrected p-values.
+* Select `"yuan2005"` for the previous development version's `"yuan"` behavior
+  and `.yuan` columns. This includes legacy FIML sensitivities, approximate
+  pooled RMSEA intervals for eligible complete fits, and experimental
+  `cfi.yuan`/`tli.yuan` against uncorrected independence baselines.
+  `cluster_metric()` and `cluster_scalar()` still use
+  `configural_diagnostics = "yuan"` to report stored Yuan 2005 diagnostics.
 
 ## Profile estimation
 

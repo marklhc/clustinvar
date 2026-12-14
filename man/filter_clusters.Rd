@@ -24,7 +24,7 @@ admissibility filter and only apply fit-quality thresholds. Older objects
 without an \code{admissible} column skip the admissibility filter.}
 
 \item{rmsea_cutoff}{\code{NULL} or a single finite real number. If supplied, also require RMSEA at or below this
-threshold. Yuan fits from \code{\link[=cluster_fit]{cluster_fit()}} use \code{rmsea.yuan} (or
+threshold. Yuan 2005 fits use \code{rmsea.yuan} (or
 \code{rmsea.sb.fiml.yuan} for custom SB-FIML), which
 must be present to apply the cutoff. Otherwise the column priority is
 \code{rmsea.sb.fiml.swain} > \code{rmsea.scaled.swain} >
@@ -33,7 +33,7 @@ must be present to apply the cutoff. Otherwise the column priority is
 Defaults to \code{NULL} (no filter).}
 
 \item{p_cutoff}{\code{NULL} or a single finite real number. If supplied, also require p-value at or above this
-threshold. Yuan fits from \code{\link[=cluster_fit]{cluster_fit()}} use \code{pvalue.yuan} (or
+threshold. Under \code{p_value_family = "default"}, Yuan 2005 fits use \code{pvalue.yuan} (or
 \code{pvalue.sb.fiml.yuan} for custom SB-FIML), which
 must be present to apply the cutoff. Otherwise the column priority is
 \code{pvalue.sb.fiml.swain} > \code{pvalue.scaled.swain} >
@@ -54,10 +54,10 @@ after character conversion; duplicates are ignored, and unknown IDs error.
 Supply this argument by name.}
 
 \item{p_value_family}{\code{"default"} uses the priority described above (base
-tails for Yuan2015 fits). With \code{"yuan2015"}, \code{p_cutoff} uses only the
+tails for Yuan 2015 fits). With \code{"yuan2015"}, \code{p_cutoff} uses only the
 unadjusted \code{pvalue.yuan2015}: an absent column is an error, and missing row
 values are excluded without fallback. This choice does not affect
-\code{rmsea_cutoff}; Yuan2015 does not provide a corrected RMSEA.}
+\code{rmsea_cutoff}; Yuan 2015 does not provide a corrected RMSEA.}
 }
 \value{
 A subsetted \code{cluster_fit} object preserving class and attributes. The

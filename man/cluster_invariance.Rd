@@ -191,22 +191,18 @@ or \code{\link[=filter_clusters]{filter_clusters()}} with fit thresholds, their 
 rules apply. Use \code{use_swain = FALSE} to pool the base statistics where
 eligible; legacy scaled pooling still excludes MLMV and MLMVS.
 
-Yuan adds \code{chisq.yuan}, \code{c.yuan}, \code{pvalue.yuan}, and \code{rmsea.yuan} to the
-fresh \verb{$configural} table, with p-values adjusted separately when requested.
-It is available for ordinary continuous, standard-test Wishart ML on
-listwise observations or covariance moments, using the retained cluster
-size minus one. A mean structure is allowed only if all observed means can
-vary freely at fixed covariance. Ineligible fits retain their base statistics
-and admissibility. Yuan cannot be requested with robust estimators and is
-not a Yuan–Bentler test. Stored Yuan results from \code{\link[=cluster_fit]{cluster_fit()}} retain
-their original interpretation, including nominal tails and descriptive RMSEA
-for incomplete FIML sensitivity; this does not enable fresh FIML fitting.
+\code{"yuan"} and \code{"yuan2015"} add \code{chisq.yuan2015}, \code{c.yuan2015}, and
+\code{pvalue.yuan2015} to \verb{$configural}; there is no corrected RMSEA.
+\code{"yuan2005"} adds the legacy \code{.yuan} columns, including \code{rmsea.yuan}.
+Fresh fits use the corresponding \code{\link[=cluster_fit]{cluster_fit()}} eligibility rules for
+ordinary listwise Wishart ML or covariance moments. Ineligible rows keep
+their base statistics and admissibility. Both corrections require ordinary
+ML for fresh fits; reusing stored Yuan 2005 diagnostics does not enable
+fresh FIML fitting.
 
-Yuan changes only the configural table, even for a metric or scalar request.
-It does not change \code{configural_test}, the MD statistic, profile likelihood-ratio
-tests, \code{anova()}, or \code{\link[=cluster_lrt]{cluster_lrt()}}. To sum the corrected configural statistics
-explicitly, use \code{pool_cluster_chisq(fit$configural, chisq_col = "chisq.yuan", use_swain = FALSE)}. This pools the available corrected statistics; it is not
-a joint invariance test.
+These corrections affect only \verb{$configural}. To pool corrected fit, pass
+\code{fit$configural} to \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}} with \code{use_swain = FALSE} and
+\code{chisq_col = "chisq.yuan2015"} or, for Yuan 2005, \code{"chisq.yuan"}.
 
 Inference assumes independent clusters, regular locally identified models
 with interior parameters, and common observed units and origins. Retained

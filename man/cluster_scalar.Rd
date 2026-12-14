@@ -30,13 +30,11 @@ cluster_scalar(
 
 \item{return_lavaan}{Retain final conditional lavaan fits (profile only).}
 
-\item{configural_diagnostics}{\code{NULL} (default) or \code{"yuan"}. To report stored
-Yuan diagnostics for the selected clusters, supply configural input from
-\code{\link[=cluster_fit]{cluster_fit()}} or the \verb{$configural} component of \code{\link[=cluster_invariance]{cluster_invariance()}}
-with \code{small_sample_correction = "yuan2005"} and \code{return_lavaan = TRUE}.
-The selected rows must have stored Yuan columns and records from ordinary
-ML, not scaled tests. This does not compute a correction, readjust
-p-values, or change MD or profile inference.}
+\item{configural_diagnostics}{\code{NULL} (default) or \code{"yuan"} to include stored
+Yuan 2005 diagnostics for the selected clusters. Supply ordinary-ML
+results from \code{\link[=cluster_fit]{cluster_fit()}} or \verb{$configural} from \code{\link[=cluster_invariance]{cluster_invariance()}} with
+\code{small_sample_correction = "yuan2005"} and \code{return_lavaan = TRUE}.
+The diagnostics preserve stored p-values and do not affect inference.}
 }
 \value{
 An object of class \code{cluster_scalar}. \code{common} contains MD and final

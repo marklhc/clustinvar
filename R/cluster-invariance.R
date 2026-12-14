@@ -136,23 +136,18 @@
 #' rules apply. Use `use_swain = FALSE` to pool the base statistics where
 #' eligible; legacy scaled pooling still excludes MLMV and MLMVS.
 #'
-#' Yuan adds `chisq.yuan`, `c.yuan`, `pvalue.yuan`, and `rmsea.yuan` to the
-#' fresh `$configural` table, with p-values adjusted separately when requested.
-#' It is available for ordinary continuous, standard-test Wishart ML on
-#' listwise observations or covariance moments, using the retained cluster
-#' size minus one. A mean structure is allowed only if all observed means can
-#' vary freely at fixed covariance. Ineligible fits retain their base statistics
-#' and admissibility. Yuan cannot be requested with robust estimators and is
-#' not a Yuan–Bentler test. Stored Yuan results from [cluster_fit()] retain
-#' their original interpretation, including nominal tails and descriptive RMSEA
-#' for incomplete FIML sensitivity; this does not enable fresh FIML fitting.
+#' `"yuan"` and `"yuan2015"` add `chisq.yuan2015`, `c.yuan2015`, and
+#' `pvalue.yuan2015` to `$configural`; there is no corrected RMSEA.
+#' `"yuan2005"` adds the legacy `.yuan` columns, including `rmsea.yuan`.
+#' Fresh fits use the corresponding [cluster_fit()] eligibility rules for
+#' ordinary listwise Wishart ML or covariance moments. Ineligible rows keep
+#' their base statistics and admissibility. Both corrections require ordinary
+#' ML for fresh fits; reusing stored Yuan 2005 diagnostics does not enable
+#' fresh FIML fitting.
 #'
-#' Yuan changes only the configural table, even for a metric or scalar request.
-#' It does not change `configural_test`, the MD statistic, profile likelihood-ratio
-#' tests, `anova()`, or [cluster_lrt()]. To sum the corrected configural statistics
-#' explicitly, use `pool_cluster_chisq(fit$configural, chisq_col = "chisq.yuan",
-#' use_swain = FALSE)`. This pools the available corrected statistics; it is not
-#' a joint invariance test.
+#' These corrections affect only `$configural`. To pool corrected fit, pass
+#' `fit$configural` to [pool_cluster_chisq()] with `use_swain = FALSE` and
+#' `chisq_col = "chisq.yuan2015"` or, for Yuan 2005, `"chisq.yuan"`.
 #'
 #' Inference assumes independent clusters, regular locally identified models
 #' with interior parameters, and common observed units and origins. Retained

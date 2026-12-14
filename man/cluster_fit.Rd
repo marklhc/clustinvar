@@ -243,22 +243,19 @@ retained sample size, \code{p} is the number of observed variables, and
 \code{q = p*(p + 1)/2 - df} is the verified covariance dimension.
 It adds \code{c.yuan2015}, \code{chisq.yuan2015}, and \code{pvalue.yuan2015} (an
 approximate chi-square tail), with the usual p-value adjustment if requested.
-It requires converged, structurally admissible, independent continuous covariance-only
-Wishart ML tests (\code{constraint = "none"}), with a standard test and listwise
-data or unrescaled covariance moments on the N-minus-one divisor. The
-retained sample covariance must be verifiably unmodified (no ridge). An
-unrestricted observed-mean structure is allowed; means do not count in \code{q}.
-No correction is reported for df zero or below the study's sample-size
-guidance (\code{N >= max(50, 2*p)}). The calibration models had at least six
-observed variables; using fewer is extrapolation even above the N cutoff.
-The correction assumes normality and does not change admissibility
-diagnostics. Ineligible rows retain their base results
-with a note. This option does not provide corrected fit indices or
-change invariance or nested tests. \code{\link[=filter_clusters]{filter_clusters()}} uses base p-values
-by default; opt in to the corrected tails with \code{p_value_family = "yuan2015"}.
+It assumes normality and requires converged, admissible, continuous
+covariance-only Wishart ML fits with a standard test, positive df, and
+\code{N >= max(50, 2*p)}. The covariance must be verifiably unmodified, from
+listwise observations or unrescaled moments on the N-minus-one divisor.
+Freely varying observed means are allowed and do not count in \code{q}.
+Fewer than six observed variables is flagged as extrapolation.
+Requests with \code{constraint} other than \code{"none"} are rejected. Ineligible
+rows keep their base results and admissibility with a note.
+No corrected fit indices are provided. For \code{\link[=filter_clusters]{filter_clusters()}}, opt in to
+corrected p-values with \code{p_value_family = "yuan2015"}.
 
-The legacy \code{"yuan2005"} option is available for ordinary standard-test, continuous ML covariance-
-structure tests using listwise observations or Wishart covariance moments.
+The legacy \code{"yuan2005"} option supports ordinary continuous ML covariance
+tests using listwise observations or Wishart covariance moments.
 Yuan requires independent configural fits (\code{constraint = "none"}).
 The normal and Wishart likelihoods use
 effective cluster sizes of N and N minus 1, respectively. The correction
@@ -274,7 +271,7 @@ A verified saturated configural fit can contribute zero to this pooled
 statistic, but has no local correction factor, p-value, or RMSEA.
 
 For ordinary normal-ML FIML (\verb{likelihood = "normal", missing = "ml"}),
-Yuan uses the same complete-data correction as normal listwise ML when
+Yuan 2005 uses the same correction as normal listwise ML when
 all modeled observations were complete before deletion and retained.
 With incomplete FIML and verified saturated H1 estimation, the same factor
 using the retained sample size is an empirical sensitivity analysis, not a pattern-specific calibration:

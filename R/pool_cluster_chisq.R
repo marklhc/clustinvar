@@ -21,19 +21,13 @@
 #'   from. One of `"chisq"` (unscaled ML), `"chisq.scaled"` (e.g., MLR),
 #'   or `"chisq.sb.fiml"` (custom SB-FIML). The corresponding `.swain`
 #'   column is used when available and `use_swain = TRUE`. Use
-#'   `chisq_col = "chisq.yuan", use_swain = FALSE` to sum the Yuan-corrected
-#'   statistics from [cluster_fit()], without a second correction or
-#'   substitution for unavailable corrections. Select
-#'   `chisq_col = "chisq.sb.fiml.yuan", use_swain = FALSE` for empirical
-#'   Yuan sensitivity on the custom SB-FIML statistic. Use
-#'   `chisq_col = "chisq.yuan2015", use_swain = FALSE` to sum the verified
-#'   experimental Yuan, Tian, and Yanagihara (2015) tests and their df from a
-#'   configural `cluster_fit` object. Only eligible, structurally admissible
-#'   fits contribute. Unavailable corrections are not replaced with base
-#'   statistics; omissions of otherwise usable base statistics are reported
-#'   even after projecting out the base chi-square column. The pooled p-value
-#'   is nominal; pooled fit indices and RMSEA intervals are unavailable for
-#'   this family. The research-only inputs
+#'   `use_swain = FALSE` with `"chisq.yuan"` to pool Yuan 2005 or
+#'   `"chisq.sb.fiml.yuan"` for its custom SB-FIML sensitivity statistic.
+#'   Select `"chisq.yuan2015"` to sum verified Yuan 2015 statistics and df
+#'   from eligible, structurally admissible configural fits. The pooled
+#'   p-value is nominal; pooled RMSEA, intervals, and fit indices are unavailable.
+#'   For both corrections, unusable corrected statistics are omitted rather
+#'   than replaced by base statistics. The research-only inputs
 #'   `"chisq.bartlett"`, `"chisq.scaled.yuan"`, and `"chisq.scaled.bartlett"`
 #'   also require `use_swain = FALSE`; scaled inputs still use the legacy
 #'   scaled reweighting. Defaults to `NULL`,
@@ -139,7 +133,7 @@
 #' size and can contribute their matching baseline statistics to CFI/TLI.
 #' When all retained blocks are saturated, pooled p-value and RMSEA are
 #' undefined. Unverified zero-df rows without a correction remain omitted.
-#' Yuan pooling likewise retains zero-df rows only when a saturated configural
+#' Yuan 2005 pooling likewise retains zero-df rows only when a saturated configural
 #' fit was verified and recorded. Unavailable Yuan corrections are omitted
 #' rather than replaced with uncorrected statistics. If any contributor
 #' to ordinary `"chisq.yuan"` pooling used incomplete FIML, both the

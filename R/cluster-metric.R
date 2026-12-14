@@ -29,13 +29,11 @@
 #'   admissible interior configural and conditional fits. `"allow"` permits
 #'   nonpositive variances for an unrestricted sensitivity analysis, but
 #'   does not bypass unrelated row or lavaan post-check failures.
-#' @param configural_diagnostics `NULL` (default) or `"yuan"`. To report stored
-#'   Yuan diagnostics for the selected clusters, supply configural input from
-#'   [cluster_fit()] or the `$configural` component of [cluster_invariance()]
-#'   with `small_sample_correction = "yuan2005"` and `return_lavaan = TRUE`.
-#'   The selected rows must have stored Yuan columns and records from ordinary
-#'   ML, not scaled tests. This does not compute a correction, readjust
-#'   p-values, or change MD or profile inference.
+#' @param configural_diagnostics `NULL` (default) or `"yuan"` to include stored
+#'   Yuan 2005 diagnostics for the selected clusters. Supply ordinary-ML
+#'   results from [cluster_fit()] or `$configural` from [cluster_invariance()] with
+#'   `small_sample_correction = "yuan2005"` and `return_lavaan = TRUE`.
+#'   The diagnostics preserve stored p-values and do not affect inference.
 #' @details
 #' The `"md"` method combines independent ratio estimates with their complete
 #' delta-method covariance matrices. Its Q statistic is an asymptotic Wald-type
