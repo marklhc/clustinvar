@@ -24,5 +24,4 @@ print(x, ...)
 
 Invisibly returns `x`. Prints a header (method, marker, number of
 clusters), the MD Q test if available, and, for the profile method, the
-status, accepted updates, any unscaled, unrestricted, or MLM scaled LR,
-and requested robust CFI estimates or their unavailability.
+status, accepted updates, and any regular or unrestricted LR.

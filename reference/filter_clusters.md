@@ -40,15 +40,22 @@ filter_clusters(
 - rmsea_cutoff:
 
   `NULL` or a single finite real number. If supplied, also require RMSEA
-  at or below this threshold. Column priority: `rmsea.sb.fiml.swain` \>
-  `rmsea.scaled.swain` \> `rmsea.robust.swain` \> `rmsea.swain` \>
-  `rmsea.sb.fiml` \> `rmsea.scaled` \> `rmsea.robust` \> `rmsea` (first
-  found is used). Defaults to `NULL` (no filter).
+  at or below this threshold. Yuan fits from
+  [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+  use `rmsea.yuan` (or `rmsea.sb.fiml.yuan` for custom SB-FIML), which
+  must be present to apply the cutoff. Otherwise the column priority is
+  `rmsea.sb.fiml.swain` \> `rmsea.scaled.swain` \> `rmsea.robust.swain`
+  \> `rmsea.swain` \> `rmsea.sb.fiml` \> `rmsea.scaled` \>
+  `rmsea.robust` \> `rmsea` (first found is used). Defaults to `NULL`
+  (no filter).
 
 - p_cutoff:
 
   `NULL` or a single finite real number. If supplied, also require
-  p-value at or above this threshold. Column priority:
+  p-value at or above this threshold. Yuan fits from
+  [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+  use `pvalue.yuan` (or `pvalue.sb.fiml.yuan` for custom SB-FIML), which
+  must be present to apply the cutoff. Otherwise the column priority is
   `pvalue.sb.fiml.swain` \> `pvalue.scaled.swain` \> `pvalue.swain` \>
   `pvalue.sb.fiml` \> `pvalue.scaled` \> `pvalue` (first found is used).
   Missing values in that column are excluded without falling back to

@@ -27,7 +27,8 @@ fitting function (e.g.,
   complete_data = !anyNA(data_j),
   check_swain = FALSE,
   verify_zero_df = FALSE,
-  check_identification = FALSE
+  check_identification = FALSE,
+  check_yuan = FALSE
 )
 ```
 
@@ -117,6 +118,11 @@ fitting function (e.g.,
   Logical. Whether to verify local identification of the conditional
   scalar model.
 
+- check_yuan:
+
+  Logical. Whether to collect eligibility and dimensions for public Yuan
+  from the effective fit.
+
 ## Value
 
 A list with:
@@ -132,7 +138,10 @@ A list with:
   none.
 
 - `swain_issue`: Character string explaining why ordinary Swain is
-  unavailable, or empty if no issue was found or no check was requested.
+  unavailable, or empty if it was verified. Absent if not checked.
+
+- `yuan_info`: Eligibility and dimensions for public Yuan when
+  requested.
 
 - `admissible`: Logical. `TRUE` if the cluster fit is structurally
   valid.

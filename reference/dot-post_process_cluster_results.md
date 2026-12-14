@@ -4,8 +4,8 @@ Shared by both
 [`cluster_fit.lavaan()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
 and
 [`cluster_fit.data.frame()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md).
-Applies the Swain small-sample correction (if enabled) and the p-value
-adjustment to the assembled results data frame.
+Applies the selected small-sample correction (if enabled) and the
+p-value adjustment to the assembled results data frame.
 
 ## Usage
 
@@ -18,7 +18,9 @@ adjustment to the assembled results data frame.
   adjust,
   n_minus = FALSE,
   swain_issue = NULL,
-  configural_provenance = NULL
+  configural_provenance = NULL,
+  yuan_info = NULL,
+  yuan_indices = character()
 )
 ```
 
@@ -57,12 +59,22 @@ adjustment to the assembled results data frame.
 - swain_issue:
 
   Optional character vector of reasons why the ordinary correction is
-  unavailable in each row; use `""` for rows without an issue.
+  unavailable in each row; `""` indicates a successful check and `NA`
+  indicates no check.
 
 - configural_provenance:
 
   Optional per-row fit provenance, supplied only for configural fits to
   verify eligibility for saturated zero contributions.
+
+- yuan_info:
+
+  Optional list of per-fit Yuan eligibility and dimension records.
+  Supplying it selects Yuan.
+
+- yuan_indices:
+
+  Requested experimental target-only Yuan index names.
 
 ## Value
 

@@ -23,10 +23,14 @@
 <url><loc>https://marklhc.github.io/clustinvar/reference/cluster_metric.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/cluster_scalar.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-adjust_cluster_pvalues.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/dot-apply_bartlett_correction.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/dot-apply_correction_columns.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-apply_stage_c_indices.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-apply_swain_correction.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-apply_swain_to_lrt.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/dot-apply_yuan_correction.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-assemble_cluster_results.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/dot-bartlett_correction_factor.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-clean_lavaan_options.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-cluster_admissibility.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-compute_pooled_cfi_tli.html</loc></url>
@@ -65,6 +69,9 @@
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-swain_rmsea.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-unwrap_efa_fit.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/dot-validate_fit_indices.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/dot-with_bartlett_correction.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/dot-with_yuan_correction.html</loc></url>
+<url><loc>https://marklhc.github.io/clustinvar/reference/dot-yuan_correction_factor.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/ess4_trust_moments.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/filter_clusters.html</loc></url>
 <url><loc>https://marklhc.github.io/clustinvar/reference/fiml_sb.html</loc></url>

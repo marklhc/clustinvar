@@ -86,7 +86,17 @@ pool_cluster_chisq(
   Character. Name of the base chi-square column to pool from. One of
   `"chisq"` (unscaled ML), `"chisq.scaled"` (e.g., MLR), or
   `"chisq.sb.fiml"` (custom SB-FIML). The corresponding `.swain` column
-  is used when available and `use_swain = TRUE`. Defaults to `NULL`,
+  is used when available and `use_swain = TRUE`. Use
+  `chisq_col = "chisq.yuan", use_swain = FALSE` to sum the
+  Yuan-corrected statistics from
+  [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md),
+  without a second correction or substitution for unavailable
+  corrections. Select
+  `chisq_col = "chisq.sb.fiml.yuan", use_swain = FALSE` for empirical
+  Yuan sensitivity on the custom SB-FIML statistic. The research-only
+  inputs `"chisq.bartlett"`, `"chisq.scaled.yuan"`, and
+  `"chisq.scaled.bartlett"` also require `use_swain = FALSE`; scaled
+  inputs still use the legacy scaled reweighting. Defaults to `NULL`,
   which auto-detects the column from the `chisq_family` attribute
   (backward compatible). Use `"chisq"` to pool the raw ML statistic.
 
@@ -102,15 +112,22 @@ pool_cluster_chisq(
   `NA` with a diagnostic. `"rmsea.robust.swain"` and
   `"cfi.robust.swain"` are experimental options for that same provenance
   when a Swain-corrected target is actually pooled (see Details).
-  `cluster_lrt` objects accept only `"rmsea.diff.multigroup"`
-  (multigroup RMSEA-D; see Details).
+  `"cfi.yuan"` and `"tli.yuan"` are experimental target-only
+  alternatives for complete/listwise ordinary ML fits. `cluster_lrt`
+  objects accept only `"rmsea.diff.multigroup"` (multigroup RMSEA-D; see
+  Details).
 
 - rmsea_ci:
 
   Logical. If `TRUE`, request approximate noncentral- chi-square
   confidence limits for pooled RMSEA. Supported only for configural,
-  unscaled, uncorrected standard ML fits with complete continuous data
-  and fitting provenance. Defaults to `FALSE`.
+  unscaled standard ML fits with complete continuous data and fitting
+  provenance. Supported selections are uncorrected `"chisq"` or
+  Yuan/Bartlett-corrected `"chisq.yuan"`/`"chisq.bartlett"`, with
+  `use_swain = FALSE`. For FIML, limits are available only when pooling
+  ordinary `"chisq.yuan"` and all contributors are verified complete
+  before any case removal. No interval is validated for incomplete FIML
+  or custom SB-FIML. Defaults to `FALSE`.
 
 - conf_level:
 
@@ -172,10 +189,10 @@ A one-row data frame containing:
   SB-FIML pooling requires the `n_j` column to be present.
 
 - Optional columns requested via `fit_indices`: `cfi`, `tli`,
-  `srmr.rms`, and supported robust indices `rmsea.robust`, `cfi.robust`,
-  `tli.robust`, `rmsea.robust.swain`, and `cfi.robust.swain`
-  (unsupported robust cases are `NA` with diagnostics). For
-  `cluster_lrt` results, the only optional column is
+  `cfi.yuan`, `tli.yuan`, `srmr.rms`, and supported robust indices
+  `rmsea.robust`, `cfi.robust`, `tli.robust`, `rmsea.robust.swain`, and
+  `cfi.robust.swain` (unsupported robust cases are `NA` with
+  diagnostics). For `cluster_lrt` results, the only optional column is
   `rmsea.diff.multigroup`.
 
 - For `pooling = "satterthwaite"`, the chi-square column is
@@ -229,7 +246,12 @@ normal likelihood. Pooling is descriptive. The `p.value` and any
 Swain-adjusted p-value are nominal reference tail areas, not calibrated
 joint tests of configural fit or invariance; the result carries a
 `p_value_note` attribute recording this. RMSEA confidence intervals and
-matching baseline/robust indices are not available for this family.
+matching baseline/robust indices are not available for this family. The
+`"chisq.sb.fiml.yuan"` variant likewise sums the selected statistics and
+is restricted to independent configural fits wherever the constraint is
+known. Its reference tail area and descriptive RMSEA are labeled as
+empirical sensitivity results using retained sample sizes, even when all
+observations are complete.
 
 When per-cluster fits use the Wishart likelihood
 (`likelihood = "wishart"` in
@@ -270,6 +292,14 @@ Retained blocks count toward the pooled cluster count and sample size
 and can contribute their matching baseline statistics to CFI/TLI. When
 all retained blocks are saturated, pooled p-value and RMSEA are
 undefined. Unverified zero-df rows without a correction remain omitted.
+Yuan pooling likewise retains zero-df rows only when a saturated
+configural fit was verified and recorded. Unavailable Yuan corrections
+are omitted rather than replaced with uncorrected statistics. If any
+contributor to ordinary `"chisq.yuan"` pooling used incomplete FIML,
+both the pooled nominal p-value and descriptive RMSEA are labeled
+empirical sensitivity results, including for configural fits. The
+attributes `yuan_contributor_modes` and `yuan_sensitivity_clusters`
+identify the actual contributing modes and sensitivity cluster IDs.
 Per-cluster Swain calculations can use fractional MLMVS df; neither that
 application nor the extension to robust-adjusted tests has been
 separately validated. Use MLMVS without Swain for robust inference. This
@@ -360,7 +390,21 @@ pairs. With scaled statistics, the printed summary labels ordinary `cfi`
 and `tli` as "scaled statistic" indices, distinct from `cfi.robust` and
 `tli.robust`. When only the other family's baseline pair is available,
 CFI/TLI are `NA` with a diagnostic; omnibus inference is unchanged.
-`srmr.rms` is a sample-size-weighted residual summary,
+Ordinary CFI/TLI are also unavailable for Yuan- or Bartlett-corrected
+statistics because they do not use the experimental target-only
+correction. Instead, `cfi.yuan` and `tli.yuan` compare the summed
+Yuan-corrected targets to the summed uncorrected ordinary ML
+independence baselines. Request a baseline-relative `fit_measures` name
+such as `"cfi.yuan"` in
+[`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+with `small_sample_correction = "yuan"`. Select
+`chisq_col = "chisq.yuan"` or `"chisq"` with `use_swain = FALSE`. The
+indices require verified matched corrected targets and baselines for
+every selected omnibus contributor; they never silently shrink that
+cohort or fall back to a scaled or corrected baseline. If available,
+`yuan_cfi_tli_included_clusters` records their cluster IDs. They are not
+available for incomplete FIML or for SB-FIML. `srmr.rms` is a
+sample-size-weighted residual summary,
 `sqrt(sum(w_j * srmr_j^2) / sum(w_j))` with `w_j = n_j - 1` under
 Wishart and `w_j = n_j` under normal likelihood; it is not automatically
 the conventional multilevel SRMR-within and is computed over its own
@@ -379,9 +423,11 @@ test, continuous complete/listwise data, known homogeneous likelihood,
 and known `n_constrained = 0`. Other robust paths, constrained fits,
 mismatched or unknown provenance, and invalid required scaling factors
 return `NA` with diagnostics. The uncorrected robust indices also return
-`NA` when the selected statistic is Swain-corrected. These are
-descriptive approximations, not validated joint multigroup inference or
-exact finite-sample corrections. `rmsea.robust` does not need baseline
+`NA` when the selected statistic is Swain-corrected. When used with
+pre-corrected research columns, uncorrected robust indices still use the
+raw target rather than the corrected target. These are descriptive
+approximations, not validated joint multigroup inference or exact
+finite-sample corrections. `rmsea.robust` does not need baseline
 statistics; robust CFI/TLI do, for the same complete matched cohort.
 
 Experimental `rmsea.robust.swain` and `cfi.robust.swain` use the exact

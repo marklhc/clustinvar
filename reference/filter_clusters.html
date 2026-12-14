@@ -39,7 +39,7 @@ pooling or likelihood ratio testing."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Filter Clusters by Admissibility and Fit Thresholds</h1>
-      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/R/filter-valid-clusters.R" class="external-link"><code>R/filter-valid-clusters.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/yuan2015-pilots-v1/R/filter-valid-clusters.R" class="external-link"><code>R/filter-valid-clusters.R</code></a></small>
       <div class="d-none name"><code>filter_clusters.Rd</code></div>
     </div>
 
@@ -81,7 +81,10 @@ without an <code>admissible</code> column skip the admissibility filter.</p></dd
 
 <dt id="arg-rmsea-cutoff">rmsea_cutoff<a class="anchor" aria-label="anchor" href="#arg-rmsea-cutoff"></a></dt>
 <dd><p><code>NULL</code> or a single finite real number. If supplied, also require RMSEA at or below this
-threshold. Column priority: <code>rmsea.sb.fiml.swain</code> &gt; <code>rmsea.scaled.swain</code> &gt;
+threshold. Yuan fits from <code><a href="cluster_fit.html">cluster_fit()</a></code> use <code>rmsea.yuan</code> (or
+<code>rmsea.sb.fiml.yuan</code> for custom SB-FIML), which
+must be present to apply the cutoff. Otherwise the column priority is
+<code>rmsea.sb.fiml.swain</code> &gt; <code>rmsea.scaled.swain</code> &gt;
 <code>rmsea.robust.swain</code> &gt; <code>rmsea.swain</code> &gt; <code>rmsea.sb.fiml</code> &gt;
 <code>rmsea.scaled</code> &gt; <code>rmsea.robust</code> &gt; <code>rmsea</code> (first found is used).
 Defaults to <code>NULL</code> (no filter).</p></dd>
@@ -89,7 +92,10 @@ Defaults to <code>NULL</code> (no filter).</p></dd>
 
 <dt id="arg-p-cutoff">p_cutoff<a class="anchor" aria-label="anchor" href="#arg-p-cutoff"></a></dt>
 <dd><p><code>NULL</code> or a single finite real number. If supplied, also require p-value at or above this
-threshold. Column priority: <code>pvalue.sb.fiml.swain</code> &gt; <code>pvalue.scaled.swain</code> &gt;
+threshold. Yuan fits from <code><a href="cluster_fit.html">cluster_fit()</a></code> use <code>pvalue.yuan</code> (or
+<code>pvalue.sb.fiml.yuan</code> for custom SB-FIML), which
+must be present to apply the cutoff. Otherwise the column priority is
+<code>pvalue.sb.fiml.swain</code> &gt; <code>pvalue.scaled.swain</code> &gt;
 <code>pvalue.swain</code> &gt; <code>pvalue.sb.fiml</code> &gt; <code>pvalue.scaled</code> &gt; <code>pvalue</code>
 (first found is used). Missing values in that column are excluded without
 falling back to another column. Multiplicity-adjusted columns are not used

@@ -33,7 +33,7 @@ different constraint levels to evaluate measurement invariance across clusters."
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Evaluate Cluster-Specific Fit with Optional Constraint Levels</h1>
-      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/R/fit_cluster_data.R" class="external-link"><code>R/fit_cluster_data.R</code></a>, <a href="https://github.com/marklhc/clustinvar/blob/master/R/fit_cluster_mcfa.R" class="external-link"><code>R/fit_cluster_mcfa.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/yuan2015-pilots-v1/R/fit_cluster_data.R" class="external-link"><code>R/fit_cluster_data.R</code></a>, <a href="https://github.com/marklhc/clustinvar/blob/yuan2015-pilots-v1/R/fit_cluster_mcfa.R" class="external-link"><code>R/fit_cluster_mcfa.R</code></a></small>
       <div class="d-none name"><code>cluster_fit.Rd</code></div>
     </div>
 
@@ -57,7 +57,8 @@ different constraint levels to evaluate measurement invariance across clusters.<
 <span>  adjust <span class="op">=</span> <span class="st">"BH"</span>,</span>
 <span>  return_lavaan <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  fit_function_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>  <span class="va">...</span></span>
+<span>  <span class="va">...</span>,</span>
+<span>  small_sample_correction <span class="op">=</span> <span class="st">"swain"</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">cluster_fit</span><span class="op">(</span>x <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span>
@@ -71,7 +72,8 @@ different constraint levels to evaluate measurement invariance across clusters.<
 <span>  swain_correction <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  adjust <span class="op">=</span> <span class="st">"BH"</span>,</span>
 <span>  return_lavaan <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  <span class="va">...</span></span>
+<span>  <span class="va">...</span>,</span>
+<span>  small_sample_correction <span class="op">=</span> <span class="st">"swain"</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Default S3 method</span></span>
@@ -87,7 +89,8 @@ different constraint levels to evaluate measurement invariance across clusters.<
 <span>  swain_correction <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  adjust <span class="op">=</span> <span class="st">"BH"</span>,</span>
 <span>  return_lavaan <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  <span class="va">...</span></span>
+<span>  <span class="va">...</span>,</span>
+<span>  small_sample_correction <span class="op">=</span> <span class="st">"swain"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -137,7 +140,12 @@ numeric <code>NA</code> and omitted measures are identified in <code>note</code>
 <code>srmr</code> here and <code>fit_indices = "srmr.rms"</code> in <code><a href="pool_cluster_chisq.html">pool_cluster_chisq()</a></code>
 for pooled SRMR. Swain columns are derived from base measures when
 correction is enabled; requesting their names does not enable correction
-or add the base measures.</p></dd>
+or add the base measures. With Yuan selected, the base chi-square, df,
+and p-value are always included; <code>rmsea</code> or <code>rmsea.yuan</code> also requests
+the base RMSEA. Request <code>cfi.yuan</code> and/or <code>tli.yuan</code> to collect the
+ordinary independence baseline and compute experimental target-only
+indices for eligible complete/listwise ML fits. Request <code>cfi</code> and/or
+<code>tli</code> separately to also report the uncorrected indices.</p></dd>
 
 
 <dt id="arg-constraint">constraint<a class="anchor" aria-label="anchor" href="#arg-constraint"></a></dt>
@@ -155,7 +163,9 @@ currently supports only <code>"none"</code>.</p></dd>
 
 
 <dt id="arg-swain-correction">swain_correction<a class="anchor" aria-label="anchor" href="#arg-swain-correction"></a></dt>
-<dd><p>A single <code>TRUE</code> or <code>FALSE</code>. If <code>TRUE</code> (default), applies Swain's (1975)
+<dd><p>A single <code>TRUE</code> or <code>FALSE</code>. If
+<code>small_sample_correction</code> is omitted, <code>TRUE</code> (default) selects Swain
+and <code>FALSE</code> disables correction. Swain's (1975) method applies a
 small-sample correction to chi-square statistics for each cluster and
 adds the corrected values as new columns, alongside the always-present
 uncorrected statistics. For unscaled fit measures this adds <code>chisq.swain</code>,
@@ -166,8 +176,8 @@ Swain-corrected versions (<code>rmsea.swain</code>, <code>rmsea.scaled.swain</co
 <code>rmsea.robust.swain</code>) are added too. If both raw and scaled families
 are present, each uses its own degrees of freedom; <code>c.swain</code> records
 the active (scaled) family's factor. The base columns (<code>chisq</code>,
-<code>chisq.scaled</code>, etc.) are never overwritten. If <code>FALSE</code>, no correction
-columns are added. Outside <code>test = "fiml.sb"</code>, Swain requires a verified
+<code>chisq.scaled</code>, etc.) are never overwritten. Outside
+<code>test = "fiml.sb"</code>, Swain requires a verified
 covariance-only test. A mean structure is allowed if all observed means
 can vary freely at fixed covariance. If means are restricted or this
 condition cannot be verified, the corrected values are <code>NA</code> and <code>note</code>
@@ -217,6 +227,14 @@ calls to <code><a href="cluster_metric.html">cluster_metric()</a></code>, <code>
 observations (see Details).</p></dd>
 
 
+<dt id="arg-small-sample-correction">small_sample_correction<a class="anchor" aria-label="anchor" href="#arg-small-sample-correction"></a></dt>
+<dd><p>A single string, named exactly:
+<code>"swain"</code> (default), <code>"none"</code>, or <code>"yuan"</code> (Yuan's 2005 small-sample
+correction, not a Yuan–Bentler robust test). If both selectors are
+supplied, <code>swain_correction</code> must be <code>TRUE</code> for <code>"swain"</code> and <code>FALSE</code>
+for <code>"none"</code> or <code>"yuan"</code>.</p></dd>
+
+
 <dt id="arg-sample-cov">sample.cov<a class="anchor" aria-label="anchor" href="#arg-sample-cov"></a></dt>
 <dd><p>A named covariance matrix for one cluster, or a named list
 of covariance matrices for multiple clusters. Matrices should use the
@@ -250,12 +268,19 @@ with one row per reported cluster containing:</p><ul><li><p><code>cluster</code>
 <li><p><code>n_j</code>: Sample size in that cluster</p></li>
 <li><p>Fit measure columns as requested, using lavaan's native (dot-style)
 naming, e.g. <code>chisq</code>, <code>df</code>, <code>pvalue</code>, <code>rmsea</code> for unscaled measures.</p></li>
-<li><p>When <code>swain_correction = TRUE</code>, additional <code>chisq.swain</code> /
+<li><p>When Swain is selected, additional <code>chisq.swain</code> /
 <code>chisq.scaled.swain</code>, <code>pvalue.swain</code> / <code>pvalue.scaled.swain</code>,
 <code>rmsea.swain</code> / <code>rmsea.scaled.swain</code> / <code>rmsea.robust.swain</code> (as
 applicable), and <code>c.swain</code> columns. When <code>df &lt;= 0</code> (saturated cluster
 model), the Swain correction is not applied and <code>c.swain = NA</code> for
 that row.</p></li>
+<li><p>When Yuan is selected, additional <code>chisq.yuan</code>, <code>pvalue.yuan</code>, and
+<code>c.yuan</code> columns, plus <code>rmsea.yuan</code> when base RMSEA is returned.
+For custom SB-FIML, the corrected columns are <code>chisq.sb.fiml.yuan</code>,
+<code>pvalue.sb.fiml.yuan</code>, and <code>rmsea.sb.fiml.yuan</code> (factor <code>c.yuan</code>).
+Ineligible corrections are <code>NA</code> and explained in <code>note</code>, without
+changing the base statistics or admissibility. The <code>yuan_info</code>
+attribute contains per-cluster eligibility and data-mode records.</p></li>
 <li><p>When <code>adjust</code> is not <code>"none"</code> or <code>NULL</code>, adjusted p-value columns with
 an <code>.adj</code> suffix (e.g., <code>pvalue.adj</code>, <code>pvalue.scaled.swain.adj</code>).</p></li>
 <li><p><code>note</code>: Any warnings (e.g., <code>"n_j &lt;= P"</code>, <code>"Fit failed"</code>)</p></li>
@@ -279,6 +304,35 @@ records their IDs, and one warning lists them unless <code>warn = FALSE</code> i
 explicitly supplied. This includes whole clusters dropped for missing
 fixed exogenous variables under ordinary FIML (<code>missing = "ml"</code>); the
 <code>missing = "ml.x"</code> option does not apply that deletion.</p>
+<p>Yuan is available for ordinary standard-test, continuous ML covariance-
+structure tests using listwise observations or Wishart covariance moments.
+The normal and Wishart likelihoods use
+effective cluster sizes of N and N minus 1, respectively. The correction
+uses the numbers of observed and latent variables in the actual cluster
+model; between-level factors in a multilevel reference are not counted.
+Mean structures are allowed only when observed means can vary freely at
+fixed covariance. Scaled lavaan tests (including MLR with FIML), inequality
+constraints, finite bounds on free parameters, and unverified
+covariance-only tests receive no Yuan correction; no other correction
+is substituted. To pool Yuan explicitly, use
+<code>pool_cluster_chisq(result, chisq_col = "chisq.yuan", use_swain = FALSE)</code>.
+A verified saturated configural fit can contribute zero to this pooled
+statistic, but has no local correction factor, p-value, or RMSEA.</p>
+<p>For ordinary normal-ML FIML (<code>likelihood = "normal", missing = "ml"</code>),
+Yuan uses the same complete-data correction as normal listwise ML when
+all modeled observations were complete before deletion and retained.
+With incomplete FIML, the same factor using the retained sample size
+is an empirical sensitivity analysis, not a pattern-specific calibration:
+the p-value is nominal and RMSEA is descriptive. The same sensitivity
+calculation can instead be applied to the custom SB-FIML statistic
+(<code>test = "fiml.sb"</code>); this is not a Yuan–Bentler robust test. Pool the
+latter explicitly with <code>chisq_col = "chisq.sb.fiml.yuan", use_swain = FALSE</code>.</p>
+<p>The experimental <code>cfi.yuan</code> and <code>tli.yuan</code> use the Yuan-adjusted target
+against the uncorrected ordinary ML independence model fitted to the same
+observations (or covariance moments). No Yuan or Bartlett factor is
+applied to the baseline. These indices require the verified matching
+baseline and are not available for incomplete FIML, custom SB-FIML, or
+scaled robust statistics. SRMR is not changed.</p>
 <p>Calling <code>cluster_fit()</code> on an existing <code>cluster_fit</code> object is an error;
 use <code><a href="cluster_invariance.html">cluster_invariance()</a></code> for invariance analysis or <code><a href="filter_clusters.html">filter_clusters()</a></code>
 to select clusters.</p>

@@ -20,7 +20,8 @@ cluster_fit(
   adjust = "BH",
   return_lavaan = FALSE,
   fit_function_args = list(),
-  ...
+  ...,
+  small_sample_correction = "swain"
 )
 
 cluster_fit(x = NULL, ...)
@@ -34,7 +35,8 @@ cluster_fit(
   swain_correction = TRUE,
   adjust = "BH",
   return_lavaan = FALSE,
-  ...
+  ...,
+  small_sample_correction = "swain"
 )
 
 # Default S3 method
@@ -50,7 +52,8 @@ cluster_fit(
   swain_correction = TRUE,
   adjust = "BH",
   return_lavaan = FALSE,
-  ...
+  ...,
+  small_sample_correction = "swain"
 )
 ```
 
@@ -106,7 +109,13 @@ cluster_fit(
   [`pool_cluster_chisq()`](https://marklhc.github.io/clustinvar/reference/pool_cluster_chisq.md)
   for pooled SRMR. Swain columns are derived from base measures when
   correction is enabled; requesting their names does not enable
-  correction or add the base measures.
+  correction or add the base measures. With Yuan selected, the base
+  chi-square, df, and p-value are always included; `rmsea` or
+  `rmsea.yuan` also requests the base RMSEA. Request `cfi.yuan` and/or
+  `tli.yuan` to collect the ordinary independence baseline and compute
+  experimental target-only indices for eligible complete/listwise ML
+  fits. Request `cfi` and/or `tli` separately to also report the
+  uncorrected indices.
 
 - constraint:
 
@@ -125,19 +134,20 @@ cluster_fit(
 
 - swain_correction:
 
-  A single `TRUE` or `FALSE`. If `TRUE` (default), applies
-  Swain's (1975) small-sample correction to chi-square statistics for
-  each cluster and adds the corrected values as new columns, alongside
-  the always-present uncorrected statistics. For unscaled fit measures
-  this adds `chisq.swain`, `pvalue.swain`, and `c.swain`; for scaled fit
-  measures it adds `chisq.scaled.swain`, `pvalue.scaled.swain`, and
-  `c.swain`. If RMSEA (`rmsea`/`rmsea.scaled`) or robust RMSEA
-  (`rmsea.robust`) is requested, Swain-corrected versions
-  (`rmsea.swain`, `rmsea.scaled.swain`, `rmsea.robust.swain`) are added
-  too. If both raw and scaled families are present, each uses its own
-  degrees of freedom; `c.swain` records the active (scaled) family's
-  factor. The base columns (`chisq`, `chisq.scaled`, etc.) are never
-  overwritten. If `FALSE`, no correction columns are added. Outside
+  A single `TRUE` or `FALSE`. If `small_sample_correction` is omitted,
+  `TRUE` (default) selects Swain and `FALSE` disables correction.
+  Swain's (1975) method applies a small-sample correction to chi-square
+  statistics for each cluster and adds the corrected values as new
+  columns, alongside the always-present uncorrected statistics. For
+  unscaled fit measures this adds `chisq.swain`, `pvalue.swain`, and
+  `c.swain`; for scaled fit measures it adds `chisq.scaled.swain`,
+  `pvalue.scaled.swain`, and `c.swain`. If RMSEA
+  (`rmsea`/`rmsea.scaled`) or robust RMSEA (`rmsea.robust`) is
+  requested, Swain-corrected versions (`rmsea.swain`,
+  `rmsea.scaled.swain`, `rmsea.robust.swain`) are added too. If both raw
+  and scaled families are present, each uses its own degrees of freedom;
+  `c.swain` records the active (scaled) family's factor. The base
+  columns (`chisq`, `chisq.scaled`, etc.) are never overwritten. Outside
   `test = "fiml.sb"`, Swain requires a verified covariance-only test. A
   mean structure is allowed if all observed means can vary freely at
   fixed covariance. If means are restricted or this condition cannot be
@@ -198,6 +208,13 @@ cluster_fit(
   `test = "fiml.sb"` selects the custom SB-FIML correction for raw
   observations (see Details).
 
+- small_sample_correction:
+
+  A single string, named exactly: `"swain"` (default), `"none"`, or
+  `"yuan"` (Yuan's 2005 small-sample correction, not a Yuan–Bentler
+  robust test). If both selectors are supplied, `swain_correction` must
+  be `TRUE` for `"swain"` and `FALSE` for `"none"` or `"yuan"`.
+
 - sample.cov:
 
   A named covariance matrix for one cluster, or a named list of
@@ -237,12 +254,20 @@ one row per reported cluster containing:
 - Fit measure columns as requested, using lavaan's native (dot-style)
   naming, e.g. `chisq`, `df`, `pvalue`, `rmsea` for unscaled measures.
 
-- When `swain_correction = TRUE`, additional `chisq.swain` /
+- When Swain is selected, additional `chisq.swain` /
   `chisq.scaled.swain`, `pvalue.swain` / `pvalue.scaled.swain`,
   `rmsea.swain` / `rmsea.scaled.swain` / `rmsea.robust.swain` (as
   applicable), and `c.swain` columns. When `df <= 0` (saturated cluster
   model), the Swain correction is not applied and `c.swain = NA` for
   that row.
+
+- When Yuan is selected, additional `chisq.yuan`, `pvalue.yuan`, and
+  `c.yuan` columns, plus `rmsea.yuan` when base RMSEA is returned. For
+  custom SB-FIML, the corrected columns are `chisq.sb.fiml.yuan`,
+  `pvalue.sb.fiml.yuan`, and `rmsea.sb.fiml.yuan` (factor `c.yuan`).
+  Ineligible corrections are `NA` and explained in `note`, without
+  changing the base statistics or admissibility. The `yuan_info`
+  attribute contains per-cluster eligibility and data-mode records.
 
 - When `adjust` is not `"none"` or `NULL`, adjusted p-value columns with
   an `.adj` suffix (e.g., `pvalue.adj`, `pvalue.scaled.swain.adj`).
@@ -271,6 +296,39 @@ one warning lists them unless `warn = FALSE` is explicitly supplied.
 This includes whole clusters dropped for missing fixed exogenous
 variables under ordinary FIML (`missing = "ml"`); the `missing = "ml.x"`
 option does not apply that deletion.
+
+Yuan is available for ordinary standard-test, continuous ML covariance-
+structure tests using listwise observations or Wishart covariance
+moments. The normal and Wishart likelihoods use effective cluster sizes
+of N and N minus 1, respectively. The correction uses the numbers of
+observed and latent variables in the actual cluster model; between-level
+factors in a multilevel reference are not counted. Mean structures are
+allowed only when observed means can vary freely at fixed covariance.
+Scaled lavaan tests (including MLR with FIML), inequality constraints,
+finite bounds on free parameters, and unverified covariance-only tests
+receive no Yuan correction; no other correction is substituted. To pool
+Yuan explicitly, use
+`pool_cluster_chisq(result, chisq_col = "chisq.yuan", use_swain = FALSE)`.
+A verified saturated configural fit can contribute zero to this pooled
+statistic, but has no local correction factor, p-value, or RMSEA.
+
+For ordinary normal-ML FIML (`likelihood = "normal", missing = "ml"`),
+Yuan uses the same complete-data correction as normal listwise ML when
+all modeled observations were complete before deletion and retained.
+With incomplete FIML, the same factor using the retained sample size is
+an empirical sensitivity analysis, not a pattern-specific calibration:
+the p-value is nominal and RMSEA is descriptive. The same sensitivity
+calculation can instead be applied to the custom SB-FIML statistic
+(`test = "fiml.sb"`); this is not a Yuan–Bentler robust test. Pool the
+latter explicitly with
+`chisq_col = "chisq.sb.fiml.yuan", use_swain = FALSE`.
+
+The experimental `cfi.yuan` and `tli.yuan` use the Yuan-adjusted target
+against the uncorrected ordinary ML independence model fitted to the
+same observations (or covariance moments). No Yuan or Bartlett factor is
+applied to the baseline. These indices require the verified matching
+baseline and are not available for incomplete FIML, custom SB-FIML, or
+scaled robust statistics. SRMR is not changed.
 
 Calling `cluster_fit()` on an existing `cluster_fit` object is an error;
 use

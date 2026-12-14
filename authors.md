@@ -7,7 +7,7 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/marklhc/clustinvar/blob/master/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/marklhc/clustinvar/blob/yuan2015-pilots-v1/DESCRIPTION)
 
 Lai H (2026). *clustinvar: Cluster-Level Measurement Invariance
 Testing*. R package version 0.1.0,

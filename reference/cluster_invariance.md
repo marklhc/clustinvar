@@ -33,10 +33,7 @@ cluster_invariance(
   ...,
   estimator = NULL,
   likelihood = NULL,
-  metric_rmsea_swain = FALSE,
-  scalar_rmsea_swain = FALSE,
-  cfi_robust = FALSE,
-  cfi_robust_swain = FALSE
+  small_sample_correction = "swain"
 )
 ```
 
@@ -138,8 +135,8 @@ cluster_invariance(
   [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md).
   Swain is on by default for fresh ordinary-ML fits and off by default
   for fresh robust fits. Set `swain_correction = TRUE` to add
-  per-cluster sensitivity diagnostics for a fresh robust fit. A reused
-  `cluster_fit` table is not replaced or readjusted: existing Swain
+  per-cluster sensitivity diagnostics for a fresh robust fit. Reused
+  `cluster_fit` input is never refitted or readjusted: existing Swain
   columns are preserved even with `FALSE`, and explicit `TRUE` requires
   a stored `chisq.scaled.swain` column for robust fits.
 
@@ -161,41 +158,19 @@ cluster_invariance(
 - likelihood:
 
   Optional likelihood for raw-data configural fits. `NULL` resolves to
-  `"wishart"` for ordinary ML and `"normal"` for robust aliases.
-  Ordinary `estimator = "ML"` requires `likelihood = "wishart"`. For
-  metric or scalar models fitted from raw data, robust
-  `method = "profile"` requires `estimator = "MLM"` and explicit
-  `likelihood = "wishart"`. Robust `method = "md"` supports the robust
-  aliases listed under `estimator`.
+  `"wishart"` for ordinary ML and `"normal"` for robust aliases. This
+  release supports only `"wishart"` with `estimator = "ML"`.
 
-- metric_rmsea_swain:
+- small_sample_correction:
 
-  Logical. Request the experimental Swain-adjusted absolute robust
-  metric RMSEA for a verified MLM Wishart metric profile. Default
-  `FALSE`; independent of the configural `swain_correction` setting. See
-  [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
-  for eligibility and the point estimate's limits.
-
-- scalar_rmsea_swain:
-
-  Logical. Request the experimental Swain sensitivity estimate of
-  absolute robust scalar RMSEA for a verified MLM Wishart scalar
-  profile. Default `FALSE`, independent of `swain_correction` and
-  `metric_rmsea_swain`. See
-  [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)
-  for eligibility and the limits of this extrapolation to mean
-  restrictions.
-
-- cfi_robust:
-
-  Logical. Request absolute robust CFI for a verified MLM Wishart metric
-  or scalar profile. Default `FALSE`.
-
-- cfi_robust_swain:
-
-  Logical. Request both ordinary robust CFI and a separate experimental
-  Swain sensitivity estimate. Default `FALSE`. Independent of the
-  configural and absolute RMSEA Swain switches.
+  Configural-stage correction: `"swain"`, `"none"`, or `"yuan"` (Yuan's
+  2005 small-sample correction). If omitted, the legacy
+  `swain_correction` behavior applies. If both are supplied,
+  `swain_correction` must be `TRUE` for `"swain"` and `FALSE` otherwise.
+  For stored input, omission or `"none"` preserves the results as
+  stored; `"yuan"` requires existing Yuan columns and records and does
+  not refit or readjust them. Explicit `"swain"` follows the legacy
+  `TRUE` behavior.
 
 ## Value
 
@@ -213,10 +188,10 @@ unchanged.
 ## Details
 
 Raw-data input fits the model separately within each cluster (Wishart
-likelihood and ordinary ML by default, expected information) with a mean
-structure so the same fits support metric and scalar models; no pooled
-reference model is estimated, and at least two clusters are required in
-every input mode. Covariance-moment input uses the
+likelihood, ordinary ML, expected information) with a mean structure so
+the same fits support metric and scalar models; no pooled reference
+model is estimated, and at least two clusters are required in every
+input mode. Covariance-moment input uses the
 [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
 moment interface: supply `sample.cov` (unbiased covariance matrices),
 optionally `sample.mean`, and the required `sample.nobs`, with one entry
@@ -276,6 +251,30 @@ with fit thresholds, their usual column-selection rules apply. Use
 `use_swain = FALSE` to pool the base statistics where eligible; legacy
 scaled pooling still excludes MLMV and MLMVS.
 
+Yuan adds `chisq.yuan`, `c.yuan`, `pvalue.yuan`, and `rmsea.yuan` to the
+fresh `$configural` table, with p-values adjusted separately when
+requested. It is available for ordinary continuous, standard-test
+Wishart ML on listwise observations or covariance moments, using the
+retained cluster size minus one. A mean structure is allowed only if all
+observed means can vary freely at fixed covariance. Ineligible fits
+retain their base statistics and admissibility. Yuan cannot be requested
+with robust estimators and is not a Yuan–Bentler test. Stored Yuan
+results from
+[`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+retain their original interpretation, including nominal tails and
+descriptive RMSEA for incomplete FIML sensitivity; this does not enable
+fresh FIML fitting.
+
+Yuan changes only the configural table, even for a metric or scalar
+request. It does not change `configural_test`, the MD statistic, profile
+likelihood-ratio tests, [`anova()`](https://rdrr.io/r/stats/anova.html),
+or
+[`cluster_lrt()`](https://marklhc.github.io/clustinvar/reference/cluster_lrt.md).
+To sum the corrected configural statistics explicitly, use
+`pool_cluster_chisq(fit$configural, chisq_col = "chisq.yuan", use_swain = FALSE)`.
+This pools the available corrected statistics; it is not a joint
+invariance test.
+
 Inference assumes independent clusters, regular locally identified
 models with interior parameters, and common observed units and origins.
 Retained `std.ov = TRUE` is unsupported: cluster-specific
@@ -287,43 +286,13 @@ identification or interiority. Listwise inference targets the
 complete-case population; missingness and selection of clusters
 (especially by fit) can change the target and invalidate nominal
 reference probabilities. It is not an automatic full-population
-inference. Metric and scalar models support robust estimators with
-`method = "md"`. For metric and scalar models, `method = "profile"` also
-supports continuous, listwise, unweighted MLM with Wishart likelihood.
-It uses the same model-based profile optimizer as ordinary ML and, when
-verified, adds a joint Satorra-Bentler (2001) difference test against
-configural under `result$profile$likelihood_ratio_scaled`. Both profiles
-compute the joint traces from the retained cases and distributed fits,
-without a multigroup refit. Scalar profiles also compare against an
-internally fitted distributed metric endpoint in
-`result$profile$likelihood_ratio_scaled_vs_metric`. If robust scalar MD
-covariance is unavailable, the scalar MLM profile can use a
-covariance-free start without reporting an MD test. The MLM profile
-method provides absolute robust RMSEA and robust RMSEA-D point estimates
-in `result$profile$fit_indices`. These results are distinct from the
-exploratory `configural_test`; `swain_correction` does not affect the
-joint test, the fit indices, or the unscaled profile LR. See
-[`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
-and
-[`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)
-for eligibility and unavailable-test diagnostics. With
-`metric_rmsea_swain = TRUE` for metric profiles or
-`scalar_rmsea_swain = TRUE` for scalar profiles, the separate
-experimental estimate and its availability are reported in
-`result$profile$fit_indices$swain`. For metric or scalar
-`method = "profile"`, request `cfi_robust = TRUE` for robust absolute
-CFI or `cfi_robust_swain = TRUE` for both ordinary and experimental
-Swain CFI. The results and availability diagnostics are in
-`result$profile$fit_indices$cfi` and
-`result$profile$fit_indices$cfi_swain`, respectively. Both use the same
-analytic independence baseline on the selected complete cases. These
-requests do not enable either RMSEA sensitivity estimate or the
-configural Swain correction. Robust MD uses the complete delta-method
-covariance from lavaan's robust parameter covariance and reports an
-asymptotic Wald-type equality test. It does not apply configural scaling
-factors, shifts, Swain, or multiple-testing corrections to Q. Robust MD
-accepts listwise fits or eligible retained normal-likelihood MLR FIML
-fits (see
+inference. Metric and scalar models support robust estimators only with
+`method = "md"`; the profile optimizer remains ordinary-ML Wishart
+machinery. Robust MD uses the complete delta-method covariance from
+lavaan's robust parameter covariance and reports an asymptotic Wald-type
+equality test. It does not apply configural scaling factors, shifts,
+Swain, or multiple-testing corrections to Q. Robust MD accepts listwise
+fits or eligible retained normal-likelihood MLR FIML fits (see
 [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
 for settings). Supply the latter as `cluster_fit` input; the raw-data
 interface still uses listwise handling. For retained FIML fits,
