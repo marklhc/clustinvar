@@ -71,11 +71,11 @@
     if (!inherits(results, "cluster_fit")) {
         return(unavailable("RMSEA CI requires cluster_fit provenance metadata."))
     }
-    ci_columns <- c("chisq", "chisq.yuan", "chisq.yuan2015", "chisq.bartlett")
+    ci_columns <- c("chisq", "chisq.yuan2005", "chisq.yuan2015", "chisq.bartlett")
     if (!pool_col %in% ci_columns || isTRUE(use_swain)) {
         return(unavailable(paste0(
             "RMSEA CI is supported only for unscaled, uncorrected or ",
-            "Yuan/Bartlett-corrected chi-square pooling (",
+            "Yuan 2005, Yuan 2015, or Bartlett-corrected chi-square pooling (",
             paste(ci_columns, collapse = ", "), " with use_swain = FALSE)."
         )))
     }
@@ -96,11 +96,13 @@
     }
     selected <- provenance[match(ids, names(provenance))]
     yuan_modes <- if (pool_col == "chisq.yuan2015") .yuan2015_modes(results)[rows] else
-        vapply(.yuan_records(results)[rows], function(row) row$mode %||% "unknown", character(1))
-    yuan <- pool_col %in% c("chisq.yuan", "chisq.yuan2015")
-    if (yuan &&
+        vapply(.yuan2005_records(results)[rows], function(row) row$mode %||% "unknown", character(1))
+    uses_yuan_correction <- pool_col %in% c("chisq.yuan2005", "chisq.yuan2015")
+    if (uses_yuan_correction &&
         any(yuan_modes == "incomplete_fiml_sensitivity")) {
-        return(unavailable("No validated RMSEA confidence interval for incomplete FIML Yuan sensitivity."))
+        version <- if (pool_col == "chisq.yuan2015") "2015" else "2005"
+        return(unavailable(paste("No validated RMSEA confidence interval for incomplete FIML",
+                                 "Yuan", version, "sensitivity.")))
     }
     fields <- c("estimator", "estimator.effective", "test", "likelihood",
                 "missing", "categorical")
@@ -118,7 +120,7 @@
             .rmsea_ci_standard_test(p, fits[[ids[i]]]) &&
             p$likelihood %in% c("wishart", "normal") &&
             (identical(p$missing, "listwise") ||
-                (yuan && identical(p$missing, "ml") &&
+                (uses_yuan_correction && identical(p$missing, "ml") &&
                     identical(p$likelihood, "normal") && yuan_modes[i] == "complete_fiml")) &&
             identical(p$categorical, "FALSE")
     }, logical(1))

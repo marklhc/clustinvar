@@ -79,8 +79,9 @@
 
 ## Small-sample corrections
 
-* `"yuan"` / `"yuan2015"` now adds `.yuan2015` chi-square, p-value, and
-  available RMSEA columns for verified ML-family fits, including heuristic
+* `"yuan"` and `"yuan2015"` select Yuan, Tian & Yanagihara (2015) and add
+  `.yuan2015` chi-square, p-value, and available RMSEA columns for verified
+  ML-family fits, including heuristic
   scaled tests and retained-N sensitivities for incomplete FIML and SB-FIML.
   Small retained samples (`N < max(50, 2*p)`) and `p < 6` trigger one warning
   and row notes, without discarding the correction. Swain remains the default
@@ -90,14 +91,16 @@
   provide pooled RMSEA, approximate intervals, or experimental robust
   indices; pooled tails are nominal. `filter_clusters()` prioritizes corrected
   p-values and RMSEA and no longer has a `p_value_family` argument.
-  `configural_diagnostics = "yuan2015"` exposes stored diagnostics without
-  changing estimation in `cluster_metric()` and `cluster_scalar()`.
-* Select `"yuan2005"` for the previous development version's `"yuan"` behavior
-  and `.yuan` columns. This includes legacy FIML sensitivities, approximate
+  `configural_diagnostics = "yuan"` or `"yuan2015"` exposes stored 2015
+  diagnostics without changing estimation in `cluster_metric()` and
+  `cluster_scalar()`.
+* Select `"yuan2005"` for the legacy Yuan (2005)/Herzog–Boomsma correction
+  and its `.yuan2005` columns. This includes legacy FIML sensitivities, approximate
   pooled RMSEA intervals for eligible complete fits, and experimental
-  `cfi.yuan`/`tli.yuan` against uncorrected independence baselines.
-  `cluster_metric()` and `cluster_scalar()` still use
-  `configural_diagnostics = "yuan"` to report stored Yuan 2005 diagnostics.
+  `cfi.yuan2005`/`tli.yuan2005` against uncorrected independence baselines.
+  `cluster_metric()` and `cluster_scalar()` use
+  `configural_diagnostics = "yuan2005"` to report stored Yuan 2005 diagnostics.
+  The old unversioned column names are rejected with migration guidance.
 
 ## Profile estimation
 

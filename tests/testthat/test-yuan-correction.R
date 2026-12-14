@@ -1,7 +1,7 @@
-test_that(".yuan_correction_factor computes the hand-derived formula", {
+test_that(".yuan2005_correction_factor computes the hand-derived formula", {
     # Herzog and Boomsma (2009, Equation 10): 1 - (2k + 2p + 7) / (6n).
     expect_equal(
-        clustinvar:::.yuan_correction_factor(240, 200, 24, 4),
+        clustinvar:::.yuan2005_correction_factor(240, 200, 24, 4),
         1 - (2 * 4 + 2 * 24 + 7) / (6 * 200),
         tolerance = 1e-10
     )
@@ -16,29 +16,29 @@ test_that(".bartlett_correction_factor computes the hand-derived formula", {
     )
 })
 
-test_that("Yuan and Bartlett coincide when k = 1", {
+test_that("Yuan 2005 and Bartlett coincide when k = 1", {
     expect_equal(
-        clustinvar:::.yuan_correction_factor(5, 100, 4, 1),
+        clustinvar:::.yuan2005_correction_factor(5, 100, 4, 1),
         clustinvar:::.bartlett_correction_factor(5, 100, 4, 1),
         tolerance = 1e-12
     )
 })
 
-test_that("Yuan is less corrective than Bartlett but is not ordered against Swain", {
+test_that("Yuan 2005 is less corrective than Bartlett but is not ordered against Swain", {
     p <- 8
     d <- 22
     n <- 20
     k <- 2
     bartlett <- clustinvar:::.bartlett_correction_factor(d, n, p, k)
-    yuan <- clustinvar:::.yuan_correction_factor(d, n, p, k)
+    yuan2005 <- clustinvar:::.yuan2005_correction_factor(d, n, p, k)
     swain <- clustinvar:::.swain_correction_factor(d, n, p)
 
-    expect_lt(bartlett, yuan)
-    expect_lt(yuan, swain)
+    expect_lt(bartlett, yuan2005)
+    expect_lt(yuan2005, swain)
     expect_lt(swain, 1)
 
     expect_lt(.swain_correction_factor(1, 100, 25),
-              .yuan_correction_factor(1, 100, 25, 2))
+              .yuan2005_correction_factor(1, 100, 25, 2))
 })
 
 test_that("Swain matches the Herzog and Boomsma worked example", {
@@ -47,26 +47,26 @@ test_that("Swain matches the Herzog and Boomsma worked example", {
                  0.819, tolerance = 1e-3)
 })
 
-test_that("Yuan correction factor respects n_minus", {
+test_that("Yuan 2005 correction factor respects n_minus", {
     expect_equal(
-        clustinvar:::.yuan_correction_factor(5, 100, 4, 1, n_minus = TRUE),
+        clustinvar:::.yuan2005_correction_factor(5, 100, 4, 1, n_minus = TRUE),
         1 - (2 + 8 + 7) / (6 * 99),
         tolerance = 1e-12
     )
 })
 
-test_that("Yuan correction factor returns NA for invalid inputs", {
-    expect_true(is.na(clustinvar:::.yuan_correction_factor(0, 100, 4, 1)))
-    expect_true(is.na(clustinvar:::.yuan_correction_factor(-1, 100, 4, 1)))
-    expect_true(is.na(clustinvar:::.yuan_correction_factor(NA, 100, 4, 1)))
-    expect_true(is.na(clustinvar:::.yuan_correction_factor(11, 100, 4, 1)))
-    expect_true(is.na(clustinvar:::.yuan_correction_factor(5, 0, 4, 1)))
-    expect_true(is.na(clustinvar:::.yuan_correction_factor(5, 100, 4, NA)))
-    expect_true(is.na(clustinvar:::.yuan_correction_factor(5, 100, 4, -1)))
+test_that("Yuan 2005 correction factor returns NA for invalid inputs", {
+    expect_true(is.na(clustinvar:::.yuan2005_correction_factor(0, 100, 4, 1)))
+    expect_true(is.na(clustinvar:::.yuan2005_correction_factor(-1, 100, 4, 1)))
+    expect_true(is.na(clustinvar:::.yuan2005_correction_factor(NA, 100, 4, 1)))
+    expect_true(is.na(clustinvar:::.yuan2005_correction_factor(11, 100, 4, 1)))
+    expect_true(is.na(clustinvar:::.yuan2005_correction_factor(5, 0, 4, 1)))
+    expect_true(is.na(clustinvar:::.yuan2005_correction_factor(5, 100, 4, NA)))
+    expect_true(is.na(clustinvar:::.yuan2005_correction_factor(5, 100, 4, -1)))
 })
 
-test_that("Yuan correction factor recycles and is vectorized", {
-    result <- clustinvar:::.yuan_correction_factor(
+test_that("Yuan 2005 correction factor recycles and is vectorized", {
+    result <- clustinvar:::.yuan2005_correction_factor(
         df = c(5, 5, 0), n = 100, p = 4, k = 1
     )
     expect_length(result, 3)
@@ -75,7 +75,7 @@ test_that("Yuan correction factor recycles and is vectorized", {
     expect_equal(result[1], result[2])
 })
 
-test_that(".apply_yuan_correction adds the expected columns", {
+test_that(".apply_yuan2005_correction adds the expected columns", {
     results <- data.frame(
         cluster = c("a", "b"),
         n_j = c(100, 200),
@@ -90,16 +90,16 @@ test_that(".apply_yuan_correction adds the expected columns", {
     )
     family <- list(chisq = "chisq", df = "df", pvalue = "pvalue",
                    rmsea = "rmsea")
-    out <- clustinvar:::.apply_yuan_correction(results, family, P = 4, k = 1)
+    out <- clustinvar:::.apply_yuan2005_correction(results, family, P = 4, k = 1)
 
-    expect_true(all(c("chisq.yuan", "pvalue.yuan", "rmsea.yuan", "c.yuan") %in%
+    expect_true(all(c("chisq.yuan2005", "pvalue.yuan2005", "rmsea.yuan2005", "c.yuan2005") %in%
                       names(out)))
-    expect_equal(out$chisq.yuan, out$chisq * out$c.yuan, tolerance = 1e-12)
-    expect_equal(out$pvalue.yuan,
-                 pchisq(out$chisq.yuan, out$df, lower.tail = FALSE),
+    expect_equal(out$chisq.yuan2005, out$chisq * out$c.yuan2005, tolerance = 1e-12)
+    expect_equal(out$pvalue.yuan2005,
+                 pchisq(out$chisq.yuan2005, out$df, lower.tail = FALSE),
                  tolerance = 1e-12)
-    expect_equal(out$rmsea.yuan,
-                 sqrt(pmax(0, (out$chisq.yuan - out$df) / (out$df * out$n_j))),
+    expect_equal(out$rmsea.yuan2005,
+                 sqrt(pmax(0, (out$chisq.yuan2005 - out$df) / (out$df * out$n_j))),
                  tolerance = 1e-12)
     # Base columns are unchanged.
     expect_equal(out$chisq, results$chisq)
@@ -107,32 +107,32 @@ test_that(".apply_yuan_correction adds the expected columns", {
     expect_equal(out$rmsea, results$rmsea)
 })
 
-test_that(".with_yuan_correction works on a retained cluster_fit", {
+test_that(".with_yuan2005_correction works on a retained cluster_fit", {
     result <- test_demo_fit(swain_correction = TRUE)
-    out <- clustinvar:::.with_yuan_correction(result, k = 1)
+    out <- clustinvar:::.with_yuan2005_correction(result, k = 1)
 
-    expect_true(all(c("chisq.yuan", "pvalue.yuan", "rmsea.yuan", "c.yuan") %in%
+    expect_true(all(c("chisq.yuan2005", "pvalue.yuan2005", "rmsea.yuan2005", "c.yuan2005") %in%
                       names(out)))
-    expect_true(isTRUE(attr(out, "yuan_correction")))
-    expect_equal(out$chisq.yuan, out$chisq * out$c.yuan, tolerance = 1e-12)
+    expect_true(isTRUE(attr(out, "yuan2005_correction")))
+    expect_equal(out$chisq.yuan2005, out$chisq * out$c.yuan2005, tolerance = 1e-12)
 
-    # The Demo model has one latent variable, so Yuan equals Bartlett.
-    valid <- which(!is.na(out$c.yuan))
+    # The Demo model has one latent variable, so Yuan 2005 equals Bartlett.
+    valid <- which(!is.na(out$c.yuan2005))
     expect_gt(length(valid), 0L)
     expected_bartlett <- clustinvar:::.bartlett_correction_factor(
         out$df[valid], out$n_j[valid], attr(out, "P"), 1, n_minus = TRUE
     )
-    expect_equal(out$c.yuan[valid], expected_bartlett, tolerance = 1e-12)
+    expect_equal(out$c.yuan2005[valid], expected_bartlett, tolerance = 1e-12)
 })
 
-test_that(".with_yuan_correction requires a cluster_fit", {
+test_that(".with_yuan2005_correction requires a cluster_fit", {
     expect_error(
-        clustinvar:::.with_yuan_correction(data.frame(chisq = 1), k = 1),
+        clustinvar:::.with_yuan2005_correction(data.frame(chisq = 1), k = 1),
         "cluster_fit"
     )
 })
 
-test_that(".apply_yuan_correction uses each row's own n_j", {
+test_that(".apply_yuan2005_correction uses each row's own n_j", {
     rows <- data.frame(
         cluster = c("a", "b"), n_j = c(20, 200),
         chisq = c(10, 20), df = c(5, 5),
@@ -142,12 +142,12 @@ test_that(".apply_yuan_correction uses each row's own n_j", {
     family <- list(chisq = "chisq", df = "df", pvalue = "pvalue",
                    rmsea = "rmsea", rmsea.robust = NULL,
                    scaling.factor = NULL)
-    out <- clustinvar:::.apply_yuan_correction(
+    out <- clustinvar:::.apply_yuan2005_correction(
         rows, family, P = 4, k = 2, n_minus = FALSE
     )
-    expected <- clustinvar:::.yuan_correction_factor(c(5, 5), c(20, 200), 4, 2)
-    expect_equal(out$c.yuan, expected)
-    expect_equal(out$chisq.yuan, rows$chisq * expected)
+    expected <- clustinvar:::.yuan2005_correction_factor(c(5, 5), c(20, 200), 4, 2)
+    expect_equal(out$c.yuan2005, expected)
+    expect_equal(out$chisq.yuan2005, rows$chisq * expected)
 })
 
 test_that("nonfinite inputs and nonpositive factors yield NA corrections", {
@@ -160,12 +160,12 @@ test_that("nonfinite inputs and nonpositive factors yield NA corrections", {
     family <- list(chisq = "chisq", df = "df", pvalue = "pvalue",
                    rmsea = "rmsea", rmsea.robust = NULL,
                    scaling.factor = NULL)
-    out <- clustinvar:::.apply_yuan_correction(
+    out <- clustinvar:::.apply_yuan2005_correction(
         rows, family, P = 4, k = 2, n_minus = FALSE
     )
-    expect_true(all(is.na(out$c.yuan[1:3])))
-    expect_true(is.finite(out$c.yuan[4]))
-    expect_true(all(is.na(out$chisq.yuan[1:3])))
+    expect_true(all(is.na(out$c.yuan2005[1:3])))
+    expect_true(is.finite(out$c.yuan2005[4]))
+    expect_true(all(is.na(out$chisq.yuan2005[1:3])))
 })
 
 test_that("partial Bartlett omissions are reported, not filled", {

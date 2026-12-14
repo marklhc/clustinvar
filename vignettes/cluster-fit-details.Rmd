@@ -117,9 +117,10 @@ Per-cluster fits inherit the reference's estimator, robust test, and information
 
 Swain is the default for `cluster_fit()` and fresh ordinary-ML
 `cluster_invariance()` fits. Use `small_sample_correction = "yuan"` (or
-`"yuan2015"`) for Yuan 2015. It adds `.yuan2015` chi-square, p-value, and
-available RMSEA columns to eligible covariance-only ML-family fits. Scaled
-tests are heuristic extensions, not calibrated Yuan tests. Incomplete FIML
+`"yuan2015"`) for Yuan, Tian & Yanagihara (2015). It adds `.yuan2015`
+chi-square, p-value, and available RMSEA columns to eligible covariance-only
+ML-family fits. Their Table 8 example gives `355.700 → 330.458`. Scaled
+tests are heuristic extensions, not calibrated Yuan 2015 tests. Incomplete FIML
 and custom SB-FIML use retained-N sensitivity, with nominal p-values and
 descriptive RMSEA. Retained `N < max(50, 2*p)` or fewer than six observed
 variables triggers one warning and row notes without discarding the correction.
@@ -135,8 +136,10 @@ filter_clusters(fit, p_cutoff = 0.05)
 Pooling uses the matching statistic family, with nominal p-values and pooled
 RMSEA; choose `"chisq.scaled.yuan2015"` for eligible unshifted scaled tests, or
 `"chisq.sb.fiml.yuan2015"` for custom SB-FIML. Filtering prioritizes
-available corrected p-values and RMSEA. Use `"yuan2005"` to reproduce the
-previous development version's `.yuan` results.
+available corrected p-values and RMSEA. Use `"yuan2005"` for the legacy
+Yuan (2005)/Herzog–Boomsma correction and its `.yuan2005` columns. For stored
+diagnostics, `configural_diagnostics = "yuan"` or `"yuan2015"` selects 2015,
+and `"yuan2005"` selects 2005.
 
 ## Pooled chi-square and pooled RMSEA
 
@@ -236,10 +239,10 @@ pool_cluster_chisq(
 This adds `rmsea.ci.lower` and `rmsea.ci.upper`. If `T` is the pooled chi-square, `D` the pooled degrees of freedom, `J` the number of included clusters, and `E` the effective sample size (`N - J` under Wishart, `N` under normal likelihood), the method inverts `T ~ chi-square(D, lambda)` and transforms the noncentrality limits as `sqrt(J * lambda / (D * E))`. The lower endpoint is clipped to zero when the inversion reaches the parameter boundary. If `T` is exactly zero, both limits are `NA` with a diagnostic, because noncentrality inversion is undefined at that value.
 
 For eligible continuous configural ML fits with verified common fitting settings,
-use `chisq_col = "chisq"` (uncorrected), `"chisq.yuan"` (Yuan 2005), or
+use `chisq_col = "chisq"` (uncorrected), `"chisq.yuan2005"` (Yuan 2005), or
 `"chisq.yuan2015"` with `use_swain = FALSE`. Ordinary FIML is eligible only
-with a Yuan correction and verified complete observations. Unavailable
-limits are `NA` with an `rmsea_ci_note`. Likelihood-ratio intervals are
+with a Yuan 2005 or Yuan 2015 correction and verified complete observations.
+Unavailable limits are `NA` with an `rmsea_ci_note`. Likelihood-ratio intervals are
 unsupported.
 Zero-boundary clipping can yield above-nominal coverage under exact fit.
 

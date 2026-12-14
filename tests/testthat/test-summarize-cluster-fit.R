@@ -257,3 +257,10 @@ test_that("summary.cluster_fit() remains unchanged", {
     expected_measures <- expected_measures[expected_measures %in% names(res)]
     expect_equal(dist$measure, expected_measures)
 })
+
+test_that("summaries reject retired Yuan measure names with migration guidance", {
+    x <- structure(data.frame(rmsea.yuan2005 = 0.05),
+                   class = c("cluster_fit", "data.frame"))
+    expect_error(summarize_cluster_fit(x, measures = "rmsea.yuan"),
+                 "Use rmsea.yuan2005", fixed = TRUE)
+})

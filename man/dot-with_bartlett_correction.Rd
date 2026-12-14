@@ -28,7 +28,7 @@ A \code{cluster_fit} object with the Bartlett columns added and a
 \description{
 Convenience wrapper around \code{\link[=.apply_correction_columns]{.apply_correction_columns()}} for adding
 \code{.bartlett} columns to an existing \code{cluster_fit} object without refitting.
-Bartlett's correction is the reference point for Yuan's correction and is
+Bartlett's correction is the reference point for the Yuan (2005) correction and is
 included for comparison; it is not a recommended applied correction.
 }
 \keyword{internal}

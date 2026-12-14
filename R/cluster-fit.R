@@ -191,8 +191,8 @@
 #'   model spans the full covariance moment space.
 #' @param check_identification Logical. Whether to verify local identification
 #'   of the conditional scalar model.
-#' @param check_yuan Logical. Whether to collect eligibility and dimensions
-#'   for public Yuan from the effective fit.
+#' @param check_yuan2005 Logical. Whether to collect eligibility and dimensions
+#'   for public Yuan 2005 from the effective fit.
 #' @param check_yuan2015 Logical. Whether to verify the effective local test
 #'   for the Yuan, Tian, and Yanagihara (2015) correction.
 #'
@@ -203,7 +203,7 @@
 #'   * `note`: Character string describing any issues, or empty string if none.
 #'   * `swain_issue`: Character string explaining why ordinary Swain is
 #'     unavailable, or empty if it was verified. Absent if not checked.
-#'   * `yuan_info`: Eligibility and dimensions for public Yuan when requested.
+#'   * `yuan2005_info`: Eligibility and dimensions for public Yuan 2005 when requested.
 #'   * `yuan2015_info`: Verified covariance test or an ineligibility reason.
 #'   * `admissible`: Logical. `TRUE` if the cluster fit is structurally valid.
 #'   * `admissibility_note`: Character string explaining why inadmissible, or
@@ -229,7 +229,7 @@
     check_swain = FALSE,
     verify_zero_df = FALSE,
     check_identification = FALSE,
-    check_yuan = FALSE,
+    check_yuan2005 = FALSE,
     check_yuan2015 = FALSE
 ) {
     n_j <- nrow(data_j)
@@ -428,7 +428,7 @@
         n_j = lavaan::lavInspect(cluster_result, "nobs"),
         note = note,
         swain_issue = swain_issue,
-        yuan_info = if (check_yuan) .yuan_fit_info(
+        yuan2005_info = if (check_yuan2005) .yuan2005_fit_info(
             cluster_result, provenance, is_wishart, verify_zero_df,
             complete_data = complete_data, input_n = n_j, fm = fm, sb_fiml = fiml_sb_test
         ),

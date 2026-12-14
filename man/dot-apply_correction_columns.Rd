@@ -37,7 +37,7 @@ RMSEA use \code{n_j - 1} as the effective sample size instead of \code{n_j}.}
 saturated zero contributions in configural fits.}
 
 \item{suffix}{Column suffix for the correction family (\code{"swain"} or
-\code{"yuan"} or \code{"yuan2015"}).}
+\code{"yuan2005"} or \code{"yuan2015"}).}
 
 \item{factor_fun}{Function computing the correction factor with signature
 \verb{(df, n, p, k, n_minus)}.}
@@ -64,7 +64,7 @@ to record the active family's factor.
 \description{
 Vectorized post-loop step that adds corrected versions of the chi-square,
 p-value, and RMSEA columns as new columns with a \verb{<suffix>} (e.g. \code{chisq}
-gains a \code{chisq.yuan} counterpart). The base columns are never overwritten
+gains a \code{chisq.yuan2005} counterpart). The base columns are never overwritten
 or renamed, so uncorrected statistics remain available alongside their
 corrected values.
 }

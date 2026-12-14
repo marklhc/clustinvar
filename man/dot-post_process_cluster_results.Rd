@@ -13,8 +13,8 @@
   n_minus = FALSE,
   swain_issue = NULL,
   configural_provenance = NULL,
-  yuan_info = NULL,
-  yuan_indices = character(),
+  yuan2005_info = NULL,
+  yuan2005_indices = character(),
   yuan2015_info = NULL
 )
 }
@@ -42,10 +42,10 @@ check and \code{NA} indicates no check.}
 \item{configural_provenance}{Optional per-row fit provenance, supplied only
 for configural fits to verify eligibility for saturated zero contributions.}
 
-\item{yuan_info}{Optional list of per-fit Yuan eligibility and dimension
-records. Supplying it selects Yuan.}
+\item{yuan2005_info}{Optional list of per-fit Yuan 2005 eligibility and dimension
+records. Supplying it selects Yuan 2005.}
 
-\item{yuan_indices}{Requested experimental target-only Yuan index names.}
+\item{yuan2005_indices}{Requested experimental target-only Yuan 2005 index names.}
 
 \item{yuan2015_info}{Optional verified per-fit records for the 2015 correction.}
 }

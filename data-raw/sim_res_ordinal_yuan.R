@@ -215,10 +215,16 @@ ordinal_empty_rows <- function(response) {
 
 # Match the pooler's finite-statistic, nonnegative-df and valid-scaling cohort.
 # Require the exact requested column: never silently substitute raw for a
-# corrected arm. Yuan/Bartlett columns must already have been added by the caller.
-ordinal_pool_rows <- function(res, estimator, correction) {
+# corrected arm. Yuan 2005/Bartlett columns must already have been added by the caller.
+ordinal_chisq_col <- function(estimator, correction) {
   base <- if (estimator == "MLR") "chisq.scaled" else "chisq"
-  col <- if (correction == "raw") base else paste0(base, ".", correction)
+  # Preserve the archive's arm labels while addressing versioned package columns.
+  if (correction == "yuan") correction <- "yuan2005"
+  if (correction == "raw") base else paste0(base, ".", correction)
+}
+
+ordinal_pool_rows <- function(res, estimator, correction) {
+  col <- ordinal_chisq_col(estimator, correction)
   df <- if (estimator == "MLR") "df.scaled" else "df"
   if (!all(c(col, df) %in% names(res))) stop("Requested statistics absent: ", col)
   keep <- is.finite(res[[col]]) & res[[col]] >= 0 &
@@ -283,7 +289,7 @@ ordinal_extract <- function(res, method, planned_ids, diagnostics) {
     # explicit research opt-in over all rows rather than a verified
     # covariance-only application.
     res <- if (method$correction == "yuan") {
-      clustinvar:::.with_yuan_correction(
+      clustinvar:::.with_yuan2005_correction(
         res, k = 1L, eligible = rep(TRUE, nrow(res))
       )
     } else {
@@ -310,7 +316,7 @@ ordinal_extract <- function(res, method, planned_ids, diagnostics) {
   }, logical(1)))
   if (!provenance_ok) stop("Estimator/test/likelihood provenance mismatch.")
   base <- if (method$estimator == "MLR") "chisq.scaled" else "chisq"
-  col <- if (method$correction == "raw") base else paste0(base, ".", method$correction)
+  col <- ordinal_chisq_col(method$estimator, method$correction)
   # Swain is pooled through the use_swain flag (chisq.swain is not a legal
   # chisq_col); Yuan and Bartlett select their pre-corrected columns directly.
   p <- if (method$correction == "swain") {

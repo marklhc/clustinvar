@@ -111,8 +111,8 @@ resolves to \code{"wishart"} for ordinary ML and \code{"normal"} for robust alia
 This release supports only \code{"wishart"} with \code{estimator = "ML"}.}
 
 \item{small_sample_correction}{Configural-stage correction: \code{"swain"},
-\code{"none"}, \code{"yuan"} (alias for \code{"yuan2015"}), \code{"yuan2015"} (empirical
-exact-fit correction), or \code{"yuan2005"} (legacy correction). If omitted,
+\code{"none"}, \code{"yuan"} (alias for \code{"yuan2015"}), \code{"yuan2015"} (Yuan, Tian, and
+Yanagihara, 2015), or \code{"yuan2005"} (legacy Yuan 2005 correction). If omitted,
 the legacy \code{swain_correction} behavior applies. If both are supplied,
 \code{swain_correction} must be \code{TRUE} for \code{"swain"} and \code{FALSE} otherwise.
 For stored input, omission or \code{"none"} preserves the results as stored;
@@ -194,7 +194,7 @@ eligible; legacy scaled pooling still excludes MLMV and MLMVS.
 \code{"yuan"} and \code{"yuan2015"} add the \code{.yuan2015} correction family to
 \verb{$configural}, including RMSEA. Scaled corrections are heuristic and
 leave the unmodified robust omnibus unchanged.
-\code{"yuan2005"} adds the legacy \code{.yuan} columns, including \code{rmsea.yuan}.
+\code{"yuan2005"} adds the legacy \code{.yuan2005} columns, including \code{rmsea.yuan2005}.
 Fresh fits use the corresponding \code{\link[=cluster_fit]{cluster_fit()}} eligibility rules for
 ordinary listwise Wishart ML or covariance moments. Ineligible rows keep
 their base statistics and admissibility. Both corrections require ordinary
@@ -205,7 +205,7 @@ FIML fitting.
 These corrections affect only \verb{$configural}. To pool corrected fit, pass
 \code{fit$configural} to \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}} with \code{use_swain = FALSE} and
 \code{chisq_col = "chisq.yuan2015"} (or \code{"chisq.scaled.yuan2015"} where supported)
-or, for Yuan 2005, \code{"chisq.yuan"}.
+or, for Yuan 2005, \code{"chisq.yuan2005"}.
 
 Inference assumes independent clusters, regular locally identified models
 with interior parameters, and common observed units and origins. Retained

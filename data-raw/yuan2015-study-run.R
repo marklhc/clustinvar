@@ -7,8 +7,8 @@ vars <- paste0("x", seq_len(p))
 target_F <- .06
 alpha <- .05
 families <- c(raw = "chisq", swain = "chisq.swain",
-              hb = "chisq.yuan", yuan2015 = "chisq.yuan2015")
-corrections <- c(raw = "none", swain = "swain", hb = "yuan", yuan2015 = "yuan2015")
+              hb = "chisq.yuan2005", yuan2015 = "chisq.yuan2015")
+corrections <- c(raw = "none", swain = "swain", hb = "yuan2005", yuan2015 = "yuan2015")
 measures <- c("chisq", "df", "pvalue", "rmsea")
 opts <- list(likelihood = "wishart", estimator = "ML", test = "standard",
              missing = "listwise", meanstructure = FALSE, warn = FALSE,
@@ -133,7 +133,7 @@ process <- function(ds, d, r, api) {
         z, d$model, r$lav_opts, TRUE, integer(), FALSE, r$fit_measures, p,
         fit_function = lavaan::cfa, chisq_family = r$chisq_family, is_wishart = TRUE,
         complete_data = TRUE, check_swain = TRUE, verify_zero_df = TRUE,
-        check_yuan = TRUE, check_yuan2015 = TRUE))
+        check_yuan2005 = TRUE, check_yuan2015 = TRUE))
     rows <- Map(function(x, z, id) c(list(cluster = id,
         n_j = if (is.null(x$n_j)) nrow(z) else x$n_j), as.list(x$fm),
         x[c("note", "swain_issue", "admissible", "admissibility_note")]),
@@ -143,8 +143,8 @@ process <- function(ds, d, r, api) {
     post <- function(sw = FALSE, hb = NULL, y15 = NULL)
         api$.post_process_cluster_results(base, sw, r$chisq_family, p, "none",
             n_minus = TRUE, swain_issue = if (sw) api$.collect_swain_issues(rows),
-            configural_provenance = prov, yuan_info = hb, yuan2015_info = y15)
-    list(raw = post(), swain = post(TRUE), hb = post(hb = lapply(fs, `[[`, "yuan_info")),
+            configural_provenance = prov, yuan2005_info = hb, yuan2015_info = y15)
+    list(raw = post(), swain = post(TRUE), hb = post(hb = lapply(fs, `[[`, "yuan2005_info")),
          yuan2015 = post(y15 = lapply(fs, `[[`, "yuan2015_info")))
 }
 

@@ -32,7 +32,7 @@ are research code excluded from the R package build.
   matches global discrepancy, not local residual correlation. The
   diagnostic `F0_offset` sums (N−1) times F₀ over retained perturbed
   slots; it is not used to assign noncentral reference distributions.
-- Compare raw, Swain, Herzog–Boomsma Yuan, and Yuan2015 from **one** local
+- Compare raw, Swain, Herzog–Boomsma Yuan 2005, and Yuan2015 from **one** local
   lavaan fit. All use unadjusted upper reference tails and reject at
   p < .05. Use the same independent normal draws for the paired truths
   and sizes within a model/replicate/slot, truncating rows for lower N;

@@ -76,8 +76,8 @@ Details). An entirely unusable selected \code{.swain} column is an error.}
 from. One of \code{"chisq"} (unscaled ML), \code{"chisq.scaled"} (e.g., MLR),
 or \code{"chisq.sb.fiml"} (custom SB-FIML). The corresponding \code{.swain}
 column is used when available and \code{use_swain = TRUE}. Use
-\code{use_swain = FALSE} with \code{"chisq.yuan"} to pool Yuan 2005 or
-\code{"chisq.sb.fiml.yuan"} for its custom SB-FIML sensitivity statistic.
+\code{use_swain = FALSE} with \code{"chisq.yuan2005"} to pool Yuan 2005 or
+\code{"chisq.sb.fiml.yuan2005"} for its custom SB-FIML sensitivity statistic.
 Select \code{"chisq.yuan2015"}, \code{"chisq.scaled.yuan2015"}, or
 \code{"chisq.sb.fiml.yuan2015"} for verified Yuan 2015 statistics. The pooled
 p-value is nominal; the scaled option is heuristic and retains the
@@ -85,7 +85,7 @@ legacy exclusions for MLMV and MLMVS. RMSEA for incomplete FIML and
 custom SB-FIML is descriptive.
 For both corrections, unusable corrected statistics are omitted rather
 than replaced by base statistics. The research-only inputs
-\code{"chisq.bartlett"}, \code{"chisq.scaled.yuan"}, and \code{"chisq.scaled.bartlett"}
+\code{"chisq.bartlett"}, \code{"chisq.scaled.yuan2005"}, and \code{"chisq.scaled.bartlett"}
 also require \code{use_swain = FALSE}; scaled inputs still use the legacy
 scaled reweighting. Defaults to \code{NULL},
 which auto-detects the column from the \code{chisq_family} attribute
@@ -100,7 +100,7 @@ RMS summary of per-cluster SRMR). \code{"rmsea.robust"}, \code{"cfi.robust"}, an
 table; unsupported cases produce \code{NA} with a diagnostic.
 \code{"rmsea.robust.swain"} and \code{"cfi.robust.swain"} are experimental options
 for that same provenance when a Swain-corrected target is actually
-pooled (see Details). \code{"cfi.yuan"} and \code{"tli.yuan"} are experimental
+pooled (see Details). \code{"cfi.yuan2005"} and \code{"tli.yuan2005"} are experimental
 target-only alternatives for complete/listwise ordinary ML fits.
 \code{"rmsea.robust.yuan2015"}, \code{"cfi.robust.yuan2015"}, and
 \code{"tli.robust.yuan2015"} use the same experimental target-only method as
@@ -114,9 +114,9 @@ the corresponding robust scaling and baseline inputs.
 chi-square confidence limits for pooled RMSEA. Supported only for
 configural, unscaled standard ML fits with complete continuous data
 and fitting provenance. Supported selections are uncorrected
-\code{"chisq"} or corrected \code{"chisq.yuan"}/\code{"chisq.yuan2015"}/\code{"chisq.bartlett"},
+\code{"chisq"} or corrected \code{"chisq.yuan2005"}/\code{"chisq.yuan2015"}/\code{"chisq.bartlett"},
 with \code{use_swain = FALSE}. For FIML, limits are available only when
-pooling ordinary \code{"chisq.yuan"} or \code{"chisq.yuan2015"} and all contributors are verified
+pooling ordinary \code{"chisq.yuan2005"} or \code{"chisq.yuan2015"} and all contributors are verified
 complete before any case removal. No interval is validated for
 incomplete FIML or custom SB-FIML. Defaults to \code{FALSE}.}
 
@@ -161,8 +161,8 @@ In legacy pooling, a missing or malformed \code{n_j} column (not a real
 numeric vector) makes \code{n_total}, \code{rmsea}, and size-dependent optional
 indices unavailable without changing the omnibus test. SB-FIML pooling
 requires the \code{n_j} column to be present.
-\item Optional columns requested via \code{fit_indices}: \code{cfi}, \code{tli}, \code{cfi.yuan},
-\code{tli.yuan}, \code{srmr.rms},
+\item Optional columns requested via \code{fit_indices}: \code{cfi}, \code{tli}, \code{cfi.yuan2005},
+\code{tli.yuan2005}, \code{srmr.rms},
 and supported robust indices \code{rmsea.robust}, \code{cfi.robust}, \code{tli.robust},
 \code{rmsea.robust.swain}, and \code{cfi.robust.swain}
 (unsupported robust cases are \code{NA} with diagnostics). For \code{cluster_lrt}
@@ -221,7 +221,7 @@ are nominal reference tail areas, not calibrated joint tests of
 configural fit or invariance; the result carries a \code{p_value_note}
 attribute recording this. RMSEA confidence intervals and matching
 baseline/robust indices are not available for this family. The
-\code{"chisq.sb.fiml.yuan"} variant likewise sums the selected statistics
+\code{"chisq.sb.fiml.yuan2005"} variant likewise sums the selected statistics
 and is restricted to independent configural fits wherever the
 constraint is known. Its reference tail area and descriptive RMSEA
 are labeled as empirical sensitivity results using retained sample
@@ -264,12 +264,12 @@ size and can contribute their matching baseline statistics to CFI/TLI.
 When all retained blocks are saturated, pooled p-value and RMSEA are
 undefined. Unverified zero-df rows without a correction remain omitted.
 Yuan 2005 pooling likewise retains zero-df rows only when a saturated configural
-fit was verified and recorded. Unavailable Yuan corrections are omitted
+fit was verified and recorded. Unavailable Yuan 2005 corrections are omitted
 rather than replaced with uncorrected statistics. If any contributor
-to ordinary \code{"chisq.yuan"} pooling used incomplete FIML, both the
+to ordinary \code{"chisq.yuan2005"} pooling used incomplete FIML, both the
 pooled nominal p-value and descriptive RMSEA are labeled empirical
 sensitivity results, including for configural fits. The attributes
-\code{yuan_contributor_modes} and \code{yuan_sensitivity_clusters} identify
+\code{yuan2005_contributor_modes} and \code{yuan2005_sensitivity_clusters} identify
 the actual contributing modes and sensitivity cluster IDs.
 Per-cluster Swain calculations can use fractional MLMVS df; neither that
 application nor the extension to robust-adjusted tests has been separately
@@ -352,17 +352,17 @@ With scaled statistics, the printed summary labels ordinary \code{cfi} and \code
 as "scaled statistic" indices, distinct from \code{cfi.robust} and \code{tli.robust}.
 When only the other family's baseline pair is available, CFI/TLI are
 \code{NA} with a diagnostic; omnibus inference is unchanged. Ordinary CFI/TLI
-are also unavailable for Yuan- or Bartlett-corrected statistics because
+are also unavailable for Yuan 2005- or Bartlett-corrected statistics because
 they do not use the experimental target-only correction.
-Instead, \code{cfi.yuan} and \code{tli.yuan} compare the summed Yuan-corrected
+Instead, \code{cfi.yuan2005} and \code{tli.yuan2005} compare the summed Yuan 2005-corrected
 targets to the summed uncorrected ordinary ML independence baselines.
-Request a baseline-relative \code{fit_measures} name such as \code{"cfi.yuan"}
+Request a baseline-relative \code{fit_measures} name such as \code{"cfi.yuan2005"}
 in \code{\link[=cluster_fit]{cluster_fit()}} with \code{small_sample_correction = "yuan2005"}. Select
-\code{chisq_col = "chisq.yuan"} or \code{"chisq"} with \code{use_swain = FALSE}.
+\code{chisq_col = "chisq.yuan2005"} or \code{"chisq"} with \code{use_swain = FALSE}.
 The indices require verified matched corrected targets and baselines for
 every selected omnibus contributor; they never silently shrink that
 cohort or fall back to a scaled or corrected baseline. If available,
-\code{yuan_cfi_tli_included_clusters} records their cluster IDs. They are not
+\code{yuan2005_cfi_tli_included_clusters} records their cluster IDs. They are not
 available for incomplete FIML or for SB-FIML.
 \code{srmr.rms} is a
 sample-size-weighted residual summary, \code{sqrt(sum(w_j * srmr_j^2) / sum(w_j))} with \code{w_j = n_j - 1} under Wishart and \code{w_j = n_j} under normal

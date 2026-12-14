@@ -1,4 +1,4 @@
-# Yuan vs Swain vs Bartlett small-sample corrections
+# Yuan 2005 vs Swain vs Bartlett small-sample corrections
 
 This note documents the research scripts that compare Yuan's (2005) small-sample
 chi-square correction, as reported by Herzog and Boomsma (2009), with the package's
@@ -15,7 +15,7 @@ b = 1 - \frac{4k + 2p + 5}{6n} \qquad \text{(Bartlett)}
 ```
 
 ```latex
-y = 1 - \frac{2k + 2p + 7}{6n} \qquad \text{(Yuan)}
+y = 1 - \frac{2k + 2p + 7}{6n} \qquad \text{(Yuan 2005)}
 ```
 
 ```latex
@@ -30,14 +30,14 @@ q = \frac{\sqrt{1 + 4p(p + 1) - 8d} - 1}{2}
 
 Each factor multiplies the ordinary ML chi-square: `T_c = c * T_ML`. Because
 `4k + 2p + 5 > 2k + 2p + 7` for `k > 1`, the factors satisfy
-`b < y`. Yuan and Bartlett coincide exactly when `k = 1`. Swain does not use
+`b < y`. Yuan 2005 and Bartlett coincide exactly when `k = 1`. Swain does not use
 `k`; its factor depends on `p`, `d`, and `n`. In the models studied by Herzog
 and Boomsma the ordering is `b < y < s < 1`, so Swain is the least corrective
 of the three (`T_MLb < T_MLy < T_MLs < T_ML`); that ordering is not universal.
 
 For eligible ordinary ML fits, `cluster_fit(small_sample_correction = "yuan2005")`
-adds Yuan statistics alongside the original fit statistics. Pool them with
-`pool_cluster_chisq(fit, chisq_col = "chisq.yuan", use_swain = FALSE)`, which
+adds Yuan 2005 statistics alongside the original fit statistics. Pool them with
+`pool_cluster_chisq(fit, chisq_col = "chisq.yuan2005", use_swain = FALSE)`, which
 sums the available corrected statistics. The simulation scripts also use
 internal post-hoc helpers for Bartlett and for corrections to scaled tests.
 The scaled arms keep the original df-weighted legacy pooling rule.
@@ -64,11 +64,14 @@ scripts. The completed robust studies are separate:
 [two-factor MLM](sim_res_mlm_yuan.md) and
 [one-factor Gaussian companion](sim_res_robust_gaussian.md).
 
+The archival arm label `yuan` refers to Yuan 2005, not the package's `"yuan"`
+selector for Yuan 2015. Archive labels and filenames are unchanged.
+
 | Script | Family | Arms | Notes |
 | --- | --- | --- | --- |
-| `sim_res_yuan.R` | ordinary ML, clustered two-level CFA | raw, swain, yuan, bartlett | `k` in `{1, 2}`; `k = 1` makes Yuan equal Bartlett, so the `k = 2` arm is the informative comparison |
-| `sim_res_mlr_yuan.R` | robust MLR, scaled omnibus | raw, swain, yuan, bartlett | Yuan/Bartlett applied to the scaled statistic are labelled heuristic; the `k = 2` arm again separates Yuan from Bartlett |
-| `sim_res_ordinal_yuan.R` | ordinal category codes, ML and MLR | raw, swain, yuan, bartlett | categorical data violate the continuous-ML derivation, so all corrected arms are empirical extrapolations |
+| `sim_res_yuan.R` | ordinary ML, clustered two-level CFA | raw, swain, `yuan` (Yuan 2005), bartlett | `k` in `{1, 2}`; `k = 1` makes Yuan 2005 equal Bartlett, so the `k = 2` arm is the informative comparison |
+| `sim_res_mlr_yuan.R` | robust MLR, scaled omnibus | raw, swain, `yuan` (Yuan 2005), bartlett | Yuan 2005/Bartlett applied to the scaled statistic are labelled heuristic; the `k = 2` arm again separates Yuan 2005 from Bartlett |
+| `sim_res_ordinal_yuan.R` | ordinal category codes, ML and MLR | raw, swain, `yuan` (Yuan 2005), bartlett | categorical data violate the continuous-ML derivation, so all corrected arms are empirical extrapolations |
 | `sim_hb2009_yuan.R` | single-level adaptation of H&B (2009) | T_ML, T_MLb, T_MLy, T_MLs | 24 indicators, four factors, M0-M4, `N` in `{50, 75, 100, 150, 200}`; checks the reported Swain example and compares relative bias and coverage |
 
 The Gaussian clustered studies generate data under the configural and metric
@@ -81,7 +84,7 @@ coverage for each estimator.
 
 ## The `k = 2` design
 
-Yuan and Bartlett are identical for `k = 1`. To make the comparison
+Yuan 2005 and Bartlett are identical for `k = 1`. To make the comparison
 informative, `sim_res_yuan.R` and `sim_res_mlr_yuan.R` add an eight-indicator,
 two-factor within model (`fw1 =~ y1 + y2 + y3 + y4`, `fw2 =~ y5 + y6 + y7 +
 y8`) with correlated within factors (`rho = .30`). The grid keeps `J` in `{10, 50}`
@@ -94,14 +97,14 @@ A 100-replication pilot (`SIM_REPS=100 SIM_CORES=16`) reproduces the ordering in
 H&B: the correction factors satisfy `b < y < s < 1` in every M0-M4 condition, and
 the empirical relative mean bias satisfies `T_MLb < T_MLy < T_MLs` in all 25 cells.
 At the null model (M0) with `N = 50`, the 90% CI coverage of the true RMSEA is
-0.19 for uncorrected ML, 0.88 for Bartlett, 0.91 for Yuan, and 0.88 for Swain;
+0.19 for uncorrected ML, 0.88 for Bartlett, 0.91 for Yuan 2005, and 0.88 for Swain;
 at `N = 200` it is 0.89, 0.95, 0.97, and 0.96. The uncorrected statistic is
 badly anticonservative at small `N`. The package's lower bound is truncated at
 zero, so the ideal coverage at M0 is 95%, not 90%; the M0 rows are therefore not
 directly comparable to H&B's Tables 3-5, which use an untruncated noncentrality
 interval. For the misspecified models (M1-M4), where the ideal is 90%, the pilot
 tracks H&B's ordering and approximate coverage (for example M4 at `N = 50`: 0.70,
-0.80, and 0.89 versus H&B's 0.76, 0.83, and 0.89 for Bartlett, Yuan, and
+0.80, and 0.89 versus H&B's 0.76, 0.83, and 0.89 for Bartlett, Yuan 2005, and
 Swain). The pilot fits use the Wishart likelihood with `n = N - 1`, matching the
 `N - 1` statistic in H&B; bias and coverage are evaluated against the minimum
 discrepancy of the implemented population model (0.239, 0.469, 1.340, 2.266 for
@@ -140,7 +143,7 @@ conditions. With item-specific shifts, thresholding can violate the
 observed-score models, so rejection in the sensitivity design is not a size
 estimate. Use the ordinal matched-cohort contrasts for method comparisons and
 report their paired fractions; the full-cluster summaries show how often every
-planned cluster contributes. The ordinal model has one factor, so Yuan and
+planned cluster contributes. The ordinal model has one factor, so Yuan 2005 and
 Bartlett coincide.
 
 ### Gaussian ML pilot
@@ -150,7 +153,7 @@ rates below are averages across design cells within each factor count.
 Within each cell the four arms use the same contributing clusters and
 replications.
 
-| Factors | Raw | Swain | Yuan | Bartlett |
+| Factors | Raw | Swain | Yuan 2005 | Bartlett |
 | --- | ---: | ---: | ---: | ---: |
 | 1 | 10.8% | 4.4% | 3.4% | 3.4% |
 | 2 | 67.0% | 19.9% | 4.0% | 1.8% |
@@ -159,7 +162,7 @@ These averages hide variation across cells. In the balanced two-factor cell
 with 10 clusters of 20, all 100 replications were usable and rejection was
 80%, 9%, 2%, and 1%, respectively. In the unbalanced two-factor cell with 50
 clusters and nominal size 50, only 29 of 100 replications supported a matched
-comparison. Yuan's rejection rate there was 2 of 29, so the estimate is
+comparison. The Yuan 2005 rejection rate there was 2 of 29, so the estimate is
 conditional on substantial attrition. The nominal target is 5%.
 
 ### Gaussian MLR pilot
@@ -168,7 +171,7 @@ In the corrected 100-replication pilot, the scaled configural test remained
 liberal under the Gaussian covariance null. These are equal-cell averages
 of rejection rates on matched replications:
 
-| Factors | Likelihood | Raw | Swain | Yuan | Bartlett |
+| Factors | Likelihood | Raw | Swain | Yuan 2005 | Bartlett |
 | --- | --- | ---: | ---: | ---: | ---: |
 | 1 | Normal | 25.6% | 16.7% | 14.1% | 14.1% |
 | 1 | Wishart | 29.4% | 20.2% | 16.5% | 16.5% |
@@ -190,7 +193,7 @@ equal-cell average rejection rates across the 48 observed-score null cells.
 Within each cell, rates are calculated on replications where all four arms
 pooled the same available clusters.
 
-| Estimator | Likelihood | Constraint | Raw | Swain | Yuan = Bartlett |
+| Estimator | Likelihood | Constraint | Raw | Swain | Yuan 2005 = Bartlett |
 | --- | --- | --- | ---: | ---: | ---: |
 | ML | Normal | Configural | 56.3% | 49.5% | 47.1% |
 | ML | Wishart | Configural | 53.2% | 46.1% | 42.9% |
@@ -204,7 +207,7 @@ pooled the same available clusters.
 All arms exceeded the nominal 5% rate on average. The four-arm configural
 match rate averaged 95.5–96.1%, with individual cells as low as 65%; metric
 arms matched in all replications under the available-cluster policy.
-Every usable MLR pool had a positive finite scaling factor, and Yuan and
+Every usable MLR pool had a positive finite scaling factor, and Yuan 2005 and
 Bartlett agreed exactly. The separate latent-response sensitivity results
 are excluded from the table.
 
@@ -213,7 +216,7 @@ are excluded from the table.
 See the separate [Yuan 2015 production results](yuan2015-study-results.md)
 for the follow-up comparison on 24-indicator Gaussian Wishart ML models.
 
-Yuan's factor is derived for ordinary ML covariance structure models. Applying it to
+The Yuan 2005 factor is derived for ordinary ML covariance structure models. Applying it to
 the robust scaled statistic (`sim_res_mlr_yuan.R`) or to ordinal category codes
 (`sim_res_ordinal_yuan.R`) is a labelled heuristic; those arms are descriptive and
 do not establish a valid robust or categorical correction. Swain is the package's

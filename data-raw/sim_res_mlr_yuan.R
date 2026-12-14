@@ -273,14 +273,14 @@ extract_pool <- function(res, arm, k, include_robust = FALSE) {
     # Yuan is derived for ordinary ML; applying it to a robust scaled
     # statistic is an explicit research opt-in, not a verified
     # covariance-only application, so all rows are eligible here.
-    res <- clustinvar:::.with_yuan_correction(
+    res <- clustinvar:::.with_yuan2005_correction(
       res, k = k, eligible = rep(TRUE, nrow(res))
     )
     p <- clustinvar::pool_cluster_chisq(
-      res, use_swain = FALSE, chisq_col = "chisq.scaled.yuan",
+      res, use_swain = FALSE, chisq_col = "chisq.scaled.yuan2005",
       fit_indices = if (include_robust) "rmsea.robust" else NULL
     )
-    col <- "chisq.scaled.yuan"
+    col <- "chisq.scaled.yuan2005"
   } else {
     res <- clustinvar:::.with_bartlett_correction(
       res, k = k, eligible = rep(TRUE, nrow(res))
@@ -391,14 +391,14 @@ Analyze <- function(condition, dat, fixed_objects = NULL) {
     res_df <- as.data.frame(res)
     # Yuan and Bartlett are added to the same fitted object; each corrected
     # statistic reuses the scaled df and the scaled sampling covariance.
-    corrected <- clustinvar:::.with_yuan_correction(res, k = k)
+    corrected <- clustinvar:::.with_yuan2005_correction(res, k = k)
     corrected <- clustinvar:::.with_bartlett_correction(corrected, k = k)
     corrected_df <- as.data.frame(corrected)
 
     cohorts <- list(
       raw = mlr_pool_cohort(res_df, "chisq.scaled"),
       swain = mlr_pool_cohort(res_df, "chisq.scaled.swain"),
-      yuan = mlr_pool_cohort(corrected_df, "chisq.scaled.yuan"),
+      yuan = mlr_pool_cohort(corrected_df, "chisq.scaled.yuan2005"),
       bartlett = mlr_pool_cohort(corrected_df, "chisq.scaled.bartlett")
     )
     contributors <- Reduce(union, cohorts)
@@ -716,7 +716,7 @@ sanity_check_mlr_yuan <- function() {
           r$chisq, r$chisq.scaled * r$chisq.scaling.factor, tolerance = 1e-7
         )))
 
-        corrected <- clustinvar:::.with_yuan_correction(res, k = k)
+        corrected <- clustinvar:::.with_yuan2005_correction(res, k = k)
         corrected <- clustinvar:::.with_bartlett_correction(corrected, k = k)
         vals <- lapply(arms, function(arm) attempt(
           extract_pool(corrected, arm, k, include_robust = (label == "config"))

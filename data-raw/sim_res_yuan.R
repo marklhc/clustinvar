@@ -153,8 +153,8 @@ pool_arm <- function(results, arm, suffix, k) {
     return(pool_cluster_chisq(results, use_swain = TRUE))
   }
   if (arm == "yuan") {
-    results <- clustinvar:::.with_yuan_correction(results, k = k)
-    return(pool_cluster_chisq(results, chisq_col = "chisq.yuan",
+    results <- clustinvar:::.with_yuan2005_correction(results, k = k)
+    return(pool_cluster_chisq(results, chisq_col = "chisq.yuan2005",
                               use_swain = FALSE))
   }
   results <- clustinvar:::.with_bartlett_correction(results, k = k)
@@ -204,7 +204,7 @@ Analyze <- function(condition, dat, fixed_objects = NULL) {
       expected <- switch(arm,
         raw = base_col,
         swain = paste0(base_col, ".swain"),
-        yuan = "chisq.yuan",
+        yuan = "chisq.yuan2005",
         bartlett = "chisq.bartlett"
       )
       if (!identical(source, expected)) next

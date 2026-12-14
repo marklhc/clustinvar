@@ -1,6 +1,6 @@
 # Yuan 2015 comparison alongside `sim_res`
 
-Yuan 2015 and the package's current Herzog–Boomsma (H&B) Yuan correction
+Yuan 2015 and the package's current Herzog–Boomsma (H&B) Yuan 2005 correction
 disagreed on only **2 of 19,999 available matched pools** at the nominal 5%
 level, both in the direction of fewer Yuan 2015 rejections. This is a
 four-indicator extrapolation for Yuan 2015, not evidence that the corrections
@@ -14,7 +14,7 @@ columns use the **same contributors** within every pool, drawn from the
 `sim_res` design and seed mapping. Historical and replay rates need not use
 the same contributors. Each row had 2,500 attempted replications.
 
-| Clusters | Base N | Sizes | Matched pools | Full matched pools | `sim_res` raw | `sim_res` Swain | Matched raw | Matched Swain | Matched H&B Yuan | Matched Yuan 2015 |
+| Clusters | Base N | Sizes | Matched pools | Full matched pools | `sim_res` raw | `sim_res` Swain | Matched raw | Matched Swain | Matched H&B Yuan 2005 | Matched Yuan 2015 |
 |---:|---:|:---|---:|---:|---:|---:|---:|---:|---:|---:|
 | 10 | 20 | Balanced | 0 | 0 | 10.36% | 3.88% | — | — | — | — |
 | 50 | 20 | Balanced | 0 | 0 | 18.08% | 4.00% | — | — | — | — |
@@ -58,7 +58,7 @@ Rscript --vanilla data-raw/replay-sim-res-yuan2015.R \
 
 The CSV gives counts, rates, and Monte Carlo standard errors for available,
 full requested, partial requested, and full size-eligible pools. It also
-records the two directional Yuan-method disagreement counts and the paired
+records the two directional Yuan 2005 vs. Yuan 2015 disagreement counts and the paired
 Monte Carlo standard error. At a rate near 5%, 2,500 pools give a Monte Carlo
 standard error of about 0.44 percentage points. The bundled `sim_res` and its
 generator are unchanged.

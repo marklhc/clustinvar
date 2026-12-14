@@ -61,8 +61,8 @@
 #'   `likelihood_ratio_note` instead of a test. The profile's `likelihood_ratio`
 #'   entry is `NULL` when the test is unavailable. `trace` records accepted
 #'   states. Optional `lavaan_fits` contains conditional fits. With
-#'   `configural_diagnostics = "yuan"`, `diagnostics$configural_yuan` is the
-#'   selected Yuan 2005 configural table; `"yuan2015"` instead returns it as
+#'   `configural_diagnostics = "yuan2005"`, `diagnostics$configural_yuan2005` is the
+#'   selected Yuan 2005 configural table; `"yuan"` or `"yuan2015"` instead returns
 #'   `diagnostics$configural_yuan2015` with the Yuan 2015 columns.
 #'   Both tables have stored records and adjusted p-values
 #'   preserved, but without the retained configural lavaan fits. Profile
@@ -102,7 +102,8 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
     }
     selected <- .select_cluster_rows(x, clusters)
     if (nrow(selected) < 2L) stop("At least two selected clusters are required.", call. = FALSE)
-    configural_yuan <- .invariance_configural_diagnostics(selected, configural_diagnostics)
+    configural_diagnostics <- .resolve_configural_diagnostics(configural_diagnostics)
+    stored_diagnostics <- .invariance_configural_diagnostics(selected, configural_diagnostics)
     controls <- .metric_control(control)
     collected <- .metric_collect(selected, marker, verify_endpoint = method == "profile")
     summaries <- collected$summaries
@@ -227,8 +228,8 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
         result$profile["likelihood_ratio"] <- list(profiling$lr)
         if (!is.null(profiling$lr_note)) result$profile$likelihood_ratio_note <- profiling$lr_note
     }
-    if (!is.null(configural_yuan)) {
-        result$diagnostics[[paste0("configural_", configural_diagnostics)]] <- configural_yuan
+    if (!is.null(stored_diagnostics)) {
+        result$diagnostics[[paste0("configural_", configural_diagnostics)]] <- stored_diagnostics
     }
     class(result) <- "cluster_scalar"
     result

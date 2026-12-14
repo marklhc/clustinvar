@@ -87,12 +87,13 @@ numeric \code{NA} and omitted measures are identified in \code{note}. Request
 \code{srmr} here and \code{fit_indices = "srmr.rms"} in \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}}
 for pooled SRMR. Swain columns are derived from base measures when
 correction is enabled; requesting their names does not enable correction
-or add the base measures. With Yuan selected, the base chi-square, df,
-and p-value are always included; \code{rmsea} or \code{rmsea.yuan} also requests
-the base RMSEA. Request \code{cfi.yuan} and/or \code{tli.yuan} to collect the
+or add the base measures. With Yuan 2005 selected, the base chi-square, df,
+and p-value are always included; \code{rmsea} or \code{rmsea.yuan2005} also requests
+the base RMSEA. Request \code{cfi.yuan2005} and/or \code{tli.yuan2005} to collect the
 ordinary independence baseline and compute experimental target-only
 indices for eligible complete/listwise ML fits. Request \code{cfi} and/or
-\code{tli} separately to also report the uncorrected indices.}
+\code{tli} separately to also report the uncorrected indices. Unversioned
+\code{.yuan} column names are no longer accepted.}
 
 \item{constraint}{A single constraint level: \code{"none"} (configural: no
 parameters fixed to reference estimates), \code{"loadings"} (metric: loadings
@@ -163,10 +164,10 @@ observations (see Details).}
 
 \item{small_sample_correction}{A single string, named exactly:
 \code{"swain"} (default), \code{"none"}, \code{"yuan"} (an alias for \code{"yuan2015"}),
-\code{"yuan2015"} (empirical correction), or \code{"yuan2005"} (legacy
-correction). Neither correction is a Yuan–Bentler robust test. If both selectors are
-supplied, \code{swain_correction} must be \code{TRUE} for \code{"swain"} and \code{FALSE}
-otherwise.}
+\code{"yuan2015"} (Yuan, Tian, and Yanagihara, 2015), or \code{"yuan2005"} (legacy
+Yuan 2005/Herzog–Boomsma correction). Neither correction is a
+Yuan–Bentler robust test. If both selectors are supplied,
+\code{swain_correction} must be \code{TRUE} for \code{"swain"} and \code{FALSE} otherwise.}
 
 \item{sample.cov}{A named covariance matrix for one cluster, or a named list
 of covariance matrices for multiple clusters. Matrices should use the
@@ -200,12 +201,12 @@ naming, e.g. \code{chisq}, \code{df}, \code{pvalue}, \code{rmsea} for unscaled m
 applicable), and \code{c.swain} columns. When \code{df <= 0} (saturated cluster
 model), the Swain correction is not applied and \code{c.swain = NA} for
 that row.
-\item With \code{"yuan2005"}, additional \code{chisq.yuan}, \code{pvalue.yuan}, and
-\code{c.yuan} columns, plus \code{rmsea.yuan} when base RMSEA is returned.
-For custom SB-FIML, the corrected columns are \code{chisq.sb.fiml.yuan},
-\code{pvalue.sb.fiml.yuan}, and \code{rmsea.sb.fiml.yuan} (factor \code{c.yuan}).
+\item With \code{"yuan2005"}, additional \code{chisq.yuan2005}, \code{pvalue.yuan2005}, and
+\code{c.yuan2005} columns, plus \code{rmsea.yuan2005} when base RMSEA is returned.
+For custom SB-FIML, the corrected columns are \code{chisq.sb.fiml.yuan2005},
+\code{pvalue.sb.fiml.yuan2005}, and \code{rmsea.sb.fiml.yuan2005} (factor \code{c.yuan2005}).
 Ineligible corrections are \code{NA} and explained in \code{note}, without
-changing the base statistics or admissibility. The \code{yuan_info}
+changing the base statistics or admissibility. The \code{yuan2005_info}
 attribute contains per-cluster eligibility and data-mode records.
 \item When \code{adjust} is not \code{"none"} or \code{NULL}, adjusted p-value columns with
 an \code{.adj} suffix (e.g., \code{pvalue.adj}, \code{pvalue.scaled.swain.adj}).
@@ -255,7 +256,7 @@ to the shifted statistic, and
 for MLMVS the fractional reference df is retained. Adjusted p-values are
 added if requested. The normal-likelihood multiplier uses \code{N} instead of
 \code{N - 1} in the denominator. Scaled tests are heuristic extensions, not
-calibrated Yuan tests.
+calibrated Yuan 2015 tests.
 Verified complete FIML uses the normal listwise convention; incomplete
 FIML and custom SB-FIML use retained-N sensitivity with nominal p-values
 and descriptive RMSEA. Reusing reference estimates is not an independent
@@ -267,7 +268,7 @@ aggregated warning per fit, but does not by itself suppress the correction.
 
 The legacy \code{"yuan2005"} option supports ordinary continuous ML covariance
 tests using listwise observations or Wishart covariance moments.
-Yuan requires independent configural fits (\code{constraint = "none"}).
+Yuan 2005 requires independent configural fits (\code{constraint = "none"}).
 The normal and Wishart likelihoods use
 effective cluster sizes of N and N minus 1, respectively. The correction
 uses the numbers of observed and latent variables in the actual cluster
@@ -275,9 +276,9 @@ model; between-level factors in a multilevel reference are not counted.
 Mean structures are allowed only when observed means can vary freely at
 fixed covariance. Scaled lavaan tests (including MLR with FIML), inequality
 constraints, finite bounds on free parameters, and unverified
-covariance-only tests receive no Yuan correction; no other correction
-is substituted. To pool Yuan explicitly, use
-\code{pool_cluster_chisq(result, chisq_col = "chisq.yuan", use_swain = FALSE)}.
+covariance-only tests receive no Yuan 2005 correction; no other correction
+is substituted. To pool Yuan 2005 explicitly, use
+\code{pool_cluster_chisq(result, chisq_col = "chisq.yuan2005", use_swain = FALSE)}.
 A verified saturated configural fit can contribute zero to this pooled
 statistic, but has no local correction factor, p-value, or RMSEA.
 
@@ -289,11 +290,11 @@ using the retained sample size is an empirical sensitivity analysis, not a patte
 the p-value is nominal and RMSEA is descriptive. The same sensitivity
 calculation can instead be applied to the custom SB-FIML statistic
 (\code{test = "fiml.sb"}); this is not a Yuan–Bentler robust test. Pool the
-latter explicitly with \verb{chisq_col = "chisq.sb.fiml.yuan", use_swain = FALSE}.
+latter explicitly with \verb{chisq_col = "chisq.sb.fiml.yuan2005", use_swain = FALSE}.
 
-The experimental \code{cfi.yuan} and \code{tli.yuan} use the Yuan-adjusted target
+The experimental \code{cfi.yuan2005} and \code{tli.yuan2005} use the Yuan 2005-adjusted target
 against the uncorrected ordinary ML independence model fitted to the same
-observations (or covariance moments). No Yuan or Bartlett factor is
+observations (or covariance moments). No Yuan 2005 or Bartlett factor is
 applied to the baseline. These indices require the verified matching
 baseline and are not available for incomplete FIML, custom SB-FIML, or
 scaled robust statistics. SRMR is not changed.

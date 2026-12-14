@@ -1,7 +1,7 @@
 # Targeted continuous-data MLM study
 
 This null simulation asks whether multiplying the Satorra–Bentler (SB) test by
-Swain's or Yuan's ordinary-ML small-sample factor improves calibration, locally
+Swain's or the Yuan 2005 ordinary-ML small-sample factor improves calibration, locally
 and after legacy pooling. The corrected robust arms are **heuristics**, not
 theoretically justified robust corrections. This study changes neither package
 behavior nor archived package data.
@@ -25,7 +25,7 @@ behavior nor archived package data.
   checks the fitted population covariance, the generated covariance, the
   recovered tests against fresh MLM and MLMVS fits, and the pooling formulas
   against `pool_cluster_chisq()` and a fresh unconstrained multigroup MLMVS fit.
-- The SB, SB+Swain, and SB+Yuan arms use exactly the same admissible, valid
+- The SB, SB+Swain, and SB+Yuan 2005 arms use exactly the same admissible, valid
   clusters and the same scaling factors and model df. If a fit is excluded,
   the available-prefix test uses the remaining clusters and **their** df.
   Uncorrected raw ML and SB+Bartlett are diagnostic references on that same
@@ -89,7 +89,7 @@ longer running.
 At J = 50 every replication had a computable primary pool. Percentages below
 are conditional on the available cohort, not on all 50 clusters passing.
 
-| Distribution | n | Full usable prefixes | SB | SB+Swain | SB+Yuan | MLMVS |
+| Distribution | n | Full usable prefixes | SB | SB+Swain | SB+Yuan 2005 | MLMVS |
 |---|---:|---:|---:|---:|---:|---:|
 | Gaussian | 20 | 2/100 | 100% | 93% | 65% | 100% |
 | Gaussian | 50 | 100/100 | 87% | 35% | 21% | 77% |
@@ -99,11 +99,11 @@ are conditional on the available cohort, not on all 50 clusters passing.
 | t10 | 500 | 100/100 | 8% | 6% | 5% | 5% |
 
 At n = 20, the usable local counts were 4,572/5,000 (Gaussian) and 4,322/5,000
-(t10). Local SB, SB+Swain, and SB+Yuan rates were 32.5%, 13.5%, and 9.7%
-(Gaussian) and 35.4%, 14.1%, and 10.2% (t10). Yuan reduced the J = 50 rate
+(t10). Local SB, SB+Swain, and SB+Yuan 2005 rates were 32.5%, 13.5%, and 9.7%
+(Gaussian) and 35.4%, 14.1%, and 10.2% (t10). Yuan 2005 reduced the J = 50 rate
 relative to Swain by 28 percentage points (paired MCSE 4.5 points) and 16
 points (paired MCSE 3.7 points), respectively, but remained far above the
-5% nominal level. The J = 50 standardized Yuan statistics still had means
+5% nominal level. The J = 50 standardized Yuan 2005 statistics still had means
 of 2.06 and 2.72 against reference means of zero. The full-prefix conditional
 estimand is not usefully estimated in either n = 20 pilot cell.
 
@@ -111,14 +111,14 @@ estimand is not usefully estimated in either n = 20 pilot cell.
 
 The pilot and production manifests record the package sources at `23d8b79`
 and the runner in this directory. Use those matching sources to resume a
-saved run; the runs predate the public Yuan selector.
+saved run; the runs predate the public Yuan 2005 selector.
 
 All 150 batches completed (750,000 attempted local fits). Every J = 10 and
 J = 50 replication had a computable primary pool. The table reports the
 available-cohort J = 50 rejection rates. The last column is the paired
-Yuan-minus-Swain difference and its MCSE, both in percentage points.
+Yuan 2005-minus-Swain difference and its MCSE, both in percentage points.
 
-| Distribution | n | Full usable prefixes | SB | SB+Swain | SB+Yuan | MLMVS | Paired difference (MCSE) |
+| Distribution | n | Full usable prefixes | SB | SB+Swain | SB+Yuan 2005 | MLMVS | Paired difference (MCSE) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Gaussian | 20 | 29/2500 | 100.00% | 93.76% | 65.28% | 100.00% | −28.48 (0.90) |
 | Gaussian | 50 | 2464/2500 | 86.72% | 32.80% | 19.52% | 74.68% | −13.28 (0.68) |
@@ -128,17 +128,17 @@ Yuan-minus-Swain difference and its MCSE, both in percentage points.
 | t10 | 500 | 2500/2500 | 7.92% | 5.84% | 5.40% | 5.08% | −0.44 (0.13) |
 
 The production results confirm the pilot pattern. At n = 20, local
-SB/Swain/Yuan rates were 32.91%/13.88%/10.00% (Gaussian; 113,969 usable
+SB/Swain/Yuan 2005 rates were 32.91%/13.88%/10.00% (Gaussian; 113,969 usable
 clusters) and 36.20%/14.88%/10.61% (t10; 108,090 usable clusters). At J = 10,
-Yuan already rejected 24.52% (Gaussian) and 31.44% (t10). Pooling magnified
-what looked like a smaller residual error locally: at J = 50 the mean Yuan
+Yuan 2005 already rejected 24.52% (Gaussian) and 31.44% (t10). Pooling magnified
+what looked like a smaller residual error locally: at J = 50 the mean Yuan 2005
 statistic-to-df ratios were 1.102 and 1.137, and the standardized 95th
 percentiles were 3.97 and 4.55, versus about 1.67 for the matched references.
-At n = 500, J = 50 Yuan rates were within one MCSE of 5% in both cells.
+At n = 500, J = 50 Yuan 2005 rates were within one MCSE of 5% in both cells.
 Uncorrected global MLMVS did not fix the small-n inflation.
 
 The n = 20 J = 50 results should not be interpreted as full-cohort test
 performance: median usable counts were 46 and 43, and only 29 Gaussian
-replications qualified for the full-prefix analysis (Yuan rejected 19/29;
+replications qualified for the full-prefix analysis (Yuan 2005 rejected 19/29;
 MCSE 8.83 percentage points). No t10 replication qualified. No usable SB
 cluster lacked validated MLMVS components in this run.

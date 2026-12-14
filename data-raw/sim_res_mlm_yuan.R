@@ -95,7 +95,7 @@ mlm_retest <- function(fit, tests = c("satorra.bentler", "mean.var.adjusted")) {
 
 mlm_factors <- function(n) {
   c(Swain = clustinvar:::.swain_correction_factor(mlm_df, n, 8L),
-    Yuan = clustinvar:::.yuan_correction_factor(mlm_df, n, 8L, 2L),
+    Yuan = clustinvar:::.yuan2005_correction_factor(mlm_df, n, 8L, 2L),
     Bartlett = clustinvar:::.bartlett_correction_factor(mlm_df, n, 8L, 2L))
 }
 
@@ -295,8 +295,8 @@ mlm_smoke <- function() {
       estimator = "MLM", meanstructure = FALSE, adjust = NULL, swain_correction = TRUE))
     options <- list(SB = list(fit = package_fit, col = "chisq.scaled", swain = FALSE),
                     Swain = list(fit = package_fit, col = "chisq.scaled", swain = TRUE),
-                    Yuan = list(fit = clustinvar:::.with_yuan_correction(package_fit, k = 2L),
-                                col = "chisq.scaled.yuan", swain = FALSE))
+                    Yuan = list(fit = clustinvar:::.with_yuan2005_correction(package_fit, k = 2L),
+                                col = "chisq.scaled.yuan2005", swain = FALSE))
     for (nm in names(options)) {
       z <- options[[nm]]
       ref <- clustinvar::pool_cluster_chisq(z$fit, chisq_col = z$col, use_swain = z$swain)

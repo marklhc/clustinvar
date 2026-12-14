@@ -5,11 +5,11 @@
 [Exploratory pilots](https://github.com/marklhc/clustinvar/releases/tag/yuan2015-pilots-v1)
 
 Yuan 2015 was closer to the nominal 5% rejection rate than Swain in all six
-designs and closer than Herzog–Boomsma (H&B) Yuan in five. It still rejected
+designs and closer than Herzog–Boomsma (H&B) Yuan 2005 in five. It still rejected
 14.41% of full pools in the six-factor model with 50 observations per
 cluster. The results support Yuan 2015 as a design-specific sensitivity
 analysis; they do not support changing the package default or replacing H&B
-Yuan across its existing uses.
+Yuan 2005 across its existing uses.
 
 ## Exact-fit calibration
 
@@ -18,7 +18,7 @@ full pools of 50 clusters**: all four methods used the same clusters, and
 each cluster was fit once. The models have 24 continuous indicators and
 use ordinary configural Wishart ML under Gaussian sampling.
 
-| Factors | Observations per cluster | Full pools | Raw | Swain | H&B Yuan | Yuan 2015 (95% MC interval) |
+| Factors | Observations per cluster | Full pools | Raw | Swain | H&B Yuan 2005 | Yuan 2015 (95% MC interval) |
 |---:|:---|---:|---:|---:|---:|:---|
 | 1 | 50 | 2,500 | 100.00% | 79.12% | 50.60% | 7.48% (6.51–8.58%) |
 | 1 | Alternating 50/100 | 2,500 | 100.00% | 47.68% | 26.56% | 4.56% (3.81–5.45%) |
@@ -34,7 +34,7 @@ a full pool. Partial and method-specific pools are summarized separately.
 For six factors at N = 50, 862 of the 125,000 unique null fits were
 inadmissible.
 
-At N = 50, switching from H&B Yuan to Yuan 2015 changed rejection by
+At N = 50, switching from H&B Yuan 2005 to Yuan 2015 changed rejection by
 **−43.1 percentage points** for one factor (paired 95% MC interval
 −45.4 to −40.7) and **+14.2 points** for six factors (12.2 to 16.2). Mean
 Yuan 2015 chi-square per df ranged from 0.997 to 1.008, but tail rejection
@@ -60,6 +60,9 @@ parity checks, the frozen source tree, and the analysis outputs. It is
 separate from the bundled `sim_res` datasets. `summary/primary.csv` provides
 the primary rates, `summary/primary-paired.csv` the paired comparisons, and
 `summary/pool-summary.csv` the alternative and partial-pool results.
+In the archive, the method key `hb` identifies Yuan 2005. The frozen source
+retains its historical package names; use it as shown below to reproduce the
+archived results.
 
 After extracting the archive, set `RUN` to the absolute path of the
 extracted `yuan2015-study-production-v1` directory and run:

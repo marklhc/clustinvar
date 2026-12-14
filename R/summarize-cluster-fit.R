@@ -15,8 +15,8 @@
 #' @param x A `cluster_fit` object produced by [cluster_fit()].
 #' @param measures Character or NULL. Measure (column) names to summarize.
 #'   `NULL` (default) selects every RMSEA variant column present in `x`
-#'   (the `.yuan2015` variants, `rmsea.sb.fiml.yuan`, `rmsea.sb.fiml.swain`, `rmsea.sb.fiml`,
-#'   `rmsea.scaled.swain`, `rmsea.robust.swain`, `rmsea.swain`, `rmsea.yuan`,
+#'   (the `.yuan2015` variants, `rmsea.sb.fiml.yuan2005`, `rmsea.sb.fiml.swain`, `rmsea.sb.fiml`,
+#'   `rmsea.scaled.swain`, `rmsea.robust.swain`, `rmsea.swain`, `rmsea.yuan2005`,
 #'   `rmsea.scaled`, `rmsea.robust`, `rmsea`), plus `srmr` when present. Each
 #'   requested name must be an actual column of `x`; explicit names select
 #'   exactly those columns and never silently fall back to another variant.
@@ -86,8 +86,8 @@ summarize_cluster_fit <- function(x, measures = NULL, admissible = TRUE,
     rmsea_variants <- c(
         "rmsea.sb.fiml.yuan2015", "rmsea.scaled.yuan2015",
         "rmsea.robust.yuan2015", "rmsea.yuan2015",
-        "rmsea.sb.fiml.yuan", "rmsea.sb.fiml.swain", "rmsea.sb.fiml",
-        "rmsea.scaled.swain", "rmsea.robust.swain", "rmsea.swain", "rmsea.yuan",
+        "rmsea.sb.fiml.yuan2005", "rmsea.sb.fiml.swain", "rmsea.sb.fiml",
+        "rmsea.scaled.swain", "rmsea.robust.swain", "rmsea.swain", "rmsea.yuan2005",
         "rmsea.scaled", "rmsea.robust", "rmsea"
     )
     if (is.null(measures)) {
@@ -98,6 +98,7 @@ summarize_cluster_fit <- function(x, measures = NULL, admissible = TRUE,
             anyNA(measures) || any(!nzchar(measures))) {
             stop("measures must be NULL or a nonempty character vector of column names.")
         }
+        .reject_unversioned_yuan_columns(measures)
         if (anyDuplicated(measures)) {
             stop("measures must not contain duplicate names.")
         }

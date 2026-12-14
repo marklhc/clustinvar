@@ -35,7 +35,7 @@ test_that("the 2015 factor uses Wishart scaling and effective covariance dimensi
     expect_equal(out$pvalue.yuan2015, stats::pchisq(out$chisq.yuan2015, 3, lower.tail = FALSE))
     expect_equal(out$pvalue.yuan2015.adj, stats::p.adjust(out$pvalue.yuan2015, "BH"))
     expect_equal(out$rmsea.yuan2015, sqrt(pmax(out$chisq.yuan2015 / 3 - 1, 0) / (out$n_j - 1)))
-    expect_false(any(c("chisq.yuan", "chisq.swain") %in% names(out)))
+    expect_false(any(c("chisq.yuan2005", "chisq.swain") %in% names(out)))
     expect_equal(fit(small_sample_correction = "yuan2015",
                      fit_measures = "chisq.yuan2015")$chisq.yuan2015, out$chisq.yuan2015,
                  tolerance = 1e-5)

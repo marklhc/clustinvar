@@ -110,8 +110,8 @@
 #'   that override the fast-fit options.
 #' @param fiml_sb_test Logical. If `TRUE`, append the custom SB-FIML family
 #'   after resolving ordinary lavaan measures.
-#' @param yuan_requested Logical. If `TRUE`, collect the ordinary chi-square
-#'   and its dependencies for Yuan, even when not requested explicitly.
+#' @param yuan2005_requested Logical. If `TRUE`, collect the ordinary chi-square
+#'   and its dependencies for Yuan 2005, even when not requested explicitly.
 #' @param yuan2015_requested Logical. Whether to collect the ordinary test
 #'   and resolve the active statistic family for Yuan, Tian, and Yanagihara (2015).
 #'
@@ -119,7 +119,7 @@
 #'   * `fit_measures`: The resolved fit measure names.
 #'   * `swain_measures`: Explicitly requested derived names to check after
 #'     postprocessing.
-#'   * `yuan_measures`: Explicitly requested Yuan-derived names.
+#'   * `yuan2005_measures`: Explicitly requested Yuan 2005-derived names.
 #'   * `lav_opts`: The updated lavaan options (baseline, fast-fit options,
 #'     and user overrides applied).
 #'   * `chisq_family`: Named list identifying the chi-square family, as
@@ -137,7 +137,7 @@
     swain_correction = TRUE,
     dots = list(),
     fiml_sb_test = FALSE,
-    yuan_requested = FALSE,
+    yuan2005_requested = FALSE,
     yuan2015_requested = FALSE
 ) {
     for (opt in names(dots)) {
@@ -145,18 +145,18 @@
     }
     is_scaled <- .is_scaled_estimator(lav_opts)
 
-    request <- .prepare_fit_measure_request(fit_measures, fiml_sb_test, yuan_requested,
+    request <- .prepare_fit_measure_request(fit_measures, fiml_sb_test, yuan2005_requested,
                                             yuan2015_requested)
     fit_measures <- request$measures
     if (is.null(fit_measures)) {
         fit_measures <- .default_fit_measures(is_scaled)
     }
-    if (yuan_requested || yuan2015_requested) fit_measures <- unique(c(fit_measures, "chisq"))
+    if (yuan2005_requested || yuan2015_requested) fit_measures <- unique(c(fit_measures, "chisq"))
     if (yuan2015_requested && is_scaled &&
         any(c("c.yuan2015", "rmsea.robust") %in% c(request$yuan2015, fit_measures))) {
         fit_measures <- unique(c(fit_measures, "chisq.scaled"))
     }
-    if (!is.null(request$measures) || yuan_requested || yuan2015_requested) {
+    if (!is.null(request$measures) || yuan2005_requested || yuan2015_requested) {
         fit_measures <- .inject_dependent_fit_measures(fit_measures, is_scaled)
     }
 
@@ -229,7 +229,7 @@
     list(
         fit_measures = fit_measures,
         swain_measures = request$swain,
-        yuan_measures = request$yuan,
+        yuan2005_measures = request$yuan2005,
         yuan2015_measures = request$yuan2015,
         lav_opts = lav_opts,
         chisq_family = chisq_family,
@@ -288,9 +288,9 @@
 #'   check and `NA` indicates no check.
 #' @param configural_provenance Optional per-row fit provenance, supplied only
 #'   for configural fits to verify eligibility for saturated zero contributions.
-#' @param yuan_info Optional list of per-fit Yuan eligibility and dimension
-#'   records. Supplying it selects Yuan.
-#' @param yuan_indices Requested experimental target-only Yuan index names.
+#' @param yuan2005_info Optional list of per-fit Yuan 2005 eligibility and dimension
+#'   records. Supplying it selects Yuan 2005.
+#' @param yuan2005_indices Requested experimental target-only Yuan 2005 index names.
 #' @param yuan2015_info Optional verified per-fit records for the 2015 correction.
 #'
 #' @return The processed results data frame.
@@ -304,8 +304,8 @@
     n_minus = FALSE,
     swain_issue = NULL,
     configural_provenance = NULL,
-    yuan_info = NULL,
-    yuan_indices = character(),
+    yuan2005_info = NULL,
+    yuan2005_indices = character(),
     yuan2015_info = NULL
 ) {
     if (swain_enabled && !identical(chisq_family$family, "fiml.sb")) {
@@ -318,22 +318,22 @@
         ineligible <- which(!is.na(issue) & nzchar(issue))
         results$note[ineligible] <- .append_fit_note(results$note[ineligible],
                                                      issue[ineligible])
-    } else if (!is.null(yuan_info)) {
-        results <- .apply_public_yuan(results, yuan_info, n_minus, configural_provenance,
+    } else if (!is.null(yuan2005_info)) {
+        results <- .apply_public_yuan2005(results, yuan2005_info, n_minus, configural_provenance,
             sb_fiml = identical(chisq_family$family, "fiml.sb"),
-            requested_indices = yuan_indices)
+            requested_indices = yuan2005_indices)
     } else if (!is.null(yuan2015_info)) {
         results <- .apply_yuan2015(results, yuan2015_info, chisq_family, P,
                                    n_minus, configural_provenance)
     }
 
     # Adjustment may reorder columns; preserve the verified saturation keys.
-    keys <- c("swain_saturated", "yuan_saturated", "yuan_info", "yuan2015_records",
+    keys <- c("swain_saturated", "yuan2005_saturated", "yuan2005_info", "yuan2015_records",
               "yuan2015_saturated")
     metadata <- attributes(results)[intersect(keys, names(attributes(results)))]
     results <- .adjust_cluster_pvalues(results, adjust)
     for (key in names(metadata)) attr(results, key) <- metadata[[key]]
-    if (!is.null(yuan_info)) attr(results, "yuan_correction") <- TRUE
+    if (!is.null(yuan2005_info)) attr(results, "yuan2005_correction") <- TRUE
     if (swain_enabled && !identical(chisq_family$family, "fiml.sb")) {
         if (!is.null(swain_issue)) {
             attr(results, "swain_issue") <- swain_issue

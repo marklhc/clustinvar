@@ -21,8 +21,8 @@
 #'   from. One of `"chisq"` (unscaled ML), `"chisq.scaled"` (e.g., MLR),
 #'   or `"chisq.sb.fiml"` (custom SB-FIML). The corresponding `.swain`
 #'   column is used when available and `use_swain = TRUE`. Use
-#'   `use_swain = FALSE` with `"chisq.yuan"` to pool Yuan 2005 or
-#'   `"chisq.sb.fiml.yuan"` for its custom SB-FIML sensitivity statistic.
+#'   `use_swain = FALSE` with `"chisq.yuan2005"` to pool Yuan 2005 or
+#'   `"chisq.sb.fiml.yuan2005"` for its custom SB-FIML sensitivity statistic.
 #'   Select `"chisq.yuan2015"`, `"chisq.scaled.yuan2015"`, or
 #'   `"chisq.sb.fiml.yuan2015"` for verified Yuan 2015 statistics. The pooled
 #'   p-value is nominal; the scaled option is heuristic and retains the
@@ -30,7 +30,7 @@
 #'   custom SB-FIML is descriptive.
 #'   For both corrections, unusable corrected statistics are omitted rather
 #'   than replaced by base statistics. The research-only inputs
-#'   `"chisq.bartlett"`, `"chisq.scaled.yuan"`, and `"chisq.scaled.bartlett"`
+#'   `"chisq.bartlett"`, `"chisq.scaled.yuan2005"`, and `"chisq.scaled.bartlett"`
 #'   also require `use_swain = FALSE`; scaled inputs still use the legacy
 #'   scaled reweighting. Defaults to `NULL`,
 #'   which auto-detects the column from the `chisq_family` attribute
@@ -52,7 +52,7 @@
 #'   configural fit or invariance; the result carries a `p_value_note`
 #'   attribute recording this. RMSEA confidence intervals and matching
 #'   baseline/robust indices are not available for this family. The
-#'   `"chisq.sb.fiml.yuan"` variant likewise sums the selected statistics
+#'   `"chisq.sb.fiml.yuan2005"` variant likewise sums the selected statistics
 #'   and is restricted to independent configural fits wherever the
 #'   constraint is known. Its reference tail area and descriptive RMSEA
 #'   are labeled as empirical sensitivity results using retained sample
@@ -66,7 +66,7 @@
 #'   table; unsupported cases produce `NA` with a diagnostic.
 #'   `"rmsea.robust.swain"` and `"cfi.robust.swain"` are experimental options
 #'   for that same provenance when a Swain-corrected target is actually
-#'   pooled (see Details). `"cfi.yuan"` and `"tli.yuan"` are experimental
+#'   pooled (see Details). `"cfi.yuan2005"` and `"tli.yuan2005"` are experimental
 #'   target-only alternatives for complete/listwise ordinary ML fits.
 #'   `"rmsea.robust.yuan2015"`, `"cfi.robust.yuan2015"`, and
 #'   `"tli.robust.yuan2015"` use the same experimental target-only method as
@@ -79,9 +79,9 @@
 #'   chi-square confidence limits for pooled RMSEA. Supported only for
 #'   configural, unscaled standard ML fits with complete continuous data
 #'   and fitting provenance. Supported selections are uncorrected
-#'   `"chisq"` or corrected `"chisq.yuan"`/`"chisq.yuan2015"`/`"chisq.bartlett"`,
+#'   `"chisq"` or corrected `"chisq.yuan2005"`/`"chisq.yuan2015"`/`"chisq.bartlett"`,
 #'   with `use_swain = FALSE`. For FIML, limits are available only when
-#'   pooling ordinary `"chisq.yuan"` or `"chisq.yuan2015"` and all contributors are verified
+#'   pooling ordinary `"chisq.yuan2005"` or `"chisq.yuan2015"` and all contributors are verified
 #'   complete before any case removal. No interval is validated for
 #'   incomplete FIML or custom SB-FIML. Defaults to `FALSE`.
 #' @param conf_level Confidence level for the optional pooled RMSEA interval.
@@ -141,12 +141,12 @@
 #' When all retained blocks are saturated, pooled p-value and RMSEA are
 #' undefined. Unverified zero-df rows without a correction remain omitted.
 #' Yuan 2005 pooling likewise retains zero-df rows only when a saturated configural
-#' fit was verified and recorded. Unavailable Yuan corrections are omitted
+#' fit was verified and recorded. Unavailable Yuan 2005 corrections are omitted
 #' rather than replaced with uncorrected statistics. If any contributor
-#' to ordinary `"chisq.yuan"` pooling used incomplete FIML, both the
+#' to ordinary `"chisq.yuan2005"` pooling used incomplete FIML, both the
 #' pooled nominal p-value and descriptive RMSEA are labeled empirical
 #' sensitivity results, including for configural fits. The attributes
-#' `yuan_contributor_modes` and `yuan_sensitivity_clusters` identify
+#' `yuan2005_contributor_modes` and `yuan2005_sensitivity_clusters` identify
 #' the actual contributing modes and sensitivity cluster IDs.
 #' Per-cluster Swain calculations can use fractional MLMVS df; neither that
 #' application nor the extension to robust-adjusted tests has been separately
@@ -231,17 +231,17 @@
 #' as "scaled statistic" indices, distinct from `cfi.robust` and `tli.robust`.
 #' When only the other family's baseline pair is available, CFI/TLI are
 #' `NA` with a diagnostic; omnibus inference is unchanged. Ordinary CFI/TLI
-#' are also unavailable for Yuan- or Bartlett-corrected statistics because
+#' are also unavailable for Yuan 2005- or Bartlett-corrected statistics because
 #' they do not use the experimental target-only correction.
-#' Instead, `cfi.yuan` and `tli.yuan` compare the summed Yuan-corrected
+#' Instead, `cfi.yuan2005` and `tli.yuan2005` compare the summed Yuan 2005-corrected
 #' targets to the summed uncorrected ordinary ML independence baselines.
-#' Request a baseline-relative `fit_measures` name such as `"cfi.yuan"`
+#' Request a baseline-relative `fit_measures` name such as `"cfi.yuan2005"`
 #' in [cluster_fit()] with `small_sample_correction = "yuan2005"`. Select
-#' `chisq_col = "chisq.yuan"` or `"chisq"` with `use_swain = FALSE`.
+#' `chisq_col = "chisq.yuan2005"` or `"chisq"` with `use_swain = FALSE`.
 #' The indices require verified matched corrected targets and baselines for
 #' every selected omnibus contributor; they never silently shrink that
 #' cohort or fall back to a scaled or corrected baseline. If available,
-#' `yuan_cfi_tli_included_clusters` records their cluster IDs. They are not
+#' `yuan2005_cfi_tli_included_clusters` records their cluster IDs. They are not
 #' available for incomplete FIML or for SB-FIML.
 #' `srmr.rms` is a
 #' sample-size-weighted residual summary, `sqrt(sum(w_j * srmr_j^2) /
@@ -394,8 +394,8 @@
 #'     numeric vector) makes `n_total`, `rmsea`, and size-dependent optional
 #'     indices unavailable without changing the omnibus test. SB-FIML pooling
 #'     requires the `n_j` column to be present.
-#'   * Optional columns requested via `fit_indices`: `cfi`, `tli`, `cfi.yuan`,
-#'     `tli.yuan`, `srmr.rms`,
+#'   * Optional columns requested via `fit_indices`: `cfi`, `tli`, `cfi.yuan2005`,
+#'     `tli.yuan2005`, `srmr.rms`,
 #'     and supported robust indices `rmsea.robust`, `cfi.robust`, `tli.robust`,
 #'     `rmsea.robust.swain`, and `cfi.robust.swain`
 #'     (unsupported robust cases are `NA` with diagnostics). For `cluster_lrt`
@@ -437,6 +437,8 @@ pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, chisq_col = NU
                                fit_indices = NULL, rmsea_ci = FALSE,
                                conf_level = 0.90, ..., clusters = NULL,
                                pooling = c("legacy", "satterthwaite")) {
+    .reject_unversioned_yuan_columns(chisq_col)
+    .reject_unversioned_yuan_columns(fit_indices)
     UseMethod("pool_cluster_chisq")
 }
 
@@ -502,14 +504,16 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     }
     cohort <- .pool_chisq_cohort(cluster_results[[pool_col]], cluster_results[[df_col]], scaling)
     valid_idx <- cohort$valid
-    if (correction %in% c("yuan", "bartlett", "yuan2015")) {
+    if (correction %in% c("yuan2005", "bartlett", "yuan2015")) {
         valid_idx <- valid_idx & (!(cluster_results[[df_col]] %in% 0) |
             .retained_correction_saturated(cluster_results, pool_col))
     }
 
     valid_results <- cluster_results[valid_idx, , drop = FALSE]
     J <- nrow(valid_results)
-    correction_label <- if (nzchar(correction)) {
+    correction_label <- if (correction == "yuan2005") {
+        "Yuan 2005"
+    } else if (nzchar(correction)) {
         paste0(toupper(substring(correction, 1L, 1L)), substring(correction, 2L))
     } else {
         "corrected"
@@ -526,7 +530,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
                     "%s."
                 ),
                 correction_label, omitted$id_text,
-                if (correction %in% c("yuan", "bartlett", "yuan2015")) {
+                if (correction %in% c("yuan2005", "bartlett", "yuan2015")) {
                     paste0('`chisq_col = "', sub("\\.[^.]+$", "", pool_col),
                            '", use_swain = FALSE`')
                 } else "`use_swain = FALSE`"
@@ -631,8 +635,8 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     if (!is.null(omitted)) {
         result_df <- .report_correction_omitted(result_df, omitted, correction)
     }
-    if (correction == "yuan" && (sb_fiml || identical(pool_col, "chisq.yuan"))) {
-        result_df <- .report_pooled_yuan(result_df, valid_results, sb_fiml)
+    if (correction == "yuan2005" && (sb_fiml || identical(pool_col, "chisq.yuan2005"))) {
+        result_df <- .report_pooled_yuan2005(result_df, valid_results, sb_fiml)
     }
     if (correction == "yuan2015") {
         modes <- .yuan2015_modes(valid_results)
@@ -644,7 +648,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         } else {
             "nominal chi-square tail; Yuan2015 pooling is not a calibrated joint test."
         }
-    } else if (sb_fiml && correction != "yuan") {
+    } else if (sb_fiml && correction != "yuan2005") {
         attr(result_df, "p_value_note") <- "nominal p-value, not a calibrated joint test"
     } else if (is_scaled_input && n_constrained > 0L) {
         attr(result_df, "p_value_note") <- "nominal p-value; approximate reference with reused estimates"
@@ -688,9 +692,9 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 
 .reject_constrained_sb_pooling <- function(results, chisq_col, n_constrained) {
     constraint <- attr(results, "constraint", exact = TRUE)
-    yuan_nonconfigural <- identical(chisq_col, "chisq.sb.fiml.yuan") &&
+    yuan2005_nonconfigural <- identical(chisq_col, "chisq.sb.fiml.yuan2005") &&
         !is.null(constraint) && !identical(constraint, "none")
-    if ((n_constrained > 0 || yuan_nonconfigural) &&
+    if ((n_constrained > 0 || yuan2005_nonconfigural) &&
         (.has_fiml_sb(results) || any(.is_sb_chisq_col(chisq_col)))) {
         stop(
             "Pooling SB-FIML results across constrained clusters is unsupported. ",
@@ -755,12 +759,12 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     if (use_swain && !is_swain) {
         attr(pooled, "swain_fallback_note") <-
             "Swain correction requested but unavailable; pooled the uncorrected statistic."
-        yuan_col <- paste0(source, ".yuan")
-        if (isTRUE(attr(results, "yuan_correction")) &&
-            any(is.finite(results[[yuan_col]]))) {
+        yuan2005_col <- paste0(source, ".yuan2005")
+        if (isTRUE(attr(results, "yuan2005_correction")) &&
+            any(is.finite(results[[yuan2005_col]]))) {
             attr(pooled, "swain_fallback_note") <- paste0(
-                'Pooled the uncorrected statistic. To pool Yuan, use `chisq_col = "',
-                yuan_col, '", use_swain = FALSE`.')
+                'Pooled the uncorrected statistic. To pool Yuan 2005, use `chisq_col = "',
+                yuan2005_col, '", use_swain = FALSE`.')
         }
         yuan2015_col <- paste0(source, ".yuan2015")
         if (!is.null(attr(results, "yuan2015_records", exact = TRUE)) &&
@@ -857,10 +861,11 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     if (is.null(chisq_col)) {
         stop("Input data frame must contain chi-square and df columns.")
     }
+    .reject_unversioned_yuan_columns(chisq_col)
     allowed <- c(
         "chisq", "chisq.scaled", "chisq.sb.fiml",
-        "chisq.yuan", "chisq.sb.fiml.yuan", "chisq.yuan2015", "chisq.bartlett",
-        "chisq.scaled.yuan", "chisq.scaled.bartlett", "chisq.scaled.yuan2015",
+        "chisq.yuan2005", "chisq.sb.fiml.yuan2005", "chisq.yuan2015", "chisq.bartlett",
+        "chisq.scaled.yuan2005", "chisq.scaled.bartlett", "chisq.scaled.yuan2015",
         "chisq.sb.fiml.yuan2015"
     )
     if (length(chisq_col) != 1L || is.na(chisq_col) || !chisq_col %in% allowed) {
@@ -929,7 +934,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 # Return the correction family encoded in a pooled column name, or "" for a
 # base (uncorrected) family. Corrected columns are pooled as-is.
 .chisq_correction_suffix <- function(chisq_col) {
-    for (suffix in c("swain", "yuan", "yuan2015", "bartlett")) {
+    for (suffix in c("swain", "yuan2005", "yuan2015", "bartlett")) {
         if (endsWith(chisq_col, paste0(".", suffix))) return(suffix)
     }
     ""
@@ -962,7 +967,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     }
     supported <- c(
         "rmsea.robust",
-        "cfi", "tli", .yuan_index_names,
+        "cfi", "tli", .yuan2005_index_names,
         "cfi.robust", "tli.robust",
         .robust_swain_index_names, .robust_yuan2015_index_names,
         "srmr.rms"
@@ -1024,7 +1029,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 .robust_swain_index_names <- c("rmsea.robust.swain", "cfi.robust.swain")
 .robust_yuan2015_index_names <- paste0(.robust_index_names, ".yuan2015")
 .stage_c_index_order <- c("rmsea.robust", "cfi", "tli", "cfi.robust", "tli.robust",
-                          "srmr.rms", .yuan_index_names, .robust_swain_index_names,
+                          "srmr.rms", .yuan2005_index_names, .robust_swain_index_names,
                           .robust_yuan2015_index_names)
 
 #' Compute pooled CFI/TLI from pooled target and baseline totals
@@ -1820,7 +1825,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     methods <- character(0)
     notes <- character(0)
     correction <- .chisq_correction_suffix(columns$chisq)
-    if (correction %in% c("yuan", "bartlett") && !isTRUE(columns$is_fiml_sb)) {
+    if (correction %in% c("yuan2005", "bartlett") && !isTRUE(columns$is_fiml_sb)) {
         incremental <- intersect(requested, c("cfi", "tli"))
         if (length(incremental)) {
             note <- paste0(
@@ -1843,24 +1848,24 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         requested <- intersect(requested, "srmr.rms")
     }
 
-    yuan_indices <- intersect(requested, .yuan_index_names)
-    if (length(yuan_indices)) {
-        yuan <- .pool_yuan_indices(cluster_results, omnibus, columns$chisq, use_swain,
+    yuan2005_indices <- intersect(requested, .yuan2005_index_names)
+    if (length(yuan2005_indices)) {
+        yuan2005 <- .pool_yuan2005_indices(cluster_results, omnibus, columns$chisq, use_swain,
                                   n_constrained)
-        for (idx in yuan_indices) {
-            pooled[[idx]] <- yuan$values[[sub("\\.yuan$", "", idx)]] %||% NA_real_
-            note <- yuan$reason
+        for (idx in yuan2005_indices) {
+            pooled[[idx]] <- yuan2005$values[[sub("\\.yuan2005$", "", idx)]] %||% NA_real_
+            note <- yuan2005$reason
             if (is.null(note)) {
-                methods[[idx]] <- .yuan_index_method
+                methods[[idx]] <- .yuan2005_index_method
                 if (is.na(pooled[[idx]])) note <- paste(
                     "Undefined for the pooled target and ordinary independence baseline.")
             }
             if (!is.null(note)) notes[[idx]] <- note
         }
-        if (is.null(yuan$reason)) {
-            attr(pooled, "yuan_cfi_tli_included_clusters") <- .pool_cluster_ids(cluster_results)[omnibus]
+        if (is.null(yuan2005$reason)) {
+            attr(pooled, "yuan2005_cfi_tli_included_clusters") <- .pool_cluster_ids(cluster_results)[omnibus]
         }
-        requested <- setdiff(requested, yuan_indices)
+        requested <- setdiff(requested, yuan2005_indices)
     }
 
     likelihood <- tolower(as.character(attr(cluster_results, "likelihood") %||% "wishart"))
@@ -2499,7 +2504,7 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
         rmsea_label <- if (identical(chisq_col, "chisq.diff.pooled")) {
             "RMSEA (LRT difference)"
         } else if (!is.null(attr(x, "rmsea_note", exact = TRUE))) {
-            "RMSEA (empirical Yuan sensitivity)"
+            "RMSEA (empirical Yuan 2005 sensitivity)"
         } else if (scaled_family || grepl("sb\\.fiml", chisq_col)) {
             "RMSEA (scaled statistic)"
         } else {
@@ -2526,7 +2531,7 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
     # as "unavailable" in the header; notes are printed after the table).
     index_cols <- intersect(
         c("cfi", "tli", "cfi.robust", "tli.robust", "rmsea.robust", "srmr.rms",
-          .yuan_index_names, .robust_swain_index_names, .robust_yuan2015_index_names,
+          .yuan2005_index_names, .robust_swain_index_names, .robust_yuan2015_index_names,
           "rmsea.diff.multigroup"),
         names(x)
     )
@@ -2566,13 +2571,13 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
     if (!is.null(chisq_source)) {
         cat("\nPooled from `", chisq_source, "`.\n", sep = "")
     }
-    if (any(.yuan_index_names %in% names(x)) &&
-        any(.yuan_index_names %in% names(attr(x, "fit_index_methods")))) {
-        cat(.yuan_index_method, ".\n", sep = "")
+    if (any(.yuan2005_index_names %in% names(x)) &&
+        any(.yuan2005_index_names %in% names(attr(x, "fit_index_methods")))) {
+        cat(.yuan2005_index_method, ".\n", sep = "")
     }
-    sensitivity <- attr(x, "yuan_sensitivity_clusters", exact = TRUE)
+    sensitivity <- attr(x, "yuan2005_sensitivity_clusters", exact = TRUE)
     if (length(sensitivity)) {
-        cat("Empirical Yuan sensitivity (retained N), contributing clusters: ",
+        cat("Empirical Yuan 2005 sensitivity (retained N), contributing clusters: ",
             paste(sensitivity, collapse = ", "), ".\n", sep = "")
     }
     fallback_note <- attr(x, "swain_fallback_note", exact = TRUE)
@@ -2626,9 +2631,9 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
 #' @keywords internal
 .identify_chisq_col <- function(df, required = TRUE) {
     candidates <- c(
-        "chisq.sb.fiml.yuan2015", "chisq.sb.fiml.yuan", "chisq.sb.fiml.swain", "chisq.sb.fiml",
-        "chisq.scaled.yuan2015", "chisq.scaled.swain", "chisq.scaled.yuan", "chisq.scaled.bartlett",
-        "chisq.diff.swain", "chisq.swain", "chisq.yuan", "chisq.yuan2015", "chisq.bartlett",
+        "chisq.sb.fiml.yuan2015", "chisq.sb.fiml.yuan2005", "chisq.sb.fiml.swain", "chisq.sb.fiml",
+        "chisq.scaled.yuan2015", "chisq.scaled.swain", "chisq.scaled.yuan2005", "chisq.scaled.bartlett",
+        "chisq.diff.swain", "chisq.swain", "chisq.yuan2005", "chisq.yuan2015", "chisq.bartlett",
         "chisq.scaled", "chisq.diff.pooled",
         "chisq"
     )

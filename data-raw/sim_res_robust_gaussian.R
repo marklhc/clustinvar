@@ -200,7 +200,7 @@ rg_local <- function(result, reference_message, cluster, sizes, likelihood, cons
   df <- replace(out$df, !out$swain_eligible, NA_real_)
   n_minus <- likelihood == "wishart"
   w <- clustinvar:::.swain_correction_factor(df, out$n, 4L, n_minus = n_minus)
-  y <- clustinvar:::.yuan_correction_factor(df, out$n, 4L, 1L, n_minus = n_minus)
+  y <- clustinvar:::.yuan2005_correction_factor(df, out$n, 4L, 1L, n_minus = n_minus)
   b <- clustinvar:::.bartlett_correction_factor(df, out$n, 4L, 1L, n_minus = n_minus)
   stopifnot(identical(y, b))
   out$swain <- out$stat * w
@@ -361,11 +361,11 @@ rg_smoke <- function() {
       hist <- suppressWarnings(rg_fit(refs[[i]], est, lk, co, historical = TRUE))
       loc <- rg_local(current, "", cluster, sizes, lk, co, est, 1L, rg_seed(fixture, 1L))
       hist_col <- if (est == "ML") "chisq" else "chisq.scaled"
-      y <- clustinvar:::.with_yuan_correction(current$value, k = 1L)
+      y <- clustinvar:::.with_yuan2005_correction(current$value, k = 1L)
       harvest <- function(obj, col, swain) suppressWarnings(clustinvar::pool_cluster_chisq(
         obj, chisq_col = col, use_swain = swain))
       for (t in rg_treatments) {
-        hh <- if (t == "yuan") harvest(y, paste0(hist_col, ".yuan"), FALSE) else
+        hh <- if (t == "yuan") harvest(y, paste0(hist_col, ".yuan2005"), FALSE) else
           harvest(hist, hist_col, t == "swain")
         z <- loc[loc$estimator == est, , drop = FALSE]
         z$stat_selected <- z[[switch(t, base = "stat", t)]]
@@ -398,7 +398,7 @@ rg_smoke <- function() {
                                      rg_near(x$m2[j], rg_num(rec, "trace.UGamma2")))
         }
         stopifnot(rg_near(x$swain, fresh$chisq.scaled.swain),
-                  rg_near(x$yuan, clustinvar:::.with_yuan_correction(fresh, 1L)$chisq.scaled.yuan))
+                  rg_near(x$yuan, clustinvar:::.with_yuan2005_correction(fresh, 1L)$chisq.scaled.yuan2005))
         x$stat_selected <- x$stat
         if (e == "MLM") {
           h <- harvest(fresh, "chisq.scaled", FALSE)

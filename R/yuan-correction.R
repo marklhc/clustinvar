@@ -28,19 +28,19 @@
 #'   factors, or df outside `(0, p * (p + 1) / 2]`.
 #' @keywords internal
 .bartlett_correction_factor <- function(df, n, p, k, n_minus = FALSE) {
-    .yuan_family_correction(df, n, p, k, n_minus = n_minus,
+    .yuan2005_family_correction(df, n, p, k, n_minus = n_minus,
                             coefficient = 4, constant = 5)
 }
 
 #' Yuan (2005) small-sample correction factor for chi-square statistics
 #'
-#' Computes the "ad hoc" Yuan correction factor for a covariance structure
+#' Computes the "ad hoc" Yuan 2005 correction factor for a covariance structure
 #' model with `k` latent variables, `p` observed variables, and `n` effective
 #' observations: `1 - (2k + 2p + 7) / (6n)`. The derivation is reported by
 #' Herzog and Boomsma (2009, Equation 10) alongside Bartlett's and Swain's
 #' corrections.
 #'
-#' For a model with one latent variable the Yuan factor equals the Bartlett
+#' For a model with one latent variable the Yuan 2005 factor equals the Bartlett
 #' factor exactly. For `k > 1` it is less corrective than Bartlett. Its
 #' ordering relative to Swain's factor depends on the model dimensions and
 #' degrees of freedom; neither factor is uniformly more corrective.
@@ -50,16 +50,16 @@
 #' @return Numeric vector of correction factors, with the same recycling and
 #'   missing-value rules as [.bartlett_correction_factor()].
 #' @keywords internal
-.yuan_correction_factor <- function(df, n, p, k, n_minus = FALSE) {
-    .yuan_family_correction(df, n, p, k, n_minus = n_minus,
+.yuan2005_correction_factor <- function(df, n, p, k, n_minus = FALSE) {
+    .yuan2005_family_correction(df, n, p, k, n_minus = n_minus,
                             coefficient = 2, constant = 7)
 }
 
-# Shared implementation for the Bartlett and Yuan correction factors. The only
+# Shared implementation for the Bartlett and Yuan 2005 correction factors. The only
 # difference between the two families is the coefficient of k: Bartlett uses 4k,
-# Yuan uses 2k. Validation, recycling, and NA rules are kept identical so the
+# Yuan 2005 uses 2k. Validation, recycling, and NA rules are kept identical so the
 # two factors can be compared on the same rows.
-.yuan_family_correction <- function(df, n, p, k, n_minus = FALSE, coefficient,
+.yuan2005_family_correction <- function(df, n, p, k, n_minus = FALSE, coefficient,
                                    constant) {
     len <- max(length(df), length(n), length(p), length(k))
     df <- rep_len(df, len)
@@ -78,6 +78,20 @@
     factor[!is.finite(factor) | factor <= 0] <- NA_real_
 
     factor
+}
+
+# Reject retired column names instead of letting data.frame's `$` partially
+# match one of the two correction families.
+.reject_unversioned_yuan_columns <- function(columns) {
+    if (!is.character(columns)) return(invisible(NULL))
+    retired <- unique(grep("\\.yuan(\\.adj)?$", columns, value = TRUE))
+    if (!length(retired)) return(invisible(NULL))
+    replacements <- sub("\\.yuan(?=\\.|$)", ".yuan2005", retired, perl = TRUE)
+    stop("Retired Yuan column name(s): ", paste(retired, collapse = ", "),
+         ". Use ", paste(replacements, collapse = ", "),
+         " for the legacy Yuan 2005 correction, or the corresponding ",
+         "`.yuan2015` columns where available for Yuan 2015.",
+         call. = FALSE)
 }
 
 # Yuan, Tian & Yanagihara (2015), Table 3: T_e / T_Wishart. This arithmetic
@@ -207,7 +221,7 @@
         issue[mismatched] <- "Yuan2015 unavailable: extracted statistic does not match the verified test"
     }
     if (!is.null(provenance)) {
-        provenance <- Map(function(p, m) { p$yuan_mode <- m; p }, provenance, mode)
+        provenance <- Map(function(p, m) { p$correction_mode <- m; p }, provenance, mode)
     }
     sb_fiml <- identical(family$family, "fiml.sb")
     results <- .apply_correction_columns(
@@ -324,7 +338,7 @@
 #'
 #' Vectorized post-loop step that adds corrected versions of the chi-square,
 #' p-value, and RMSEA columns as new columns with a `<suffix>` (e.g. `chisq`
-#' gains a `chisq.yuan` counterpart). The base columns are never overwritten
+#' gains a `chisq.yuan2005` counterpart). The base columns are never overwritten
 #' or renamed, so uncorrected statistics remain available alongside their
 #' corrected values.
 #'
@@ -340,7 +354,7 @@
 #' @param configural_provenance Optional per-row fit provenance for verifying
 #'   saturated zero contributions in configural fits.
 #' @param suffix Column suffix for the correction family (`"swain"` or
-#'   `"yuan"` or `"yuan2015"`).
+#'   `"yuan2005"` or `"yuan2015"`).
 #' @param factor_fun Function computing the correction factor with signature
 #'   `(df, n, p, k, n_minus)`.
 #' @param include_unscaled Whether a nonstandard family should also correct
@@ -471,8 +485,8 @@
                 identical(tests, "standard") &&
                 isTRUE(p$likelihood %in% c("normal", "wishart")) &&
                 (identical(p$missing, "listwise") ||
-                    (suffix %in% c("yuan", "yuan2015") &&
-                        identical(p$yuan_mode, "complete_fiml"))) &&
+                    (suffix %in% c("yuan2005", "yuan2015") &&
+                        identical(p$correction_mode, "complete_fiml"))) &&
                 identical(p$unbounded, "TRUE")
         }, logical(1))
         saturated <- candidates[verified]
@@ -487,10 +501,10 @@
     results
 }
 
-#' Apply Yuan correction to fit measures for all clusters
+#' Apply Yuan 2005 correction to fit measures for all clusters
 #'
-#' Vectorized post-loop step that adds Yuan-corrected versions of the
-#' chi-square, p-value, and RMSEA columns as new columns with a `.yuan`
+#' Vectorized post-loop step that adds Yuan 2005-corrected versions of the
+#' chi-square, p-value, and RMSEA columns as new columns with a `.yuan2005`
 #' suffix. The base columns are never overwritten or renamed, so uncorrected
 #' statistics remain available alongside their corrected values.
 #'
@@ -502,27 +516,27 @@
 #' @inheritParams .apply_correction_columns
 #' @param k Number of latent variables in the fitted model.
 #'
-#' @return Data frame with the base columns unchanged and the Yuan columns
+#' @return Data frame with the base columns unchanged and the Yuan 2005 columns
 #'   added, following the same contract as [.apply_swain_correction()].
 #' @keywords internal
-.apply_yuan_correction <- function(results, chisq_family, P, k, n_minus = FALSE,
+.apply_yuan2005_correction <- function(results, chisq_family, P, k, n_minus = FALSE,
                                    eligible = rep(TRUE, nrow(results)),
                                    configural_provenance = NULL) {
     .apply_correction_columns(
         results, chisq_family, P, k, n_minus = n_minus, eligible = eligible,
-        configural_provenance = configural_provenance, suffix = "yuan",
-        factor_fun = .yuan_correction_factor
+        configural_provenance = configural_provenance, suffix = "yuan2005",
+        factor_fun = .yuan2005_correction_factor
     )
 }
 
-.collect_yuan_info <- function(rows, constraint) {
-    if (constraint == "none") return(lapply(rows, `[[`, "yuan_info"))
-    rep(list(list(issue = 'Yuan unavailable: requires independent configural fits (`constraint = "none"`)')),
+.collect_yuan2005_info <- function(rows, constraint) {
+    if (constraint == "none") return(lapply(rows, `[[`, "yuan2005_info"))
+    rep(list(list(issue = 'Yuan 2005 unavailable: requires independent configural fits (`constraint = "none"`)')),
         length(rows))
 }
 
 # Classify the effective local fit, not its requested estimator/missing mode.
-.yuan_fit_info <- function(fit, provenance, is_wishart, verify_zero_df,
+.yuan2005_fit_info <- function(fit, provenance, is_wishart, verify_zero_df,
                            complete_data = NA, input_n = NA_integer_,
                            fm = NULL, sb_fiml = FALSE) {
     likelihood <- if (is_wishart) "wishart" else "normal"
@@ -535,7 +549,7 @@
         !identical(provenance$likelihood, likelihood) ||
         !(identical(provenance$missing, "listwise") || fiml) ||
         !identical(provenance$categorical, "FALSE")) {
-        return(list(issue = paste("Yuan unavailable: requires ordinary continuous",
+        return(list(issue = paste("Yuan 2005 unavailable: requires ordinary continuous",
                                   "listwise ML or normal ML FIML (standard test)")))
     }
     pt <- lavaan::partable(fit)
@@ -544,16 +558,16 @@
     # ordinary chi-square reference need not hold.
     if (any(pt$op %in% c("<", ">")) || any(is.finite(pt$lower[free])) ||
         any(is.finite(pt$upper[free]))) {
-        return(list(issue = "Yuan unavailable: inequality constraints or parameter bounds"))
+        return(list(issue = "Yuan 2005 unavailable: inequality constraints or parameter bounds"))
     }
     issue <- .ordinary_swain_issue(fit, verify_zero_df = verify_zero_df)
-    if (nzchar(issue)) return(list(issue = sub("^Swain", "Yuan", issue)))
+    if (nzchar(issue)) return(list(issue = sub("^Swain", "Yuan 2005", issue)))
     P <- length(lavaan::lavNames(fit, "ov"))
     mode <- "listwise_ml"
     if (fiml) {
         opts <- lavaan::lavInspect(fit, "options")
         if (!isTRUE(opts$h1) || !isTRUE(opts$meanstructure) || isTRUE(opts$std.ov)) {
-            return(list(issue = paste("Yuan unavailable: requires a saturated H1,",
+            return(list(issue = paste("Yuan 2005 unavailable: requires a saturated H1,",
                                       "a mean structure, and unstandardized FIML data")))
         }
         retained <- lavaan::lavInspect(fit, "data")
@@ -570,23 +584,23 @@
                 .verify_fiml_h1(fit, opts)
                 ""
             }, error = conditionMessage)
-            if (nzchar(h1_issue)) return(list(issue = paste("Yuan unavailable:", h1_issue)))
+            if (nzchar(h1_issue)) return(list(issue = paste("Yuan 2005 unavailable:", h1_issue)))
             mode <- "incomplete_fiml_sensitivity"
         } else {
-            return(list(issue = "Yuan unavailable: original FIML completeness could not be verified"))
+            return(list(issue = "Yuan 2005 unavailable: original FIML completeness could not be verified"))
         }
     }
-    baseline <- if (mode %in% .yuan_incremental_modes) .yuan_baseline(fit, fm, P)
+    baseline <- if (mode %in% .yuan2005_incremental_modes) .yuan2005_baseline(fit, fm, P)
     list(issue = "", P = P, k = length(lavaan::lavNames(fit, "lv")),
          mode = mode, baseline = baseline)
 }
 
-.yuan_incremental_modes <- c("listwise_ml", "complete_fiml")
-.yuan_index_method <- "Experimental target-only Yuan; uncorrected ordinary ML independence baseline"
+.yuan2005_incremental_modes <- c("listwise_ml", "complete_fiml")
+.yuan2005_index_method <- "Experimental target-only Yuan 2005; uncorrected ordinary ML independence baseline"
 
 # Verify that the extracted baseline is the local fit's own ordinary
 # independence test. A matching pair of column names alone is not provenance.
-.yuan_baseline <- function(fit, fm, P) {
+.yuan2005_baseline <- function(fit, fm, P) {
     if (!all(c("baseline.chisq", "baseline.df") %in% names(fm))) return(NULL)
     base <- fit@baseline$test$standard
     pt <- fit@baseline$partable
@@ -605,10 +619,10 @@
     c(chisq = base$stat, df = base$df)
 }
 
-.apply_public_yuan <- function(results, info, n_minus, configural_provenance,
+.apply_public_yuan2005 <- function(results, info, n_minus, configural_provenance,
                                sb_fiml = FALSE, requested_indices = character()) {
     issue <- vapply(info, function(row) {
-        row$issue %||% "Yuan unavailable: no verified cluster fit"
+        row$issue %||% "Yuan 2005 unavailable: no verified cluster fit"
     }, character(1))
     P <- vapply(info, function(row) row$P %||% NA_integer_, integer(1))
     k <- vapply(info, function(row) row$k %||% NA_integer_, integer(1))
@@ -621,24 +635,24 @@
         is.finite(results$df) & results$df > 0
     # For a verified df-zero model, the saturation check below accepts tiny
     # negative roundoff as well as tiny positive roundoff.
-    eligible <- ifelse(results$df %in% 0, !nzchar(issue) & mode %in% .yuan_incremental_modes,
+    eligible <- ifelse(results$df %in% 0, !nzchar(issue) & mode %in% .yuan2005_incremental_modes,
                        eligible)
     if (!is.null(configural_provenance)) {
         configural_provenance <- Map(function(p, m) {
-            p$yuan_mode <- m
+            p$correction_mode <- m
             p
         }, configural_provenance, mode)
     }
     results <- .apply_correction_columns(
         results, family, P, k, n_minus, eligible, configural_provenance,
-        suffix = "yuan", factor_fun = .yuan_correction_factor, include_unscaled = !sb_fiml
+        suffix = "yuan2005", factor_fun = .yuan2005_correction_factor, include_unscaled = !sb_fiml
     )
-    corrected <- results[[paste0(family$chisq, ".yuan")]]
+    corrected <- results[[paste0(family$chisq, ".yuan2005")]]
     unavailable <- !is.finite(corrected)
     issue[unavailable & !nzchar(issue)] <-
-        "Yuan unavailable: no valid statistic or correction factor"
+        "Yuan 2005 unavailable: no valid statistic or correction factor"
     issue[!unavailable & mode %in% c("incomplete_fiml_sensitivity", "sb_fiml_sensitivity")] <-
-        paste0("Empirical Yuan sensitivity on ", if (sb_fiml) "custom SB-FIML" else "incomplete FIML",
+        paste0("Empirical Yuan 2005 sensitivity on ", if (sb_fiml) "custom SB-FIML" else "incomplete FIML",
                " using retained N; nominal p-value and descriptive RMSEA")
     results$note <- .append_fit_note(results$note, issue)
     if (length(requested_indices)) {
@@ -651,59 +665,59 @@
             .pooled_cfi_tli(corrected[i], results$df[i], base[["chisq"]], base[["df"]])
         })
         for (idx in requested_indices) {
-            results[[idx]] <- vapply(index_values, `[[`, numeric(1), sub("\\.yuan$", "", idx))
+            results[[idx]] <- vapply(index_values, `[[`, numeric(1), sub("\\.yuan2005$", "", idx))
         }
         missing_baseline <- !unavailable & vapply(info, function(row) is.null(row$baseline), logical(1))
         results$note[missing_baseline] <- .append_fit_note(results$note[missing_baseline],
-            "Yuan CFI/TLI unavailable: requires a verified matching ordinary independence baseline for complete/listwise ML")
+            "Yuan 2005 CFI/TLI unavailable: requires a verified matching ordinary independence baseline for complete/listwise ML")
     }
     for (i in which(!unavailable)) {
         info[[i]]$target <- c(chisq = corrected[i], df = results$df[i])
     }
-    attr(results, "yuan_info") <- stats::setNames(info, .pool_cluster_ids(results))
+    attr(results, "yuan2005_info") <- stats::setNames(info, .pool_cluster_ids(results))
     results
 }
 
 # A record lookup for the current row order, including projected/subset fits.
-.yuan_records <- function(results) {
-    records <- attr(results, "yuan_info", exact = TRUE)
+.yuan2005_records <- function(results) {
+    records <- attr(results, "yuan2005_info", exact = TRUE)
     ids <- .pool_cluster_ids(results)
     if (length(ids) != nrow(results)) return(vector("list", nrow(results)))
     lapply(ids, function(id) if (!is.na(id)) records[[id]])
 }
 
-.report_pooled_yuan <- function(pooled, contributors, sb_fiml) {
+.report_pooled_yuan2005 <- function(pooled, contributors, sb_fiml) {
     ids <- .pool_cluster_ids(contributors)
-    mode <- vapply(.yuan_records(contributors),
+    mode <- vapply(.yuan2005_records(contributors),
                    function(row) row$mode %||% "unknown", character(1))
     if (sb_fiml) mode[] <- "sb_fiml_sensitivity"
     if (any(mode != "unknown")) {
-        attr(pooled, "yuan_contributor_modes") <- if (is.null(ids)) mode else stats::setNames(mode, ids)
+        attr(pooled, "yuan2005_contributor_modes") <- if (is.null(ids)) mode else stats::setNames(mode, ids)
     }
     sensitivity <- mode %in% c("incomplete_fiml_sensitivity", "sb_fiml_sensitivity")
     if (any(sensitivity)) {
         family <- if (sb_fiml) "custom SB-FIML" else "includes incomplete FIML"
-        attr(pooled, "yuan_sensitivity_clusters") <- ids[sensitivity]
-        attr(pooled, "p_value_note") <- paste0("nominal p-value, empirical Yuan sensitivity (",
+        attr(pooled, "yuan2005_sensitivity_clusters") <- ids[sensitivity]
+        attr(pooled, "p_value_note") <- paste0("nominal p-value, empirical Yuan 2005 sensitivity (",
             family, "; retained N), not a calibrated joint test")
-        attr(pooled, "rmsea_note") <- paste0("Descriptive RMSEA from empirical Yuan sensitivity (",
+        attr(pooled, "rmsea_note") <- paste0("Descriptive RMSEA from empirical Yuan 2005 sensitivity (",
             family, "; retained N).")
     }
     pooled
 }
 
-.pool_yuan_indices <- function(results, omnibus, target_col, use_swain, n_constrained) {
-    unavailable <- function(reason) list(reason = paste("Pooled Yuan CFI/TLI unavailable:", reason))
-    if (use_swain || !target_col %in% c("chisq", "chisq.yuan")) {
-        return(unavailable('select ordinary uncorrected or Yuan chi-square with `use_swain = FALSE`.'))
+.pool_yuan2005_indices <- function(results, omnibus, target_col, use_swain, n_constrained) {
+    unavailable <- function(reason) list(reason = paste("Pooled Yuan 2005 CFI/TLI unavailable:", reason))
+    if (use_swain || !target_col %in% c("chisq", "chisq.yuan2005")) {
+        return(unavailable('select ordinary uncorrected or Yuan 2005 chi-square with `use_swain = FALSE`.'))
     }
     if (!identical(attr(results, "constraint"), "none")) {
         return(unavailable("requires independent configural fits."))
     }
-    required <- c("chisq.yuan", "df", "baseline.chisq", "baseline.df")
+    required <- c("chisq.yuan2005", "df", "baseline.chisq", "baseline.df")
     if (!all(required %in% names(results))) {
         return(unavailable(paste0("retain the corrected target and ordinary independence baseline; ",
-            'request `cfi.yuan` in `cluster_fit()` with `small_sample_correction = "yuan2005"`.')))
+            'request `cfi.yuan2005` in `cluster_fit()` with `small_sample_correction = "yuan2005"`.')))
     }
     ids <- .pool_cluster_ids(results)[omnibus]
     if (length(ids) != sum(omnibus) || anyNA(ids) || anyDuplicated(ids) ||
@@ -711,9 +725,9 @@
         return(unavailable("requires unique known IDs for the contributing clusters."))
     }
     cohort <- results[omnibus, , drop = FALSE]
-    info <- .yuan_records(cohort)
+    info <- .yuan2005_records(cohort)
     mode <- vapply(info, function(row) row$mode %||% "unknown", character(1))
-    if (!all(mode %in% .yuan_incremental_modes)) {
+    if (!all(mode %in% .yuan2005_incremental_modes)) {
         return(unavailable("requires verified complete/listwise ordinary ML for every omnibus contributor."))
     }
     supported <- vapply(seq_along(info), function(i) {
@@ -723,12 +737,12 @@
     }, logical(1))
     target_matches <- vapply(seq_along(info), function(i) {
         target <- info[[i]]$target
-        isTRUE(target[["chisq"]] == cohort$chisq.yuan[i]) &&
+        isTRUE(target[["chisq"]] == cohort$chisq.yuan2005[i]) &&
             isTRUE(target[["df"]] == cohort$df[i])
     }, logical(1))
-    target_ok <- target_matches & is.finite(cohort$chisq.yuan) & cohort$chisq.yuan >= 0 &
+    target_ok <- target_matches & is.finite(cohort$chisq.yuan2005) & cohort$chisq.yuan2005 >= 0 &
         is.finite(cohort$df) & (cohort$df > 0 |
-            .retained_correction_saturated(cohort, "chisq.yuan"))
+            .retained_correction_saturated(cohort, "chisq.yuan2005"))
     if (!all(supported & target_ok)) {
         return(unavailable(paste0("every contributing cluster needs a valid corrected target ",
             "and its verified ordinary independence baseline (missing or incompatible for ",
@@ -737,7 +751,7 @@
     target_df <- sum(cohort$df) - n_constrained
     if (target_df <= 0) return(unavailable("requires positive pooled target degrees of freedom."))
     list(values = .pooled_cfi_tli(
-        sum(cohort$chisq.yuan), target_df,
+        sum(cohort$chisq.yuan2005), target_df,
         sum(cohort$baseline.chisq), sum(cohort$baseline.df)
     ))
 }
@@ -755,9 +769,9 @@
     !is.na(ids) & ids %in% verified
 }
 
-#' Add a Yuan correction to a cluster_fit object
+#' Add a Yuan 2005 correction to a cluster_fit object
 #'
-#' Convenience wrapper around [.apply_yuan_correction()] for adding `.yuan`
+#' Convenience wrapper around [.apply_yuan2005_correction()] for adding `.yuan2005`
 #' columns to an existing `cluster_fit` object without refitting. The number
 #' of observed variables, the active chi-square family, and the likelihood are
 #' read from the object's attributes; `k` is supplied by the caller.
@@ -774,12 +788,12 @@
 #'   Rows that fail verification are left uncorrected. Admissibility remains
 #'   visible in the base columns and does not by itself remove a correction.
 #'
-#' @return A `cluster_fit` object with the Yuan columns added and a
-#'   `yuan_correction` attribute set to `TRUE`.
+#' @return A `cluster_fit` object with the Yuan 2005 columns added and a
+#'   `yuan2005_correction` attribute set to `TRUE`.
 #' @keywords internal
-.with_yuan_correction <- function(results, k, eligible = NULL) {
-    .with_correction(results, k, eligible = eligible, suffix = "yuan",
-                    factor_fun = .yuan_correction_factor)
+.with_yuan2005_correction <- function(results, k, eligible = NULL) {
+    .with_correction(results, k, eligible = eligible, suffix = "yuan2005",
+                    factor_fun = .yuan2005_correction_factor)
 }
 
 #' Apply Bartlett correction to fit measures for all clusters
@@ -808,10 +822,10 @@
 #'
 #' Convenience wrapper around [.apply_correction_columns()] for adding
 #' `.bartlett` columns to an existing `cluster_fit` object without refitting.
-#' Bartlett's correction is the reference point for Yuan's correction and is
+#' Bartlett's correction is the reference point for the Yuan (2005) correction and is
 #' included for comparison; it is not a recommended applied correction.
 #'
-#' @inheritParams .with_yuan_correction
+#' @inheritParams .with_yuan2005_correction
 #'
 #' @return A `cluster_fit` object with the Bartlett columns added and a
 #'   `bartlett_correction` attribute set to `TRUE`.

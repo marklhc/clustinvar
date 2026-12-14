@@ -21,7 +21,7 @@
   check_swain = FALSE,
   verify_zero_df = FALSE,
   check_identification = FALSE,
-  check_yuan = FALSE,
+  check_yuan2005 = FALSE,
   check_yuan2015 = FALSE
 )
 }
@@ -75,8 +75,8 @@ model spans the full covariance moment space.}
 \item{check_identification}{Logical. Whether to verify local identification
 of the conditional scalar model.}
 
-\item{check_yuan}{Logical. Whether to collect eligibility and dimensions
-for public Yuan from the effective fit.}
+\item{check_yuan2005}{Logical. Whether to collect eligibility and dimensions
+for public Yuan 2005 from the effective fit.}
 
 \item{check_yuan2015}{Logical. Whether to verify the effective local test
 for the Yuan, Tian, and Yanagihara (2015) correction.}
@@ -90,7 +90,7 @@ A list with:
 \item \code{note}: Character string describing any issues, or empty string if none.
 \item \code{swain_issue}: Character string explaining why ordinary Swain is
 unavailable, or empty if it was verified. Absent if not checked.
-\item \code{yuan_info}: Eligibility and dimensions for public Yuan when requested.
+\item \code{yuan2005_info}: Eligibility and dimensions for public Yuan 2005 when requested.
 \item \code{yuan2015_info}: Verified covariance test or an ineligibility reason.
 \item \code{admissible}: Logical. \code{TRUE} if the cluster fit is structurally valid.
 \item \code{admissibility_note}: Character string explaining why inadmissible, or

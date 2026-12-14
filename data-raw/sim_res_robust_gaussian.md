@@ -57,14 +57,14 @@ fixed. The legacy metric pooling reference subtracts the three loadings
 estimated once in the reference model *after* computing the pooled scaling
 factor. The resulting tail areas are nominal.
 
-ML, MLR, and MLM use uncorrected (`base`), Swain, and Yuan small-sample arms.
+ML, MLR, and MLM use uncorrected (`base`), Swain, and Yuan 2005 small-sample arms.
 Factors are computed per cluster using the selected family's df and n
 (normal) or n−1 (Wishart). Legacy scaled pools leave the local scales
 unchanged when applying a factor to the statistic. Both robust-plus-factor
-arms are heuristic, and Yuan's factor is not the Yuan–Bentler test. With one
-factor, Bartlett and Yuan coincide exactly and are not separate arms.
+arms are heuristic, and the Yuan 2005 factor is not the Yuan–Bentler test. With one
+factor, Bartlett and Yuan 2005 coincide exactly and are not separate arms.
 
-The MLMV and MLMVS Swain/Yuan results are **local sensitivity diagnostics**,
+The MLMV and MLMVS Swain/Yuan 2005 results are **local sensitivity diagnostics**,
 including for metric fixed-reference fits. The factor multiplies the whole
 reported statistic, including the MLMV shift; each statistic retains its own
 reported reference df, fractional and unrounded for MLMVS. This mirrors the
@@ -119,7 +119,7 @@ matching resume. A manifest fixes code and input hashes, RNG, and runtime
 identity. If interrupted, only remove `.lock` after confirming its recorded
 PID has stopped. Worker count does not enter the RNG mapping.
 
-- `replay.csv`: fixed-seed raw/Swain archive-path and Yuan package-path checks.
+- `replay.csv`: fixed-seed raw/Swain archive-path and Yuan 2005 package-path checks.
 - `availability.csv`, `errors.csv`, and `timings.csv`: eligibility and failure
   diagnostics and batch timings. `errors.csv` records reference and fitting
   errors; batch records retain per-cluster diagnostics and warnings.
@@ -171,7 +171,7 @@ At J = 50 and balanced n = 20, the primary MLM pool was computable in all
 100 replications. The following percentages condition on **available
 admissible clusters**.
 
-| Likelihood | Constraint | MLM | MLM+Swain | MLM+Yuan | Yuan minus Swain (paired MCSE) |
+| Likelihood | Constraint | MLM | MLM+Swain | MLM+Yuan 2005 | Yuan 2005 minus Swain (paired MCSE) |
 |---|---|---:|---:|---:|---:|
 | Normal | Configural | 48% | 17% | 7% | −10 (3.0) pp |
 | Wishart | Configural | 60% | 30% | 17% | −13 (3.4) pp |
@@ -184,7 +184,7 @@ were 9.9%, 7.7%, and 6.8%; the larger pooled gap shows how residual
 miscalibration can accumulate across clusters. Under normal/configural n =
 20, the uncorrected MLMV local sum, MLMVS local sum, and global MLMVS pools
 rejected in 53%, 49%, and 45% of replications, respectively. The separate
-local-only Swain/Yuan sensitivities at that setting were 6.2%/5.4% for
+local-only Swain/Yuan 2005 sensitivities at that setting were 6.2%/5.4% for
 MLMV and 6.2%/5.5% for MLMVS. These local numbers are not evidence for
 corrected mean/variance-adjusted pools. Full tables and the audit are in
 `data-local/sim-res-robust-gaussian-pilot/`.
@@ -207,7 +207,7 @@ average in absolute terms, with a maximum difference of 2.16 points.
 At J = 50 and balanced n = 20, all 2,500 replications had a computable
 available-cohort MLM pool:
 
-| Likelihood | Constraint | MLM | MLM+Swain | MLM+Yuan | Yuan minus Swain (paired MCSE) |
+| Likelihood | Constraint | MLM | MLM+Swain | MLM+Yuan 2005 | Yuan 2005 minus Swain (paired MCSE) |
 |---|---|---:|---:|---:|---:|
 | Normal | Configural | 40.40% | 16.76% | 9.84% | −6.92 (0.51) pp |
 | Wishart | Configural | 54.40% | 25.56% | 16.76% | −8.80 (0.57) pp |
@@ -216,7 +216,7 @@ available-cohort MLM pool:
 
 Only 329/2,500 configural replications had all 50 admissible fits, versus
 2,238/2,500 for metric. The local normal/configural MLM rates on 119,996 slots
-were 9.87%, 7.71%, and 6.92%. Even after Yuan's correction, the mean pooled
+were 9.87%, 7.71%, and 6.92%. Even after the Yuan 2005 correction, the mean pooled
 statistic was 1.048 times its reference df in that cell, enough to leave
 rejection near double the 5% target. At balanced n = 50, normal/configural
 pooled rates were 13.92%, 7.60%, and 6.00%; at n = 500 they were 6.20%, 5.84%,
@@ -228,7 +228,7 @@ At balanced n = 20 and J = 50, uncorrected normal/configural MLMV local-sum,
 MLMVS local-sum, and MLMVS global tests rejected 49.28%, 45.32%, and 32.64% on
 their native admissible cohorts. On the common-estimator cohort the rates
 were 45.36%, 41.88%, and 29.28%, respectively. Moment matching did not
-restore calibration. Local-only Swain/Yuan sensitivities were 6.34%/5.67%
+restore calibration. Local-only Swain/Yuan 2005 sensitivities were 6.34%/5.67%
 for MLMV and 6.33%/5.69% for MLMVS; there is no corresponding corrected
 pool in this study.
 

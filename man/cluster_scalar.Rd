@@ -30,8 +30,9 @@ cluster_scalar(
 
 \item{return_lavaan}{Retain final conditional lavaan fits (profile only).}
 
-\item{configural_diagnostics}{\code{NULL} (default), \code{"yuan"} (Yuan 2005), or
-\code{"yuan2015"} to include the corresponding stored diagnostics for the
+\item{configural_diagnostics}{\code{NULL} (default), \code{"yuan"} or \code{"yuan2015"} for
+Yuan, Tian, and Yanagihara (2015), or \code{"yuan2005"} for legacy Yuan 2005
+diagnostics. These selectors include the corresponding stored diagnostics for the
 selected clusters. Supply results from \code{\link[=cluster_fit]{cluster_fit()}} or \verb{$configural}
 from \code{\link[=cluster_invariance]{cluster_invariance()}} with the matching \code{small_sample_correction}
 and \code{return_lavaan = TRUE}.
@@ -48,8 +49,8 @@ size are treated as zero; a more negative difference gives a
 \code{likelihood_ratio_note} instead of a test. The profile's \code{likelihood_ratio}
 entry is \code{NULL} when the test is unavailable. \code{trace} records accepted
 states. Optional \code{lavaan_fits} contains conditional fits. With
-\code{configural_diagnostics = "yuan"}, \code{diagnostics$configural_yuan} is the
-selected Yuan 2005 configural table; \code{"yuan2015"} instead returns it as
+\code{configural_diagnostics = "yuan2005"}, \code{diagnostics$configural_yuan2005} is the
+selected Yuan 2005 configural table; \code{"yuan"} or \code{"yuan2015"} instead returns
 \code{diagnostics$configural_yuan2015} with the Yuan 2015 columns.
 Both tables have stored records and adjusted p-values
 preserved, but without the retained configural lavaan fits. Profile
