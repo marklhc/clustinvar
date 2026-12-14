@@ -79,14 +79,19 @@
 
 ## Small-sample corrections
 
-* In `cluster_fit()` and `cluster_invariance()`, `"yuan"` aliases `"yuan2015"`.
-  It adds `.yuan2015` exact-fit statistics to eligible configural Wishart ML
-  results with at least `max(50, 2*p)` retained observations. Equality tests
-  are unchanged. Swain remains the default for ordinary ML.
-* Pool Yuan 2015 with `chisq_col = "chisq.yuan2015", use_swain = FALSE`.
-  The pooled tail is nominal, with no pooled RMSEA, intervals, or fit indices.
-  `filter_clusters()` uses base p-values by default for these fits; use
-  `p_value_family = "yuan2015"` to filter on corrected p-values.
+* `"yuan"` / `"yuan2015"` now adds `.yuan2015` chi-square, p-value, and
+  available RMSEA columns for verified ML-family fits, including heuristic
+  scaled tests and retained-N sensitivities for incomplete FIML and SB-FIML.
+  Small retained samples (`N < max(50, 2*p)`) and `p < 6` trigger one warning
+  and row notes, without discarding the correction. Swain remains the default
+  for ordinary ML; invariance inference is unchanged.
+* Pool Yuan 2015 with `use_swain = FALSE` and `chisq_col = "chisq.yuan2015"`,
+  `"chisq.scaled.yuan2015"`, or `"chisq.sb.fiml.yuan2015"`. Eligible results
+  provide pooled RMSEA, approximate intervals, or experimental robust
+  indices; pooled tails are nominal. `filter_clusters()` prioritizes corrected
+  p-values and RMSEA and no longer has a `p_value_family` argument.
+  `configural_diagnostics = "yuan2015"` exposes stored diagnostics without
+  changing estimation in `cluster_metric()` and `cluster_scalar()`.
 * Select `"yuan2005"` for the previous development version's `"yuan"` behavior
   and `.yuan` columns. This includes legacy FIML sensitivities, approximate
   pooled RMSEA intervals for eligible complete fits, and experimental

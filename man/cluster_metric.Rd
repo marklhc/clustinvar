@@ -44,10 +44,11 @@ admissible interior configural and conditional fits. \code{"allow"} permits
 nonpositive variances for an unrestricted sensitivity analysis, but
 does not bypass unrelated row or lavaan post-check failures.}
 
-\item{configural_diagnostics}{\code{NULL} (default) or \code{"yuan"} to include stored
-Yuan 2005 diagnostics for the selected clusters. Supply ordinary-ML
-results from \code{\link[=cluster_fit]{cluster_fit()}} or \verb{$configural} from \code{\link[=cluster_invariance]{cluster_invariance()}} with
-\code{small_sample_correction = "yuan2005"} and \code{return_lavaan = TRUE}.
+\item{configural_diagnostics}{\code{NULL} (default), \code{"yuan"} (Yuan 2005), or
+\code{"yuan2015"} to include the corresponding stored diagnostics for the
+selected clusters. Supply results from \code{\link[=cluster_fit]{cluster_fit()}} or \verb{$configural}
+from \code{\link[=cluster_invariance]{cluster_invariance()}} with the matching \code{small_sample_correction}
+and \code{return_lavaan = TRUE}.
 The diagnostics preserve stored p-values and do not affect inference.}
 }
 \value{
@@ -69,7 +70,9 @@ treated as zero; a more negative difference gives a
 \code{diagnostics} contains loading summaries, final cluster diagnostics, and
 rejected trial reasons. Optional \code{lavaan_fits} contains conditional fits.
 With \code{configural_diagnostics = "yuan"}, \code{diagnostics$configural_yuan} is the
-selected \code{cluster_fit} table, with stored Yuan records and adjusted p-values
+selected Yuan 2005 configural table; \code{"yuan2015"} instead returns it as
+\code{diagnostics$configural_yuan2015} with the Yuan 2015 columns.
+Both tables have stored records and adjusted p-values
 preserved, but without the retained configural lavaan fits.
 Profile statuses include \code{finite_step}, \code{score_converged}, \code{maximum_steps},
 \code{objective_stalled}, \code{line_search_failed}, \code{nuisance_not_converged},

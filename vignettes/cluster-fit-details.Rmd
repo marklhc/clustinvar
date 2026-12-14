@@ -117,22 +117,26 @@ Per-cluster fits inherit the reference's estimator, robust test, and information
 
 Swain is the default for `cluster_fit()` and fresh ordinary-ML
 `cluster_invariance()` fits. Use `small_sample_correction = "yuan"` (or
-`"yuan2015"`) for Yuan 2015. It adds `.yuan2015` exact-fit statistics for
-eligible independent, admissible Wishart ML fits with positive df and at
-least `max(50, 2*p)` retained observations, where `p` is the number of
-observed variables. In `cluster_invariance()`, it affects only configural fit.
+`"yuan2015"`) for Yuan 2015. It adds `.yuan2015` chi-square, p-value, and
+available RMSEA columns to eligible covariance-only ML-family fits. Scaled
+tests are heuristic extensions, not calibrated Yuan tests. Incomplete FIML
+and custom SB-FIML use retained-N sensitivity, with nominal p-values and
+descriptive RMSEA. Retained `N < max(50, 2*p)` or fewer than six observed
+variables triggers one warning and row notes without discarding the correction.
+In `cluster_invariance()`, it affects only configural fit.
 
 For a `cluster_fit` result with Yuan 2015 statistics:
 
 ```{r, eval = FALSE}
 pool_cluster_chisq(fit, chisq_col = "chisq.yuan2015", use_swain = FALSE)
-filter_clusters(fit, p_cutoff = 0.05, p_value_family = "yuan2015")
+filter_clusters(fit, p_cutoff = 0.05)
 ```
 
-Pooling sums eligible corrected statistics and df, with a nominal p-value
-and no pooled RMSEA, intervals, or fit indices. Filtering uses base p-values
-unless you opt in as above. Use `"yuan2005"` to reproduce the previous
-development version's `.yuan` results, including available corrected RMSEA.
+Pooling uses the matching statistic family, with nominal p-values and pooled
+RMSEA; choose `"chisq.scaled.yuan2015"` for eligible unshifted scaled tests, or
+`"chisq.sb.fiml.yuan2015"` for custom SB-FIML. Filtering prioritizes
+available corrected p-values and RMSEA. Use `"yuan2005"` to reproduce the
+previous development version's `.yuan` results.
 
 ## Pooled chi-square and pooled RMSEA
 
@@ -232,10 +236,11 @@ pool_cluster_chisq(
 This adds `rmsea.ci.lower` and `rmsea.ci.upper`. If `T` is the pooled chi-square, `D` the pooled degrees of freedom, `J` the number of included clusters, and `E` the effective sample size (`N - J` under Wishart, `N` under normal likelihood), the method inverts `T ~ chi-square(D, lambda)` and transforms the noncentrality limits as `sqrt(J * lambda / (D * E))`. The lower endpoint is clipped to zero when the inversion reaches the parameter boundary. If `T` is exactly zero, both limits are `NA` with a diagnostic, because noncentrality inversion is undefined at that value.
 
 For eligible continuous configural ML fits with verified common fitting settings,
-use `chisq_col = "chisq"` (uncorrected) or `"chisq.yuan"` (Yuan 2005) with
-`use_swain = FALSE`. Ordinary FIML is eligible only with Yuan 2005 and verified
-complete observations. Unavailable limits are `NA` with an `rmsea_ci_note`.
-Requests for a Yuan 2015 or likelihood-ratio interval are rejected.
+use `chisq_col = "chisq"` (uncorrected), `"chisq.yuan"` (Yuan 2005), or
+`"chisq.yuan2015"` with `use_swain = FALSE`. Ordinary FIML is eligible only
+with a Yuan correction and verified complete observations. Unavailable
+limits are `NA` with an `rmsea_ci_note`. Likelihood-ratio intervals are
+unsupported.
 Zero-boundary clipping can yield above-nominal coverage under exact fit.
 
 ### Pooled CFI, TLI, and SRMR

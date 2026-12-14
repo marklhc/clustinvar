@@ -14,7 +14,8 @@ when available. Passed to \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}
 
 \item{...}{Additional arguments passed to \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}}, such as \code{chisq_col}.
 To summarize Yuan-corrected statistics, pass \code{use_swain = FALSE} with
-\code{chisq_col = "chisq.yuan"} or \code{"chisq.sb.fiml.yuan"}.}
+the corresponding chi-square column, such as \code{"chisq.yuan2015"},
+\code{"chisq.scaled.yuan2015"}, or \code{"chisq.yuan"} (legacy Yuan 2005).}
 }
 \value{
 The result of \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}}, typically a one-row data frame

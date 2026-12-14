@@ -62,7 +62,9 @@
 #'   entry is `NULL` when the test is unavailable. `trace` records accepted
 #'   states. Optional `lavaan_fits` contains conditional fits. With
 #'   `configural_diagnostics = "yuan"`, `diagnostics$configural_yuan` is the
-#'   selected `cluster_fit` table, with stored Yuan records and adjusted p-values
+#'   selected Yuan 2005 configural table; `"yuan2015"` instead returns it as
+#'   `diagnostics$configural_yuan2015` with the Yuan 2015 columns.
+#'   Both tables have stored records and adjusted p-values
 #'   preserved, but without the retained configural lavaan fits. Profile
 #'   statuses include `finite_step`, `score_converged`, `maximum_steps`,
 #'   `objective_stalled`, `line_search_failed`, `nuisance_not_converged`,
@@ -225,7 +227,9 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
         result$profile["likelihood_ratio"] <- list(profiling$lr)
         if (!is.null(profiling$lr_note)) result$profile$likelihood_ratio_note <- profiling$lr_note
     }
-    if (!is.null(configural_yuan)) result$diagnostics$configural_yuan <- configural_yuan
+    if (!is.null(configural_yuan)) {
+        result$diagnostics[[paste0("configural_", configural_diagnostics)]] <- configural_yuan
+    }
     class(result) <- "cluster_scalar"
     result
 }

@@ -97,7 +97,7 @@
 #'   observations (see Details).
 #' @param small_sample_correction A single string, named exactly:
 #'   `"swain"` (default), `"none"`, `"yuan"` (an alias for `"yuan2015"`),
-#'   `"yuan2015"` (empirical exact-fit correction), or `"yuan2005"` (legacy
+#'   `"yuan2015"` (empirical correction), or `"yuan2005"` (legacy
 #'   correction). Neither correction is a Yuan–Bentler robust test. If both selectors are
 #'   supplied, `swain_correction` must be `TRUE` for `"swain"` and `FALSE`
 #'   otherwise.
@@ -139,18 +139,29 @@
 #' `(N - (2.381 + 0.367*p + 0.003*(q - 2*p))) / (N - 1)`, where `N` is
 #' retained sample size, `p` is the number of observed variables, and
 #' `q = p*(p + 1)/2 - df` is the verified covariance dimension.
-#' It adds `c.yuan2015`, `chisq.yuan2015`, and `pvalue.yuan2015` (an
-#' approximate chi-square tail), with the usual p-value adjustment if requested.
-#' It assumes normality and requires converged, admissible, continuous
-#' covariance-only Wishart ML fits with a standard test, positive df, and
-#' `N >= max(50, 2*p)`. The covariance must be verifiably unmodified, from
-#' listwise observations or unrescaled moments on the N-minus-one divisor.
-#' Freely varying observed means are allowed and do not count in `q`.
-#' Fewer than six observed variables is flagged as extrapolation.
-#' Requests with `constraint` other than `"none"` are rejected. Ineligible
-#' rows keep their base results and admissibility with a note.
-#' No corrected fit indices are provided. For [filter_clusters()], opt in to
-#' corrected p-values with `p_value_family = "yuan2015"`.
+#' The correction requires a converged, admissible, continuous covariance-only
+#' ML-family fit. Ridge-modified covariance and constrained observed means are
+#' unsupported. Freely varying observed means do not count in `q`. Ineligible
+#' rows retain their base results and admissibility. A zero-df model has no
+#' local correction; verified saturated ordinary configural fits can
+#' contribute zero chi-square and zero df when pooling.
+#'
+#' Like Swain, Yuan 2015 adds chi-square, p-value, and available RMSEA columns
+#' with its own suffix (`.yuan2015`), and `c.yuan2015` for the active family.
+#' Each family uses its own df; for MLMV the multiplier is applied directly
+#' to the shifted statistic, and
+#' for MLMVS the fractional reference df is retained. Adjusted p-values are
+#' added if requested. The normal-likelihood multiplier uses `N` instead of
+#' `N - 1` in the denominator. Scaled tests are heuristic extensions, not
+#' calibrated Yuan tests.
+#' Verified complete FIML uses the normal listwise convention; incomplete
+#' FIML and custom SB-FIML use retained-N sensitivity with nominal p-values
+#' and descriptive RMSEA. Reusing reference estimates is not an independent
+#' calibration setting.
+#'
+#' `N < max(50, 2*p)` or `p < 6` is flagged in the row note and in one
+#' aggregated warning per fit, but does not by itself suppress the correction.
+#' [filter_clusters()] uses available corrected p-values and RMSEA by default.
 #'
 #' The legacy `"yuan2005"` option supports ordinary continuous ML covariance
 #' tests using listwise observations or Wishart covariance moments.
@@ -423,7 +434,6 @@ cluster_fit.lavaan <- function(
         swain_correction, !missing(swain_correction), !missing(small_sample_correction))
     yuan_requested <- identical(correction, "yuan2005")
     yuan2015_requested <- identical(correction, "yuan2015")
-    .check_yuan2015_constraint(yuan2015_requested, constraint)
     .validate_adjust(adjust)
     dots <- .normalize_lavaan_args(list(...), lavaan::lavaan)
     .reject_unsupported_lavaan_scope(dots, fit = x)
@@ -579,6 +589,7 @@ cluster_fit.lavaan <- function(
     )
     .report_unavailable_swain_measures(results, resolved$swain_measures)
     .report_unavailable_yuan_measures(results, resolved$yuan_measures)
+    .report_unavailable_yuan2015_measures(results, resolved$yuan2015_measures)
 
     out <- new_cluster_fit(
         df = results,

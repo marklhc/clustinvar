@@ -27,12 +27,11 @@
 \item{chisq_family}{Named list with \code{chisq} and \code{df} element names, as
 returned by \code{.detect_chisq_family()}.}
 
-\item{P}{Number of observed variables in the model (used by the Swain
-correction).}
+\item{P}{Number of observed variables in the model.}
 
 \item{adjust}{P-value adjustment method passed to \code{\link[stats:p.adjust]{stats::p.adjust()}}.}
 
-\item{n_minus}{Logical. If \code{TRUE}, the Swain correction uses \code{n_j - 1} as
+\item{n_minus}{Logical. If \code{TRUE}, corrections use \code{n_j - 1} as
 the effective sample size (for coherence with the Wishart likelihood's
 \code{(n_j - 1)}-based reference chi-square). Default \code{FALSE}.}
 

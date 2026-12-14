@@ -33,7 +33,7 @@ after resolving ordinary lavaan measures.}
 and its dependencies for Yuan, even when not requested explicitly.}
 
 \item{yuan2015_requested}{Logical. Whether to collect the ordinary test
-and its dependencies for Yuan, Tian, and Yanagihara (2015).}
+and resolve the active statistic family for Yuan, Tian, and Yanagihara (2015).}
 }
 \value{
 A list with:

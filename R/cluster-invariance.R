@@ -136,18 +136,21 @@
 #' rules apply. Use `use_swain = FALSE` to pool the base statistics where
 #' eligible; legacy scaled pooling still excludes MLMV and MLMVS.
 #'
-#' `"yuan"` and `"yuan2015"` add `chisq.yuan2015`, `c.yuan2015`, and
-#' `pvalue.yuan2015` to `$configural`; there is no corrected RMSEA.
+#' `"yuan"` and `"yuan2015"` add the `.yuan2015` correction family to
+#' `$configural`, including RMSEA. Scaled corrections are heuristic and
+#' leave the unmodified robust omnibus unchanged.
 #' `"yuan2005"` adds the legacy `.yuan` columns, including `rmsea.yuan`.
 #' Fresh fits use the corresponding [cluster_fit()] eligibility rules for
 #' ordinary listwise Wishart ML or covariance moments. Ineligible rows keep
 #' their base statistics and admissibility. Both corrections require ordinary
-#' ML for fresh fits; reusing stored Yuan 2005 diagnostics does not enable
-#' fresh FIML fitting.
+#' ML for moment inputs; fresh robust raw-data fits can select Yuan 2015 but
+#' not Yuan 2005. Reusing stored correction diagnostics does not enable fresh
+#' FIML fitting.
 #'
 #' These corrections affect only `$configural`. To pool corrected fit, pass
 #' `fit$configural` to [pool_cluster_chisq()] with `use_swain = FALSE` and
-#' `chisq_col = "chisq.yuan2015"` or, for Yuan 2005, `"chisq.yuan"`.
+#' `chisq_col = "chisq.yuan2015"` (or `"chisq.scaled.yuan2015"` where supported)
+#' or, for Yuan 2005, `"chisq.yuan"`.
 #'
 #' Inference assumes independent clusters, regular locally identified models
 #' with interior parameters, and common observed units and origins. Retained
@@ -312,7 +315,7 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         resolved <- .resolve_invariance_estimator(
             estimator = estimator, likelihood = likelihood, moments = FALSE
         )
-        if (resolved$robust && (yuan_requested || yuan2015_requested)) {
+        if (resolved$robust && yuan_requested) {
             stop('`small_sample_correction = "', correction, '"` requires ordinary ML; ',
                  "scaled lavaan tests are not supported.", call. = FALSE)
         }
@@ -353,16 +356,7 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         .check_invariance_reuse_yuan(configural)
     }
     if (inherits(data, "cluster_fit") && yuan2015_requested) {
-        ids <- .pool_cluster_ids(configural)
-        records <- attr(configural, "yuan2015_records", exact = TRUE)
-        columns <- c("chisq.yuan2015", "df", "pvalue.yuan2015", "c.yuan2015")
-        if (!all(columns %in% names(configural)) ||
-            length(ids) != nrow(configural) || anyNA(ids) ||
-            !is.list(records) || !all(ids %in% names(records))) {
-            stop("Stored configural fits do not contain Yuan 2015 columns and records. ",
-                 "Omit the selector to reuse them as stored, or regenerate with Yuan 2015.",
-                 call. = FALSE)
-        }
+        .check_invariance_reuse_yuan2015(configural)
     }
 
     configural_test <- .configural_omnibus(configural)
@@ -1205,13 +1199,32 @@ anova.cluster_invariance <- function(object, ...) {
     invisible(NULL)
 }
 
+.check_invariance_reuse_yuan2015 <- function(configural) {
+    ids <- .pool_cluster_ids(configural)
+    records <- attr(configural, "yuan2015_records", exact = TRUE)
+    suffix <- if (isTRUE(attr(configural, "is_scaled"))) ".scaled" else ""
+    columns <- c(paste0(c("chisq", "pvalue"), suffix, ".yuan2015"),
+                 paste0("df", suffix), "c.yuan2015")
+    if (!all(columns %in% names(configural)) ||
+        length(ids) != nrow(configural) || anyNA(ids) ||
+        !is.list(records) || !all(ids %in% names(records))) {
+        stop("Stored configural fits do not contain Yuan 2015 columns and records. ",
+             "Omit the selector to reuse them as stored, or regenerate with Yuan 2015.",
+             call. = FALSE)
+    }
+}
+
 .invariance_configural_diagnostics <- function(configural, requested) {
     if (is.null(requested)) return(NULL)
     if (!is.character(requested) || length(requested) != 1L ||
-        !is.null(dim(requested)) || is.na(requested) || requested != "yuan") {
-        stop('`configural_diagnostics` must be NULL or "yuan".', call. = FALSE)
+        !is.null(dim(requested)) || is.na(requested) || !requested %in% c("yuan", "yuan2015")) {
+        stop('`configural_diagnostics` must be NULL, "yuan", or "yuan2015".', call. = FALSE)
     }
-    .check_invariance_reuse_yuan(configural, option = "configural_diagnostics")
+    if (requested == "yuan2015") {
+        .check_invariance_reuse_yuan2015(configural)
+    } else {
+        .check_invariance_reuse_yuan(configural, option = "configural_diagnostics")
+    }
     # The diagnostics carry the selected table and its records, not the fits
     # used for estimation (nor the final conditional profile fits).
     attr(configural, "lavaan_fits") <- NULL

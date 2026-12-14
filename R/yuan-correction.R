@@ -80,17 +80,10 @@
     factor
 }
 
-.check_yuan2015_constraint <- function(requested, constraint) {
-    if (requested && constraint != "none") {
-        stop('`small_sample_correction = "yuan2015"` requires independent ',
-             'configural fits (`constraint = "none"`).', call. = FALSE)
-    }
-}
-
 # Yuan, Tian & Yanagihara (2015), Table 3: T_e / T_Wishart. This arithmetic
 # helper deliberately does not impose the paper's sample-size guidance.
-# Use only with covariance df; q is the dimension of the covariance model.
-.yuan2015_correction_factor <- function(df, n, p) {
+# Fractional df is accepted for the heuristic scaled extension.
+.yuan2015_correction_factor <- function(df, n, p, k = 0, n_minus = TRUE) {
     len <- max(length(df), length(n), length(p))
     df <- rep_len(df, len)
     n <- rep_len(n, len)
@@ -98,28 +91,32 @@
     moments <- p * (p + 1) / 2
     q <- moments - df
     factor <- rep(NA_real_, len)
-    valid <- is.finite(df) & df > 0 & df == trunc(df) & is.finite(moments) &
+    valid <- is.finite(df) & df > 0 & is.finite(moments) &
         df <= moments & is.finite(p) & p > 0 & p == trunc(p) &
-        is.finite(n) & n == trunc(n) & n > p & n > 1
+        is.finite(n) & n == trunc(n) & n > 1
     factor[valid] <- (n[valid] - (2.381 + 0.367 * p[valid] +
-        0.003 * (q[valid] - 2 * p[valid]))) / (n[valid] - 1)
+        0.003 * (q[valid] - 2 * p[valid]))) / (n[valid] - as.integer(n_minus))
     factor[!is.finite(factor) | factor <= 0] <- NA_real_
     factor
 }
 
 .yuan2015_fit_info <- function(fit, provenance, admissible, data = NULL,
-                               sample.cov = NULL, input_n = NULL) {
+                               sample.cov = NULL, input_n = NULL, sb_fiml = FALSE) {
     unavailable <- function(reason) list(issue = paste("Yuan2015 unavailable:", reason))
-    if (!identical(provenance$estimator, "ML") ||
+    wishart <- identical(provenance$likelihood, "wishart")
+    fiml <- identical(provenance$missing, "ml") && identical(provenance$likelihood, "normal")
+    if (!isTRUE(provenance$estimator %in% c("ML", "MLR", "MLM", "MLMV", "MLMVS")) ||
         !identical(provenance$estimator.effective, "ML") ||
-        !identical(.provenance_test_parts(provenance), "standard") ||
-        !identical(provenance$likelihood, "wishart") ||
-        !identical(provenance$missing, "listwise") ||
+        !isTRUE(provenance$likelihood %in% c("wishart", "normal")) ||
+        !(identical(provenance$missing, "listwise") || fiml) ||
         !identical(provenance$categorical, "FALSE")) {
-        return(unavailable("requires ordinary continuous listwise Wishart ML (standard test)"))
+        return(unavailable("requires continuous listwise ML-family or normal ML-family FIML fits"))
     }
     if (!identical(provenance$unbounded, "TRUE")) {
         return(unavailable("inequality constraints or parameter bounds"))
+    }
+    if (!isTRUE(admissible) || !isTRUE(lavaan::lavInspect(fit, "converged"))) {
+        return(unavailable("requires a converged, structurally admissible fit"))
     }
     opts <- lavaan::lavInspect(fit, "options")
     if (!identical(provenance$std.ov, "FALSE") ||
@@ -128,17 +125,30 @@
     }
     vars <- lavaan::lavNames(fit, "ov")
     P <- length(vars)
-    test <- lavaan::lavInspect(fit, "test")$standard
-    if (!isTRUE(admissible) || !isTRUE(lavaan::lavInspect(fit, "converged"))) {
-        return(unavailable("requires a converged, structurally admissible fit"))
-    }
-    if (isTRUE(test$df == 0)) return(unavailable("no exact-fit correction for df = 0"))
     n <- lavaan::lavInspect(fit, "nobs")
-    if (isTRUE(n < max(50, 2 * P))) {
-        return(unavailable("retained N is below the study's guidance (N >= max(50, 2p))"))
-    }
     if (!identical(opts$ridge, FALSE)) {
         return(unavailable("requires an unmodified sample covariance (ridge is unsupported)"))
+    }
+    issue <- .ordinary_swain_issue(fit, verify_covariance_rank = TRUE)
+    if (nzchar(issue)) return(unavailable(sub("^Swain unavailable: ", "", issue)))
+    if (fiml) {
+        if (!isTRUE(opts$h1) || !isTRUE(opts$meanstructure)) {
+            return(unavailable("requires a saturated H1 and a mean structure"))
+        }
+        h1_issue <- tryCatch({
+            .verify_fiml_h1(fit, opts)
+            ""
+        }, error = conditionMessage)
+        if (nzchar(h1_issue)) return(unavailable(h1_issue))
+        retained <- lavaan::lavInspect(fit, "data")
+        input <- if (!is.null(data)) data[, vars, drop = FALSE]
+        complete <- is.matrix(retained) && ncol(retained) == P &&
+            isTRUE(nrow(retained) == n) && all(is.finite(retained)) &&
+            !is.null(input) && nrow(input) == n && all(stats::complete.cases(input))
+        mode <- if (sb_fiml) "sb_fiml_sensitivity" else if (complete) {
+            "complete_fiml"
+        } else "incomplete_fiml_sensitivity"
+        return(list(issue = "", mode = mode))
     }
     # Inspecting sampstat alone cannot detect a covariance that lavaan or a
     # custom fitter changed before computing the standard test.
@@ -151,6 +161,7 @@
         }
         if (!isTRUE(input_n == n)) stop("Retained sample size does not match")
         S <- sample.cov[vars, vars, drop = FALSE]
+        if (!wishart) S <- S * ((n - 1) / n)
         sd_outer <- tcrossprod(sqrt(diag(S)))
         fitted_S <- lavaan::lavInspect(fit, "sampstat")$cov
         if (!identical(dim(fitted_S), dim(S)) ||
@@ -162,15 +173,9 @@
     if (is.null(S)) {
         return(unavailable("could not verify the unmodified retained sample covariance"))
     }
-    issue <- .ordinary_swain_issue(fit, verify_covariance_rank = TRUE)
-    if (nzchar(issue)) return(unavailable(sub("^Swain unavailable: ", "", issue)))
-    factor <- .yuan2015_correction_factor(test$df, n, P)
-    if (length(factor) != 1L || !is.finite(factor)) {
-        return(unavailable("invalid covariance df or correction factor"))
-    }
-    # Verify the actual standard test is on the paper's (N - 1) F_ML
-    # scale, not merely a column named chisq from a Wishart fit.
-    wishart <- tryCatch({
+    # Verify the ordinary component against its actual likelihood convention.
+    test <- lavaan::lavInspect(fit, "test")$standard
+    discrepancy <- tryCatch({
         # Use common standardized coordinates for both matrices to avoid
         # numerical dependence of the discrepancy check on observed units.
         sd_outer <- tcrossprod(sqrt(diag(S)))
@@ -179,83 +184,134 @@
         R <- chol(Sigma)
         Fml <- sum(diag(chol2inv(R) %*% S)) - P +
             2 * (sum(log(diag(R))) - sum(log(diag(chol(S)))))
-        (n - 1) * Fml
+        (n - as.integer(wishart)) * Fml
     }, error = function(e) NA_real_)
-    tol <- 100 * .Machine$double.eps * n * P + 1e-8 * abs(wishart)
-    if (!isTRUE(is.finite(test$stat) && test$stat >= 0 && is.finite(wishart) &&
-                abs(test$stat - wishart) <= tol)) {
-        return(unavailable("standard chi-square could not be verified as (N - 1) times the covariance discrepancy"))
+    tol <- 100 * .Machine$double.eps * n * P + 1e-8 * abs(discrepancy)
+    if (!isTRUE(is.finite(test$stat) && test$stat >= -tol && is.finite(discrepancy) &&
+                abs(test$stat - discrepancy) <= tol)) {
+        return(unavailable("standard chi-square could not be verified against the covariance discrepancy"))
     }
-    list(issue = "", chisq = test$stat, df = test$df, n = n, factor = factor, P = P)
+    list(issue = "", mode = "listwise_ml", chisq = test$stat, df = test$df)
 }
 
-.apply_yuan2015 <- function(results, info) {
-    corrected <- factor <- rep(NA_real_, nrow(results))
-    issue <- rep("", length(info))
-    for (i in seq_along(info)) {
-        row <- info[[i]]
-        issue[i] <- row$issue %||% "Yuan2015 unavailable: no verified cluster fit"
-        if (nzchar(issue[i])) next
-        if (!isTRUE(results$chisq[i] == row$chisq && results$df[i] == row$df &&
-                    results$n_j[i] == row$n)) {
-            issue[i] <- "Yuan2015 unavailable: extracted statistic does not match the verified test"
-            next
-        }
-        factor[i] <- row$factor
-        corrected[i] <- row$chisq * row$factor
-        if (row$P < 6L) issue[i] <- "Yuan2015 extrapolation: calibration models had p >= 6"
+.apply_yuan2015 <- function(results, info, family, P, n_minus, provenance) {
+    issue <- vapply(info, function(row) row$issue %||%
+        "Yuan2015 unavailable: no verified cluster fit", character(1))
+    mode <- vapply(info, function(row) row$mode %||% "unavailable", character(1))
+    if (all(c("chisq", "df") %in% names(results))) {
+        mismatched <- vapply(seq_along(info), function(i) {
+            row <- info[[i]]
+            !is.null(row$chisq) &&
+                !isTRUE(results$chisq[i] == row$chisq && results$df[i] == row$df)
+        }, logical(1))
+        issue[mismatched] <- "Yuan2015 unavailable: extracted statistic does not match the verified test"
     }
-    results$c.yuan2015 <- factor
-    results$chisq.yuan2015 <- corrected
-    results$pvalue.yuan2015 <- stats::pchisq(corrected, results$df, lower.tail = FALSE)
+    if (!is.null(provenance)) {
+        provenance <- Map(function(p, m) { p$yuan_mode <- m; p }, provenance, mode)
+    }
+    sb_fiml <- identical(family$family, "fiml.sb")
+    results <- .apply_correction_columns(
+        results, family, P, k = 0, n_minus = n_minus, eligible = !nzchar(issue),
+        configural_provenance = provenance, suffix = "yuan2015",
+        factor_fun = .yuan2015_correction_factor, include_unscaled = !sb_fiml
+    )
+    if (is.null(results$c.yuan2015)) return(results)
+    df <- results[[family$df]]
+    unavailable <- which(!nzchar(issue) & !is.finite(results$c.yuan2015))
+    issue[unavailable] <- ifelse(df[unavailable] %in% 0,
+        "Yuan2015 unavailable: no local correction for df = 0",
+        "Yuan2015 unavailable: invalid df or nonpositive correction factor")
+    sensitivity <- mode %in% c("incomplete_fiml_sensitivity", "sb_fiml_sensitivity")
+    issue[sensitivity] <- .append_fit_note(issue[sensitivity], rep(
+        "Yuan2015 retained-N sensitivity: nominal p-value and descriptive RMSEA", sum(sensitivity)))
+    if (identical(family$family, "scaled")) {
+        idx <- which(is.finite(results$c.yuan2015))
+        issue[idx] <- .append_fit_note(issue[idx], rep(
+            "Yuan2015 scaled statistic: heuristic extension; nominal p-value", length(idx)))
+    }
+    small_n <- which(is.finite(results$n_j) & results$n_j < max(50, 2 * P))
+    small_p <- isTRUE(P < 6L)
+    if (length(small_n)) issue[small_n] <- .append_fit_note(issue[small_n], rep(
+        "Yuan2015 extrapolation: retained N is below max(50, 2p)", length(small_n)))
+    if (small_p) issue <- .append_fit_note(issue, rep(
+        "Yuan2015 extrapolation: calibration models had p >= 6", length(issue)))
+    affected <- if (small_p) seq_len(nrow(results)) else small_n
+    if (length(affected)) {
+        ids <- .pool_cluster_ids(results)[affected]
+        shown <- if (length(ids) > 10L) c(ids[1:10], sprintf("... (%d total)", length(ids))) else ids
+        warning("Yuan2015 extrapolation for ", length(affected), " cluster(s) (IDs: ",
+            paste(shown, collapse = ", "),
+            "): guidance is retained N >= max(50, 2p) and p >= 6.",
+            call. = FALSE)
+    }
     results$note <- .append_fit_note(results$note, issue)
+    stat <- intersect(c("chisq", "chisq.scaled", "chisq.sb.fiml"), names(results))
+    stat <- stat[paste0(stat, ".yuan2015") %in% names(results)]
     records <- lapply(seq_len(nrow(results)), function(i) {
-        c(chisq = corrected[i], df = results$df[i], n = results$n_j[i],
-          raw = results$chisq[i], admissible = as.numeric(results$admissible[i]))
+        values <- unlist(results[i, intersect(c("n_j", "df", "df.scaled", stat,
+            paste0(stat, ".yuan2015"), "chisq.scaling.factor", "admissible"),
+            names(results)), drop = FALSE], use.names = TRUE)
+        list(values = values, mode = mode[i])
     })
     attr(results, "yuan2015_records") <- stats::setNames(records,
         .pool_cluster_ids(results))
     results
 }
 
-.verify_yuan2015_pool <- function(results) {
+.verify_yuan2015_pool <- function(results, pool_col, df_col, scaling) {
     records <- attr(results, "yuan2015_records", exact = TRUE)
-    if (!inherits(results, "cluster_fit") ||
-        !identical(attr(results, "constraint", exact = TRUE), "none") ||
-        !isTRUE(attr(results, "n_constrained", exact = TRUE) == 0L) ||
-        !is.list(records)) {
-        stop("Yuan2015 pooling requires verified independent configural cluster_fit results.",
+    if (!inherits(results, "cluster_fit") || !is.list(records)) {
+        stop("Yuan2015 pooling requires verified cluster_fit results.",
              call. = FALSE)
     }
     ids <- .pool_cluster_ids(results)
-    fields <- c(chisq = "chisq.yuan2015", df = "df", n = "n_j", raw = "chisq")
-    if (!"chisq" %in% names(results)) fields <- fields[names(fields) != "raw"]
-    real_vector <- function(x) is.numeric(x) && !is.complex(x) && is.null(dim(x))
+    raw_col <- sub("\\.yuan2015$", "", pool_col)
+    needed <- c(pool_col, df_col, "n_j", raw_col, "admissible",
+                if (!is.null(scaling)) "chisq.scaling.factor")
+    fields <- intersect(needed, names(results))
     same <- function(x, y) identical(as.double(x), as.double(y))
-    if (length(ids) != nrow(results) || anyNA(ids) || any(!nzchar(ids)) ||
+    if (!"n_j" %in% names(results) ||
+        length(ids) != nrow(results) || anyNA(ids) || any(!nzchar(ids)) ||
         anyDuplicated(ids) || length(records) != length(ids) ||
         (length(ids) && (anyDuplicated(names(records)) || !setequal(names(records), ids))) ||
-        !all(vapply(results[unname(fields)], real_vector, logical(1))) ||
         !all(vapply(seq_along(ids), function(i) {
-            row <- records[[ids[i]]]
-            real_vector(row) &&
-                identical(names(row), c("chisq", "df", "n", "raw", "admissible")) &&
-                all(vapply(names(fields), function(field) {
-                    same(results[[fields[[field]]]][i], row[[field]])
+            row <- .yuan2015_record(records[[ids[i]]])
+            is.list(row) && is.numeric(row$values) &&
+                all(needed %in% names(row$values)) &&
+                all(vapply(fields, function(field) {
+                    value <- results[[field]]
+                    numeric_field <- field != "admissible"
+                    (if (numeric_field) is.numeric(value) else is.logical(value)) &&
+                        !is.complex(value) &&
+                        is.null(dim(value)) && same(value[i], row$values[[field]])
                 }, logical(1))) &&
-                (is.null(results$admissible) ||
-                    (is.logical(results$admissible) &&
-                        same(results$admissible[i], row[["admissible"]]))) &&
-                (identical(row[["chisq"]], NA_real_) ||
-                    isTRUE(is.finite(row[["chisq"]]) && row[["chisq"]] >= 0 &&
-                        row[["admissible"]] == 1 && is.finite(row[["df"]]) &&
-                        row[["df"]] > 0 && is.finite(row[["n"]]) && row[["n"]] > 0))
+                (identical(row$values[[pool_col]], NA_real_) ||
+                    isTRUE(row$values[["admissible"]] == 1 && row$values[[df_col]] > 0 &&
+                        row$values[["n_j"]] > 0))
         }, logical(1)))) {
         stop("Yuan2015 contributors must have unique IDs and match their verified statistics, df, and sample sizes.",
              call. = FALSE)
     }
-    raw <- vapply(records[ids], `[[`, numeric(1), "raw")
-    .pool_chisq_cohort(raw, results$df)$valid
+    raw <- vapply(records[ids], function(row) .yuan2015_record(row)$values[[raw_col]], numeric(1))
+    .pool_chisq_cohort(raw, results[[df_col]], scaling)$valid
+}
+
+.yuan2015_record <- function(row) {
+    # The original Wishart-only results may be stored in an RDS. Their keyed
+    # numeric records verify the same fields, with different element names.
+    if (is.numeric(row) &&
+        identical(names(row), c("chisq", "df", "n", "raw", "admissible"))) {
+        names(row) <- c("chisq.yuan2015", "df", "n_j", "chisq", "admissible")
+        return(list(values = row, mode = "listwise_ml"))
+    }
+    if (is.list(row)) row
+}
+
+.yuan2015_modes <- function(results) {
+    records <- attr(results, "yuan2015_records", exact = TRUE)
+    vapply(.pool_cluster_ids(results), function(id) {
+        .yuan2015_record(records[[id]])$mode %||% "unknown"
+    }, character(1))
 }
 
 # Adapt the Swain factor to the shared correction interface. Swain does not
@@ -284,7 +340,7 @@
 #' @param configural_provenance Optional per-row fit provenance for verifying
 #'   saturated zero contributions in configural fits.
 #' @param suffix Column suffix for the correction family (`"swain"` or
-#'   `"yuan"`).
+#'   `"yuan"` or `"yuan2015"`).
 #' @param factor_fun Function computing the correction factor with signature
 #'   `(df, n, p, k, n_minus)`.
 #' @param include_unscaled Whether a nonstandard family should also correct
@@ -415,12 +471,13 @@
                 identical(tests, "standard") &&
                 isTRUE(p$likelihood %in% c("normal", "wishart")) &&
                 (identical(p$missing, "listwise") ||
-                    (suffix == "yuan" && identical(p$yuan_mode, "complete_fiml"))) &&
+                    (suffix %in% c("yuan", "yuan2015") &&
+                        identical(p$yuan_mode, "complete_fiml"))) &&
                 identical(p$unbounded, "TRUE")
         }, logical(1))
         saturated <- candidates[verified]
         if (length(saturated)) {
-            results[[paste0("chisq.", suffix)]][saturated] <- 0
+            if (suffix != "yuan2015") results[[paste0("chisq.", suffix)]][saturated] <- 0
             attr(results, paste0(suffix, "_saturated")) <- stats::setNames(
                 rep(list(TRUE), length(saturated)), .pool_cluster_ids(results)[saturated]
             )

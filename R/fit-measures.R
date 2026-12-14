@@ -537,21 +537,32 @@
     swain <- measures[grepl("\\.swain($|\\.adj$)", measures)]
     yuan <- measures[grepl("\\.yuan($|\\.adj$)", measures)]
     yuan2015 <- measures[grepl("\\.yuan2015($|\\.adj$)", measures)]
-    if (length(yuan2015) && (!yuan2015_requested ||
-        !all(yuan2015 %in% c("chisq.yuan2015", "c.yuan2015", "pvalue.yuan2015",
-                             "pvalue.yuan2015.adj")))) {
-        stop('Yuan2015 provides only exact-fit statistics; select `small_sample_correction = "yuan2015"`.',
+    if (length(yuan2015) && !yuan2015_requested) {
+        stop('Yuan2015 measures require `small_sample_correction = "yuan2015"`.',
              call. = FALSE)
     }
     if (fiml_sb_test) {
         measures <- setdiff(measures, .fiml_sb_columns())
     }
     base <- setdiff(measures, c(swain, yuan, yuan2015))
+    yuan2015_base <- sub("\\.yuan2015(\\.adj)?$", "", yuan2015)
+    yuan2015_base <- setdiff(yuan2015_base, c("c", .fiml_sb_columns()))
+    yuan2015_base <- sub("^pvalue", "chisq", yuan2015_base)
+    if ("rmsea.scaled" %in% yuan2015_base) yuan2015_base <- c(yuan2015_base, "chisq.scaled")
+    base <- unique(c(base, yuan2015_base))
     if ("rmsea.yuan" %in% yuan) base <- unique(c(base, "rmsea"))
     if (yuan_requested && !fiml_sb_test && any(.yuan_index_names %in% yuan)) {
         base <- unique(c(base, "baseline.chisq", "baseline.df"))
     }
-    list(measures = base, swain = swain, yuan = yuan)
+    list(measures = base, swain = swain, yuan = yuan, yuan2015 = yuan2015)
+}
+
+.report_unavailable_yuan2015_measures <- function(results, requested) {
+    missing <- setdiff(requested, names(results))
+    if (length(missing)) {
+        warning("Yuan2015-derived fit measure(s) not produced: ",
+                paste(missing, collapse = ", "), ".", call. = FALSE)
+    }
 }
 
 .report_unavailable_swain_measures <- function(results, requested) {

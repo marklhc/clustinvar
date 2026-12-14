@@ -313,7 +313,8 @@ fiml_sb <- function(fit, swain_correction = TRUE) {
 }
 
 .is_sb_chisq_col <- function(x) {
-    x %in% c("chisq.sb.fiml", "chisq.sb.fiml.swain", "chisq.sb.fiml.yuan")
+    x %in% c("chisq.sb.fiml", "chisq.sb.fiml.swain", "chisq.sb.fiml.yuan",
+             "chisq.sb.fiml.yuan2015")
 }
 
 .reject_fiml_sb_inference <- function(x) {

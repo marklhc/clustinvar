@@ -191,18 +191,21 @@ or \code{\link[=filter_clusters]{filter_clusters()}} with fit thresholds, their 
 rules apply. Use \code{use_swain = FALSE} to pool the base statistics where
 eligible; legacy scaled pooling still excludes MLMV and MLMVS.
 
-\code{"yuan"} and \code{"yuan2015"} add \code{chisq.yuan2015}, \code{c.yuan2015}, and
-\code{pvalue.yuan2015} to \verb{$configural}; there is no corrected RMSEA.
+\code{"yuan"} and \code{"yuan2015"} add the \code{.yuan2015} correction family to
+\verb{$configural}, including RMSEA. Scaled corrections are heuristic and
+leave the unmodified robust omnibus unchanged.
 \code{"yuan2005"} adds the legacy \code{.yuan} columns, including \code{rmsea.yuan}.
 Fresh fits use the corresponding \code{\link[=cluster_fit]{cluster_fit()}} eligibility rules for
 ordinary listwise Wishart ML or covariance moments. Ineligible rows keep
 their base statistics and admissibility. Both corrections require ordinary
-ML for fresh fits; reusing stored Yuan 2005 diagnostics does not enable
-fresh FIML fitting.
+ML for moment inputs; fresh robust raw-data fits can select Yuan 2015 but
+not Yuan 2005. Reusing stored correction diagnostics does not enable fresh
+FIML fitting.
 
 These corrections affect only \verb{$configural}. To pool corrected fit, pass
 \code{fit$configural} to \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}} with \code{use_swain = FALSE} and
-\code{chisq_col = "chisq.yuan2015"} or, for Yuan 2005, \code{"chisq.yuan"}.
+\code{chisq_col = "chisq.yuan2015"} (or \code{"chisq.scaled.yuan2015"} where supported)
+or, for Yuan 2005, \code{"chisq.yuan"}.
 
 Inference assumes independent clusters, regular locally identified models
 with interior parameters, and common observed units and origins. Retained

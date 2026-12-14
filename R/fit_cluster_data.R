@@ -51,7 +51,6 @@ cluster_fit.data.frame <- function(
         swain_correction, !missing(swain_correction), !missing(small_sample_correction))
     yuan_requested <- identical(correction, "yuan2005")
     yuan2015_requested <- identical(correction, "yuan2015")
-    .check_yuan2015_constraint(yuan2015_requested, constraint)
     .validate_adjust(adjust)
     cluster_input <- .raw_cluster_ids(x, cluster)
     cluster_vec <- cluster_input$ids
@@ -289,6 +288,7 @@ cluster_fit.data.frame <- function(
     )
     .report_unavailable_swain_measures(results, resolved$swain_measures)
     .report_unavailable_yuan_measures(results, resolved$yuan_measures)
+    .report_unavailable_yuan2015_measures(results, resolved$yuan2015_measures)
 
     out <- new_cluster_fit(
         df = results,

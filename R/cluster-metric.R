@@ -29,10 +29,11 @@
 #'   admissible interior configural and conditional fits. `"allow"` permits
 #'   nonpositive variances for an unrestricted sensitivity analysis, but
 #'   does not bypass unrelated row or lavaan post-check failures.
-#' @param configural_diagnostics `NULL` (default) or `"yuan"` to include stored
-#'   Yuan 2005 diagnostics for the selected clusters. Supply ordinary-ML
-#'   results from [cluster_fit()] or `$configural` from [cluster_invariance()] with
-#'   `small_sample_correction = "yuan2005"` and `return_lavaan = TRUE`.
+#' @param configural_diagnostics `NULL` (default), `"yuan"` (Yuan 2005), or
+#'   `"yuan2015"` to include the corresponding stored diagnostics for the
+#'   selected clusters. Supply results from [cluster_fit()] or `$configural`
+#'   from [cluster_invariance()] with the matching `small_sample_correction`
+#'   and `return_lavaan = TRUE`.
 #'   The diagnostics preserve stored p-values and do not affect inference.
 #' @details
 #' The `"md"` method combines independent ratio estimates with their complete
@@ -139,7 +140,9 @@
 #'   `diagnostics` contains loading summaries, final cluster diagnostics, and
 #'   rejected trial reasons. Optional `lavaan_fits` contains conditional fits.
 #'   With `configural_diagnostics = "yuan"`, `diagnostics$configural_yuan` is the
-#'   selected `cluster_fit` table, with stored Yuan records and adjusted p-values
+#'   selected Yuan 2005 configural table; `"yuan2015"` instead returns it as
+#'   `diagnostics$configural_yuan2015` with the Yuan 2015 columns.
+#'   Both tables have stored records and adjusted p-values
 #'   preserved, but without the retained configural lavaan fits.
 #'   Profile statuses include `finite_step`, `score_converged`, `maximum_steps`,
 #'   `objective_stalled`, `line_search_failed`, `nuisance_not_converged`,
@@ -237,7 +240,9 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
         result$profile["likelihood_ratio_unrestricted"] <- list(if (admissibility == "allow") profiling$lr)
         if (!is.null(profiling$lr_note)) result$profile$likelihood_ratio_note <- profiling$lr_note
     }
-    if (!is.null(configural_yuan)) result$diagnostics$configural_yuan <- configural_yuan
+    if (!is.null(configural_yuan)) {
+        result$diagnostics[[paste0("configural_", configural_diagnostics)]] <- configural_yuan
+    }
     class(result) <- "cluster_metric"
     result
 }

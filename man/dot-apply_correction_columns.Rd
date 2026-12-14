@@ -37,7 +37,7 @@ RMSEA use \code{n_j - 1} as the effective sample size instead of \code{n_j}.}
 saturated zero contributions in configural fits.}
 
 \item{suffix}{Column suffix for the correction family (\code{"swain"} or
-\code{"yuan"}).}
+\code{"yuan"} or \code{"yuan2015"}).}
 
 \item{factor_fun}{Function computing the correction factor with signature
 \verb{(df, n, p, k, n_minus)}.}

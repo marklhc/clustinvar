@@ -78,9 +78,11 @@ or \code{"chisq.sb.fiml"} (custom SB-FIML). The corresponding \code{.swain}
 column is used when available and \code{use_swain = TRUE}. Use
 \code{use_swain = FALSE} with \code{"chisq.yuan"} to pool Yuan 2005 or
 \code{"chisq.sb.fiml.yuan"} for its custom SB-FIML sensitivity statistic.
-Select \code{"chisq.yuan2015"} to sum verified Yuan 2015 statistics and df
-from eligible, structurally admissible configural fits. The pooled
-p-value is nominal; pooled RMSEA, intervals, and fit indices are unavailable.
+Select \code{"chisq.yuan2015"}, \code{"chisq.scaled.yuan2015"}, or
+\code{"chisq.sb.fiml.yuan2015"} for verified Yuan 2015 statistics. The pooled
+p-value is nominal; the scaled option is heuristic and retains the
+legacy exclusions for MLMV and MLMVS. RMSEA for incomplete FIML and
+custom SB-FIML is descriptive.
 For both corrections, unusable corrected statistics are omitted rather
 than replaced by base statistics. The research-only inputs
 \code{"chisq.bartlett"}, \code{"chisq.scaled.yuan"}, and \code{"chisq.scaled.bartlett"}
@@ -92,7 +94,7 @@ which auto-detects the column from the \code{chisq_family} attribute
 \item{fit_indices}{Character or NULL. Optional pooled fit indices to compute.
 Supported names: \code{"cfi"} and \code{"tli"} (computed from pooled target and
 baseline totals, honoring the \code{use_swain} selection with a separate,
-model-specific baseline Swain factor), and \code{"srmr.rms"} (a sample-size-weighted
+model-specific baseline factor for Swain or Yuan 2015), and \code{"srmr.rms"} (a sample-size-weighted
 RMS summary of per-cluster SRMR). \code{"rmsea.robust"}, \code{"cfi.robust"}, and
 \code{"tli.robust"} are available for the conservative supported provenance
 table; unsupported cases produce \code{NA} with a diagnostic.
@@ -100,6 +102,11 @@ table; unsupported cases produce \code{NA} with a diagnostic.
 for that same provenance when a Swain-corrected target is actually
 pooled (see Details). \code{"cfi.yuan"} and \code{"tli.yuan"} are experimental
 target-only alternatives for complete/listwise ordinary ML fits.
+\code{"rmsea.robust.yuan2015"}, \code{"cfi.robust.yuan2015"}, and
+\code{"tli.robust.yuan2015"} use the same experimental target-only method as
+the robust-plus-Swain indices, with a Yuan 2015 target instead. These
+indices are heuristic; use a corrected raw or scaled target and retain
+the corresponding robust scaling and baseline inputs.
 \code{cluster_lrt} objects accept only
 \code{"rmsea.diff.multigroup"} (multigroup RMSEA-D; see Details).}
 
@@ -107,9 +114,9 @@ target-only alternatives for complete/listwise ordinary ML fits.
 chi-square confidence limits for pooled RMSEA. Supported only for
 configural, unscaled standard ML fits with complete continuous data
 and fitting provenance. Supported selections are uncorrected
-\code{"chisq"} or Yuan/Bartlett-corrected \code{"chisq.yuan"}/\code{"chisq.bartlett"},
+\code{"chisq"} or corrected \code{"chisq.yuan"}/\code{"chisq.yuan2015"}/\code{"chisq.bartlett"},
 with \code{use_swain = FALSE}. For FIML, limits are available only when
-pooling ordinary \code{"chisq.yuan"} and all contributors are verified
+pooling ordinary \code{"chisq.yuan"} or \code{"chisq.yuan2015"} and all contributors are verified
 complete before any case removal. No interval is validated for
 incomplete FIML or custom SB-FIML. Defaults to \code{FALSE}.}
 

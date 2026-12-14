@@ -163,7 +163,7 @@ observations (see Details).}
 
 \item{small_sample_correction}{A single string, named exactly:
 \code{"swain"} (default), \code{"none"}, \code{"yuan"} (an alias for \code{"yuan2015"}),
-\code{"yuan2015"} (empirical exact-fit correction), or \code{"yuan2005"} (legacy
+\code{"yuan2015"} (empirical correction), or \code{"yuan2005"} (legacy
 correction). Neither correction is a Yuan–Bentler robust test. If both selectors are
 supplied, \code{swain_correction} must be \code{TRUE} for \code{"swain"} and \code{FALSE}
 otherwise.}
@@ -241,18 +241,29 @@ It multiplies the Wishart statistic by
 \code{(N - (2.381 + 0.367*p + 0.003*(q - 2*p))) / (N - 1)}, where \code{N} is
 retained sample size, \code{p} is the number of observed variables, and
 \code{q = p*(p + 1)/2 - df} is the verified covariance dimension.
-It adds \code{c.yuan2015}, \code{chisq.yuan2015}, and \code{pvalue.yuan2015} (an
-approximate chi-square tail), with the usual p-value adjustment if requested.
-It assumes normality and requires converged, admissible, continuous
-covariance-only Wishart ML fits with a standard test, positive df, and
-\code{N >= max(50, 2*p)}. The covariance must be verifiably unmodified, from
-listwise observations or unrescaled moments on the N-minus-one divisor.
-Freely varying observed means are allowed and do not count in \code{q}.
-Fewer than six observed variables is flagged as extrapolation.
-Requests with \code{constraint} other than \code{"none"} are rejected. Ineligible
-rows keep their base results and admissibility with a note.
-No corrected fit indices are provided. For \code{\link[=filter_clusters]{filter_clusters()}}, opt in to
-corrected p-values with \code{p_value_family = "yuan2015"}.
+The correction requires a converged, admissible, continuous covariance-only
+ML-family fit. Ridge-modified covariance and constrained observed means are
+unsupported. Freely varying observed means do not count in \code{q}. Ineligible
+rows retain their base results and admissibility. A zero-df model has no
+local correction; verified saturated ordinary configural fits can
+contribute zero chi-square and zero df when pooling.
+
+Like Swain, Yuan 2015 adds chi-square, p-value, and available RMSEA columns
+with its own suffix (\code{.yuan2015}), and \code{c.yuan2015} for the active family.
+Each family uses its own df; for MLMV the multiplier is applied directly
+to the shifted statistic, and
+for MLMVS the fractional reference df is retained. Adjusted p-values are
+added if requested. The normal-likelihood multiplier uses \code{N} instead of
+\code{N - 1} in the denominator. Scaled tests are heuristic extensions, not
+calibrated Yuan tests.
+Verified complete FIML uses the normal listwise convention; incomplete
+FIML and custom SB-FIML use retained-N sensitivity with nominal p-values
+and descriptive RMSEA. Reusing reference estimates is not an independent
+calibration setting.
+
+\code{N < max(50, 2*p)} or \code{p < 6} is flagged in the row note and in one
+aggregated warning per fit, but does not by itself suppress the correction.
+\code{\link[=filter_clusters]{filter_clusters()}} uses available corrected p-values and RMSEA by default.
 
 The legacy \code{"yuan2005"} option supports ordinary continuous ML covariance
 tests using listwise observations or Wishart covariance moments.

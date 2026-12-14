@@ -25,14 +25,17 @@
 #'   `rmsea.sb.fiml.swain` > `rmsea.scaled.swain` >
 #'   `rmsea.robust.swain` > `rmsea.swain` > `rmsea.sb.fiml` >
 #'   `rmsea.scaled` > `rmsea.robust` > `rmsea` (first found is used).
+#'   Available `.yuan2015` columns take precedence, in the same family order
+#'   as `.swain` columns.
 #'   Defaults to `NULL` (no filter).
 #' @param p_cutoff `NULL` or a single finite real number. If supplied, also require p-value at or above this
-#'   threshold. Under `p_value_family = "default"`, Yuan 2005 fits use `pvalue.yuan` (or
+#'   threshold. Yuan 2005 fits use `pvalue.yuan` (or
 #'   `pvalue.sb.fiml.yuan` for custom SB-FIML), which
 #'   must be present to apply the cutoff. Otherwise the column priority is
 #'   `pvalue.sb.fiml.swain` > `pvalue.scaled.swain` >
 #'   `pvalue.swain` > `pvalue.sb.fiml` > `pvalue.scaled` > `pvalue`
-#'   (first found is used). Missing values in that column are excluded without
+#'   (first found is used). Available `.yuan2015` columns take precedence,
+#'   in the same family order as `.swain` columns. Missing values in the selected column are excluded without
 #'   falling back to another column. Multiplicity-adjusted columns are not used
 #'   for filtering, and existing adjustments are retained. Defaults to `NULL`
 #'   (no filter).
@@ -42,11 +45,6 @@
 #'   before applying admissibility or fit thresholds. IDs are matched exactly
 #'   after character conversion; duplicates are ignored, and unknown IDs error.
 #'   Supply this argument by name.
-#' @param p_value_family `"default"` uses the priority described above (base
-#'   tails for Yuan 2015 fits). With `"yuan2015"`, `p_cutoff` uses only the
-#'   unadjusted `pvalue.yuan2015`: an absent column is an error, and missing row
-#'   values are excluded without fallback. This choice does not affect
-#'   `rmsea_cutoff`; Yuan 2015 does not provide a corrected RMSEA.
 #' @param ... Unused, including extra positional arguments.
 #'
 #' @return A subsetted `cluster_fit` object preserving class and attributes. The
@@ -89,19 +87,12 @@
 #'
 #' @export
 filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff = NULL,
-                            verbose = TRUE, ..., clusters = NULL,
-                            p_value_family = c("default", "yuan2015")) {
+                            verbose = TRUE, ..., clusters = NULL) {
     if (!inherits(x, "cluster_fit")) {
         stop("'x' must be a 'cluster_fit' object produced by cluster_fit().")
     }
     .validate_logical_flag(admissible, "admissible")
     .validate_logical_flag(verbose, "verbose")
-    p_value_family <- match.arg(p_value_family)
-    use_yuan2015 <- identical(p_value_family, "yuan2015")
-    if (use_yuan2015 && !is.null(p_cutoff) && !"pvalue.yuan2015" %in% names(x)) {
-        stop('`p_value_family = "yuan2015"` requires the `pvalue.yuan2015` column.',
-             call. = FALSE)
-    }
     cutoffs <- list(rmsea_cutoff = rmsea_cutoff, p_cutoff = p_cutoff)
     for (arg in names(cutoffs)) {
         cutoff <- cutoffs[[arg]]
@@ -119,7 +110,7 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
     yuan_suffix <- if (.has_fiml_sb(x)) ".sb.fiml.yuan" else ".yuan"
     if (use_yuan) {
         needed <- c(if (!is.null(rmsea_cutoff)) paste0("rmsea", yuan_suffix),
-                    if (!use_yuan2015 && !is.null(p_cutoff)) paste0("pvalue", yuan_suffix))
+                    if (!is.null(p_cutoff)) paste0("pvalue", yuan_suffix))
         missing_cols <- setdiff(needed, names(x))
         if (length(missing_cols)) {
             stop("Yuan fit cutoffs require the corresponding corrected column(s): ",
@@ -139,7 +130,9 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
     keep_rmsea <- rep_len(TRUE, n_original)
     rmsea_col <- NULL
     if (!is.null(rmsea_cutoff)) {
-        rmsea_cols <- c("rmsea.sb.fiml.swain", "rmsea.scaled.swain", "rmsea.robust.swain",
+        rmsea_cols <- c("rmsea.sb.fiml.yuan2015", "rmsea.scaled.yuan2015",
+                        "rmsea.robust.yuan2015", "rmsea.yuan2015",
+                        "rmsea.sb.fiml.swain", "rmsea.scaled.swain", "rmsea.robust.swain",
                         "rmsea.swain", "rmsea.sb.fiml", "rmsea.scaled", "rmsea.robust", "rmsea")
         if (use_yuan) rmsea_cols <- paste0("rmsea", yuan_suffix)
         rmsea_cols <- rmsea_cols[rmsea_cols %in% names(x)]
@@ -158,10 +151,10 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
     keep_p <- rep_len(TRUE, n_original)
     p_col <- NULL
     if (!is.null(p_cutoff)) {
-        p_cols <- c("pvalue.sb.fiml.swain", "pvalue.scaled.swain", "pvalue.swain",
+        p_cols <- c("pvalue.sb.fiml.yuan2015", "pvalue.scaled.yuan2015", "pvalue.yuan2015",
+                    "pvalue.sb.fiml.swain", "pvalue.scaled.swain", "pvalue.swain",
                     "pvalue.sb.fiml", "pvalue.scaled", "pvalue")
         if (use_yuan) p_cols <- paste0("pvalue", yuan_suffix)
-        if (use_yuan2015) p_cols <- "pvalue.yuan2015"
         p_cols <- p_cols[p_cols %in% names(x)]
 
         if (length(p_cols) == 0) {

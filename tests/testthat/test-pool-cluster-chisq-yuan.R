@@ -155,3 +155,47 @@ test_that("Yuan-corrected pooling withholds an interval for constrained fits", {
     expect_match(attr(pooled, "rmsea_ci_note"),
                  "configural fit with n_constrained = 0")
 })
+test_that("scaled Yuan 2015 pools matched robust indices and honors exclusions", {
+    d <- lavaan::HolzingerSwineford1939
+    fit <- function(estimator) suppressWarnings(cluster_fit(
+        d, "school", "f =~ x1+x2+x3+x4", estimator = estimator,
+        likelihood = "normal", small_sample_correction = "yuan", warn = FALSE,
+        fit_measures = c("rmsea.scaled", "rmsea.robust", "chisq.scaled", "cfi.robust")))
+    x <- fit("MLR")
+    indices <- paste0(c("rmsea", "cfi", "tli"), ".robust.yuan2015")
+    pool <- function(x, ...) pool_cluster_chisq(x, use_swain = FALSE,
+        chisq_col = "chisq.scaled.yuan2015", fit_indices = indices, ...)
+    p <- pool(x, rmsea_ci = TRUE)
+    df <- x$df.scaled
+    scale <- x$chisq.scaling.factor
+    expect_equal(p$chisq.scaled.yuan2015, sum(x$chisq.scaled.yuan2015 * scale) /
+        stats::weighted.mean(scale, df))
+    A <- sum(x$chisq.scaled.yuan2015 * scale - scale * df)
+    A0 <- sum(x$baseline.chisq - x$baseline.chisq.scaling.factor * x$baseline.df)
+    expect_equal(p$rmsea.robust.yuan2015, sqrt(nrow(x) * max(A, 0) / (sum(df) * sum(x$n_j))))
+    expect_equal(p$cfi.robust.yuan2015, 1 - max(A, 0) / max(A, A0, 0))
+    expect_equal(p$tli.robust.yuan2015, 1 - (A / sum(df)) / (A0 / sum(x$baseline.df)))
+    expect_true(is.na(p$rmsea.ci.upper))
+    expect_match(attr(p, "p_value_note"), "heuristic")
+    for (est in c("MLMV", "MLMVS")) {
+        expect_error(pool(fit(est)), "Scaled pooling is not supported")
+    }
+    # Filtering uses the selected family, never a row-wise fallback.
+    x$pvalue.scaled.yuan2015 <- c(NA, 0.9)
+    x$pvalue.yuan2015 <- c(0.9, 0.1)
+    x$rmsea.scaled.yuan2015 <- c(NA, 0.01)
+    x$rmsea.robust.yuan2015 <- c(0, 0.2)
+    expect_identical(filter_clusters(x, p_cutoff = 0.5, verbose = FALSE)$cluster, x$cluster[2])
+    expect_identical(filter_clusters(x, rmsea_cutoff = 0.05, verbose = FALSE)$cluster, x$cluster[2])
+})
+
+test_that("a verified saturated Yuan 2015 fit is undefined locally but pools as zero", {
+    x <- suppressWarnings(cluster_fit(lavaan::HolzingerSwineford1939,
+        "school", "f =~ x1+x2+x3", small_sample_correction = "yuan", warn = FALSE))
+    expect_true(all(is.na(x$chisq.yuan2015)))
+    p <- pool_cluster_chisq(x, chisq_col = "chisq.yuan2015", use_swain = FALSE)
+    expect_equal(p$chisq.yuan2015, 0)
+    expect_equal(p$df, 0)
+    expect_identical(attr(p, "yuan2015_saturated_clusters"), as.character(x$cluster))
+    expect_equal(p$n_clusters, nrow(x))
+})

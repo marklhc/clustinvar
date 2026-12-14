@@ -11,8 +11,7 @@ filter_clusters(
   p_cutoff = NULL,
   verbose = TRUE,
   ...,
-  clusters = NULL,
-  p_value_family = c("default", "yuan2015")
+  clusters = NULL
 )
 }
 \arguments{
@@ -30,15 +29,18 @@ must be present to apply the cutoff. Otherwise the column priority is
 \code{rmsea.sb.fiml.swain} > \code{rmsea.scaled.swain} >
 \code{rmsea.robust.swain} > \code{rmsea.swain} > \code{rmsea.sb.fiml} >
 \code{rmsea.scaled} > \code{rmsea.robust} > \code{rmsea} (first found is used).
+Available \code{.yuan2015} columns take precedence, in the same family order
+as \code{.swain} columns.
 Defaults to \code{NULL} (no filter).}
 
 \item{p_cutoff}{\code{NULL} or a single finite real number. If supplied, also require p-value at or above this
-threshold. Under \code{p_value_family = "default"}, Yuan 2005 fits use \code{pvalue.yuan} (or
+threshold. Yuan 2005 fits use \code{pvalue.yuan} (or
 \code{pvalue.sb.fiml.yuan} for custom SB-FIML), which
 must be present to apply the cutoff. Otherwise the column priority is
 \code{pvalue.sb.fiml.swain} > \code{pvalue.scaled.swain} >
 \code{pvalue.swain} > \code{pvalue.sb.fiml} > \code{pvalue.scaled} > \code{pvalue}
-(first found is used). Missing values in that column are excluded without
+(first found is used). Available \code{.yuan2015} columns take precedence,
+in the same family order as \code{.swain} columns. Missing values in the selected column are excluded without
 falling back to another column. Multiplicity-adjusted columns are not used
 for filtering, and existing adjustments are retained. Defaults to \code{NULL}
 (no filter).}
@@ -52,12 +54,6 @@ many clusters were retained and dropped, broken down by reason.}
 before applying admissibility or fit thresholds. IDs are matched exactly
 after character conversion; duplicates are ignored, and unknown IDs error.
 Supply this argument by name.}
-
-\item{p_value_family}{\code{"default"} uses the priority described above (base
-tails for Yuan 2015 fits). With \code{"yuan2015"}, \code{p_cutoff} uses only the
-unadjusted \code{pvalue.yuan2015}: an absent column is an error, and missing row
-values are excluded without fallback. This choice does not affect
-\code{rmsea_cutoff}; Yuan 2015 does not provide a corrected RMSEA.}
 }
 \value{
 A subsetted \code{cluster_fit} object preserving class and attributes. The

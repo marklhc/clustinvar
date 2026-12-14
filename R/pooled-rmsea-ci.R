@@ -71,7 +71,7 @@
     if (!inherits(results, "cluster_fit")) {
         return(unavailable("RMSEA CI requires cluster_fit provenance metadata."))
     }
-    ci_columns <- c("chisq", "chisq.yuan", "chisq.bartlett")
+    ci_columns <- c("chisq", "chisq.yuan", "chisq.yuan2015", "chisq.bartlett")
     if (!pool_col %in% ci_columns || isTRUE(use_swain)) {
         return(unavailable(paste0(
             "RMSEA CI is supported only for unscaled, uncorrected or ",
@@ -95,9 +95,10 @@
         return(unavailable("RMSEA CI requires complete per-cluster fitting provenance."))
     }
     selected <- provenance[match(ids, names(provenance))]
-    yuan_modes <- vapply(.yuan_records(results)[rows],
-                         function(row) row$mode %||% "unknown", character(1))
-    if (identical(pool_col, "chisq.yuan") &&
+    yuan_modes <- if (pool_col == "chisq.yuan2015") .yuan2015_modes(results)[rows] else
+        vapply(.yuan_records(results)[rows], function(row) row$mode %||% "unknown", character(1))
+    yuan <- pool_col %in% c("chisq.yuan", "chisq.yuan2015")
+    if (yuan &&
         any(yuan_modes == "incomplete_fiml_sensitivity")) {
         return(unavailable("No validated RMSEA confidence interval for incomplete FIML Yuan sensitivity."))
     }
@@ -117,7 +118,7 @@
             .rmsea_ci_standard_test(p, fits[[ids[i]]]) &&
             p$likelihood %in% c("wishart", "normal") &&
             (identical(p$missing, "listwise") ||
-                (identical(pool_col, "chisq.yuan") && identical(p$missing, "ml") &&
+                (yuan && identical(p$missing, "ml") &&
                     identical(p$likelihood, "normal") && yuan_modes[i] == "complete_fiml")) &&
             identical(p$categorical, "FALSE")
     }, logical(1))

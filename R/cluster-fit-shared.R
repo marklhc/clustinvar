@@ -113,7 +113,7 @@
 #' @param yuan_requested Logical. If `TRUE`, collect the ordinary chi-square
 #'   and its dependencies for Yuan, even when not requested explicitly.
 #' @param yuan2015_requested Logical. Whether to collect the ordinary test
-#'   and its dependencies for Yuan, Tian, and Yanagihara (2015).
+#'   and resolve the active statistic family for Yuan, Tian, and Yanagihara (2015).
 #'
 #' @return A list with:
 #'   * `fit_measures`: The resolved fit measure names.
@@ -152,6 +152,10 @@
         fit_measures <- .default_fit_measures(is_scaled)
     }
     if (yuan_requested || yuan2015_requested) fit_measures <- unique(c(fit_measures, "chisq"))
+    if (yuan2015_requested && is_scaled &&
+        any(c("c.yuan2015", "rmsea.robust") %in% c(request$yuan2015, fit_measures))) {
+        fit_measures <- unique(c(fit_measures, "chisq.scaled"))
+    }
     if (!is.null(request$measures) || yuan_requested || yuan2015_requested) {
         fit_measures <- .inject_dependent_fit_measures(fit_measures, is_scaled)
     }
@@ -226,6 +230,7 @@
         fit_measures = fit_measures,
         swain_measures = request$swain,
         yuan_measures = request$yuan,
+        yuan2015_measures = request$yuan2015,
         lav_opts = lav_opts,
         chisq_family = chisq_family,
         swain_enabled = swain_enabled,
@@ -273,10 +278,9 @@
 #' @param swain_enabled Logical. If `TRUE`, apply the Swain correction.
 #' @param chisq_family Named list with `chisq` and `df` element names, as
 #'   returned by `.detect_chisq_family()`.
-#' @param P Number of observed variables in the model (used by the Swain
-#'   correction).
+#' @param P Number of observed variables in the model.
 #' @param adjust P-value adjustment method passed to [stats::p.adjust()].
-#' @param n_minus Logical. If `TRUE`, the Swain correction uses `n_j - 1` as
+#' @param n_minus Logical. If `TRUE`, corrections use `n_j - 1` as
 #'   the effective sample size (for coherence with the Wishart likelihood's
 #'   `(n_j - 1)`-based reference chi-square). Default `FALSE`.
 #' @param swain_issue Optional character vector of reasons why the ordinary
@@ -319,11 +323,13 @@
             sb_fiml = identical(chisq_family$family, "fiml.sb"),
             requested_indices = yuan_indices)
     } else if (!is.null(yuan2015_info)) {
-        results <- .apply_yuan2015(results, yuan2015_info)
+        results <- .apply_yuan2015(results, yuan2015_info, chisq_family, P,
+                                   n_minus, configural_provenance)
     }
 
     # Adjustment may reorder columns; preserve the verified saturation keys.
-    keys <- c("swain_saturated", "yuan_saturated", "yuan_info", "yuan2015_records")
+    keys <- c("swain_saturated", "yuan_saturated", "yuan_info", "yuan2015_records",
+              "yuan2015_saturated")
     metadata <- attributes(results)[intersect(keys, names(attributes(results)))]
     results <- .adjust_cluster_pvalues(results, adjust)
     for (key in names(metadata)) attr(results, key) <- metadata[[key]]

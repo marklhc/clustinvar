@@ -151,7 +151,7 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
     keys <- ids[rows]
     for (attribute in c("lavaan_fits", "provenance", "robust_test", "test_components",
                         "lrt_rmsea_checks", "swain_saturated", "yuan_saturated",
-                        "bartlett_saturated", "yuan_info")) {
+                        "bartlett_saturated", "yuan2015_saturated", "yuan_info")) {
         value <- attr(x, attribute, exact = TRUE)
         if (!is.list(value)) next
         value_names <- names(value)
@@ -336,6 +336,9 @@ print.cluster_fit <- function(x, digits = 3, ...) {
         }, logical(1)))) {
         cat("\nMLMVS with Swain uses the reference df in an unvalidated heuristic.\n")
     }
+    if (any(is.finite(x[["chisq.scaled.yuan2015"]]))) {
+        cat("\nScaled Yuan 2015 is a heuristic extension; p-values are nominal.\n")
+    }
 
     if (!is.null(attr(x, "lavaan_fits", exact = TRUE))) {
         cat(
@@ -356,7 +359,8 @@ print.cluster_fit <- function(x, digits = 3, ...) {
 #'   when available. Passed to [pool_cluster_chisq()].
 #' @param ... Additional arguments passed to [pool_cluster_chisq()], such as `chisq_col`.
 #'   To summarize Yuan-corrected statistics, pass `use_swain = FALSE` with
-#'   `chisq_col = "chisq.yuan"` or `"chisq.sb.fiml.yuan"`.
+#'   the corresponding chi-square column, such as `"chisq.yuan2015"`,
+#'   `"chisq.scaled.yuan2015"`, or `"chisq.yuan"` (legacy Yuan 2005).
 #'
 #' @return The result of [pool_cluster_chisq()], typically a one-row data frame
 #'   with class `"cluster_fit_pooled"`.

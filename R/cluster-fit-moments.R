@@ -141,6 +141,7 @@
         }, fits, provenance, rows, moments))
     .report_unavailable_swain_measures(result, request$swain)
     .report_unavailable_yuan_measures(result, request$yuan)
+    .report_unavailable_yuan2015_measures(result, request$yuan2015)
     new_cluster_fit(result, constraint = "none", fit_measures = fit_measures,
         is_scaled = FALSE, chisq_family = chisq_family,
         swain_correction = swain_enabled, adjust = adjust, P = P,
