@@ -109,6 +109,8 @@
 #'   `"yuan"`).
 #' @param factor_fun Function computing the correction factor with signature
 #'   `(df, n, p, k, n_minus)`.
+#' @param include_unscaled Whether a nonstandard family should also correct
+#'   the ordinary statistic, if present.
 #'
 #' @return Data frame with the base columns unchanged and new columns added:
 #'   * `<chisq>.<suffix>`: corrected chi-square
@@ -127,7 +129,7 @@
 .apply_correction_columns <- function(results, chisq_family, P, k, n_minus = FALSE,
                                      eligible = rep(TRUE, nrow(results)),
                                      configural_provenance = NULL, suffix,
-                                     factor_fun) {
+                                     factor_fun, include_unscaled = TRUE) {
     chisq_raw <- chisq_family$chisq
     df_raw <- chisq_family$df
 
@@ -188,6 +190,7 @@
     # Keep corrected unscaled statistics available when both families are requested.
     corrected_unscaled <- paste0("chisq.", suffix)
     if (
+        include_unscaled &&
         "chisq" %in% names(results) &&
         "df" %in% names(results) &&
         chisq_raw != "chisq" &&
@@ -233,7 +236,9 @@
             identical(p$estimator, "ML") && identical(p$estimator.effective, "ML") &&
                 identical(tests, "standard") &&
                 isTRUE(p$likelihood %in% c("normal", "wishart")) &&
-                identical(p$missing, "listwise") && identical(p$unbounded, "TRUE")
+                (identical(p$missing, "listwise") ||
+                    (suffix == "yuan" && identical(p$yuan_mode, "complete_fiml"))) &&
+                identical(p$unbounded, "TRUE")
         }, logical(1))
         saturated <- candidates[verified]
         if (length(saturated)) {
@@ -275,17 +280,22 @@
     )
 }
 
-# Public Yuan is for the ordinary covariance-structure test. Do not infer
-# eligibility from a requested fit-measure name or from the reference fit.
-.yuan_fit_info <- function(fit, provenance, is_wishart, verify_zero_df) {
+# Classify the effective local fit, not its requested estimator/missing mode.
+.yuan_fit_info <- function(fit, provenance, is_wishart, verify_zero_df,
+                           complete_data = NA, input_n = NA_integer_,
+                           fm = NULL, sb_fiml = FALSE) {
     likelihood <- if (is_wishart) "wishart" else "normal"
+    fiml <- identical(provenance$missing, "ml") && likelihood == "normal"
     if (!identical(provenance$estimator, "ML") ||
         !identical(provenance$estimator.effective, "ML") ||
-        !identical(.provenance_test_parts(provenance), "standard") ||
+        !identical(.provenance_test_parts(if (sb_fiml) {
+            .fit_provenance(fit, NULL, is_wishart)
+        } else provenance), "standard") ||
         !identical(provenance$likelihood, likelihood) ||
-        !identical(provenance$missing, "listwise") ||
+        !(identical(provenance$missing, "listwise") || fiml) ||
         !identical(provenance$categorical, "FALSE")) {
-        return(list(issue = "Yuan unavailable: requires ordinary continuous listwise ML"))
+        return(list(issue = paste("Yuan unavailable: requires ordinary continuous",
+                                  "listwise ML or normal ML FIML (standard test)")))
     }
     pt <- lavaan::partable(fit)
     free <- pt$free > 0L
@@ -297,28 +307,179 @@
     }
     issue <- .ordinary_swain_issue(fit, verify_zero_df = verify_zero_df)
     if (nzchar(issue)) return(list(issue = sub("^Swain", "Yuan", issue)))
-    list(issue = "", P = length(lavaan::lavNames(fit, "ov")),
-         k = length(lavaan::lavNames(fit, "lv")))
+    P <- length(lavaan::lavNames(fit, "ov"))
+    mode <- "listwise_ml"
+    if (fiml) {
+        opts <- lavaan::lavInspect(fit, "options")
+        if (!isTRUE(opts$h1) || !isTRUE(opts$meanstructure) || isTRUE(opts$std.ov)) {
+            return(list(issue = paste("Yuan unavailable: requires a saturated H1,",
+                                      "a mean structure, and unstandardized FIML data")))
+        }
+        retained <- lavaan::lavInspect(fit, "data")
+        complete <- isTRUE(complete_data) && is.matrix(retained) &&
+            isTRUE(nrow(retained) == input_n) &&
+            isTRUE(lavaan::lavInspect(fit, "nobs") == input_n) && ncol(retained) == P &&
+            all(is.finite(retained))
+        if (sb_fiml) {
+            mode <- "sb_fiml_sensitivity"
+        } else if (complete) {
+            mode <- "complete_fiml"
+        } else if (identical(complete_data, FALSE) || anyNA(retained)) {
+            mode <- "incomplete_fiml_sensitivity"
+        } else {
+            return(list(issue = "Yuan unavailable: original FIML completeness could not be verified"))
+        }
+    }
+    baseline <- if (mode %in% .yuan_incremental_modes) .yuan_baseline(fit, fm, P)
+    list(issue = "", P = P, k = length(lavaan::lavNames(fit, "lv")),
+         mode = mode, baseline = baseline)
 }
 
-.apply_public_yuan <- function(results, info, n_minus, configural_provenance) {
+.yuan_incremental_modes <- c("listwise_ml", "complete_fiml")
+.yuan_index_method <- "Experimental target-only Yuan; uncorrected ordinary ML independence baseline"
+
+# Verify that the extracted baseline is the local fit's own ordinary
+# independence test. A matching pair of column names alone is not provenance.
+.yuan_baseline <- function(fit, fm, P) {
+    if (!all(c("baseline.chisq", "baseline.df") %in% names(fm))) return(NULL)
+    base <- fit@baseline$test$standard
+    pt <- fit@baseline$partable
+    observed <- lavaan::lavNames(fit, "ov")
+    variance <- pt$op %in% "~~"
+    if (!isTRUE(lavaan::lavInspect(fit, "options")$baseline) ||
+        !isTRUE(base$df == choose(P, 2L)) ||
+        !identical(base$test, "standard") ||
+        !setequal(pt$lhs[variance], observed) ||
+        any(pt$lhs[variance] != pt$rhs[variance]) ||
+        !isTRUE(base$stat == unname(fm["baseline.chisq"])) ||
+        !isTRUE(base$df == unname(fm["baseline.df"])) ||
+        !is.finite(base$stat) || base$stat < 0 || base$df <= 0) {
+        return(NULL)
+    }
+    c(chisq = base$stat, df = base$df)
+}
+
+.apply_public_yuan <- function(results, info, n_minus, configural_provenance,
+                               sb_fiml = FALSE, requested_indices = character()) {
     issue <- vapply(info, function(row) {
         row$issue %||% "Yuan unavailable: no verified cluster fit"
     }, character(1))
     P <- vapply(info, function(row) row$P %||% NA_integer_, integer(1))
     k <- vapply(info, function(row) row$k %||% NA_integer_, integer(1))
-    eligible <- !nzchar(issue) & is.finite(results$chisq) & results$chisq >= 0
+    mode <- vapply(info, function(row) row$mode %||% "unavailable", character(1))
+    suffix <- if (sb_fiml) ".sb.fiml" else ""
+    family <- list(chisq = paste0("chisq", suffix), df = "df",
+                   pvalue = paste0("pvalue", suffix), rmsea = paste0("rmsea", suffix))
+    base <- results[[family$chisq]]
+    eligible <- !nzchar(issue) & is.finite(base) & base >= 0 &
+        is.finite(results$df) & results$df > 0
     # For a verified df-zero model, the saturation check below accepts tiny
     # negative roundoff as well as tiny positive roundoff.
-    eligible <- eligible | (!nzchar(issue) & results$df %in% 0)
-    family <- list(chisq = "chisq", df = "df", pvalue = "pvalue", rmsea = "rmsea")
-    results <- .apply_yuan_correction(results, family, P, k, n_minus,
-                                      eligible, configural_provenance)
-    unavailable <- is.na(results$chisq.yuan)
+    eligible <- ifelse(results$df %in% 0, !nzchar(issue) & mode %in% .yuan_incremental_modes,
+                       eligible)
+    if (!is.null(configural_provenance)) {
+        configural_provenance <- Map(function(p, m) {
+            p$yuan_mode <- m
+            p
+        }, configural_provenance, mode)
+    }
+    results <- .apply_correction_columns(
+        results, family, P, k, n_minus, eligible, configural_provenance,
+        suffix = "yuan", factor_fun = .yuan_correction_factor, include_unscaled = !sb_fiml
+    )
+    corrected <- results[[paste0(family$chisq, ".yuan")]]
+    unavailable <- !is.finite(corrected)
     issue[unavailable & !nzchar(issue)] <-
         "Yuan unavailable: no valid statistic or correction factor"
+    issue[!unavailable & mode %in% c("incomplete_fiml_sensitivity", "sb_fiml_sensitivity")] <-
+        paste0("Empirical Yuan sensitivity on ", if (sb_fiml) "custom SB-FIML" else "incomplete FIML",
+               " using retained N; nominal p-value and descriptive RMSEA")
     results$note <- .append_fit_note(results$note, issue)
+    if (length(requested_indices)) {
+        index_values <- lapply(seq_along(info), function(i) {
+            base <- info[[i]]$baseline
+            if (is.null(base) || unavailable[i]) {
+                return(list(cfi = NA_real_, tli = NA_real_))
+            }
+            .pooled_cfi_tli(corrected[i], results$df[i], base[["chisq"]], base[["df"]])
+        })
+        for (idx in requested_indices) {
+            results[[idx]] <- vapply(index_values, `[[`, numeric(1), sub("\\.yuan$", "", idx))
+        }
+        missing_baseline <- !unavailable & vapply(info, function(row) is.null(row$baseline), logical(1))
+        results$note[missing_baseline] <- .append_fit_note(results$note[missing_baseline],
+            "Yuan CFI/TLI unavailable: requires a verified matching ordinary independence baseline for complete/listwise ML")
+    }
+    attr(results, "yuan_info") <- stats::setNames(info, .pool_cluster_ids(results))
     results
+}
+
+# A record lookup for the current row order, including projected/subset fits.
+.yuan_records <- function(results) {
+    records <- attr(results, "yuan_info", exact = TRUE)
+    ids <- .pool_cluster_ids(results)
+    if (length(ids) != nrow(results)) return(vector("list", nrow(results)))
+    lapply(ids, function(id) if (!is.na(id)) records[[id]])
+}
+
+.report_pooled_yuan <- function(pooled, contributors, sb_fiml) {
+    ids <- .pool_cluster_ids(contributors)
+    mode <- vapply(.yuan_records(contributors),
+                   function(row) row$mode %||% "unknown", character(1))
+    if (sb_fiml) mode[] <- "sb_fiml_sensitivity"
+    if (any(mode != "unknown")) {
+        attr(pooled, "yuan_contributor_modes") <- if (is.null(ids)) mode else stats::setNames(mode, ids)
+    }
+    sensitivity <- mode %in% c("incomplete_fiml_sensitivity", "sb_fiml_sensitivity")
+    if (any(sensitivity)) {
+        family <- if (sb_fiml) "custom SB-FIML" else "includes incomplete FIML"
+        attr(pooled, "yuan_sensitivity_clusters") <- ids[sensitivity]
+        attr(pooled, "p_value_note") <- paste0("nominal p-value, empirical Yuan sensitivity (",
+            family, "; retained N), not a calibrated joint test")
+        attr(pooled, "rmsea_note") <- paste0("Descriptive RMSEA from empirical Yuan sensitivity (",
+            family, "; retained N).")
+    }
+    pooled
+}
+
+.pool_yuan_indices <- function(results, omnibus, target_col, n_constrained) {
+    unavailable <- function(reason) list(reason = paste("Pooled Yuan CFI/TLI unavailable:", reason))
+    if (!target_col %in% c("chisq", "chisq.yuan")) {
+        return(unavailable("select ordinary uncorrected or Yuan chi-square without Swain."))
+    }
+    required <- c("chisq.yuan", "df", "baseline.chisq", "baseline.df")
+    if (!all(required %in% names(results))) {
+        return(unavailable(paste0("retain the corrected target and ordinary independence baseline; ",
+            'request `cfi.yuan` in `cluster_fit()` with `small_sample_correction = "yuan"`.')))
+    }
+    ids <- .pool_cluster_ids(results)[omnibus]
+    if (length(ids) != sum(omnibus) || anyNA(ids) || anyDuplicated(ids) ||
+        any(!nzchar(trimws(ids)))) {
+        return(unavailable("requires unique known IDs for the contributing clusters."))
+    }
+    cohort <- results[omnibus, , drop = FALSE]
+    info <- .yuan_records(cohort)
+    mode <- vapply(info, function(row) row$mode %||% "unknown", character(1))
+    if (!all(mode %in% .yuan_incremental_modes)) {
+        return(unavailable("requires verified complete/listwise ordinary ML for every omnibus contributor."))
+    }
+    supported <- vapply(seq_along(info), function(i) {
+        base <- info[[i]]$baseline
+        isTRUE(base[["chisq"]] == cohort$baseline.chisq[i]) &&
+            isTRUE(base[["df"]] == cohort$baseline.df[i])
+    }, logical(1))
+    target_ok <- is.finite(cohort$chisq.yuan) & cohort$chisq.yuan >= 0 &
+        is.finite(cohort$df) & (cohort$df > 0 |
+            .retained_correction_saturated(cohort, "chisq.yuan"))
+    if (!all(supported & target_ok)) {
+        return(unavailable(paste0("every contributing cluster needs a valid corrected target ",
+            "and its verified ordinary independence baseline (missing or incompatible for ",
+            paste(ids[!(supported & target_ok)], collapse = ", "), ").")))
+    }
+    list(values = .pooled_cfi_tli(
+        sum(cohort$chisq.yuan), sum(cohort$df) - n_constrained,
+        sum(cohort$baseline.chisq), sum(cohort$baseline.df)
+    ))
 }
 
 # A verified saturation record is keyed by cluster ID and survives column

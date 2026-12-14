@@ -425,7 +425,8 @@
         note = note,
         swain_issue = swain_issue,
         yuan_info = if (check_yuan) .yuan_fit_info(
-            cluster_result, provenance, is_wishart, verify_zero_df
+            cluster_result, provenance, is_wishart, verify_zero_df,
+            complete_data = complete_data, input_n = n_j, fm = fm, sb_fiml = fiml_sb_test
         ),
         admissible = adm$admissible,
         admissibility_note = adm$reason,

@@ -13,7 +13,8 @@
   eligible = rep(TRUE, nrow(results)),
   configural_provenance = NULL,
   suffix,
-  factor_fun
+  factor_fun,
+  include_unscaled = TRUE
 )
 }
 \arguments{
@@ -40,6 +41,9 @@ saturated zero contributions in configural fits.}
 
 \item{factor_fun}{Function computing the correction factor with signature
 \verb{(df, n, p, k, n_minus)}.}
+
+\item{include_unscaled}{Whether a nonstandard family should also correct
+the ordinary statistic, if present.}
 }
 \value{
 Data frame with the base columns unchanged and new columns added:

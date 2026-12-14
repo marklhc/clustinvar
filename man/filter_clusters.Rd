@@ -23,7 +23,8 @@ admissibility filter and only apply fit-quality thresholds. Older objects
 without an \code{admissible} column skip the admissibility filter.}
 
 \item{rmsea_cutoff}{\code{NULL} or a single finite real number. If supplied, also require RMSEA at or below this
-threshold. Yuan fits from \code{\link[=cluster_fit]{cluster_fit()}} use \code{rmsea.yuan}, which
+threshold. Yuan fits from \code{\link[=cluster_fit]{cluster_fit()}} use \code{rmsea.yuan} (or
+\code{rmsea.sb.fiml.yuan} for custom SB-FIML), which
 must be present to apply the cutoff. Otherwise the column priority is
 \code{rmsea.sb.fiml.swain} > \code{rmsea.scaled.swain} >
 \code{rmsea.robust.swain} > \code{rmsea.swain} > \code{rmsea.sb.fiml} >
@@ -31,7 +32,8 @@ must be present to apply the cutoff. Otherwise the column priority is
 Defaults to \code{NULL} (no filter).}
 
 \item{p_cutoff}{\code{NULL} or a single finite real number. If supplied, also require p-value at or above this
-threshold. Yuan fits from \code{\link[=cluster_fit]{cluster_fit()}} use \code{pvalue.yuan}, which
+threshold. Yuan fits from \code{\link[=cluster_fit]{cluster_fit()}} use \code{pvalue.yuan} (or
+\code{pvalue.sb.fiml.yuan} for custom SB-FIML), which
 must be present to apply the cutoff. Otherwise the column priority is
 \code{pvalue.sb.fiml.swain} > \code{pvalue.scaled.swain} >
 \code{pvalue.swain} > \code{pvalue.sb.fiml} > \code{pvalue.scaled} > \code{pvalue}

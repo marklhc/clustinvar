@@ -14,6 +14,7 @@
 #' @param max_steps Maximum profile scoring updates. Zero is allowed.
 #' @param control Named profile-control list; see [cluster_metric()].
 #' @param return_lavaan Retain final conditional lavaan fits (profile only).
+#' @inheritParams cluster_metric
 #' @details
 #' The common coordinates are the loading ratios `lambda_i/lambda_marker` and
 #' intercept contrasts `nu_i - (lambda_i/lambda_marker) * nu_marker` for each
@@ -59,7 +60,10 @@
 #'   size are treated as zero; a more negative difference gives a
 #'   `likelihood_ratio_note` instead of a test. The profile's `likelihood_ratio`
 #'   entry is `NULL` when the test is unavailable. `trace` records accepted
-#'   states. Optional `lavaan_fits` contains conditional fits. Profile
+#'   states. Optional `lavaan_fits` contains conditional fits. With
+#'   `configural_diagnostics = "yuan"`, `diagnostics$configural_yuan` is the
+#'   selected `cluster_fit` table, with stored Yuan records and adjusted p-values
+#'   preserved, but without the retained configural lavaan fits. Profile
 #'   statuses include `finite_step`, `score_converged`, `maximum_steps`,
 #'   `objective_stalled`, `line_search_failed`, `nuisance_not_converged`,
 #'   `initial_inadmissible`, and `initial_profile_failed`.
@@ -75,7 +79,7 @@
 #' @export
 cluster_scalar <- function(x, marker, method = c("profile", "md"),
                            clusters = NULL, max_steps = 10L, control = list(),
-                           return_lavaan = FALSE) {
+                           return_lavaan = FALSE, configural_diagnostics = NULL) {
     call <- match.call()
     .reject_invariance_wrapper(x, "`x`")
     method <- match.arg(method)
@@ -96,6 +100,7 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
     }
     selected <- .select_cluster_rows(x, clusters)
     if (nrow(selected) < 2L) stop("At least two selected clusters are required.", call. = FALSE)
+    configural_yuan <- .invariance_configural_diagnostics(selected, configural_diagnostics)
     controls <- .metric_control(control)
     collected <- .metric_collect(selected, marker, verify_endpoint = method == "profile")
     summaries <- collected$summaries
@@ -220,6 +225,7 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
         result$profile["likelihood_ratio"] <- list(profiling$lr)
         if (!is.null(profiling$lr_note)) result$profile$likelihood_ratio_note <- profiling$lr_note
     }
+    if (!is.null(configural_yuan)) result$diagnostics$configural_yuan <- configural_yuan
     class(result) <- "cluster_scalar"
     result
 }

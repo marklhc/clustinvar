@@ -83,8 +83,17 @@
   `"yuan"`. Swain remains the default and existing `swain_correction` calls
   still work. Yuan adds corrected results alongside the uncorrected statistics
   for eligible ordinary ML covariance tests with listwise-complete observations
-  or Wishart moments. Pool Yuan explicitly with
+  or Wishart moments. Verified complete normal-ML FIML uses the same
+  correction as normal listwise ML. Incomplete normal-ML FIML and custom
+  SB-FIML support empirical sensitivity analyses with retained N, nominal
+  p-values, and descriptive RMSEA (no validated confidence intervals).
+  Pool ordinary Yuan explicitly with
   `chisq_col = "chisq.yuan", use_swain = FALSE`.
+  For independent configural custom SB-FIML, select `"chisq.sb.fiml.yuan"`
+  instead. Available per-cluster and pooled `cfi.yuan` and `tli.yuan`
+  compare Yuan-corrected targets to matching uncorrected independence
+  baselines for eligible complete/listwise ordinary ML. They are
+  experimental, and do not change ordinary CFI/TLI or SRMR.
 
 * Internal `.with_yuan_correction()` and `.with_bartlett_correction()` add
   `.yuan` and `.bartlett` columns to an existing `cluster_fit` without refitting.

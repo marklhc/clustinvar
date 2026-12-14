@@ -12,7 +12,8 @@ cluster_metric(
   max_steps = 10L,
   control = list(),
   return_lavaan = FALSE,
-  admissibility = c("require", "allow")
+  admissibility = c("require", "allow"),
+  configural_diagnostics = NULL
 )
 }
 \arguments{
@@ -42,6 +43,14 @@ inference remains unavailable.}
 admissible interior configural and conditional fits. \code{"allow"} permits
 nonpositive variances for an unrestricted sensitivity analysis, but
 does not bypass unrelated row or lavaan post-check failures.}
+
+\item{configural_diagnostics}{\code{NULL} (default) or \code{"yuan"}. To report stored
+Yuan diagnostics for the selected clusters, supply configural input from
+\code{\link[=cluster_fit]{cluster_fit()}} or the \verb{$configural} component of \code{\link[=cluster_invariance]{cluster_invariance()}}
+with \code{small_sample_correction = "yuan"} and \code{return_lavaan = TRUE}.
+The selected rows must have stored Yuan columns and records from ordinary
+ML, not scaled tests. This does not compute a correction, readjust
+p-values, or change MD or profile inference.}
 }
 \value{
 An object of class \code{cluster_metric}. \code{common} holds MD and final
@@ -61,6 +70,9 @@ treated as zero; a more negative difference gives a
 \code{likelihood_ratio_note} instead of a test. \code{trace} records accepted states;
 \code{diagnostics} contains loading summaries, final cluster diagnostics, and
 rejected trial reasons. Optional \code{lavaan_fits} contains conditional fits.
+With \code{configural_diagnostics = "yuan"}, \code{diagnostics$configural_yuan} is the
+selected \code{cluster_fit} table, with stored Yuan records and adjusted p-values
+preserved, but without the retained configural lavaan fits.
 Profile statuses include \code{finite_step}, \code{score_converged}, \code{maximum_steps},
 \code{objective_stalled}, \code{line_search_failed}, \code{nuisance_not_converged},
 \code{initial_inadmissible}, \code{initial_profile_failed}, and \code{no_usable_start}.

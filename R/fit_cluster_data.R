@@ -278,7 +278,8 @@ cluster_fit.data.frame <- function(
         n_minus = is_wishart,
         swain_issue = if (swain_enabled) .collect_swain_issues(result_rows),
         configural_provenance = if (constraint == "none") cluster_provenance,
-        yuan_info = if (yuan_requested) lapply(result_rows, `[[`, "yuan_info")
+        yuan_info = if (yuan_requested) lapply(result_rows, `[[`, "yuan_info"),
+        yuan_indices = intersect(resolved$yuan_measures, .yuan_index_names)
     )
     .report_unavailable_swain_measures(results, resolved$swain_measures)
     .report_unavailable_yuan_measures(results, resolved$yuan_measures)

@@ -141,7 +141,7 @@
     }
     is_scaled <- .is_scaled_estimator(lav_opts)
 
-    request <- .prepare_fit_measure_request(fit_measures, fiml_sb_test)
+    request <- .prepare_fit_measure_request(fit_measures, fiml_sb_test, yuan_requested)
     fit_measures <- request$measures
     if (is.null(fit_measures)) {
         fit_measures <- .default_fit_measures(is_scaled)
@@ -281,6 +281,7 @@
 #'   for configural fits to verify eligibility for saturated zero contributions.
 #' @param yuan_info Optional list of per-fit Yuan eligibility and dimension
 #'   records. Supplying it selects Yuan.
+#' @param yuan_indices Requested experimental target-only Yuan index names.
 #'
 #' @return The processed results data frame.
 #' @keywords internal
@@ -293,7 +294,8 @@
     n_minus = FALSE,
     swain_issue = NULL,
     configural_provenance = NULL,
-    yuan_info = NULL
+    yuan_info = NULL,
+    yuan_indices = character()
 ) {
     if (swain_enabled && !identical(chisq_family$family, "fiml.sb")) {
         issue <- swain_issue %||% rep("", nrow(results))
@@ -306,14 +308,16 @@
         results$note[ineligible] <- .append_fit_note(results$note[ineligible],
                                                      issue[ineligible])
     } else if (!is.null(yuan_info)) {
-        results <- .apply_public_yuan(results, yuan_info, n_minus, configural_provenance)
+        results <- .apply_public_yuan(results, yuan_info, n_minus, configural_provenance,
+            sb_fiml = identical(chisq_family$family, "fiml.sb"),
+            requested_indices = yuan_indices)
     }
 
     # Adjustment may reorder columns; preserve the verified saturation keys.
-    saturated <- list(swain_saturated = attr(results, "swain_saturated", exact = TRUE),
-                      yuan_saturated = attr(results, "yuan_saturated", exact = TRUE))
+    keys <- c("swain_saturated", "yuan_saturated", "yuan_info")
+    metadata <- attributes(results)[intersect(keys, names(attributes(results)))]
     results <- .adjust_cluster_pvalues(results, adjust)
-    for (key in names(saturated)) attr(results, key) <- saturated[[key]]
+    for (key in names(metadata)) attr(results, key) <- metadata[[key]]
     if (!is.null(yuan_info)) attr(results, "yuan_correction") <- TRUE
     if (swain_enabled && !identical(chisq_family$family, "fiml.sb")) {
         if (!is.null(swain_issue)) {

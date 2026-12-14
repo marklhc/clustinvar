@@ -29,6 +29,13 @@
 #'   admissible interior configural and conditional fits. `"allow"` permits
 #'   nonpositive variances for an unrestricted sensitivity analysis, but
 #'   does not bypass unrelated row or lavaan post-check failures.
+#' @param configural_diagnostics `NULL` (default) or `"yuan"`. To report stored
+#'   Yuan diagnostics for the selected clusters, supply configural input from
+#'   [cluster_fit()] or the `$configural` component of [cluster_invariance()]
+#'   with `small_sample_correction = "yuan"` and `return_lavaan = TRUE`.
+#'   The selected rows must have stored Yuan columns and records from ordinary
+#'   ML, not scaled tests. This does not compute a correction, readjust
+#'   p-values, or change MD or profile inference.
 #' @details
 #' The `"md"` method combines independent ratio estimates with their complete
 #' delta-method covariance matrices. Its Q statistic is an asymptotic Wald-type
@@ -133,6 +140,9 @@
 #'   `likelihood_ratio_note` instead of a test. `trace` records accepted states;
 #'   `diagnostics` contains loading summaries, final cluster diagnostics, and
 #'   rejected trial reasons. Optional `lavaan_fits` contains conditional fits.
+#'   With `configural_diagnostics = "yuan"`, `diagnostics$configural_yuan` is the
+#'   selected `cluster_fit` table, with stored Yuan records and adjusted p-values
+#'   preserved, but without the retained configural lavaan fits.
 #'   Profile statuses include `finite_step`, `score_converged`, `maximum_steps`,
 #'   `objective_stalled`, `line_search_failed`, `nuisance_not_converged`,
 #'   `initial_inadmissible`, `initial_profile_failed`, and `no_usable_start`.
@@ -144,7 +154,8 @@
 cluster_metric <- function(x, marker, method = c("profile", "md"),
                            clusters = NULL, max_steps = 10L, control = list(),
                            return_lavaan = FALSE,
-                           admissibility = c("require", "allow")) {
+                           admissibility = c("require", "allow"),
+                           configural_diagnostics = NULL) {
     call <- match.call()
     .reject_invariance_wrapper(x, "`x`")
     method <- match.arg(method)
@@ -161,6 +172,7 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
     if (!is.numeric(max_steps) || length(max_steps) != 1L || is.na(max_steps) || !is.finite(max_steps) || max_steps < 0 || max_steps > .Machine$integer.max || max_steps != floor(max_steps)) stop("`max_steps` must be a finite nonnegative integer.", call. = FALSE)
     if (!is.logical(return_lavaan) || length(return_lavaan) != 1L || is.na(return_lavaan)) stop("`return_lavaan` must be TRUE or FALSE.", call. = FALSE)
     if (isTRUE(return_lavaan) && method != "profile") stop("`return_lavaan = TRUE` is available only with `method = \"profile\"`.", call. = FALSE)
+    configural_yuan <- .invariance_configural_diagnostics(x, configural_diagnostics)
     controls <- .metric_control(control, metric_profile = method == "profile")
     collected <- .metric_collect(x, marker, profile = method == "profile",
                                  admissibility = admissibility)
@@ -227,6 +239,7 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
         result$profile["likelihood_ratio_unrestricted"] <- list(if (admissibility == "allow") profiling$lr)
         if (!is.null(profiling$lr_note)) result$profile$likelihood_ratio_note <- profiling$lr_note
     }
+    if (!is.null(configural_yuan)) result$diagnostics$configural_yuan <- configural_yuan
     class(result) <- "cluster_metric"
     result
 }

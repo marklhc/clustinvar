@@ -78,7 +78,9 @@ or \code{"chisq.sb.fiml"} (custom SB-FIML). The corresponding \code{.swain}
 column is used when available and \code{use_swain = TRUE}. Use
 \verb{chisq_col = "chisq.yuan", use_swain = FALSE} to sum the Yuan-corrected
 statistics from \code{\link[=cluster_fit]{cluster_fit()}}, without a second correction or
-substitution for unavailable corrections. The research-only inputs
+substitution for unavailable corrections. Select
+\verb{chisq_col = "chisq.sb.fiml.yuan", use_swain = FALSE} for empirical
+Yuan sensitivity on the custom SB-FIML statistic. The research-only inputs
 \code{"chisq.bartlett"}, \code{"chisq.scaled.yuan"}, and \code{"chisq.scaled.bartlett"}
 also require \code{use_swain = FALSE}; scaled inputs still use the legacy
 scaled reweighting. Defaults to \code{NULL},
@@ -94,13 +96,20 @@ RMS summary of per-cluster SRMR). \code{"rmsea.robust"}, \code{"cfi.robust"}, an
 table; unsupported cases produce \code{NA} with a diagnostic.
 \code{"rmsea.robust.swain"} and \code{"cfi.robust.swain"} are experimental options
 for that same provenance when a Swain-corrected target is actually
-pooled (see Details). \code{cluster_lrt} objects accept only
+pooled (see Details). \code{"cfi.yuan"} and \code{"tli.yuan"} are experimental
+target-only alternatives for complete/listwise ordinary ML fits.
+\code{cluster_lrt} objects accept only
 \code{"rmsea.diff.multigroup"} (multigroup RMSEA-D; see Details).}
 
 \item{rmsea_ci}{Logical. If \code{TRUE}, request approximate noncentral-
 chi-square confidence limits for pooled RMSEA. Supported only for
-configural, unscaled, uncorrected standard ML fits with complete
-continuous data and fitting provenance. Defaults to \code{FALSE}.}
+configural, unscaled standard ML fits with complete continuous data
+and fitting provenance. Supported selections are uncorrected
+\code{"chisq"} or Yuan/Bartlett-corrected \code{"chisq.yuan"}/\code{"chisq.bartlett"},
+with \code{use_swain = FALSE}. For FIML, limits are available only when
+pooling ordinary \code{"chisq.yuan"} and all contributors are verified
+complete before any case removal. No interval is validated for
+incomplete FIML or custom SB-FIML. Defaults to \code{FALSE}.}
 
 \item{conf_level}{Confidence level for the optional pooled RMSEA interval.
 Defaults to \code{0.90}.}
@@ -143,7 +152,8 @@ In legacy pooling, a missing or malformed \code{n_j} column (not a real
 numeric vector) makes \code{n_total}, \code{rmsea}, and size-dependent optional
 indices unavailable without changing the omnibus test. SB-FIML pooling
 requires the \code{n_j} column to be present.
-\item Optional columns requested via \code{fit_indices}: \code{cfi}, \code{tli}, \code{srmr.rms},
+\item Optional columns requested via \code{fit_indices}: \code{cfi}, \code{tli}, \code{cfi.yuan},
+\code{tli.yuan}, \code{srmr.rms},
 and supported robust indices \code{rmsea.robust}, \code{cfi.robust}, \code{tli.robust},
 \code{rmsea.robust.swain}, and \code{cfi.robust.swain}
 (unsupported robust cases are \code{NA} with diagnostics). For \code{cluster_lrt}
@@ -201,7 +211,12 @@ Pooling is descriptive. The \code{p.value} and any Swain-adjusted p-value
 are nominal reference tail areas, not calibrated joint tests of
 configural fit or invariance; the result carries a \code{p_value_note}
 attribute recording this. RMSEA confidence intervals and matching
-baseline/robust indices are not available for this family.
+baseline/robust indices are not available for this family. The
+\code{"chisq.sb.fiml.yuan"} variant likewise sums the selected statistics
+and is restricted to independent configural fits wherever the
+constraint is known. Its reference tail area and descriptive RMSEA
+are labeled as empirical sensitivity results using retained sample
+sizes, even when all observations are complete.
 
 When per-cluster fits use the Wishart likelihood (\code{likelihood = "wishart"}
 in \code{\link[=cluster_fit]{cluster_fit()}}), the unscaled \code{chisq} column holds the (N-1)-based
@@ -241,7 +256,12 @@ When all retained blocks are saturated, pooled p-value and RMSEA are
 undefined. Unverified zero-df rows without a correction remain omitted.
 Yuan pooling likewise retains zero-df rows only when a saturated configural
 fit was verified and recorded. Unavailable Yuan corrections are omitted
-rather than replaced with uncorrected statistics.
+rather than replaced with uncorrected statistics. If any contributor
+to ordinary \code{"chisq.yuan"} pooling used incomplete FIML, both the
+pooled nominal p-value and descriptive RMSEA are labeled empirical
+sensitivity results, including for configural fits. The attributes
+\code{yuan_contributor_modes} and \code{yuan_sensitivity_clusters} identify
+the actual contributing modes and sensitivity cluster IDs.
 Per-cluster Swain calculations can use fractional MLMVS df; neither that
 application nor the extension to robust-adjusted tests has been separately
 validated. Use MLMVS without Swain for robust inference. This does not
@@ -324,7 +344,18 @@ as "scaled statistic" indices, distinct from \code{cfi.robust} and \code{tli.rob
 When only the other family's baseline pair is available, CFI/TLI are
 \code{NA} with a diagnostic; omnibus inference is unchanged. Ordinary CFI/TLI
 are also unavailable for Yuan- or Bartlett-corrected statistics because
-a baseline correction is not defined. \code{srmr.rms} is a
+they do not use the experimental target-only correction.
+Instead, \code{cfi.yuan} and \code{tli.yuan} compare the summed Yuan-corrected
+targets to the summed uncorrected ordinary ML independence baselines.
+Request a baseline-relative \code{fit_measures} name such as \code{"cfi.yuan"}
+in \code{\link[=cluster_fit]{cluster_fit()}} with \code{small_sample_correction = "yuan"}. Select
+\code{chisq_col = "chisq.yuan"} or \code{"chisq"} with \code{use_swain = FALSE}.
+The indices require verified matched corrected targets and baselines for
+every selected omnibus contributor; they never silently shrink that
+cohort or fall back to a scaled or corrected baseline. If available,
+\code{yuan_cfi_tli_included_clusters} records their cluster IDs. They are not
+available for incomplete FIML or for SB-FIML.
+\code{srmr.rms} is a
 sample-size-weighted residual summary, \code{sqrt(sum(w_j * srmr_j^2) / sum(w_j))} with \code{w_j = n_j - 1} under Wishart and \code{w_j = n_j} under normal
 likelihood; it is not automatically the conventional multilevel
 SRMR-within and is computed over its own cohort of clusters with finite,

@@ -19,14 +19,16 @@
 #'   admissibility filter and only apply fit-quality thresholds. Older objects
 #'   without an `admissible` column skip the admissibility filter.
 #' @param rmsea_cutoff `NULL` or a single finite real number. If supplied, also require RMSEA at or below this
-#'   threshold. Yuan fits from [cluster_fit()] use `rmsea.yuan`, which
+#'   threshold. Yuan fits from [cluster_fit()] use `rmsea.yuan` (or
+#'   `rmsea.sb.fiml.yuan` for custom SB-FIML), which
 #'   must be present to apply the cutoff. Otherwise the column priority is
 #'   `rmsea.sb.fiml.swain` > `rmsea.scaled.swain` >
 #'   `rmsea.robust.swain` > `rmsea.swain` > `rmsea.sb.fiml` >
 #'   `rmsea.scaled` > `rmsea.robust` > `rmsea` (first found is used).
 #'   Defaults to `NULL` (no filter).
 #' @param p_cutoff `NULL` or a single finite real number. If supplied, also require p-value at or above this
-#'   threshold. Yuan fits from [cluster_fit()] use `pvalue.yuan`, which
+#'   threshold. Yuan fits from [cluster_fit()] use `pvalue.yuan` (or
+#'   `pvalue.sb.fiml.yuan` for custom SB-FIML), which
 #'   must be present to apply the cutoff. Otherwise the column priority is
 #'   `pvalue.sb.fiml.swain` > `pvalue.scaled.swain` >
 #'   `pvalue.swain` > `pvalue.sb.fiml` > `pvalue.scaled` > `pvalue`
@@ -101,9 +103,10 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
     n_original <- nrow(x)
     use_yuan <- isTRUE(attr(x, "yuan_correction", exact = TRUE)) &&
         !isTRUE(attr(x, "swain_correction", exact = TRUE))
+    yuan_suffix <- if (.has_fiml_sb(x)) ".sb.fiml.yuan" else ".yuan"
     if (use_yuan) {
-        needed <- c(if (!is.null(rmsea_cutoff)) "rmsea.yuan",
-                    if (!is.null(p_cutoff)) "pvalue.yuan")
+        needed <- c(if (!is.null(rmsea_cutoff)) paste0("rmsea", yuan_suffix),
+                    if (!is.null(p_cutoff)) paste0("pvalue", yuan_suffix))
         missing_cols <- setdiff(needed, names(x))
         if (length(missing_cols)) {
             stop("Yuan fit cutoffs require the corresponding corrected column(s): ",
@@ -125,7 +128,7 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
     if (!is.null(rmsea_cutoff)) {
         rmsea_cols <- c("rmsea.sb.fiml.swain", "rmsea.scaled.swain", "rmsea.robust.swain",
                         "rmsea.swain", "rmsea.sb.fiml", "rmsea.scaled", "rmsea.robust", "rmsea")
-        if (use_yuan) rmsea_cols <- "rmsea.yuan"
+        if (use_yuan) rmsea_cols <- paste0("rmsea", yuan_suffix)
         rmsea_cols <- rmsea_cols[rmsea_cols %in% names(x)]
 
         if (length(rmsea_cols) == 0) {
@@ -144,7 +147,7 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
     if (!is.null(p_cutoff)) {
         p_cols <- c("pvalue.sb.fiml.swain", "pvalue.scaled.swain", "pvalue.swain",
                     "pvalue.sb.fiml", "pvalue.scaled", "pvalue")
-        if (use_yuan) p_cols <- "pvalue.yuan"
+        if (use_yuan) p_cols <- paste0("pvalue", yuan_suffix)
         p_cols <- p_cols[p_cols %in% names(x)]
 
         if (length(p_cols) == 0) {

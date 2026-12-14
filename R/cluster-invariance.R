@@ -71,6 +71,13 @@
 #' @param likelihood Optional likelihood for raw-data configural fits. `NULL`
 #'   resolves to `"wishart"` for ordinary ML and `"normal"` for robust aliases.
 #'   This release supports only `"wishart"` with `estimator = "ML"`.
+#' @param small_sample_correction Configural-stage correction: `"swain"`,
+#'   `"none"`, or `"yuan"` (Yuan's 2005 small-sample correction). If omitted,
+#'   the legacy `swain_correction` behavior applies. If both are supplied,
+#'   `swain_correction` must be `TRUE` for `"swain"` and `FALSE` otherwise.
+#'   For stored input, omission or `"none"` preserves the results as stored;
+#'   `"yuan"` requires existing Yuan columns and records and does not refit
+#'   or readjust them. Explicit `"swain"` follows the legacy `TRUE` behavior.
 #' @param ... Reserved; additional arguments are not accepted. Use
 #'   `cluster.equal`, not lavaan's `group.equal`, to select the invariance level.
 #'
@@ -126,6 +133,24 @@
 #' or [filter_clusters()] with fit thresholds, their usual column-selection
 #' rules apply. Use `use_swain = FALSE` to pool the base statistics where
 #' eligible; legacy scaled pooling still excludes MLMV and MLMVS.
+#'
+#' Yuan adds `chisq.yuan`, `c.yuan`, `pvalue.yuan`, and `rmsea.yuan` to the
+#' fresh `$configural` table, with p-values adjusted separately when requested.
+#' It is available for ordinary continuous, standard-test Wishart ML on
+#' listwise observations or covariance moments, using the retained cluster
+#' size minus one. A mean structure is allowed only if all observed means can
+#' vary freely at fixed covariance. Ineligible fits retain their base statistics
+#' and admissibility. Yuan cannot be requested with robust estimators and is
+#' not a Yuan–Bentler test. Stored Yuan results from [cluster_fit()] retain
+#' their original interpretation, including nominal tails and descriptive RMSEA
+#' for incomplete FIML sensitivity; this does not enable fresh FIML fitting.
+#'
+#' Yuan changes only the configural table, even for a metric or scalar request.
+#' It does not change `configural_test`, the MD statistic, profile likelihood-ratio
+#' tests, `anova()`, or [cluster_lrt()]. To sum the corrected configural statistics
+#' explicitly, use `pool_cluster_chisq(fit$configural, chisq_col = "chisq.yuan",
+#' use_swain = FALSE)`. This pools the available corrected statistics; it is not
+#' a joint invariance test.
 #'
 #' Inference assumes independent clusters, regular locally identified models
 #' with interior parameters, and common observed units and origins. Retained
@@ -190,7 +215,8 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
                                sample.nobs = NULL,
                                sample.cov.rescale = FALSE,
                                swain_correction = TRUE, adjust = "BH", ...,
-                               estimator = NULL, likelihood = NULL) {
+                               estimator = NULL, likelihood = NULL,
+                               small_sample_correction = "swain") {
     call <- match.call(expand.dots = FALSE)
     .reject_invariance_wrapper(data, "`data`", require_fits = FALSE)
     dots <- call[["..."]]
@@ -206,13 +232,17 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
              call. = FALSE)
     }
     method <- match.arg(method)
-    swain_requested <- !missing(swain_correction) && isTRUE(swain_correction)
     estimator_supplied <- !missing(estimator)
     likelihood_supplied <- !missing(likelihood)
     .reject_fiml_sb_inference(data)
-    for (arg in c("return_lavaan", "swain_correction", "sample.cov.rescale")) {
-        .validate_logical_flag(get(arg, inherits = FALSE), arg)
-    }
+    .validate_logical_flag(return_lavaan, "return_lavaan")
+    legacy_supplied <- !missing(swain_correction)
+    selector_supplied <- !missing(small_sample_correction)
+    correction <- .resolve_small_sample_correction(small_sample_correction,
+        swain_correction, legacy_supplied, selector_supplied)
+    swain_requested <- (legacy_supplied || selector_supplied) && correction == "swain"
+    yuan_requested <- correction == "yuan"
+    .validate_logical_flag(sample.cov.rescale, "sample.cov.rescale")
     .validate_adjust(adjust)
 
     # Resolve the invariance level from cluster.equal.
@@ -272,8 +302,9 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
             stop("`sample.mean` is required for every selected cluster in scalar models with moment input.", call. = FALSE)
         }
         .cluster_fit_moments(moments, model = model,
-            sample.cov.rescale = sample.cov.rescale, swain_correction = swain_correction,
-            adjust = adjust, return_lavaan = return_lavaan, call = call)
+            sample.cov.rescale = sample.cov.rescale, swain_correction = correction == "swain",
+            adjust = adjust, return_lavaan = return_lavaan, call = call,
+            yuan_requested = yuan_requested)
     } else if (is.null(data)) {
         stop("Supply `data` with `cluster` and `model`, moment arguments (`sample.cov`, `sample.mean`, `sample.nobs`), or a configural cluster_fit object.", call. = FALSE)
     } else {
@@ -283,6 +314,10 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         resolved <- .resolve_invariance_estimator(
             estimator = estimator, likelihood = likelihood, moments = FALSE
         )
+        if (resolved$robust && yuan_requested) {
+            stop('`small_sample_correction = "yuan"` requires ordinary ML; ',
+                 "scaled lavaan tests are not supported.", call. = FALSE)
+        }
         if (resolved$robust && level != "configural" && method == "profile") {
             stop(
                 "Robust estimators are supported only with `method = \"md\"`; ",
@@ -293,9 +328,9 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         }
         .cluster_invariance_configural(data = data, cluster = cluster,
             model = model, clusters = clusters, return_lavaan = return_lavaan,
-            swain_correction = if (resolved$robust) swain_requested else swain_correction,
+            swain_correction = if (resolved$robust) swain_requested else correction == "swain",
             resolved = resolved,
-            adjust = adjust, call = call)
+            adjust = adjust, call = call, yuan_requested = yuan_requested)
     }
 
     if (inherits(data, "cluster_fit") && (estimator_supplied || likelihood_supplied)) {
@@ -310,10 +345,13 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         !"chisq.scaled.swain" %in% names(configural)) {
         stop(
             "Stored robust configural fits do not contain `chisq.scaled.swain`. ",
-            "Omit `swain_correction` to reuse them as stored, or regenerate the ",
+            "Omit the correction settings to reuse them as stored, or regenerate the ",
             "configural input with `swain_correction = TRUE`.",
             call. = FALSE
         )
+    }
+    if (inherits(data, "cluster_fit") && yuan_requested) {
+        .check_invariance_reuse_yuan(configural)
     }
 
     configural_test <- .configural_omnibus(configural)
@@ -409,7 +447,7 @@ summary.cluster_invariance <- function(object, ...) object
 #'   degrees of freedom, counting common parameters just once. In particular,
 #'   metric versus scalar tests the additional intercept restrictions, not
 #'   the scalar model against the configural model. It does not compare
-#'   conditional lavaan fits as joint models or use Swain corrections or
+#'   conditional lavaan fits as joint models or use Swain or Yuan corrections or
 #'   adjusted p-values. The chi-square reference is asymptotic and assumes
 #'   independent clusters and regular, locally identified interior solutions.
 #'
@@ -653,7 +691,8 @@ anova.cluster_invariance <- function(object, ...) {
                                             return_lavaan = TRUE,
                                             swain_correction = TRUE,
                                             adjust = "BH",
-                                            call = match.call()) {
+                                            call = match.call(),
+                                            yuan_requested = FALSE) {
     is_robust <- resolved$robust
 
     if (is.null(data) || is.null(cluster) || is.null(model)) {
@@ -739,16 +778,18 @@ anova.cluster_invariance <- function(object, ...) {
             if (!converged) "Did not converge." else
             if (!isTRUE(post_check)) "lavaan post-check failed." else
             if (!core_finite || !pvalue_available) "Core fit statistics are unavailable." else ""
+        provenance[[i]] <- .fit_provenance(fit, NULL, is_wishart = is_wishart)
         rows[[i]] <- c(
             list(cluster = id, n_j = n_j),
             as.list(fm),
             list(note = note,
                  swain_issue = if (swain_enabled && converged)
                      .ordinary_swain_issue(fit, verify_zero_df = !is_robust),
+                 yuan_info = if (yuan_requested && converged)
+                     .yuan_fit_info(fit, provenance[[i]], is_wishart, verify_zero_df = TRUE),
                  admissible = admissible,
                  admissibility_note = if (admissible) "" else note)
         )
-        provenance[[i]] <- .fit_provenance(fit, NULL, is_wishart = is_wishart)
         if (is_robust) {
             robust_tests[i] <- list(.robust_test_info(fit, resolved$estimator))
         }
@@ -765,7 +806,8 @@ anova.cluster_invariance <- function(object, ...) {
         swain_enabled = swain_enabled, chisq_family = chisq_family,
         P = P, adjust = adjust, n_minus = is_wishart,
         swain_issue = .collect_swain_issues(rows),
-        configural_provenance = provenance
+        configural_provenance = provenance,
+        yuan_info = if (yuan_requested) lapply(rows, `[[`, "yuan_info")
     )
     new_cluster_fit(result, constraint = "none",
         fit_measures = measures,
@@ -1116,4 +1158,46 @@ anova.cluster_invariance <- function(object, ...) {
         }
     }
     invisible(NULL)
+}
+
+.check_invariance_reuse_yuan <- function(configural, option = "small_sample_correction") {
+    request <- paste0("`", option, ' = "yuan"`')
+    standalone <- identical(option, "configural_diagnostics")
+    if (isTRUE(attr(configural, "is_scaled"))) {
+        stop(request, " requires ordinary ML; stored scaled lavaan tests are not supported.",
+             if (standalone) " Omit `configural_diagnostics` to use supported robust MD.",
+             call. = FALSE)
+    }
+    ids <- .pool_cluster_ids(configural)
+    records <- attr(configural, "yuan_info", exact = TRUE)
+    columns <- c("chisq.yuan", "df", "pvalue.yuan", "c.yuan")
+    if (!isTRUE(attr(configural, "yuan_correction", exact = TRUE)) ||
+        !all(columns %in% names(configural)) ||
+        length(ids) != nrow(configural) || anyNA(ids) ||
+        !is.list(records) || !all(ids %in% names(records))) {
+        stop("Stored configural fits do not contain the Yuan columns and records required by ",
+             request, ". ",
+             if (standalone) {
+                 paste0('Omit `configural_diagnostics`, or supply the stored configural output ',
+                        'from `cluster_fit()` or `cluster_invariance()` with ',
+                        '`small_sample_correction = "yuan"` and `return_lavaan = TRUE`.')
+             } else {
+                 "Omit the selector to reuse them as stored, or regenerate the configural input with Yuan selected."
+             },
+             call. = FALSE)
+    }
+    invisible(NULL)
+}
+
+.invariance_configural_diagnostics <- function(configural, requested) {
+    if (is.null(requested)) return(NULL)
+    if (!is.character(requested) || length(requested) != 1L ||
+        !is.null(dim(requested)) || is.na(requested) || requested != "yuan") {
+        stop('`configural_diagnostics` must be NULL or "yuan".', call. = FALSE)
+    }
+    .check_invariance_reuse_yuan(configural, option = "configural_diagnostics")
+    # The diagnostics carry the selected table and its records, not the fits
+    # used for estimation (nor the final conditional profile fits).
+    attr(configural, "lavaan_fits") <- NULL
+    configural
 }

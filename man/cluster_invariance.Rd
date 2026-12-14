@@ -23,7 +23,8 @@ cluster_invariance(
   adjust = "BH",
   ...,
   estimator = NULL,
-  likelihood = NULL
+  likelihood = NULL,
+  small_sample_correction = "swain"
 )
 }
 \arguments{
@@ -108,6 +109,14 @@ against the selected stored fits and never cause a refit.}
 \item{likelihood}{Optional likelihood for raw-data configural fits. \code{NULL}
 resolves to \code{"wishart"} for ordinary ML and \code{"normal"} for robust aliases.
 This release supports only \code{"wishart"} with \code{estimator = "ML"}.}
+
+\item{small_sample_correction}{Configural-stage correction: \code{"swain"},
+\code{"none"}, or \code{"yuan"} (Yuan's 2005 small-sample correction). If omitted,
+the legacy \code{swain_correction} behavior applies. If both are supplied,
+\code{swain_correction} must be \code{TRUE} for \code{"swain"} and \code{FALSE} otherwise.
+For stored input, omission or \code{"none"} preserves the results as stored;
+\code{"yuan"} requires existing Yuan columns and records and does not refit
+or readjust them. Explicit \code{"swain"} follows the legacy \code{TRUE} behavior.}
 }
 \value{
 A list of class \code{cluster_invariance} with elements \code{call} (the
@@ -179,6 +188,23 @@ or \code{anova()}. If you separately pass \verb{$configural} to \code{\link[=poo
 or \code{\link[=filter_clusters]{filter_clusters()}} with fit thresholds, their usual column-selection
 rules apply. Use \code{use_swain = FALSE} to pool the base statistics where
 eligible; legacy scaled pooling still excludes MLMV and MLMVS.
+
+Yuan adds \code{chisq.yuan}, \code{c.yuan}, \code{pvalue.yuan}, and \code{rmsea.yuan} to the
+fresh \verb{$configural} table, with p-values adjusted separately when requested.
+It is available for ordinary continuous, standard-test Wishart ML on
+listwise observations or covariance moments, using the retained cluster
+size minus one. A mean structure is allowed only if all observed means can
+vary freely at fixed covariance. Ineligible fits retain their base statistics
+and admissibility. Yuan cannot be requested with robust estimators and is
+not a Yuan–Bentler test. Stored Yuan results from \code{\link[=cluster_fit]{cluster_fit()}} retain
+their original interpretation, including nominal tails and descriptive RMSEA
+for incomplete FIML sensitivity; this does not enable fresh FIML fitting.
+
+Yuan changes only the configural table, even for a metric or scalar request.
+It does not change \code{configural_test}, the MD statistic, profile likelihood-ratio
+tests, \code{anova()}, or \code{\link[=cluster_lrt]{cluster_lrt()}}. To sum the corrected configural statistics
+explicitly, use \code{pool_cluster_chisq(fit$configural, chisq_col = "chisq.yuan", use_swain = FALSE)}. This pools the available corrected statistics; it is not
+a joint invariance test.
 
 Inference assumes independent clusters, regular locally identified models
 with interior parameters, and common observed units and origins. Retained

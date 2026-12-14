@@ -151,7 +151,7 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
     keys <- ids[rows]
     for (attribute in c("lavaan_fits", "provenance", "robust_test", "test_components",
                         "lrt_rmsea_checks", "swain_saturated", "yuan_saturated",
-                        "bartlett_saturated")) {
+                        "bartlett_saturated", "yuan_info")) {
         value <- attr(x, attribute, exact = TRUE)
         if (!is.list(value)) next
         value_names <- names(value)
@@ -314,6 +314,8 @@ print.cluster_fit <- function(x, digits = 3, ...) {
     }
 
     print.data.frame(formatted, row.names = FALSE, quote = FALSE)
+
+    if (any(.yuan_index_names %in% names(x))) cat("\n", .yuan_index_method, ".\n", sep = "")
 
     if (any(is.finite(x[["chisq.scaled.swain"]])) &&
         any(vapply(attr(x, "provenance", exact = TRUE), function(p) {

@@ -507,7 +507,9 @@
 
 # Keep package-derived columns out of lavaan's request. They are added only
 # by the relevant postprocessor, so placeholders cannot mask a correction.
-.prepare_fit_measure_request <- function(measures, fiml_sb_test = FALSE) {
+.yuan_index_names <- c("cfi.yuan", "tli.yuan")
+
+.prepare_fit_measure_request <- function(measures, fiml_sb_test = FALSE, yuan_requested = FALSE) {
     if (is.null(measures)) {
         return(list(measures = NULL, swain = character(), yuan = character()))
     }
@@ -538,6 +540,9 @@
     }
     base <- setdiff(measures, c(swain, yuan))
     if ("rmsea.yuan" %in% yuan) base <- unique(c(base, "rmsea"))
+    if (yuan_requested && !fiml_sb_test && any(.yuan_index_names %in% yuan)) {
+        base <- unique(c(base, "baseline.chisq", "baseline.df"))
+    }
     list(measures = base, swain = swain, yuan = yuan)
 }
 

@@ -299,9 +299,14 @@ fiml_sb <- function(fit, swain_correction = TRUE) {
 
 .has_fiml_sb <- function(x) {
     identical(attr(x, "chisq_family")$family, "fiml.sb") ||
+        any(.is_sb_chisq_col(names(x))) ||
         any(vapply(attr(x, "provenance"), function(p) {
             is.list(p) && identical(p$test, "fiml.sb")
         }, logical(1)))
+}
+
+.is_sb_chisq_col <- function(x) {
+    x %in% c("chisq.sb.fiml", "chisq.sb.fiml.swain", "chisq.sb.fiml.yuan")
 }
 
 .reject_fiml_sb_inference <- function(x) {

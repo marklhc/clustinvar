@@ -89,7 +89,10 @@ for pooled SRMR. Swain columns are derived from base measures when
 correction is enabled; requesting their names does not enable correction
 or add the base measures. With Yuan selected, the base chi-square, df,
 and p-value are always included; \code{rmsea} or \code{rmsea.yuan} also requests
-the base RMSEA.}
+the base RMSEA. Request \code{cfi.yuan} and/or \code{tli.yuan} to collect the
+ordinary independence baseline and compute experimental target-only
+indices for eligible complete/listwise ML fits. Request \code{cfi} and/or
+\code{tli} separately to also report the uncorrected indices.}
 
 \item{constraint}{A single constraint level: \code{"none"} (configural: no
 parameters fixed to reference estimates), \code{"loadings"} (metric: loadings
@@ -198,8 +201,11 @@ model), the Swain correction is not applied and \code{c.swain = NA} for
 that row.
 \item When Yuan is selected, additional \code{chisq.yuan}, \code{pvalue.yuan}, and
 \code{c.yuan} columns, plus \code{rmsea.yuan} when base RMSEA is returned.
+For custom SB-FIML, the corrected columns are \code{chisq.sb.fiml.yuan},
+\code{pvalue.sb.fiml.yuan}, and \code{rmsea.sb.fiml.yuan} (factor \code{c.yuan}).
 Ineligible corrections are \code{NA} and explained in \code{note}, without
-changing the base statistics or admissibility.
+changing the base statistics or admissibility. The \code{yuan_info}
+attribute contains per-cluster eligibility and data-mode records.
 \item When \code{adjust} is not \code{"none"} or \code{NULL}, adjusted p-value columns with
 an \code{.adj} suffix (e.g., \code{pvalue.adj}, \code{pvalue.scaled.swain.adj}).
 \item \code{note}: Any warnings (e.g., \code{"n_j <= P"}, \code{"Fit failed"})
@@ -229,19 +235,36 @@ fixed exogenous variables under ordinary FIML (\code{missing = "ml"}); the
 \code{missing = "ml.x"} option does not apply that deletion.
 
 Yuan is available for ordinary standard-test, continuous ML covariance-
-structure tests using complete observations (after any listwise deletion)
-or Wishart covariance moments. The normal and Wishart likelihoods use
+structure tests using listwise observations or Wishart covariance moments.
+The normal and Wishart likelihoods use
 effective cluster sizes of N and N minus 1, respectively. The correction
 uses the numbers of observed and latent variables in the actual cluster
 model; between-level factors in a multilevel reference are not counted.
 Mean structures are allowed only when observed means can vary freely at
-fixed covariance. Robust tests, FIML (including SB-FIML), inequality
+fixed covariance. Scaled lavaan tests (including MLR with FIML), inequality
 constraints, finite bounds on free parameters, and unverified
 covariance-only tests receive no Yuan correction; no other correction
 is substituted. To pool Yuan explicitly, use
 \code{pool_cluster_chisq(result, chisq_col = "chisq.yuan", use_swain = FALSE)}.
 A verified saturated configural fit can contribute zero to this pooled
 statistic, but has no local correction factor, p-value, or RMSEA.
+
+For ordinary normal-ML FIML (\verb{likelihood = "normal", missing = "ml"}),
+Yuan uses the same complete-data correction as normal listwise ML when
+all modeled observations were complete before deletion and retained.
+With incomplete FIML, the same factor using the retained sample size
+is an empirical sensitivity analysis, not a pattern-specific calibration:
+the p-value is nominal and RMSEA is descriptive. The same sensitivity
+calculation can instead be applied to the custom SB-FIML statistic
+(\code{test = "fiml.sb"}); this is not a Yuan–Bentler robust test. Pool the
+latter explicitly with \verb{chisq_col = "chisq.sb.fiml.yuan", use_swain = FALSE}.
+
+The experimental \code{cfi.yuan} and \code{tli.yuan} use the Yuan-adjusted target
+against the uncorrected ordinary ML independence model fitted to the same
+observations (or covariance moments). No Yuan or Bartlett factor is
+applied to the baseline. These indices require the verified matching
+baseline and are not available for incomplete FIML, custom SB-FIML, or
+scaled robust statistics. SRMR is not changed.
 
 Calling \code{cluster_fit()} on an existing \code{cluster_fit} object is an error;
 use \code{\link[=cluster_invariance]{cluster_invariance()}} for invariance analysis or \code{\link[=filter_clusters]{filter_clusters()}}

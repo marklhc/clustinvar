@@ -35,7 +35,7 @@
     if (is.character(fit_measures) && anyDuplicated(fit_measures)) {
         stop("`fit_measures` must be NULL or a character vector of unique fit measures.", call. = FALSE)
     }
-    request <- .prepare_fit_measure_request(fit_measures)
+    request <- .prepare_fit_measure_request(fit_measures, yuan_requested = yuan_requested)
     requested_measures <- request$measures
     if (is.null(requested_measures)) requested_measures <- c("chisq", "df", "pvalue", "rmsea")
     fit_measures <- unique(c("chisq", "df", "pvalue", requested_measures))
@@ -127,9 +127,12 @@
         swain_issue = if (swain_enabled) vapply(fits, .ordinary_swain_issue,
             character(1), verify_zero_df = TRUE),
         configural_provenance = provenance,
-        yuan_info = if (yuan_requested) Map(function(fit, prov) {
-            .yuan_fit_info(fit, prov, is_wishart = TRUE, verify_zero_df = TRUE)
-        }, fits, provenance))
+        yuan_info = if (yuan_requested) Map(function(fit, prov, row) {
+            .yuan_fit_info(fit, prov, is_wishart = TRUE, verify_zero_df = TRUE,
+                           fm = unlist(row[intersect(names(row),
+                               c("baseline.chisq", "baseline.df"))]))
+        }, fits, provenance, rows),
+        yuan_indices = intersect(request$yuan, .yuan_index_names))
     .report_unavailable_swain_measures(result, request$swain)
     .report_unavailable_yuan_measures(result, request$yuan)
     new_cluster_fit(result, constraint = "none", fit_measures = fit_measures,
