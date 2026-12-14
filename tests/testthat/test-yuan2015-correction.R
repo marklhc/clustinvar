@@ -14,7 +14,7 @@ test_that("the 2015 factor uses Wishart scaling and effective covariance dimensi
     out <- fit(small_sample_correction = "yuan2015", meanstructure = TRUE,
                return_lavaan = TRUE)
     alias <- fit(small_sample_correction = "yuan", meanstructure = TRUE)
-    expect_identical(as.data.frame(alias), as.data.frame(out))
+    expect_identical(lapply(alias, identity), lapply(out, identity))
     expect_identical(attr(alias, "yuan2015_records"), attr(out, "yuan2015_records"))
     base <- fit(small_sample_correction = "none", meanstructure = TRUE)
     expect_equal(out$chisq, base$chisq)
@@ -137,7 +137,8 @@ test_that("invariance reports Yuan 2015 for fresh and stored configural fits", {
     fit <- function(...) cluster_invariance(d, "school", model, ...)
     cfg <- fit(small_sample_correction = "yuan", return_lavaan = FALSE)$configural
     explicit <- fit(small_sample_correction = "yuan2015", return_lavaan = FALSE)$configural
-    expect_identical(as.data.frame(cfg), as.data.frame(explicit))
+    expect_identical(lapply(cfg, identity), lapply(explicit, identity))
+    expect_identical(attr(cfg, "yuan2015_records"), attr(explicit, "yuan2015_records"))
     expect_true(all(is.finite(cfg$chisq.yuan2015)))
     expect_equal(cfg$chisq.yuan2015, cfg$chisq * cfg$c.yuan2015)
     expect_identical(cfg$pvalue.yuan2015.adj, stats::p.adjust(cfg$pvalue.yuan2015, "BH"))
