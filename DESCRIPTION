@@ -16,7 +16,7 @@ Imports:
     stats,
     utils
 Suggests:
-    testthat (>= 3.0.0),
+    testthat (>= 3.1.7),
     withr,
     knitr,
     rmarkdown,
@@ -30,4 +30,4 @@ Config/testthat/edition: 3
 Depends: 
     R (>= 4.0.0)
 LazyData: true
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2

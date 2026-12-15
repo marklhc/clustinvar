@@ -1,5 +1,5 @@
-.scalar_score_components <- function(coordinates, fit, moments, factor,
-                                     indicators, residual_pairs) {
+.scalar_tangent <- function(coordinates, fit, factor, indicators, residual_pairs,
+                            marker_origin = 0) {
     p <- length(indicators)
     q <- p - 1L
     ratios <- coordinates[seq_len(q)]
@@ -9,6 +9,11 @@
     b <- c(stats::setNames(0, marker), contrasts)
     estimates <- lavaan::lavInspect(fit, "est")
     psi <- unname(estimates$psi[factor, factor])
+    # In lavaan's reference-group gauge, let nu be the shared intercepts and
+    # tau_g the latent means (tau_ref = 0). Here b = nu - a * nu_marker,
+    # alpha_g = tau_g + nu_marker. Conversely nu = b + a * alpha_ref.
+    # Thus each alpha_g is a free nuisance direction, including in the
+    # reference group; no ambient equality-constrained inverse is needed.
     alpha <- unname(estimates$alpha[factor, 1L])
     theta <- estimates$theta[indicators, indicators, drop = FALSE]
     sigma <- psi * tcrossprod(a) + theta
@@ -29,19 +34,28 @@
             tcrossprod(basis[, i], basis[, j]) + tcrossprod(basis[, j], basis[, i])
         })
     )
-    d_sigma <- vapply(derivatives, as.vector, numeric(p * p))
-    d_mu <- cbind(alpha * basis[, -1L, drop = FALSE],
+    d_mu <- cbind((alpha - marker_origin) * basis[, -1L, drop = FALSE],
                   basis[, -1L, drop = FALSE], a,
                   matrix(0, p, 1L + p + length(residual_pairs)))
-    residual <- moments$mean - mu
+    list(sigma = sigma, mu = mu, precision = precision, derivatives = derivatives,
+         d_mu = d_mu, psi = psi, alpha = alpha, theta = theta)
+}
+
+.scalar_score_components <- function(coordinates, fit, moments, factor,
+                                     indicators, residual_pairs, marker_origin = 0) {
+    t <- .scalar_tangent(coordinates, fit, factor, indicators, residual_pairs, marker_origin)
+    precision <- t$precision
+    d_sigma <- vapply(t$derivatives, as.vector, numeric(length(precision)))
+    d_mu <- t$d_mu
+    residual <- moments$mean - t$mu
     m <- moments$n - 1
     kernel <- precision %*% (moments$covariance + tcrossprod(residual)) %*% precision - precision
     score_cov <- drop(m / 2 * crossprod(d_sigma, as.vector(kernel)))
     score_mean <- drop(m * crossprod(d_mu, precision %*% residual))
     score <- score_cov + score_mean
-    information <- m / 2 * .profile_cov_information(precision, derivatives, d_sigma) +
+    information <- m / 2 * .profile_cov_information(precision, t$derivatives, d_sigma) +
         m * crossprod(d_mu, precision %*% d_mu)
-    n_common <- 2L * q
+    n_common <- length(coordinates)
     nuisance <- seq.int(n_common + 1L, length(score))
     i_eta <- information[nuisance, nuisance, drop = FALSE]
     i_eta_r <- information[nuisance, seq_len(n_common), drop = FALSE]
@@ -51,18 +65,19 @@
     profile_information <- information[seq_len(n_common), seq_len(n_common), drop = FALSE] -
         t(i_eta_r) %*% i_eta_inv_r
     nuisance_decrement <- drop(crossprod(score[nuisance], i_eta_inv_s))
-    if (any(!is.finite(profile_information)) || inherits(try(chol(profile_information), silent = TRUE), "try-error")) {
+    if (!is.finite(nuisance_decrement) || nuisance_decrement < 0 ||
+        any(!is.finite(profile_information)) || inherits(try(chol(profile_information), silent = TRUE), "try-error")) {
         stop("Efficient scalar profile information is not positive definite (minimum eigenvalue ",
              signif(min(eigen(profile_information, symmetric = TRUE, only.values = TRUE)$values), 5), ").", call. = FALSE)
     }
     list(score = score, profile_score = score[seq_len(n_common)],
          profile_information = profile_information,
-         nuisance_decrement = nuisance_decrement, sigma = sigma, mu = mu,
-         psi = psi, alpha = alpha, theta = theta)
+         nuisance_decrement = nuisance_decrement, sigma = t$sigma, mu = t$mu,
+         psi = t$psi, alpha = t$alpha, theta = t$theta)
 }
 
 .scalar_profile_once <- function(coordinates, summaries, previous_fits = NULL, baseline = TRUE,
-                                 templates = NULL) {
+                                 templates = NULL, n_weighted = FALSE, marker_origin = 0) {
     ids <- names(summaries)
     first <- summaries[[1L]]
     indicators <- first$indicators
@@ -119,7 +134,7 @@
         }
         comp <- tryCatch(.scalar_score_components(
             coordinates, fit, summary$moments, first$factor, indicators,
-            summary$residual_pair_names
+            summary$residual_pair_names, marker_origin
         ), error = function(e) e)
         if (inherits(comp, "error")) {
             failures[[id]] <- conditionMessage(comp)
@@ -131,24 +146,52 @@
     }
     if (length(failures)) return(list(ok = FALSE, failures = failures,
                                       fits = result_fits, components = components))
-    score <- Reduce(`+`, lapply(components, `[[`, "profile_score"))
-    information <- Reduce(`+`, lapply(components, `[[`, "profile_information"))
-    decrement <- tryCatch(drop(crossprod(score, solve(information, score))), error = function(e) Inf)
-    list(ok = TRUE, coordinates = coordinates, fits = result_fits,
-         components = components,
-         chisq = sum(vapply(components, `[[`, numeric(1), "chisq")),
-         score = score, information = information, decrement = decrement,
-         max_nuisance_decrement = max(vapply(components, `[[`, numeric(1), "nuisance_decrement")),
-         admissible = all(vapply(components, `[[`, logical(1), "admissible")),
-         discrepancy_error = max(vapply(components, `[[`, numeric(1), "discrepancy_error")))
+    .scalar_profile_state(coordinates, result_fits, components, summaries, n_weighted)
+}
+
+.scalar_profile_state <- function(coordinates, fits, components, summaries, n_weighted) {
+    state <- .metric_profile_state(coordinates, fits, components, summaries, n_weighted)
+    state$ratios <- NULL
+    state$coordinates <- coordinates
+    state
+}
+
+.scalar_marker_origin <- function(summaries) {
+    offsets <- vapply(summaries, function(s) s$moments$mean[[s$marker]], numeric(1))
+    scales <- vapply(summaries, function(s) {
+        sqrt(s$moments$covariance[s$marker, s$marker])
+    }, numeric(1))
+    origin <- mean(offsets)
+    # Keep the usual coordinates unless the common marker location dwarfs
+    # its scatter. Large offsets make the two mean derivative blocks nearly
+    # collinear in the raw coordinates, well before parameters overflow.
+    if (abs(origin) > 100 * stats::median(scales)) origin else 0
+}
+
+.scalar_origin_transform <- function(q, shift) {
+    transform <- diag(2L * q)
+    transform[q + seq_len(q), seq_len(q)] <- diag(shift, q)
+    transform
 }
 
 .scalar_run_profile <- function(initial_coordinates, summaries, cfg, max_steps, control,
-                                baseline = TRUE) {
+                                baseline = TRUE, initial_state = NULL, n_weighted = FALSE) {
     started <- proc.time()[["elapsed"]]
     configural_chisq <- sum(vapply(summaries, `[[`, numeric(1), "configural_chisq"))
-    evaluations <- 1L
-    current <- .scalar_profile_once(initial_coordinates, summaries, baseline = baseline)
+    marker_origin <- .scalar_marker_origin(summaries)
+    q <- length(initial_coordinates) %/% 2L
+    # b_centered = b_raw + origin * a. Only the derivative basis changes;
+    # conditional lavaan always fits the original means and raw contrasts.
+    to_center <- .scalar_origin_transform(q, marker_origin)
+    to_raw <- .scalar_origin_transform(q, -marker_origin)
+    evaluations <- if (is.null(initial_state)) 1L else 0L
+    current <- if (is.null(initial_state)) {
+        .scalar_profile_once(initial_coordinates, summaries, baseline = baseline,
+                             n_weighted = n_weighted, marker_origin = marker_origin)
+    } else {
+        .scalar_profile_state(initial_coordinates, initial_state$fits, initial_state$components,
+                              summaries, n_weighted)
+    }
     failures <- list()
     if (!isTRUE(current$ok)) return(list(coordinates = initial_coordinates,
         summary = list(status = "initial_profile_failed", configural_chisq = configural_chisq,
@@ -163,7 +206,7 @@
         data.frame(iteration = iteration, chisq = state$chisq,
             increase_over_configural = state$chisq - configural_chisq,
             score_decrement = state$decrement,
-            max_absolute_score = max(abs(state$score)),
+            max_absolute_score = max(abs(crossprod(to_center, state$score))),
             max_nuisance_decrement = state$max_nuisance_decrement,
             step_length = alpha, backtracks = backtracks,
             profile_evaluations = evaluations, admissible = state$admissible,
@@ -198,16 +241,18 @@
         if (iteration == 1L) {
             templates <- lapply(current$fits, .profile_partable_template)
         }
+        raw_direction <- drop(to_raw %*% direction)
         for (backtrack in 0:control$max_backtracks) {
             alpha <- 2^(-backtrack)
-            candidate_coordinates <- current$coordinates + alpha * direction
+            candidate_coordinates <- current$coordinates + alpha * raw_direction
             candidate <- .scalar_profile_once(candidate_coordinates, summaries,
-                previous_fits = current$fits, baseline = baseline, templates = templates)
+                previous_fits = current$fits, baseline = baseline, templates = templates,
+                n_weighted = n_weighted, marker_origin = marker_origin)
             evaluations <- evaluations + 1L
-            bound <- current$chisq - 2 * control$armijo * alpha * predicted_ascent
+            bound <- current$objective - 2 * control$armijo * alpha * predicted_ascent
             good <- isTRUE(candidate$ok) && isTRUE(candidate$admissible) &&
                 candidate$max_nuisance_decrement <= control$nuisance_tolerance &&
-                candidate$chisq <= bound
+                candidate$objective <= bound
             if (good) {
                 candidate$coordinates <- stats::setNames(candidate_coordinates, coordinate_names)
                 accepted <- TRUE
@@ -217,14 +262,14 @@
                 alpha = alpha, reason = if (!isTRUE(candidate$ok)) candidate$failures else
                     if (!candidate$admissible) "Conditional state is inadmissible." else
                     if (candidate$max_nuisance_decrement > control$nuisance_tolerance) "Conditional nuisance scores exceed tolerance." else
-                    paste0("Armijo objective condition failed (trial = ", signif(candidate$chisq, 7),
+                    paste0("Armijo objective condition failed (trial = ", signif(candidate$objective, 7),
                            ", bound = ", signif(bound, 7), ")."))
         }
         if (!accepted) {
             status <- "line_search_failed"
             break
         }
-        improvement <- current$chisq - candidate$chisq
+        improvement <- current$objective - candidate$objective
         current <- candidate
         updates <- updates + 1L
         trace <- rbind(trace, trace_row(current, iteration, alpha, backtrack))
@@ -238,6 +283,7 @@
         }
     }
     covariance <- tryCatch(solve(current$information), error = function(e) NULL)
+    if (!is.null(covariance)) covariance <- to_raw %*% covariance %*% t(to_raw)
     se <- if (is.null(covariance)) NULL else stats::setNames(sqrt(diag(covariance)), coordinate_names)
     lr <- lr_note <- NULL
     if (identical(status, "score_converged") && current$admissible &&
@@ -265,7 +311,8 @@
             discrepancy_error = component$discrepancy_error, row.names = NULL)
     }))
     list(coordinates = current$coordinates, se = se, covariance = covariance,
-        score = current$score, information = current$information,
+        score = drop(crossprod(to_center, current$score)),
+        information = crossprod(to_center, current$information %*% to_center),
         summary = list(status = status, configural_chisq = configural_chisq,
             initial_chisq = trace$chisq[1], final_chisq = current$chisq,
             increase_over_configural = current$chisq - configural_chisq,
@@ -277,5 +324,5 @@
             interior = current$admissible &&
                 all(vapply(current$fits, .profile_fit_interior, logical(1)))),
         trace = trace, failures = failures, cluster_diagnostics = diagnostics,
-         fits = current$fits, lr = lr, lr_note = lr_note)
+         fits = current$fits, lr = lr, lr_note = lr_note, state = current)
 }
