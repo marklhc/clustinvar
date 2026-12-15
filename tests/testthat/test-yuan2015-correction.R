@@ -143,7 +143,19 @@ test_that("Yuan2015 shares Swain families without correcting restricted means", 
             stats::pchisq(scaled$chisq.scaled.yuan2015, scaled$df.scaled, lower.tail = FALSE))
         expect_equal(scaled$pvalue.scaled.yuan2015.adj, stats::p.adjust(scaled$pvalue.scaled.yuan2015, "BH"))
         expect_match(scaled$note, "heuristic", all = TRUE)
-        expect_true(all(is.finite(scaled$rmsea.robust.yuan2015)))
+        if (est %in% c("MLMV", "MLMVS")) {
+            expect_true(all(is.na(scaled$rmsea.robust.yuan2015)))
+            expect_match(scaled$note, "rmsea.robust.yuan2015 unavailable", fixed = TRUE, all = TRUE)
+            swain <- cluster_fit(d, "school", model, estimator = est, warn = FALSE,
+                fit_measures = c("chisq.scaled", "rmsea.scaled", "rmsea.robust", "rmsea"))
+            expect_equal(swain$rmsea.robust, scaled$rmsea.robust)
+            expect_true(all(is.na(swain$rmsea.robust.swain)))
+            expect_match(swain$note, "rmsea.robust.swain unavailable", fixed = TRUE, all = TRUE)
+            expect_true(all(is.finite(swain$rmsea.scaled.swain) & is.finite(swain$rmsea.swain)))
+        } else {
+            expect_true(all(is.finite(scaled$rmsea.robust.yuan2015)))
+        }
+        expect_true(all(is.finite(scaled$rmsea.scaled.yuan2015)))
     }
     restricted <- fit(paste(model, "x1 ~ 0*1", sep = "\n"), meanstructure = TRUE)
     expect_true(all(is.na(restricted$chisq.yuan2015)))
@@ -233,9 +245,11 @@ test_that("raw, moment and fitted-reference paths agree and omit a local Heywood
         expect_true(is.na(x$c.yuan2015[1]))
         expect_true(is.na(x$pvalue.yuan2015[1]))
         expect_match(x$note[1], "structurally admissible")
-        expect_warning(pooled <- pool_cluster_chisq(x, chisq_col = "chisq.yuan2015",
-            use_swain = FALSE), "omitted.*1")
+        projected <- x[setdiff(names(x), "cluster")]
+        expect_warning(pooled <- pool_cluster_chisq(projected, chisq_col = "chisq.yuan2015",
+            use_swain = FALSE), "omitted")
         expect_identical(attr(pooled, "included_clusters"), "2")
+        expect_identical(attr(pooled, "yuan2015_omitted")$ids, "1")
     }
 
     ref_ridge <- lavaan::cfa(model, d, cluster = "big", warn = FALSE,
@@ -257,6 +271,46 @@ test_that("raw, moment and fitted-reference paths agree and omit a local Heywood
                                 std.ov = FALSE, warn = FALSE)
     expect_true(all(is.na(standardized$chisq.yuan2015)))
     expect_match(standardized$note, "unstandardized retained reference data", all = TRUE)
+})
+
+test_that("original FIML completeness governs Yuan 2015 intervals after row deletion", {
+    d <- lavaan::HolzingerSwineford1939
+    affected <- as.character(d$school[1])
+    d[1, paste0("x", 1:4)] <- NA_real_
+    fit <- suppressWarnings(cluster_fit(d, "school", "f =~ x1+x2+x3+x4",
+        missing = "ml", likelihood = "normal", small_sample_correction = "yuan2015",
+        warn = FALSE))
+    modes <- .yuan2015_modes(fit)
+    expect_identical(unname(modes[affected]), "incomplete_fiml_sensitivity")
+    expect_identical(unname(modes[names(modes) != affected]), "complete_fiml")
+    expect_equal(sum(fit$n_j), nrow(d) - 1)
+    expect_true(all(is.finite(fit$chisq.yuan2015)))
+    pool <- function(...) pool_cluster_chisq(fit, use_swain = FALSE,
+        chisq_col = "chisq.yuan2015", rmsea_ci = TRUE, ...)
+    pooled <- pool()
+    expect_true(all(is.na(c(pooled$rmsea.ci.lower, pooled$rmsea.ci.upper))))
+    expect_match(attr(pooled, "rmsea_ci_note"), "incomplete FIML")
+    expect_true(is.finite(pool(clusters = setdiff(fit$cluster, affected))$rmsea.ci.upper))
+})
+
+test_that("Yuan corrections reject a custom fitter's likelihood mismatch", {
+    d <- lavaan::HolzingerSwineford1939
+    normal_fitter <- function(...) {
+        args <- list(...)
+        args$likelihood <- "normal"
+        args$sample.cov.rescale <- TRUE
+        do.call(lavaan::cfa, args)
+    }
+    for (correction in c("yuan2005", "yuan2015")) {
+        fit <- function(...) suppressWarnings(cluster_fit(d, "school", "f =~ x1+x2+x3+x4",
+            fit_function = normal_fitter, small_sample_correction = correction, warn = FALSE, ...))
+        expect_error(fit(), "Likelihood mismatch.*wishart.*normal")
+        correct <- fit(likelihood = "normal")
+        expect_identical(attr(correct, "likelihood"), "normal")
+        expected <- if (correction == "yuan2005") 1 - 17 / (6 * correct$n_j) else
+            (correct$n_j - 3.849) / correct$n_j
+        expect_equal(correct[[paste0("c.", correction)]], expected)
+    }
 })
 
 test_that("the listwise N boundary uses retained cases, not input rows", {

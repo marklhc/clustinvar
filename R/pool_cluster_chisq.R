@@ -23,7 +23,7 @@
 #'   column is used when available and `use_swain = TRUE`. Use
 #'   `use_swain = FALSE` with `"chisq.yuan2005"` to pool Yuan 2005 or
 #'   `"chisq.sb.fiml.yuan2005"` for its custom SB-FIML sensitivity statistic.
-#'   Select `"chisq.yuan2015"`, `"chisq.scaled.yuan2015"`, or
+#'   With `use_swain = FALSE`, select `"chisq.yuan2015"`, `"chisq.scaled.yuan2015"`, or
 #'   `"chisq.sb.fiml.yuan2015"` for verified Yuan 2015 statistics. The pooled
 #'   p-value is nominal; the scaled option is heuristic and retains the
 #'   legacy exclusions for MLMV and MLMVS. RMSEA for incomplete FIML and
@@ -155,8 +155,9 @@
 #'
 #' Pooling requires finite, nonnegative chi-square and df values. Scaled pooling
 #' also requires finite, positive `chisq.scaling.factor` values, except for
-#' saturated clusters with zero chi-square and df. Scaled pooling is unavailable
-#' for scaled-and-shifted (`"MLMV"`) and mean/variance-adjusted (`"MLMVS"`)
+#' saturated clusters with zero chi-square and df. Legacy scaled pooling,
+#' including `"chisq.scaled.yuan2015"`, is unavailable for
+#' scaled-and-shifted (`"MLMV"`) and mean/variance-adjusted (`"MLMVS"`)
 #' tests when identified by stored provenance, robust-test metadata, or retained
 #' lavaan fits. For MLMV, multiplication by the scaling factor does not recover
 #' raw T because of the shift. MLMVS is unshifted and multiplication does recover
@@ -397,7 +398,8 @@
 #'   * Optional columns requested via `fit_indices`: `cfi`, `tli`, `cfi.yuan2005`,
 #'     `tli.yuan2005`, `srmr.rms`,
 #'     and supported robust indices `rmsea.robust`, `cfi.robust`, `tli.robust`,
-#'     `rmsea.robust.swain`, and `cfi.robust.swain`
+#'     `rmsea.robust.swain`, `cfi.robust.swain`, `rmsea.robust.yuan2015`,
+#'     `cfi.robust.yuan2015`, and `tli.robust.yuan2015`
 #'     (unsupported robust cases are `NA` with diagnostics). For `cluster_lrt`
 #'     results, the only optional column is `rmsea.diff.multigroup`.
 #'   * For `pooling = "satterthwaite"`, the chi-square column is
@@ -439,6 +441,7 @@ pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, chisq_col = NU
                                pooling = c("legacy", "satterthwaite")) {
     .reject_unversioned_yuan_columns(chisq_col)
     .reject_unversioned_yuan_columns(fit_indices)
+    .reject_unversioned_yuan_result(cluster_results)
     UseMethod("pool_cluster_chisq")
 }
 
@@ -2467,6 +2470,7 @@ pool_cluster_chisq.cluster_lrt <- function(cluster_results, use_swain = TRUE,
 #' @export
 #' @method print cluster_fit_pooled
 print.cluster_fit_pooled <- function(x, digits = 3, ...) {
+    .reject_unversioned_yuan_result(x)
     chisq_col <- attr(x, "chisq_col", exact = TRUE) %||%
         .identify_chisq_col(x, required = FALSE)
     chisq_source <- attr(x, "chisq_source", exact = TRUE)

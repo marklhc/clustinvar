@@ -73,6 +73,8 @@
 #'   can vary freely at fixed covariance. If means are restricted or this
 #'   condition cannot be verified, the corrected values are `NA` and `note`
 #'   explains why; base statistics and admissibility are unchanged.
+#'   Corrected robust RMSEA additionally requires a finite base `rmsea.robust`
+#'   and a test verified to use pure scaling with unchanged degrees of freedom.
 #' @param adjust `NULL` or a single p-value adjustment method (or unambiguous
 #'   prefix) accepted by [stats::p.adjust()].
 #'   Default is `"BH"` (Benjamini-Hochberg). Set to `"none"` or `NULL` to skip
@@ -139,7 +141,8 @@
 #' It multiplies the Wishart statistic by
 #' `(N - (2.381 + 0.367*p + 0.003*(q - 2*p))) / (N - 1)`, where `N` is
 #' retained sample size, `p` is the number of observed variables, and
-#' `q = p*(p + 1)/2 - df` is the verified covariance dimension.
+#' `q = p*(p + 1)/2 - df` is the verified covariance dimension when `df` is
+#' the structural degrees of freedom of the ordinary test.
 #' The correction requires a converged, admissible, continuous covariance-only
 #' ML-family fit. Ridge-modified covariance and constrained observed means are
 #' unsupported. Freely varying observed means do not count in `q`. Ineligible
@@ -150,15 +153,20 @@
 #' Like Swain, Yuan 2015 adds chi-square, p-value, and available RMSEA columns
 #' with its own suffix (`.yuan2015`), and `c.yuan2015` for the active family.
 #' Each family uses its own df; for MLMV the multiplier is applied directly
-#' to the shifted statistic, and
-#' for MLMVS the fractional reference df is retained. Adjusted p-values are
+#' to the shifted statistic. For MLMVS, the fractional reference df is used
+#' both to evaluate the scaled statistic and as a heuristic plug-in in
+#' `q = p*(p + 1)/2 - df`; the resulting `q` is not a structural dimension.
+#' Adjusted p-values are
 #' added if requested. The normal-likelihood multiplier uses `N` instead of
 #' `N - 1` in the denominator. Scaled tests are heuristic extensions, not
-#' calibrated Yuan 2015 tests.
+#' calibrated Yuan 2015 tests. As with Swain, corrected robust RMSEA is
+#' unavailable without finite base `rmsea.robust` and verified pure scaling.
 #' Verified complete FIML uses the normal listwise convention; incomplete
 #' FIML and custom SB-FIML use retained-N sensitivity with nominal p-values
-#' and descriptive RMSEA. Reusing reference estimates is not an independent
-#' calibration setting.
+#' and descriptive RMSEA. Completeness is checked before case deletion.
+#' Ordinary FIML correction is unavailable if original completeness cannot
+#' be determined. Reusing reference estimates is not an independent calibration
+#' setting.
 #'
 #' `N < max(50, 2*p)` or `p < 6` is flagged in the row note and in one
 #' aggregated warning per fit, but does not by itself suppress the correction.

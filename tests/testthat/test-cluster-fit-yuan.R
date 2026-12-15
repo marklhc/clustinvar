@@ -260,12 +260,14 @@ test_that("fitted-reference case loss is not mistaken for complete FIML", {
         fb =~ y1 + y2 + y3 + y4"
     ref <- lavaan::cfa(model, d, cluster = "cluster", se = "none", warn = FALSE)
     expect_gt(lavaan::lavInspect(ref, "norig"), lavaan::lavInspect(ref, "nobs"))
-    fit <- cluster_fit(ref, likelihood = "normal", missing = "ml", warn = FALSE,
-                       small_sample_correction = "yuan2005")
-    keep <- is.finite(fit$chisq)
-    expect_true(any(keep))
-    expect_true(all(is.na(fit$chisq.yuan2005[keep])))
-    expect_match(fit$note[keep], "original FIML completeness could not be verified", all = TRUE)
+    for (correction in c("yuan2005", "yuan2015")) {
+        fit <- suppressWarnings(cluster_fit(ref, likelihood = "normal", missing = "ml", warn = FALSE,
+                       small_sample_correction = correction))
+        keep <- is.finite(fit$chisq) & fit$admissible
+        expect_true(any(keep))
+        expect_true(all(is.na(fit[[paste0("chisq.", correction)]][keep])))
+        expect_match(fit$note[keep], "original FIML completeness could not be verified", all = TRUE)
+    }
 })
 
 test_that("mixed-pattern FIML labels only contributing sensitivity clusters", {

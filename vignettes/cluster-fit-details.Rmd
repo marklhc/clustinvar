@@ -107,9 +107,9 @@ For robust estimators that report a scaling factor $c_{\text{hat}}$, the package
 
 $$\text{RMSEA}_{\text{robust, swain}} = \sqrt{\max\left(0, \frac{\chi^2_{\text{raw, swain}} - df \cdot c_{\text{hat}}}{df \cdot n_j}\right)}$$
 
-For pure scaling, this puts the corrected statistic back on the raw scale. For shifted tests the calculation omits the shift and is only a heuristic.
+This puts the corrected statistic back on the raw scale only for pure scaling with unchanged degrees of freedom. If this cannot be verified or lavaan does not report a finite base `rmsea.robust`, the corrected robust RMSEA is `NA` with a row note. The same restriction applies to Yuan 2015.
 
-(`rmsea.scaled.swain` instead puts the corrected *scaled* statistic into the standard RMSEA formula.) Swain correction was developed for continuous covariance models; applying it to robust tests is a heuristic extension, not a generally calibrated procedure, and it does **not** exactly reproduce lavaan's `rmsea.robust` under `scaled.shifted` tests, which apply an additional shift-parameter correction to $c_{\text{hat}}$. Neither its use with MLMVS's fractional degrees of freedom nor its application to robust-adjusted test statistics has been separately validated. For MLMVS, report the uncorrected robust statistic and treat its reference distribution as approximate.
+`rmsea.scaled.swain` instead puts the corrected *scaled* statistic into the standard RMSEA formula. Swain was developed for continuous covariance models. Applying it to robust-adjusted statistics, including tests with MLMVS's fractional degrees of freedom, is a heuristic and has not been separately validated. For MLMVS, report the uncorrected test statistic and treat its reference distribution as approximate.
 
 Per-cluster fits inherit the reference's estimator, robust test, and information settings, which may differ from the defaults of a fresh lavaan fit after changing likelihood. Wishart scaling does not make a general covariance-model test exact in finite samples, and Swain correction remains an approximation even for ML fits.
 
@@ -134,8 +134,8 @@ filter_clusters(fit, p_cutoff = 0.05)
 ```
 
 Pooling uses the matching statistic family, with nominal p-values and pooled
-RMSEA; choose `"chisq.scaled.yuan2015"` for eligible unshifted scaled tests, or
-`"chisq.sb.fiml.yuan2015"` for custom SB-FIML. Filtering prioritizes
+RMSEA; choose `"chisq.scaled.yuan2015"` for eligible scaled tests (MLMV and MLMVS
+are excluded), or `"chisq.sb.fiml.yuan2015"` for custom SB-FIML. Filtering prioritizes
 available corrected p-values and RMSEA. Use `"yuan2005"` for the legacy
 Yuan (2005)/Herzog–Boomsma correction and its `.yuan2005` columns. For stored
 diagnostics, `configural_diagnostics = "yuan"` or `"yuan2015"` selects 2015,

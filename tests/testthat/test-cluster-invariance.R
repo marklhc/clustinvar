@@ -213,9 +213,19 @@ test_that("standalone estimators expose only stored Yuan 2005 diagnostics for se
 
 test_that("Yuan 2015 standalone diagnostics do not alter robust MD", {
     dat <- invariance_profile_data()
-    dat$y4 <- rowMeans(dat[c("y1", "y2", "y3")]) + rnorm(nrow(dat))
-    cfg <- suppressWarnings(cluster_invariance(dat, "country", "f =~ y1+y2+y3+y4",
-        estimator = "MLR", small_sample_correction = "yuan2015"))$configural
+    dat$y4 <- rowMeans(dat[c("y1", "y2", "y3")]) +
+        withr::with_seed(409, stats::rnorm(nrow(dat)))
+    fit <- function(correction, equal = "none") suppressWarnings(cluster_invariance(
+        dat, "country", "f =~ y1+y2+y3+y4", estimator = "MLR",
+        cluster.equal = equal, marker = "y1", method = "md",
+        small_sample_correction = correction))
+    corrected <- fit("yuan2015", "loadings")
+    uncorrected <- fit("none", "loadings")
+    cfg <- corrected$configural
+    expect_true(all(cfg$df.scaled > 0 & is.finite(cfg$chisq.scaled.yuan2015)))
+    expect_true(any(abs(cfg$chisq.scaled - cfg$chisq.scaled.yuan2015) > 1e-6))
+    expect_identical(corrected$configural_test, uncorrected$configural_test)
+    expect_identical(corrected$result$md, uncorrected$result$md)
     for (estimator in list(cluster_metric, cluster_scalar)) {
         base <- estimator(cfg, "y1", method = "md")
         got <- estimator(cfg, "y1", method = "md", configural_diagnostics = "yuan2015")

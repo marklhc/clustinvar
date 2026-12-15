@@ -52,8 +52,8 @@ Data frame with the base columns unchanged and new columns added:
 \item \verb{<pvalue>.<suffix>}: p-value recomputed from the corrected chi-square
 \item \verb{<rmsea>.<suffix>}: corrected RMSEA (\code{c_hat = 1})
 \item \verb{<rmsea.robust>.<suffix>}: corrected robust RMSEA (using the scaling
-factor as \code{c_hat}), when robust RMSEA and the scaling factor are
-available
+factor as \code{c_hat}), only when the base robust RMSEA is finite and the
+scaled statistic is verified to use pure scaling
 \item \verb{c.<suffix>}: the correction factor
 \item When the family is \code{"scaled"} and the unscaled \code{"chisq"} and \code{"df"}
 columns are also present, the unscaled statistics are corrected

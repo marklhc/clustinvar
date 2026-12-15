@@ -94,6 +94,19 @@
          call. = FALSE)
 }
 
+# Check saved objects before a consumer can silently fall back to raw statistics.
+.reject_unversioned_yuan_result <- function(x) {
+    columns <- c(names(x), attr(x, "chisq_col", exact = TRUE),
+                 attr(x, "chisq_source", exact = TRUE))
+    if (!is.null(attr(x, "yuan_correction", exact = TRUE)) ||
+        any(grepl("\\.yuan(\\.adj)?$", columns))) {
+        stop("Retired Yuan correction in a saved result. Refit with ",
+             "`small_sample_correction = \"yuan2005\"` to reproduce the legacy ",
+             "correction, or use `\"yuan2015\"` for Yuan 2015.",
+             call. = FALSE)
+    }
+}
+
 # Yuan, Tian & Yanagihara (2015), Table 3: T_e / T_Wishart. This arithmetic
 # helper deliberately does not impose the paper's sample-size guidance.
 # Fractional df is accepted for the heuristic scaled extension.
@@ -115,7 +128,8 @@
 }
 
 .yuan2015_fit_info <- function(fit, provenance, admissible, data = NULL,
-                               sample.cov = NULL, input_n = NULL, sb_fiml = FALSE) {
+                               sample.cov = NULL, input_n = NULL, sb_fiml = FALSE,
+                               complete_data = NA) {
     unavailable <- function(reason) list(issue = paste("Yuan2015 unavailable:", reason))
     wishart <- identical(provenance$likelihood, "wishart")
     fiml <- identical(provenance$missing, "ml") && identical(provenance$likelihood, "normal")
@@ -156,12 +170,18 @@
         if (nzchar(h1_issue)) return(unavailable(h1_issue))
         retained <- lavaan::lavInspect(fit, "data")
         input <- if (!is.null(data)) data[, vars, drop = FALSE]
-        complete <- is.matrix(retained) && ncol(retained) == P &&
+        complete <- isTRUE(complete_data) && is.matrix(retained) && ncol(retained) == P &&
             isTRUE(nrow(retained) == n) && all(is.finite(retained)) &&
             !is.null(input) && nrow(input) == n && all(stats::complete.cases(input))
-        mode <- if (sb_fiml) "sb_fiml_sensitivity" else if (complete) {
+        mode <- if (sb_fiml) {
+            "sb_fiml_sensitivity"
+        } else if (complete) {
             "complete_fiml"
-        } else "incomplete_fiml_sensitivity"
+        } else if (identical(complete_data, FALSE) || anyNA(retained)) {
+            "incomplete_fiml_sensitivity"
+        } else {
+            return(unavailable("original FIML completeness could not be verified"))
+        }
         return(list(issue = "", mode = mode))
     }
     # Inspecting sampstat alone cannot detect a covariance that lavaan or a
@@ -365,8 +385,8 @@
 #'   * `<pvalue>.<suffix>`: p-value recomputed from the corrected chi-square
 #'   * `<rmsea>.<suffix>`: corrected RMSEA (`c_hat = 1`)
 #'   * `<rmsea.robust>.<suffix>`: corrected robust RMSEA (using the scaling
-#'     factor as `c_hat`), when robust RMSEA and the scaling factor are
-#'     available
+#'     factor as `c_hat`), only when the base robust RMSEA is finite and the
+#'     scaled statistic is verified to use pure scaling
 #'   * `c.<suffix>`: the correction factor
 #'   * When the family is `"scaled"` and the unscaled `"chisq"` and `"df"`
 #'     columns are also present, the unscaled statistics are corrected
@@ -424,15 +444,32 @@
             chisq_family$scaling.factor %in% names(results)
     ) {
         c_hat_vec <- results[[chisq_family$scaling.factor]]
-        # Robust RMSEA uses the unscaled statistic.
-        chisq_std_corrected_vec <- chisq_corrected_vec * c_hat_vec
-        results[[paste0(chisq_family$rmsea.robust, ".", suffix)]] <- .swain_rmsea(
-            chisq_std_corrected_vec,
+        # The formula below is only valid if the scaled test preserves df
+        # and multiplying by its scaling factor recovers ordinary chi-square.
+        recovered <- chisq_vec * c_hat_vec
+        unscaled <- results[["chisq"]] %||% rep(NA_real_, nrow(results))
+        df_unscaled <- results[["df"]] %||% rep(NA_real_, nrow(results))
+        verified <- which(is.finite(results[[chisq_family$rmsea.robust]]) &
+            is.finite(recovered) & is.finite(unscaled) & df_vec == df_unscaled &
+            abs(recovered - unscaled) <= sqrt(.Machine$double.eps) *
+                pmax(1, abs(unscaled)))
+        corrected <- .swain_rmsea(
+            chisq_corrected_vec * c_hat_vec,
             df_vec,
             n_vec,
             c_hat = c_hat_vec,
             n_minus = n_minus
         )
+        unavailable <- setdiff(seq_len(nrow(results)), verified)
+        corrected[unavailable] <- NA_real_
+        name <- paste0(chisq_family$rmsea.robust, ".", suffix)
+        results[[name]] <- corrected
+        if ("note" %in% names(results)) {
+            idx <- unavailable[is.finite(chisq_corrected_vec[unavailable])]
+            results$note[idx] <- .append_fit_note(results$note[idx], rep(
+                paste0(name, " unavailable: requires finite base robust RMSEA and a pure scaling test"),
+                length(idx)))
+        }
     }
 
     # Keep corrected unscaled statistics available when both families are requested.

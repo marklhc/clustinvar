@@ -331,6 +331,7 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
 #' @export
 #' @method print cluster_fit
 print.cluster_fit <- function(x, digits = 3, ...) {
+    .reject_unversioned_yuan_result(x)
     header <- sprintf("<cluster_fit> %d clusters", nrow(x))
     constraint <- attr(x, "constraint", exact = TRUE)
     if (length(constraint) == 1L && constraint %in%

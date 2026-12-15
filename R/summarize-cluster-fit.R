@@ -80,6 +80,7 @@ summarize_cluster_fit <- function(x, measures = NULL, admissible = TRUE,
     if (!inherits(x, "cluster_fit")) {
         stop("'x' must be a 'cluster_fit' object produced by cluster_fit().")
     }
+    .reject_unversioned_yuan_result(x)
     .validate_logical_flag(admissible, "admissible")
 
     # --- resolve measures -------------------------------------------------

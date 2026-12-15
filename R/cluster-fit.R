@@ -433,7 +433,8 @@
             complete_data = complete_data, input_n = n_j, fm = fm, sb_fiml = fiml_sb_test
         ),
         yuan2015_info = if (check_yuan2015) .yuan2015_fit_info(
-            cluster_result, provenance, adm$admissible, data = data_j, sb_fiml = fiml_sb_test
+            cluster_result, provenance, adm$admissible, data = data_j,
+            complete_data = complete_data, sb_fiml = fiml_sb_test
         ),
         admissible = adm$admissible,
         admissibility_note = adm$reason,

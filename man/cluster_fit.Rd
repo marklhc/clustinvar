@@ -75,7 +75,8 @@ For covariance-moment input, a lavaan model syntax string.}
 
 \item{fit_function}{The lavaan fitting function to call. Defaults to
 \code{lavaan::cfa}. Also accepts \code{lavaan::sem}, \code{lavaan::lavaan}, or
-\code{lavaan::efa} for exploratory factor analysis.}
+\code{lavaan::efa} for exploratory factor analysis. A custom fitter that
+returns an ML fit must honor the likelihood resolved by \code{cluster_fit()}.}
 
 \item{fit_measures}{Character vector of fit measures to extract. If \code{NULL},
 defaults to unscaled measures (\code{chisq}, \code{df}, \code{pvalue}, \code{rmsea}) for standard
@@ -125,7 +126,9 @@ the active (scaled) family's factor. The base columns (\code{chisq},
 covariance-only test. A mean structure is allowed if all observed means
 can vary freely at fixed covariance. If means are restricted or this
 condition cannot be verified, the corrected values are \code{NA} and \code{note}
-explains why; base statistics and admissibility are unchanged.}
+explains why; base statistics and admissibility are unchanged.
+Corrected robust RMSEA additionally requires a finite base \code{rmsea.robust}
+and a test verified to use pure scaling with unchanged degrees of freedom.}
 
 \item{adjust}{\code{NULL} or a single p-value adjustment method (or unambiguous
 prefix) accepted by \code{\link[stats:p.adjust]{stats::p.adjust()}}.
@@ -241,7 +244,8 @@ of Yuan, Tian, and Yanagihara (2015, Table 3, \doi{10.1007/s11336-013-9386-5}).
 It multiplies the Wishart statistic by
 \code{(N - (2.381 + 0.367*p + 0.003*(q - 2*p))) / (N - 1)}, where \code{N} is
 retained sample size, \code{p} is the number of observed variables, and
-\code{q = p*(p + 1)/2 - df} is the verified covariance dimension.
+\code{q = p*(p + 1)/2 - df} is the verified covariance dimension when \code{df} is
+the structural degrees of freedom of the ordinary test.
 The correction requires a converged, admissible, continuous covariance-only
 ML-family fit. Ridge-modified covariance and constrained observed means are
 unsupported. Freely varying observed means do not count in \code{q}. Ineligible
@@ -252,15 +256,20 @@ contribute zero chi-square and zero df when pooling.
 Like Swain, Yuan 2015 adds chi-square, p-value, and available RMSEA columns
 with its own suffix (\code{.yuan2015}), and \code{c.yuan2015} for the active family.
 Each family uses its own df; for MLMV the multiplier is applied directly
-to the shifted statistic, and
-for MLMVS the fractional reference df is retained. Adjusted p-values are
+to the shifted statistic. For MLMVS, the fractional reference df is used
+both to evaluate the scaled statistic and as a heuristic plug-in in
+\code{q = p*(p + 1)/2 - df}; the resulting \code{q} is not a structural dimension.
+Adjusted p-values are
 added if requested. The normal-likelihood multiplier uses \code{N} instead of
 \code{N - 1} in the denominator. Scaled tests are heuristic extensions, not
-calibrated Yuan 2015 tests.
+calibrated Yuan 2015 tests. As with Swain, corrected robust RMSEA is
+unavailable without finite base \code{rmsea.robust} and verified pure scaling.
 Verified complete FIML uses the normal listwise convention; incomplete
 FIML and custom SB-FIML use retained-N sensitivity with nominal p-values
-and descriptive RMSEA. Reusing reference estimates is not an independent
-calibration setting.
+and descriptive RMSEA. Completeness is checked before case deletion.
+Ordinary FIML correction is unavailable if original completeness cannot
+be determined. Reusing reference estimates is not an independent calibration
+setting.
 
 \code{N < max(50, 2*p)} or \code{p < 6} is flagged in the row note and in one
 aggregated warning per fit, but does not by itself suppress the correction.

@@ -78,7 +78,7 @@ or \code{"chisq.sb.fiml"} (custom SB-FIML). The corresponding \code{.swain}
 column is used when available and \code{use_swain = TRUE}. Use
 \code{use_swain = FALSE} with \code{"chisq.yuan2005"} to pool Yuan 2005 or
 \code{"chisq.sb.fiml.yuan2005"} for its custom SB-FIML sensitivity statistic.
-Select \code{"chisq.yuan2015"}, \code{"chisq.scaled.yuan2015"}, or
+With \code{use_swain = FALSE}, select \code{"chisq.yuan2015"}, \code{"chisq.scaled.yuan2015"}, or
 \code{"chisq.sb.fiml.yuan2015"} for verified Yuan 2015 statistics. The pooled
 p-value is nominal; the scaled option is heuristic and retains the
 legacy exclusions for MLMV and MLMVS. RMSEA for incomplete FIML and
@@ -164,7 +164,8 @@ requires the \code{n_j} column to be present.
 \item Optional columns requested via \code{fit_indices}: \code{cfi}, \code{tli}, \code{cfi.yuan2005},
 \code{tli.yuan2005}, \code{srmr.rms},
 and supported robust indices \code{rmsea.robust}, \code{cfi.robust}, \code{tli.robust},
-\code{rmsea.robust.swain}, and \code{cfi.robust.swain}
+\code{rmsea.robust.swain}, \code{cfi.robust.swain}, \code{rmsea.robust.yuan2015},
+\code{cfi.robust.yuan2015}, and \code{tli.robust.yuan2015}
 (unsupported robust cases are \code{NA} with diagnostics). For \code{cluster_lrt}
 results, the only optional column is \code{rmsea.diff.multigroup}.
 \item For \code{pooling = "satterthwaite"}, the chi-square column is
@@ -278,8 +279,9 @@ make MLMVS eligible for legacy scaled pooling.
 
 Pooling requires finite, nonnegative chi-square and df values. Scaled pooling
 also requires finite, positive \code{chisq.scaling.factor} values, except for
-saturated clusters with zero chi-square and df. Scaled pooling is unavailable
-for scaled-and-shifted (\code{"MLMV"}) and mean/variance-adjusted (\code{"MLMVS"})
+saturated clusters with zero chi-square and df. Legacy scaled pooling,
+including \code{"chisq.scaled.yuan2015"}, is unavailable for
+scaled-and-shifted (\code{"MLMV"}) and mean/variance-adjusted (\code{"MLMVS"})
 tests when identified by stored provenance, robust-test metadata, or retained
 lavaan fits. For MLMV, multiplication by the scaling factor does not recover
 raw T because of the shift. MLMVS is unshifted and multiplication does recover

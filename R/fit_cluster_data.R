@@ -11,7 +11,8 @@
 #'   `fit_function` infer the model from data (supported by `lavaan::efa`).
 #' @param fit_function The lavaan fitting function to call. Defaults to
 #'   `lavaan::cfa`. Also accepts `lavaan::sem`, `lavaan::lavaan`, or
-#'   `lavaan::efa` for exploratory factor analysis.
+#'   `lavaan::efa` for exploratory factor analysis. A custom fitter that
+#'   returns an ML fit must honor the likelihood resolved by `cluster_fit()`.
 #' @param fit_function_args Named list of additional arguments passed to
 #'   `fit_function` for each cluster fit (e.g., `nfactors` and `rotation` for
 #'   `lavaan::efa`). Also used for the pooled reference fit. Arguments in `...`
@@ -249,6 +250,16 @@ cluster_fit.data.frame <- function(
             check_yuan2005 = yuan2005_requested && constraint == "none",
             check_yuan2015 = yuan2015_requested
         )
+
+        provenance <- cluster_result$provenance
+        if (!is_allowed && identical(provenance$estimator.effective, "ML") &&
+            !identical(provenance$likelihood, lav_opts$likelihood)) {
+            stop("Likelihood mismatch for cluster '", cl, "': cluster_fit() uses ",
+                 "'", lav_opts$likelihood, "' but fit_function returned an ML fit ",
+                 "with likelihood = '", provenance$likelihood, "'. ",
+                 "Set `likelihood` to the same value in both places.",
+                 call. = FALSE)
+        }
 
         row <- c(list(cluster = cl, n_j = cluster_result$n_j %||% n_j), as.list(cluster_result$fm))
         row$note <- cluster_result$note

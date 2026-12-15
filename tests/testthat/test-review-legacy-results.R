@@ -208,3 +208,26 @@ test_that("distribution summaries reject non-vector and mistyped inputs", {
     expect_equal(got$n_unusable, 2L)
     expect_equal(got$n_admissibility_unknown, 1L)
 })
+
+test_that("consumers reject pre-rename Yuan results instead of falling back to raw fit", {
+    fresh <- structure(data.frame(cluster = "A", n_j = 100, chisq = 5,
+        df = 2, pvalue = .08, rmsea = .12, admissible = TRUE),
+        class = c("cluster_fit", "data.frame"))
+    for (column in c("pvalue.yuan.adj", "rmsea.yuan", NA_character_)) {
+        old <- fresh
+        if (is.na(column)) {
+            attr(old, "yuan_correction") <- TRUE
+        } else {
+            names(old)[names(old) == "pvalue"] <- column
+            old$pvalue <- .08
+        }
+        expect_error(filter_clusters(old, p_cutoff = .05, rmsea_cutoff = .15),
+                     'Retired Yuan.*small_sample_correction = "yuan2005"')
+        expect_error(summarize_cluster_fit(old), "Retired Yuan")
+        expect_error(pool_cluster_chisq(old), "Retired Yuan")
+        expect_error(print(old), "Retired Yuan")
+    }
+    pooled <- structure(data.frame(chisq.yuan = 5, df = 2, p.value = .08),
+                        class = c("cluster_fit_pooled", "data.frame"))
+    expect_error(print(pooled), "Retired Yuan")
+})

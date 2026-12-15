@@ -91,6 +91,7 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
     if (!inherits(x, "cluster_fit")) {
         stop("'x' must be a 'cluster_fit' object produced by cluster_fit().")
     }
+    .reject_unversioned_yuan_result(x)
     .validate_logical_flag(admissible, "admissible")
     .validate_logical_flag(verbose, "verbose")
     cutoffs <- list(rmsea_cutoff = rmsea_cutoff, p_cutoff = p_cutoff)

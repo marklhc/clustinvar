@@ -94,13 +94,19 @@
   `configural_diagnostics = "yuan"` or `"yuan2015"` exposes stored 2015
   diagnostics without changing estimation in `cluster_metric()` and
   `cluster_scalar()`.
+* Swain- and Yuan 2015-corrected robust RMSEA now require finite base robust
+  RMSEA and verified pure scaling with unchanged degrees of freedom. Shifted
+  and otherwise unsupported tests return `NA` with a row diagnostic; corrected
+  ordinary and scaled RMSEA are unchanged. Yuan 2015 no longer treats FIML fits
+  as complete when originally incomplete rows were dropped.
 * Select `"yuan2005"` for the legacy Yuan (2005)/Herzog–Boomsma correction
   and its `.yuan2005` columns. This includes legacy FIML sensitivities, approximate
   pooled RMSEA intervals for eligible complete fits, and experimental
   `cfi.yuan2005`/`tli.yuan2005` against uncorrected independence baselines.
   `cluster_metric()` and `cluster_scalar()` use
   `configural_diagnostics = "yuan2005"` to report stored Yuan 2005 diagnostics.
-  The old unversioned column names are rejected with migration guidance.
+  Unversioned columns and pre-rename saved Yuan results are rejected with
+  migration guidance rather than silently interpreted as uncorrected output.
 
 ## Profile estimation
 
