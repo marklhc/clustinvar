@@ -39,7 +39,7 @@ and TLI, not robust RMSEA."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Compute robust pooled RMSEA/CFI/TLI for an included cluster cohort</h1>
-      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/yuan2015-production-v1/R/pool_cluster_chisq.R" class="external-link"><code>R/pool_cluster_chisq.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/R/pool_cluster_chisq.R" class="external-link"><code>R/pool_cluster_chisq.R</code></a></small>
       <div class="d-none name"><code>dot-compute_robust_indices.Rd</code></div>
     </div>
 
@@ -59,7 +59,7 @@ and TLI, not robust RMSEA.</p>
 <span>  <span class="va">fit_indices</span>,</span>
 <span>  <span class="va">likelihood</span>,</span>
 <span>  <span class="va">selected_chisq_col</span>,</span>
-<span>  swain <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  correction <span class="op">=</span> <span class="st">""</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -87,8 +87,9 @@ and TLI, not robust RMSEA.</p>
 <dd><p>Effective selected target statistic column.</p></dd>
 
 
-<dt id="arg-swain">swain<a class="anchor" aria-label="anchor" href="#arg-swain"></a></dt>
-<dd><p>Whether to compute the experimental Swain variant.</p></dd>
+<dt id="arg-correction">correction<a class="anchor" aria-label="anchor" href="#arg-correction"></a></dt>
+<dd><p>Empty for uncorrected indices, <code>"swain"</code> or
+<code>"yuan2015"</code> for the experimental target-only variants.</p></dd>
 
 </dl></div>
     <div class="section level2">

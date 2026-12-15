@@ -25,9 +25,10 @@ summarize_cluster_fit(x, measures = NULL, admissible = TRUE, cutoffs = NULL)
 - measures:
 
   Character or NULL. Measure (column) names to summarize. `NULL`
-  (default) selects every RMSEA variant column present in `x`
-  (`rmsea.sb.fiml.swain`, `rmsea.sb.fiml`, `rmsea.scaled.swain`,
-  `rmsea.robust.swain`, `rmsea.swain`, `rmsea.scaled`, `rmsea.robust`,
+  (default) selects every RMSEA variant column present in `x` (the
+  `.yuan2015` variants, `rmsea.sb.fiml.yuan2005`, `rmsea.sb.fiml.swain`,
+  `rmsea.sb.fiml`, `rmsea.scaled.swain`, `rmsea.robust.swain`,
+  `rmsea.swain`, `rmsea.yuan2005`, `rmsea.scaled`, `rmsea.robust`,
   `rmsea`), plus `srmr` when present. Each requested name must be an
   actual column of `x`; explicit names select exactly those columns and
   never silently fall back to another variant. Measure columns must be

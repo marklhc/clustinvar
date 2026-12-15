@@ -37,7 +37,7 @@ lavaan::cfa, lavaan::sem, lavaan::efa)."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Fit model for a single cluster</h1>
-      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/yuan2015-production-v1/R/cluster-fit.R" class="external-link"><code>R/cluster-fit.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/R/cluster-fit.R" class="external-link"><code>R/cluster-fit.R</code></a></small>
       <div class="d-none name"><code>dot-fit_one_cluster.Rd</code></div>
     </div>
 
@@ -67,7 +67,8 @@ fallback. Generalized to work with any lavaan fitting function (e.g.,
 <span>  check_swain <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  verify_zero_df <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  check_identification <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  check_yuan <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  check_yuan2005 <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  check_yuan2015 <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -156,9 +157,14 @@ model spans the full covariance moment space.</p></dd>
 of the conditional scalar model.</p></dd>
 
 
-<dt id="arg-check-yuan">check_yuan<a class="anchor" aria-label="anchor" href="#arg-check-yuan"></a></dt>
+<dt id="arg-check-yuan-">check_yuan2005<a class="anchor" aria-label="anchor" href="#arg-check-yuan-"></a></dt>
 <dd><p>Logical. Whether to collect eligibility and dimensions
-for public Yuan from the effective fit.</p></dd>
+for public Yuan 2005 from the effective fit.</p></dd>
+
+
+<dt id="arg-check-yuan-">check_yuan2015<a class="anchor" aria-label="anchor" href="#arg-check-yuan-"></a></dt>
+<dd><p>Logical. Whether to verify the effective local test
+for the Yuan, Tian, and Yanagihara (2015) correction.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -169,7 +175,8 @@ for public Yuan from the effective fit.</p></dd>
 <li><p><code>note</code>: Character string describing any issues, or empty string if none.</p></li>
 <li><p><code>swain_issue</code>: Character string explaining why ordinary Swain is
 unavailable, or empty if it was verified. Absent if not checked.</p></li>
-<li><p><code>yuan_info</code>: Eligibility and dimensions for public Yuan when requested.</p></li>
+<li><p><code>yuan2005_info</code>: Eligibility and dimensions for public Yuan 2005 when requested.</p></li>
+<li><p><code>yuan2015_info</code>: Verified covariance test or an ineligibility reason.</p></li>
 <li><p><code>admissible</code>: Logical. <code>TRUE</code> if the cluster fit is structurally valid.</p></li>
 <li><p><code>admissibility_note</code>: Character string explaining why inadmissible, or
 empty string if admissible.</p></li>

@@ -39,7 +39,7 @@ remain available alongside their corrected values."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Apply Swain correction to fit measures for all clusters</h1>
-      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/yuan2015-production-v1/R/swain-correction.R" class="external-link"><code>R/swain-correction.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/R/swain-correction.R" class="external-link"><code>R/swain-correction.R</code></a></small>
       <div class="d-none name"><code>dot-apply_swain_correction.Rd</code></div>
     </div>
 
@@ -104,8 +104,8 @@ saturated zero contributions in configural fits.</p></dd>
 <li><p><code>&lt;pvalue&gt;.swain</code>: p-value recomputed from the corrected chi-square</p></li>
 <li><p><code>&lt;rmsea&gt;.swain</code>: Swain-corrected RMSEA (<code>c_hat = 1</code>)</p></li>
 <li><p><code>&lt;rmsea.robust&gt;.swain</code>: Swain-corrected robust RMSEA (using the
-scaling factor as <code>c_hat</code>), when robust RMSEA and the scaling factor
-are available</p></li>
+scaling factor as <code>c_hat</code>), only when base robust RMSEA is finite and
+the scaled statistic is verified to use pure scaling</p></li>
 <li><p><code>c.swain</code>: the correction factor</p></li>
 <li><p>When the family is <code>"scaled"</code> and the unscaled <code>"chisq"</code> and <code>"df"</code>
 columns are also present, the unscaled statistics are corrected

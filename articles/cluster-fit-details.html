@@ -54,9 +54,9 @@
       <h1>How clustinvar Computes Cluster-Specific Fit</h1>
                         <h4 data-toc-skip class="author">Mark Lai</h4>
             
-            <h4 data-toc-skip class="date">2026-12-14</h4>
+            <h4 data-toc-skip class="date">2026-12-15</h4>
       
-      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/yuan2015-production-v1/vignettes/cluster-fit-details.Rmd" class="external-link"><code>vignettes/cluster-fit-details.Rmd</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/vignettes/cluster-fit-details.Rmd" class="external-link"><code>vignettes/cluster-fit-details.Rmd</code></a></small>
       <div class="d-none name"><code>cluster-fit-details.Rmd</code></div>
     </div>
 
@@ -348,20 +348,17 @@ written
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mi>χ</mi><mtext mathvariant="normal">raw, swain</mtext><mn>2</mn></msubsup><annotation encoding="application/x-tex">\chi^2_{\text{raw, swain}}</annotation></semantics></math>
 below:</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mtext mathvariant="normal">RMSEA</mtext><mtext mathvariant="normal">robust, swain</mtext></msub><mo>=</mo><msqrt><mrow><mrow><mi mathvariant="normal">max</mi><mo>⁡</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo>,</mo><mfrac><mrow><msubsup><mi>χ</mi><mtext mathvariant="normal">raw, swain</mtext><mn>2</mn></msubsup><mo>−</mo><mi>d</mi><mi>f</mi><mo>⋅</mo><msub><mi>c</mi><mtext mathvariant="normal">hat</mtext></msub></mrow><mrow><mi>d</mi><mi>f</mi><mo>⋅</mo><msub><mi>n</mi><mi>j</mi></msub></mrow></mfrac><mo stretchy="true" form="postfix">)</mo></mrow></mrow></msqrt></mrow><annotation encoding="application/x-tex">\text{RMSEA}_{\text{robust, swain}} = \sqrt{\max\left(0, \frac{\chi^2_{\text{raw, swain}} - df \cdot c_{\text{hat}}}{df \cdot n_j}\right)}</annotation></semantics></math></p>
-<p>For pure scaling, this puts the corrected statistic back on the raw
-scale. For shifted tests the calculation omits the shift and is only a
-heuristic.</p>
-<p>(<code>rmsea.scaled.swain</code> instead puts the corrected
-<em>scaled</em> statistic into the standard RMSEA formula.) Swain
-correction was developed for continuous covariance models; applying it
-to robust tests is a heuristic extension, not a generally calibrated
-procedure, and it does <strong>not</strong> exactly reproduce lavaan’s
-<code>rmsea.robust</code> under <code>scaled.shifted</code> tests, which
-apply an additional shift-parameter correction to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>c</mi><mtext mathvariant="normal">hat</mtext></msub><annotation encoding="application/x-tex">c_{\text{hat}}</annotation></semantics></math>.
-Neither its use with MLMVS’s fractional degrees of freedom nor its
-application to robust-adjusted test statistics has been separately
-validated. For MLMVS, report the uncorrected robust statistic and treat
+<p>This puts the corrected statistic back on the raw scale only for pure
+scaling with unchanged degrees of freedom. If this cannot be verified or
+lavaan does not report a finite base <code>rmsea.robust</code>, the
+corrected robust RMSEA is <code>NA</code> with a row note. The same
+restriction applies to Yuan 2015.</p>
+<p><code>rmsea.scaled.swain</code> instead puts the corrected
+<em>scaled</em> statistic into the standard RMSEA formula. Swain was
+developed for continuous covariance models. Applying it to
+robust-adjusted statistics, including tests with MLMVS’s fractional
+degrees of freedom, is a heuristic and has not been separately
+validated. For MLMVS, report the uncorrected test statistic and treat
 its reference distribution as approximate.</p>
 <p>Per-cluster fits inherit the reference’s estimator, robust test, and
 information settings, which may differ from the defaults of a fresh
@@ -369,6 +366,47 @@ lavaan fit after changing likelihood. Wishart scaling does not make a
 general covariance-model test exact in finite samples, and Swain
 correction remains an approximation even for ML fits.</p>
 </div>
+</div>
+<div class="section level2">
+<h2 id="yuan-corrections">Yuan corrections<a class="anchor" aria-label="anchor" href="#yuan-corrections"></a>
+</h2>
+<p>Swain is the default for <code><a href="../reference/cluster_fit.html">cluster_fit()</a></code> and fresh
+ordinary-ML <code><a href="../reference/cluster_invariance.html">cluster_invariance()</a></code> fits. Use
+<code>small_sample_correction = "yuan"</code> (or
+<code>"yuan2015"</code>) for Yuan, Tian &amp; Yanagihara (2015). It adds
+<code>.yuan2015</code> chi-square, p-value, and available RMSEA columns
+to converged, verified covariance-only ML-family fits. An otherwise
+eligible structurally inadmissible fit gets corrected statistics and an
+extrapolation note without changing its admissibility. The study
+excluded inadmissible fits, so its calibration does not validate this
+extension. Their Table 8 example gives <code>355.700 → 330.458</code>.
+Scaled tests are heuristic extensions, not calibrated Yuan 2015 tests.
+Incomplete FIML and custom SB-FIML use retained-N sensitivity, with
+nominal p-values and descriptive RMSEA. Retained
+<code>N &lt; max(50, 2*p)</code> or fewer than six observed variables
+triggers one warning and row notes without discarding the correction. In
+<code><a href="../reference/cluster_invariance.html">cluster_invariance()</a></code>, it affects only configural
+diagnostics; metric and scalar comparisons still require admissible
+endpoints.</p>
+<p>For a <code>cluster_fit</code> result with Yuan 2015 statistics:</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">fit</span>, chisq_col <span class="op">=</span> <span class="st">"chisq.yuan2015"</span>, use_swain <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/filter_clusters.html">filter_clusters</a></span><span class="op">(</span><span class="va">fit</span>, p_cutoff <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span></span></code></pre></div>
+<p>Pooling uses the matching statistic family, with nominal p-values and
+pooled RMSEA; choose <code>"chisq.scaled.yuan2015"</code> for eligible
+scaled tests (MLMV and MLMVS are excluded), or
+<code>"chisq.sb.fiml.yuan2015"</code> for custom SB-FIML. Pooling
+includes verified finite statistics from structurally inadmissible fits,
+records their IDs in <code>yuan2015_inadmissible</code>, and prints an
+extrapolation note. To exclude them before pooling, use
+<code><a href="../reference/filter_clusters.html">filter_clusters()</a></code> with its default
+<code>admissible = TRUE</code>. Filtering prioritizes available
+corrected p-values and RMSEA, including for inadmissible rows if you set
+<code>admissible = FALSE</code>. Use <code>"yuan2005"</code> for the
+legacy Yuan (2005)/Herzog–Boomsma correction and its
+<code>.yuan2005</code> columns. For stored diagnostics,
+<code>configural_diagnostics = "yuan"</code> or <code>"yuan2015"</code>
+selects 2015, and <code>"yuan2005"</code> selects 2005.</p>
 </div>
 <div class="section level2">
 <h2 id="pooled-chi-square-and-pooled-rmsea">Pooled chi-square and pooled RMSEA<a class="anchor" aria-label="anchor" href="#pooled-chi-square-and-pooled-rmsea"></a>
@@ -660,7 +698,7 @@ when no usable clusters remain.</p>
 <p>For eligible configural fits, <code><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> can
 optionally return an approximate confidence interval by inverting the
 noncentral chi-square distribution:</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span></span>
 <span>  <span class="va">config_results</span>,</span>
 <span>  chisq_col <span class="op">=</span> <span class="st">"chisq"</span>,</span>
@@ -680,18 +718,15 @@ to zero when the inversion reaches the parameter boundary. If
 <code>T</code> is exactly zero, both limits are <code>NA</code> with a
 diagnostic, because noncentrality inversion is undefined at that
 value.</p>
-<p>The interval is opt-in and approximate. It is currently restricted to
-configural, unscaled, uncorrected, standard ML fits with complete
-continuous data and known homogeneous fitting provenance. It is
-unavailable for Swain-corrected or scaled statistics, constrained fits,
-and inputs without fitting provenance; unavailable limits are
-<code>NA</code> with an <code>rmsea_ci_note</code> attribute. Requests
-on likelihood-ratio objects error because their RMSEA uses a different
-normalization. Existing calibration covers a limited design and does not
-establish general finite-sample coverage; in particular, zero-boundary
-clipping can yield coverage above the nominal level under exact fit.
-Interpret these limits as an inferential approximation, not a
-universally calibrated interval.</p>
+<p>For eligible continuous configural ML fits with verified common
+fitting settings, use <code>chisq_col = "chisq"</code> (uncorrected),
+<code>"chisq.yuan2005"</code> (Yuan 2005), or
+<code>"chisq.yuan2015"</code> with <code>use_swain = FALSE</code>.
+Ordinary FIML is eligible only with a Yuan 2005 or Yuan 2015 correction
+and verified complete observations. Unavailable limits are
+<code>NA</code> with an <code>rmsea_ci_note</code>. Likelihood-ratio
+intervals are unsupported. Zero-boundary clipping can yield
+above-nominal coverage under exact fit.</p>
 </div>
 <div class="section level3">
 <h3 id="pooled-cfi-tli-and-srmr">Pooled CFI, TLI, and SRMR<a class="anchor" aria-label="anchor" href="#pooled-cfi-tli-and-srmr"></a>
@@ -779,7 +814,7 @@ to collect the ingredients: raw <code>chisq</code>, original
 plus the baseline equivalents for robust CFI/TLI, all from the same fits
 and matched cohort. Request <code>use_swain = FALSE</code> for these
 uncorrected robust indices:</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">robust_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span>
 <span>  <span class="va">ref_fit</span>,</span>
 <span>  constraint <span class="op">=</span> <span class="st">"none"</span>,</span>
@@ -816,7 +851,7 @@ estimated multigroup model.</p>
 <p>The examples below use the built-in <code>Demo.twolevel</code>
 dataset with five clusters and a one-factor model, the same setup as the
 <a href="clustinvar.html">main usage vignette</a>.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://lavaan.ugent.be" class="external-link">lavaan</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/marklhc/clustinvar" class="external-link">clustinvar</a></span><span class="op">)</span></span>
 <span></span>
@@ -843,7 +878,7 @@ dataset with five clusters and a one-factor model, the same setup as the
 gives each cluster its own chi-square, p-value, and RMSEA, plus
 Swain-corrected counterparts. The <code>c.swain</code> column shows the
 correction factor applied per cluster:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">config_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span>
 <span>  <span class="va">ref_fit</span>,</span>
 <span>  constraint <span class="op">=</span> <span class="st">"none"</span>,</span>
@@ -880,7 +915,7 @@ correction factor applied per cluster:</p>
 fixes the factor loadings at their MCFA estimates. Degrees of freedom
 increase and chi-square values generally rise compared to the configural
 case, reflecting the added restriction:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">metric_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span>
 <span>  <span class="va">ref_fit</span>,</span>
 <span>  constraint <span class="op">=</span> <span class="st">"loadings"</span>,</span>
@@ -910,7 +945,7 @@ case, reflecting the added restriction:</p>
 <p><strong>Pooled chi-square</strong> combines the per-cluster
 statistics into a single omnibus test. With Swain correction enabled
 (the default), it pools the corrected chi-squares:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">config_res</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Pooled chi-square(8) = 7.52, p = 0.481, RMSEA = 0</span></span>
 <span><span class="co">#&gt;  n_clusters chisq.swain df scaling.factor p.value rmsea n_total</span></span>
@@ -919,7 +954,7 @@ statistics into a single omnibus test. With Swain correction enabled
 <span><span class="co">#&gt; Pooled from `chisq.swain`.</span></span></code></pre></div>
 <p>For the constrained model, the pooled df is reduced by
 <code>q</code>, the number of parameters fixed to MCFA estimates:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pooled_config</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">config_res</span><span class="op">)</span></span>
 <span><span class="va">pooled_metric</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">metric_res</span><span class="op">)</span></span>
 <span></span>
@@ -939,7 +974,7 @@ model (<code>"loadings"</code>), the difference between
 <code>n_constrained</code>.</p>
 <p><strong>Pooled incremental indices</strong> require the per-cluster
 result to have collected baseline statistics:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">config_res_cfi</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_fit.html">cluster_fit</a></span><span class="op">(</span></span>
 <span>  <span class="va">ref_fit</span>,</span>
 <span>  constraint <span class="op">=</span> <span class="st">"none"</span>,</span>
@@ -966,7 +1001,7 @@ result to have collected baseline statistics:</p>
 (<code>chisq.scaled</code>, <code>df.scaled</code>) and, where eligible,
 Swain-corrected versions of the chi-square and p-value. Pooling
 reconstructs the omnibus statistic from the scaled values:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ref_fit_r</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/lavaan/man/cfa.html" class="external-link">cfa</a></span><span class="op">(</span></span>
 <span>  <span class="va">model</span>,</span>
 <span>  data <span class="op">=</span> <span class="va">demo_subset</span>,</span>
@@ -1026,7 +1061,7 @@ reconstructs the omnibus statistic from the scaled values:</p>
 <span><span class="co">#&gt; Pooled from `chisq.scaled.swain`.</span></span></code></pre></div>
 <p><strong>Filtering</strong> keeps only usable clusters before
 downstream analysis:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">valid_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/filter_clusters.html">filter_clusters</a></span><span class="op">(</span><span class="va">config_res</span><span class="op">)</span></span>
 <span><span class="co">#&gt; filter_clusters: 1 of 5 clusters retained</span></span>
 <span><span class="co">#&gt;   - 4 dropped for inadmissibility</span></span></code></pre></div>
@@ -1161,7 +1196,7 @@ space.</p>
 <p>You can select cluster IDs with <code>clusters</code> in
 <code><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code>, <code><a href="../reference/pool_cluster_mi.html">pool_cluster_mi()</a></code>, or
 <code><a href="../reference/filter_clusters.html">filter_clusters()</a></code>:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span><span class="va">config_res</span>, clusters <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">5</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/filter_clusters.html">filter_clusters</a></span><span class="op">(</span><span class="va">config_res</span>, clusters <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">5</span><span class="op">)</span>, admissible <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
 <p>IDs are matched exactly after conversion to character; they are not
@@ -1176,7 +1211,7 @@ excluded.</p>
 <p><code><a href="../reference/filter_clusters.html">filter_clusters()</a></code> keeps only usable clusters before
 downstream analysis. By default it drops non-admissible clusters;
 fit-quality thresholds apply on top:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Also drop clusters with RMSEA &gt; 0.15 or p &lt; 0.001</span></span>
 <span><span class="va">strict_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/filter_clusters.html">filter_clusters</a></span><span class="op">(</span></span>
 <span>  <span class="va">config_res</span>,</span>
@@ -1213,7 +1248,7 @@ then calculated over those comparisons.</p>
 experimental alternative can moment-match the sum of the raw cluster
 discrepancies. It uses the unrounded trace moments retained by current
 <code><a href="../reference/cluster_fit.html">cluster_fit()</a></code> results:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pooled_mlmvs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq</a></span><span class="op">(</span></span>
 <span>  <span class="va">mlmvs_configural_fit</span>,</span>
 <span>  pooling <span class="op">=</span> <span class="st">"satterthwaite"</span>,</span>
@@ -1242,7 +1277,7 @@ vignette</a> for the surrounding workflow.</p>
 a fit measure is distributed <em>across</em> clusters.
 <code><a href="../reference/summarize_cluster_fit.html">summarize_cluster_fit()</a></code> provides that summary, one row per
 measure:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Default: every RMSEA variant column present (plus srmr when collected)</span></span>
 <span><span class="va">dist</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/summarize_cluster_fit.html">summarize_cluster_fit</a></span><span class="op">(</span><span class="va">config_res</span><span class="op">)</span></span>
 <span></span>

@@ -28,7 +28,8 @@ fitting function (e.g.,
   check_swain = FALSE,
   verify_zero_df = FALSE,
   check_identification = FALSE,
-  check_yuan = FALSE
+  check_yuan2005 = FALSE,
+  check_yuan2015 = FALSE
 )
 ```
 
@@ -118,10 +119,15 @@ fitting function (e.g.,
   Logical. Whether to verify local identification of the conditional
   scalar model.
 
-- check_yuan:
+- check_yuan2005:
 
   Logical. Whether to collect eligibility and dimensions for public Yuan
-  from the effective fit.
+  2005 from the effective fit.
+
+- check_yuan2015:
+
+  Logical. Whether to verify the effective local test for the Yuan,
+  Tian, and Yanagihara (2015) correction.
 
 ## Value
 
@@ -140,8 +146,10 @@ A list with:
 - `swain_issue`: Character string explaining why ordinary Swain is
   unavailable, or empty if it was verified. Absent if not checked.
 
-- `yuan_info`: Eligibility and dimensions for public Yuan when
+- `yuan2005_info`: Eligibility and dimensions for public Yuan 2005 when
   requested.
+
+- `yuan2015_info`: Verified covariance test or an ineligibility reason.
 
 - `admissible`: Logical. `TRUE` if the cluster fit is structurally
   valid.

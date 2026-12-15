@@ -31,7 +31,7 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Resolve fit measures and lavaan options for per-cluster fits</h1>
-      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/yuan2015-production-v1/R/cluster-fit-shared.R" class="external-link"><code>R/cluster-fit-shared.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/R/cluster-fit-shared.R" class="external-link"><code>R/cluster-fit-shared.R</code></a></small>
       <div class="d-none name"><code>dot-resolve_fit_measures.Rd</code></div>
     </div>
 
@@ -47,7 +47,8 @@
 <span>  swain_correction <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  dots <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  fiml_sb_test <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  yuan_requested <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  yuan2005_requested <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  yuan2015_requested <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -79,9 +80,14 @@ that override the fast-fit options.</p></dd>
 after resolving ordinary lavaan measures.</p></dd>
 
 
-<dt id="arg-yuan-requested">yuan_requested<a class="anchor" aria-label="anchor" href="#arg-yuan-requested"></a></dt>
+<dt id="arg-yuan-requested">yuan2005_requested<a class="anchor" aria-label="anchor" href="#arg-yuan-requested"></a></dt>
 <dd><p>Logical. If <code>TRUE</code>, collect the ordinary chi-square
-and its dependencies for Yuan, even when not requested explicitly.</p></dd>
+and its dependencies for Yuan 2005, even when not requested explicitly.</p></dd>
+
+
+<dt id="arg-yuan-requested">yuan2015_requested<a class="anchor" aria-label="anchor" href="#arg-yuan-requested"></a></dt>
+<dd><p>Logical. Whether to collect the ordinary test
+and resolve the active statistic family for Yuan, Tian, and Yanagihara (2015).</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -89,7 +95,7 @@ and its dependencies for Yuan, even when not requested explicitly.</p></dd>
     <p>A list with:</p><ul><li><p><code>fit_measures</code>: The resolved fit measure names.</p></li>
 <li><p><code>swain_measures</code>: Explicitly requested derived names to check after
 postprocessing.</p></li>
-<li><p><code>yuan_measures</code>: Explicitly requested Yuan-derived names.</p></li>
+<li><p><code>yuan2005_measures</code>: Explicitly requested Yuan 2005-derived names.</p></li>
 <li><p><code>lav_opts</code>: The updated lavaan options (baseline, fast-fit options,
 and user overrides applied).</p></li>
 <li><p><code>chisq_family</code>: Named list identifying the chi-square family, as

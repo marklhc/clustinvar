@@ -40,28 +40,28 @@ filter_clusters(
 - rmsea_cutoff:
 
   `NULL` or a single finite real number. If supplied, also require RMSEA
-  at or below this threshold. Yuan fits from
-  [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
-  use `rmsea.yuan` (or `rmsea.sb.fiml.yuan` for custom SB-FIML), which
-  must be present to apply the cutoff. Otherwise the column priority is
+  at or below this threshold. Yuan 2005 fits use `rmsea.yuan2005` (or
+  `rmsea.sb.fiml.yuan2005` for custom SB-FIML), which must be present to
+  apply the cutoff. Otherwise the column priority is
   `rmsea.sb.fiml.swain` \> `rmsea.scaled.swain` \> `rmsea.robust.swain`
   \> `rmsea.swain` \> `rmsea.sb.fiml` \> `rmsea.scaled` \>
-  `rmsea.robust` \> `rmsea` (first found is used). Defaults to `NULL`
-  (no filter).
+  `rmsea.robust` \> `rmsea` (first found is used). Available `.yuan2015`
+  columns take precedence, in the same family order as `.swain` columns.
+  Defaults to `NULL` (no filter).
 
 - p_cutoff:
 
   `NULL` or a single finite real number. If supplied, also require
-  p-value at or above this threshold. Yuan fits from
-  [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
-  use `pvalue.yuan` (or `pvalue.sb.fiml.yuan` for custom SB-FIML), which
-  must be present to apply the cutoff. Otherwise the column priority is
-  `pvalue.sb.fiml.swain` \> `pvalue.scaled.swain` \> `pvalue.swain` \>
-  `pvalue.sb.fiml` \> `pvalue.scaled` \> `pvalue` (first found is used).
-  Missing values in that column are excluded without falling back to
-  another column. Multiplicity-adjusted columns are not used for
-  filtering, and existing adjustments are retained. Defaults to `NULL`
-  (no filter).
+  p-value at or above this threshold. Yuan 2005 fits use
+  `pvalue.yuan2005` (or `pvalue.sb.fiml.yuan2005` for custom SB-FIML),
+  which must be present to apply the cutoff. Otherwise the column
+  priority is `pvalue.sb.fiml.swain` \> `pvalue.scaled.swain` \>
+  `pvalue.swain` \> `pvalue.sb.fiml` \> `pvalue.scaled` \> `pvalue`
+  (first found is used). Available `.yuan2015` columns take precedence,
+  in the same family order as `.swain` columns. Missing values in the
+  selected column are excluded without falling back to another column.
+  Multiplicity-adjusted columns are not used for filtering, and existing
+  adjustments are retained. Defaults to `NULL` (no filter).
 
 - verbose:
 

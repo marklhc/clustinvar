@@ -265,11 +265,13 @@ these. Robust MD instead uses lavaan’s robust parameter covariance.
 This quadratic MD statistic is distinct from a likelihood-ratio test and
 from `cluster_fit(..., constraint = "loadings")`, which fixes loadings
 to estimates from a reference multilevel fit. `method = "profile"` is
-available only for ordinary ML with Wishart likelihood. It starts from
-the MD ratios and refines them by profiling cluster nuisance parameters.
-The conventional metric-versus-configural LR test is reported only after
-score convergence. Interpret metric results conditionally when
-configural fit is poor.
+available for ordinary ML and for MLM with Wishart likelihood. It starts
+from the MD ratios and refines them by profiling cluster nuisance
+parameters. The conventional metric-versus-configural LR test is
+reported only after score convergence. Under MLM, it also reports joint
+Satorra-Bentler scaled comparisons and robust RMSEA, RMSEA-D, and
+optional CFI point estimates. Interpret metric results conditionally
+when configural fit is poor.
 
 [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)
 extends this to scalar invariance by jointly estimating common loading

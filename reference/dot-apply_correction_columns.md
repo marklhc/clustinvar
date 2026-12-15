@@ -2,9 +2,9 @@
 
 Vectorized post-loop step that adds corrected versions of the
 chi-square, p-value, and RMSEA columns as new columns with a `<suffix>`
-(e.g. `chisq` gains a `chisq.yuan` counterpart). The base columns are
-never overwritten or renamed, so uncorrected statistics remain available
-alongside their corrected values.
+(e.g. `chisq` gains a `chisq.yuan2005` counterpart). The base columns
+are never overwritten or renamed, so uncorrected statistics remain
+available alongside their corrected values.
 
 ## Usage
 
@@ -60,7 +60,8 @@ alongside their corrected values.
 
 - suffix:
 
-  Column suffix for the correction family (`"swain"` or `"yuan"`).
+  Column suffix for the correction family (`"swain"` or `"yuan2005"` or
+  `"yuan2015"`).
 
 - factor_fun:
 
@@ -83,8 +84,8 @@ Data frame with the base columns unchanged and new columns added:
 - `<rmsea>.<suffix>`: corrected RMSEA (`c_hat = 1`)
 
 - `<rmsea.robust>.<suffix>`: corrected robust RMSEA (using the scaling
-  factor as `c_hat`), when robust RMSEA and the scaling factor are
-  available
+  factor as `c_hat`), only when the base robust RMSEA is finite and the
+  scaled statistic is verified to use pure scaling
 
 - `c.<suffix>`: the correction factor
 

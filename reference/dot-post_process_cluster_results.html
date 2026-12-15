@@ -35,7 +35,7 @@ adjustment to the assembled results data frame."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Apply post-assembly processing to cluster fit results</h1>
-      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/yuan2015-production-v1/R/cluster-fit-shared.R" class="external-link"><code>R/cluster-fit-shared.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/R/cluster-fit-shared.R" class="external-link"><code>R/cluster-fit-shared.R</code></a></small>
       <div class="d-none name"><code>dot-post_process_cluster_results.Rd</code></div>
     </div>
 
@@ -56,8 +56,9 @@ adjustment to the assembled results data frame.</p>
 <span>  n_minus <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  swain_issue <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  configural_provenance <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  yuan_info <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  yuan_indices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="op">)</span></span>
+<span>  yuan2005_info <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  yuan2005_indices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  yuan2015_info <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -80,8 +81,7 @@ returned by <code><a href="dot-detect_chisq_family.html">.detect_chisq_family()<
 
 
 <dt id="arg-p">P<a class="anchor" aria-label="anchor" href="#arg-p"></a></dt>
-<dd><p>Number of observed variables in the model (used by the Swain
-correction).</p></dd>
+<dd><p>Number of observed variables in the model.</p></dd>
 
 
 <dt id="arg-adjust">adjust<a class="anchor" aria-label="anchor" href="#arg-adjust"></a></dt>
@@ -89,7 +89,7 @@ correction).</p></dd>
 
 
 <dt id="arg-n-minus">n_minus<a class="anchor" aria-label="anchor" href="#arg-n-minus"></a></dt>
-<dd><p>Logical. If <code>TRUE</code>, the Swain correction uses <code>n_j - 1</code> as
+<dd><p>Logical. If <code>TRUE</code>, corrections use <code>n_j - 1</code> as
 the effective sample size (for coherence with the Wishart likelihood's
 <code>(n_j - 1)</code>-based reference chi-square). Default <code>FALSE</code>.</p></dd>
 
@@ -105,13 +105,17 @@ check and <code>NA</code> indicates no check.</p></dd>
 for configural fits to verify eligibility for saturated zero contributions.</p></dd>
 
 
-<dt id="arg-yuan-info">yuan_info<a class="anchor" aria-label="anchor" href="#arg-yuan-info"></a></dt>
-<dd><p>Optional list of per-fit Yuan eligibility and dimension
-records. Supplying it selects Yuan.</p></dd>
+<dt id="arg-yuan-info">yuan2005_info<a class="anchor" aria-label="anchor" href="#arg-yuan-info"></a></dt>
+<dd><p>Optional list of per-fit Yuan 2005 eligibility and dimension
+records. Supplying it selects Yuan 2005.</p></dd>
 
 
-<dt id="arg-yuan-indices">yuan_indices<a class="anchor" aria-label="anchor" href="#arg-yuan-indices"></a></dt>
-<dd><p>Requested experimental target-only Yuan index names.</p></dd>
+<dt id="arg-yuan-indices">yuan2005_indices<a class="anchor" aria-label="anchor" href="#arg-yuan-indices"></a></dt>
+<dd><p>Requested experimental target-only Yuan 2005 index names.</p></dd>
+
+
+<dt id="arg-yuan-info">yuan2015_info<a class="anchor" aria-label="anchor" href="#arg-yuan-info"></a></dt>
+<dd><p>Optional verified per-fit records for the 2015 correction.</p></dd>
 
 </dl></div>
     <div class="section level2">

@@ -12,7 +12,8 @@ methods.
   swain_correction = TRUE,
   dots = list(),
   fiml_sb_test = FALSE,
-  yuan_requested = FALSE
+  yuan2005_requested = FALSE,
+  yuan2015_requested = FALSE
 )
 ```
 
@@ -43,10 +44,15 @@ methods.
   Logical. If `TRUE`, append the custom SB-FIML family after resolving
   ordinary lavaan measures.
 
-- yuan_requested:
+- yuan2005_requested:
 
   Logical. If `TRUE`, collect the ordinary chi-square and its
-  dependencies for Yuan, even when not requested explicitly.
+  dependencies for Yuan 2005, even when not requested explicitly.
+
+- yuan2015_requested:
+
+  Logical. Whether to collect the ordinary test and resolve the active
+  statistic family for Yuan, Tian, and Yanagihara (2015).
 
 ## Value
 
@@ -57,7 +63,7 @@ A list with:
 - `swain_measures`: Explicitly requested derived names to check after
   postprocessing.
 
-- `yuan_measures`: Explicitly requested Yuan-derived names.
+- `yuan2005_measures`: Explicitly requested Yuan 2005-derived names.
 
 - `lav_opts`: The updated lavaan options (baseline, fast-fit options,
   and user overrides applied).

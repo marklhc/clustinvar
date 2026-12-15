@@ -3,8 +3,8 @@
 Convenience wrapper around
 [`.apply_correction_columns()`](https://marklhc.github.io/clustinvar/reference/dot-apply_correction_columns.md)
 for adding `.bartlett` columns to an existing `cluster_fit` object
-without refitting. Bartlett's correction is the reference point for
-Yuan's correction and is included for comparison; it is not a
+without refitting. Bartlett's correction is the reference point for the
+Yuan (2005) correction and is included for comparison; it is not a
 recommended applied correction.
 
 ## Usage

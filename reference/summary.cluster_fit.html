@@ -33,7 +33,7 @@ test."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Summary of a cluster_fit object</h1>
-      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/yuan2015-production-v1/R/classes.R" class="external-link"><code>R/classes.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/R/classes.R" class="external-link"><code>R/classes.R</code></a></small>
       <div class="d-none name"><code>summary.cluster_fit.Rd</code></div>
     </div>
 
@@ -62,7 +62,10 @@ when available. Passed to <code><a href="pool_cluster_chisq.html">pool_cluster_c
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Additional arguments passed to <code><a href="pool_cluster_chisq.html">pool_cluster_chisq()</a></code>, such as <code>chisq_col</code>.</p></dd>
+<dd><p>Additional arguments passed to <code><a href="pool_cluster_chisq.html">pool_cluster_chisq()</a></code>, such as <code>chisq_col</code>.
+To summarize Yuan 2005 or Yuan 2015 statistics, pass <code>use_swain = FALSE</code> with
+the corresponding chi-square column, such as <code>"chisq.yuan2015"</code>,
+<code>"chisq.scaled.yuan2015"</code>, or <code>"chisq.yuan2005"</code> (legacy Yuan 2005).</p></dd>
 
 </dl></div>
     <div class="section level2">

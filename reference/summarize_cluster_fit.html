@@ -39,7 +39,7 @@ cutoff is supplied, the proportion of used values at or below the cutoff."></hea
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Summarize the Distribution of Per-Cluster Fit Measures</h1>
-      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/yuan2015-production-v1/R/summarize-cluster-fit.R" class="external-link"><code>R/summarize-cluster-fit.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/R/summarize-cluster-fit.R" class="external-link"><code>R/summarize-cluster-fit.R</code></a></small>
       <div class="d-none name"><code>summarize_cluster_fit.Rd</code></div>
     </div>
 
@@ -67,7 +67,8 @@ cutoff is supplied, the proportion of used values at or below the cutoff.</p>
 <dt id="arg-measures">measures<a class="anchor" aria-label="anchor" href="#arg-measures"></a></dt>
 <dd><p>Character or NULL. Measure (column) names to summarize.
 <code>NULL</code> (default) selects every RMSEA variant column present in <code>x</code>
-(<code>rmsea.sb.fiml.swain</code>, <code>rmsea.sb.fiml</code>, <code>rmsea.scaled.swain</code>, <code>rmsea.robust.swain</code>, <code>rmsea.swain</code>,
+(the <code>.yuan2015</code> variants, <code>rmsea.sb.fiml.yuan2005</code>, <code>rmsea.sb.fiml.swain</code>, <code>rmsea.sb.fiml</code>,
+<code>rmsea.scaled.swain</code>, <code>rmsea.robust.swain</code>, <code>rmsea.swain</code>, <code>rmsea.yuan2005</code>,
 <code>rmsea.scaled</code>, <code>rmsea.robust</code>, <code>rmsea</code>), plus <code>srmr</code> when present. Each
 requested name must be an actual column of <code>x</code>; explicit names select
 exactly those columns and never silently fall back to another variant.

@@ -15,7 +15,7 @@ required only for CFI and TLI, not robust RMSEA.
   fit_indices,
   likelihood,
   selected_chisq_col,
-  swain = FALSE
+  correction = ""
 )
 ```
 
@@ -41,9 +41,10 @@ required only for CFI and TLI, not robust RMSEA.
 
   Effective selected target statistic column.
 
-- swain:
+- correction:
 
-  Whether to compute the experimental Swain variant.
+  Empty for uncorrected indices, `"swain"` or `"yuan2015"` for the
+  experimental target-only variants.
 
 ## Value
 

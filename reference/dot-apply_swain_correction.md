@@ -65,8 +65,8 @@ Data frame with the base columns unchanged and new columns added:
 - `<rmsea>.swain`: Swain-corrected RMSEA (`c_hat = 1`)
 
 - `<rmsea.robust>.swain`: Swain-corrected robust RMSEA (using the
-  scaling factor as `c_hat`), when robust RMSEA and the scaling factor
-  are available
+  scaling factor as `c_hat`), only when base robust RMSEA is finite and
+  the scaled statistic is verified to use pure scaling
 
 - `c.swain`: the correction factor
 

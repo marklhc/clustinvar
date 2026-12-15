@@ -33,7 +33,7 @@ test, handling both scaled (robust) and unscaled estimators."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Pool Cluster-Level Chi-Square Statistics into an Omnibus Test</h1>
-      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/yuan2015-production-v1/R/pool_cluster_chisq.R" class="external-link"><code>R/pool_cluster_chisq.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/marklhc/clustinvar/blob/master/R/pool_cluster_chisq.R" class="external-link"><code>R/pool_cluster_chisq.R</code></a></small>
       <div class="d-none name"><code>pool_cluster_chisq.Rd</code></div>
     </div>
 
@@ -125,12 +125,20 @@ Details). An entirely unusable selected <code>.swain</code> column is an error.<
 from. One of <code>"chisq"</code> (unscaled ML), <code>"chisq.scaled"</code> (e.g., MLR),
 or <code>"chisq.sb.fiml"</code> (custom SB-FIML). The corresponding <code>.swain</code>
 column is used when available and <code>use_swain = TRUE</code>. Use
-<code>chisq_col = "chisq.yuan", use_swain = FALSE</code> to sum the Yuan-corrected
-statistics from <code><a href="cluster_fit.html">cluster_fit()</a></code>, without a second correction or
-substitution for unavailable corrections. Select
-<code>chisq_col = "chisq.sb.fiml.yuan", use_swain = FALSE</code> for empirical
-Yuan sensitivity on the custom SB-FIML statistic. The research-only inputs
-<code>"chisq.bartlett"</code>, <code>"chisq.scaled.yuan"</code>, and <code>"chisq.scaled.bartlett"</code>
+<code>use_swain = FALSE</code> with <code>"chisq.yuan2005"</code> to pool Yuan 2005 or
+<code>"chisq.sb.fiml.yuan2005"</code> for its custom SB-FIML sensitivity statistic.
+With <code>use_swain = FALSE</code>, select <code>"chisq.yuan2015"</code>, <code>"chisq.scaled.yuan2015"</code>, or
+<code>"chisq.sb.fiml.yuan2015"</code> for verified Yuan 2015 statistics. The pooled
+p-value is nominal; the scaled option is heuristic and retains the
+legacy exclusions for MLMV and MLMVS. RMSEA for incomplete FIML and
+custom SB-FIML is descriptive.
+Verified, finite Yuan 2015 statistics from structurally inadmissible fits
+are included with an extrapolation note. The calibration study excluded
+inadmissible fits and does not validate this extension. Use
+<code><a href="filter_clusters.html">filter_clusters()</a></code> before pooling to require structural admissibility.
+For both corrections, unusable corrected statistics are omitted rather
+than replaced by base statistics. The research-only inputs
+<code>"chisq.bartlett"</code>, <code>"chisq.scaled.yuan2005"</code>, and <code>"chisq.scaled.bartlett"</code>
 also require <code>use_swain = FALSE</code>; scaled inputs still use the legacy
 scaled reweighting. Defaults to <code>NULL</code>,
 which auto-detects the column from the <code>chisq_family</code> attribute
@@ -141,14 +149,19 @@ which auto-detects the column from the <code>chisq_family</code> attribute
 <dd><p>Character or NULL. Optional pooled fit indices to compute.
 Supported names: <code>"cfi"</code> and <code>"tli"</code> (computed from pooled target and
 baseline totals, honoring the <code>use_swain</code> selection with a separate,
-model-specific baseline Swain factor), and <code>"srmr.rms"</code> (a sample-size-weighted
+model-specific baseline factor for Swain or Yuan 2015), and <code>"srmr.rms"</code> (a sample-size-weighted
 RMS summary of per-cluster SRMR). <code>"rmsea.robust"</code>, <code>"cfi.robust"</code>, and
 <code>"tli.robust"</code> are available for the conservative supported provenance
 table; unsupported cases produce <code>NA</code> with a diagnostic.
 <code>"rmsea.robust.swain"</code> and <code>"cfi.robust.swain"</code> are experimental options
 for that same provenance when a Swain-corrected target is actually
-pooled (see Details). <code>"cfi.yuan"</code> and <code>"tli.yuan"</code> are experimental
+pooled (see Details). <code>"cfi.yuan2005"</code> and <code>"tli.yuan2005"</code> are experimental
 target-only alternatives for complete/listwise ordinary ML fits.
+<code>"rmsea.robust.yuan2015"</code>, <code>"cfi.robust.yuan2015"</code>, and
+<code>"tli.robust.yuan2015"</code> use the same experimental target-only method as
+the robust-plus-Swain indices, with a Yuan 2015 target instead. These
+indices are heuristic; use a corrected raw or scaled target and retain
+the corresponding robust scaling and baseline inputs.
 <code>cluster_lrt</code> objects accept only
 <code>"rmsea.diff.multigroup"</code> (multigroup RMSEA-D; see Details).</p></dd>
 
@@ -158,9 +171,9 @@ target-only alternatives for complete/listwise ordinary ML fits.
 chi-square confidence limits for pooled RMSEA. Supported only for
 configural, unscaled standard ML fits with complete continuous data
 and fitting provenance. Supported selections are uncorrected
-<code>"chisq"</code> or Yuan/Bartlett-corrected <code>"chisq.yuan"</code>/<code>"chisq.bartlett"</code>,
+<code>"chisq"</code> or corrected <code>"chisq.yuan2005"</code>/<code>"chisq.yuan2015"</code>/<code>"chisq.bartlett"</code>,
 with <code>use_swain = FALSE</code>. For FIML, limits are available only when
-pooling ordinary <code>"chisq.yuan"</code> and all contributors are verified
+pooling ordinary <code>"chisq.yuan2005"</code> or <code>"chisq.yuan2015"</code> and all contributors are verified
 complete before any case removal. No interval is validated for
 incomplete FIML or custom SB-FIML. Defaults to <code>FALSE</code>.</p></dd>
 
@@ -213,10 +226,11 @@ In legacy pooling, a missing or malformed <code>n_j</code> column (not a real
 numeric vector) makes <code>n_total</code>, <code>rmsea</code>, and size-dependent optional
 indices unavailable without changing the omnibus test. SB-FIML pooling
 requires the <code>n_j</code> column to be present.</p></li>
-<li><p>Optional columns requested via <code>fit_indices</code>: <code>cfi</code>, <code>tli</code>, <code>cfi.yuan</code>,
-<code>tli.yuan</code>, <code>srmr.rms</code>,
+<li><p>Optional columns requested via <code>fit_indices</code>: <code>cfi</code>, <code>tli</code>, <code>cfi.yuan2005</code>,
+<code>tli.yuan2005</code>, <code>srmr.rms</code>,
 and supported robust indices <code>rmsea.robust</code>, <code>cfi.robust</code>, <code>tli.robust</code>,
-<code>rmsea.robust.swain</code>, and <code>cfi.robust.swain</code>
+<code>rmsea.robust.swain</code>, <code>cfi.robust.swain</code>, <code>rmsea.robust.yuan2015</code>,
+<code>cfi.robust.yuan2015</code>, and <code>tli.robust.yuan2015</code>
 (unsupported robust cases are <code>NA</code> with diagnostics). For <code>cluster_lrt</code>
 results, the only optional column is <code>rmsea.diff.multigroup</code>.</p></li>
 <li><p>For <code>pooling = "satterthwaite"</code>, the chi-square column is
@@ -232,8 +246,11 @@ mode, and the result carries <code>pooling = "satterthwaite"</code>,
 identifies omnibus contributors when IDs are available. Under legacy
 pooling, <code>chisq_source</code> names the per-cluster column actually used, and
 <code>swain_fallback_note</code> records any fallback to the other column in the
-selected family. These attributes are printed for pooled objects and
-are also available for plain data-frame results. <code>cfi_tli_included_clusters</code> identifies the cohort
+selected family. If any Yuan 2015 contributors are structurally inadmissible,
+<code>yuan2015_inadmissible</code> records their IDs and <code>pooling_note</code> flags the
+extrapolation. Source, fallback, and pooling notes are printed for pooled
+objects. Source and fallback attributes are also available for plain
+data-frame results. <code>cfi_tli_included_clusters</code> identifies the cohort
 used for ordinary CFI/TLI when requested and IDs are available;
 <code>cfi_tli_cohort_note</code> describes any reduction due to the matching
 requirements. <code>constrained_cohort_note</code> describes changes to the cohort or
@@ -248,7 +265,10 @@ when available, the remaining count, and the printed message); a warning names
 the omitted clusters. When base statistics are available but no selected
 Swain-corrected result can be pooled, use <code>use_swain = FALSE</code>.
 <code>swain_saturated_clusters</code> identifies the verified saturated clusters
-retained as zero contributions in Swain-corrected absolute-fit pooling.</p>
+retained as zero contributions in Swain-corrected absolute-fit pooling.
+Yuan 2005 and Yuan 2015 selections use the same pattern with
+<code>yuan2005_omitted</code>/<code>yuan2005_saturated_clusters</code> and
+<code>yuan2015_omitted</code>/<code>yuan2015_saturated_clusters</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -268,7 +288,7 @@ are nominal reference tail areas, not calibrated joint tests of
 configural fit or invariance; the result carries a <code>p_value_note</code>
 attribute recording this. RMSEA confidence intervals and matching
 baseline/robust indices are not available for this family. The
-<code>"chisq.sb.fiml.yuan"</code> variant likewise sums the selected statistics
+<code>"chisq.sb.fiml.yuan2005"</code> variant likewise sums the selected statistics
 and is restricted to independent configural fits wherever the
 constraint is known. Its reference tail area and descriptive RMSEA
 are labeled as empirical sensitivity results using retained sample
@@ -307,13 +327,13 @@ as zero. Retained blocks count toward the pooled cluster count and sample
 size and can contribute their matching baseline statistics to CFI/TLI.
 When all retained blocks are saturated, pooled p-value and RMSEA are
 undefined. Unverified zero-df rows without a correction remain omitted.
-Yuan pooling likewise retains zero-df rows only when a saturated configural
-fit was verified and recorded. Unavailable Yuan corrections are omitted
+Yuan 2005 pooling likewise retains zero-df rows only when a saturated configural
+fit was verified and recorded. Unavailable Yuan 2005 corrections are omitted
 rather than replaced with uncorrected statistics. If any contributor
-to ordinary <code>"chisq.yuan"</code> pooling used incomplete FIML, both the
+to ordinary <code>"chisq.yuan2005"</code> pooling used incomplete FIML, both the
 pooled nominal p-value and descriptive RMSEA are labeled empirical
 sensitivity results, including for configural fits. The attributes
-<code>yuan_contributor_modes</code> and <code>yuan_sensitivity_clusters</code> identify
+<code>yuan2005_contributor_modes</code> and <code>yuan2005_sensitivity_clusters</code> identify
 the actual contributing modes and sensitivity cluster IDs.
 Per-cluster Swain calculations can use fractional MLMVS df; neither that
 application nor the extension to robust-adjusted tests has been separately
@@ -321,8 +341,9 @@ validated. Use MLMVS without Swain for robust inference. This does not
 make MLMVS eligible for legacy scaled pooling.</p>
 <p>Pooling requires finite, nonnegative chi-square and df values. Scaled pooling
 also requires finite, positive <code>chisq.scaling.factor</code> values, except for
-saturated clusters with zero chi-square and df. Scaled pooling is unavailable
-for scaled-and-shifted (<code>"MLMV"</code>) and mean/variance-adjusted (<code>"MLMVS"</code>)
+saturated clusters with zero chi-square and df. Legacy scaled pooling,
+including <code>"chisq.scaled.yuan2015"</code>, is unavailable for
+scaled-and-shifted (<code>"MLMV"</code>) and mean/variance-adjusted (<code>"MLMVS"</code>)
 tests when identified by stored provenance, robust-test metadata, or retained
 lavaan fits. For MLMV, multiplication by the scaling factor does not recover
 raw T because of the shift. MLMVS is unshifted and multiplication does recover
@@ -392,17 +413,17 @@ With scaled statistics, the printed summary labels ordinary <code>cfi</code> and
 as "scaled statistic" indices, distinct from <code>cfi.robust</code> and <code>tli.robust</code>.
 When only the other family's baseline pair is available, CFI/TLI are
 <code>NA</code> with a diagnostic; omnibus inference is unchanged. Ordinary CFI/TLI
-are also unavailable for Yuan- or Bartlett-corrected statistics because
+are also unavailable for Yuan 2005- or Bartlett-corrected statistics because
 they do not use the experimental target-only correction.
-Instead, <code>cfi.yuan</code> and <code>tli.yuan</code> compare the summed Yuan-corrected
+Instead, <code>cfi.yuan2005</code> and <code>tli.yuan2005</code> compare the summed Yuan 2005-corrected
 targets to the summed uncorrected ordinary ML independence baselines.
-Request a baseline-relative <code>fit_measures</code> name such as <code>"cfi.yuan"</code>
-in <code><a href="cluster_fit.html">cluster_fit()</a></code> with <code>small_sample_correction = "yuan"</code>. Select
-<code>chisq_col = "chisq.yuan"</code> or <code>"chisq"</code> with <code>use_swain = FALSE</code>.
+Request a baseline-relative <code>fit_measures</code> name such as <code>"cfi.yuan2005"</code>
+in <code><a href="cluster_fit.html">cluster_fit()</a></code> with <code>small_sample_correction = "yuan2005"</code>. Select
+<code>chisq_col = "chisq.yuan2005"</code> or <code>"chisq"</code> with <code>use_swain = FALSE</code>.
 The indices require verified matched corrected targets and baselines for
 every selected omnibus contributor; they never silently shrink that
 cohort or fall back to a scaled or corrected baseline. If available,
-<code>yuan_cfi_tli_included_clusters</code> records their cluster IDs. They are not
+<code>yuan2005_cfi_tli_included_clusters</code> records their cluster IDs. They are not
 available for incomplete FIML or for SB-FIML.
 <code>srmr.rms</code> is a
 sample-size-weighted residual summary, <code>sqrt(sum(w_j * srmr_j^2) / sum(w_j))</code> with <code>w_j = n_j - 1</code> under Wishart and <code>w_j = n_j</code> under normal

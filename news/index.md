@@ -28,6 +28,52 @@
 ### Measurement invariance
 
 - [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
+  and metric
+  [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+  profiles support continuous, unweighted listwise MLM fits with Wishart
+  likelihood. The joint trace is calculated from the exact retained
+  cases and distributed fits, without multigroup refits. The
+  Satorra-Bentler configural-versus-metric difference test is reported
+  separately from the unscaled profile LR, whose MLM tail areas are
+  nominal. The robust metric endpoint matches lavaan’s sample-size
+  optimization weights while reporting the Wishart discrepancy with
+  sample-size-minus-one weights. The same robust endpoint reports robust
+  metric RMSEA and robust RMSEA-D point estimates with Wishart
+  normalization. `metric_rmsea_swain = TRUE` adds a separate
+  experimental Swain-adjusted absolute robust metric RMSEA; it does not
+  adjust RMSEA-D or inference. The profile uncertainty remains
+  model-based.
+
+- [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)
+  and scalar
+  [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+  profiles also support continuous, unweighted listwise MLM with Wishart
+  likelihood. Distributed traces from the full empirical mean–covariance
+  Gamma provide separate Satorra-Bentler tests and robust RMSEA-D
+  estimates against configural and an internal distributed metric
+  endpoint, plus absolute robust scalar RMSEA. No multigroup refits are
+  required. If scalar MD covariance is unavailable, median configural
+  coordinates start the profile without dropping clusters or reporting
+  MD inference. The unscaled scalar-versus-configural LR has nominal
+  tail areas under MLM. `scalar_rmsea_swain = TRUE` reports a separate
+  experimental absolute robust RMSEA estimate, extrapolating Swain’s
+  covariance-only algebra to scalar mean restrictions without scalar
+  simulation validation. The default indices, RMSEA-D, and tests are
+  unchanged.
+
+- Metric and scalar MLM Wishart profiles optionally report absolute
+  robust CFI (`cfi_robust = TRUE`) and experimental target-only Swain
+  CFI (`cfi_robust_swain = TRUE`, which also requests robust CFI). The
+  two estimates share an analytic same-case independence baseline and
+  its empirical trace, without additional fits. The Swain estimate is
+  independent of the RMSEA and configural Swain switches and
+  extrapolates to scalar mean restrictions without scalar validation.
+  Baseline failures affect only CFI; a failed nested comparison does not
+  suppress verified absolute fit indices. Metric fit indices also report
+  a stable `vs_configural` comparison entry, and the print methods show
+  requested CFI estimates or their unavailability.
+
+- [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
   and
   [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)
   support minimum-distance tests from retained normal-likelihood MLR
@@ -95,34 +141,51 @@
 
 ### Small-sample corrections
 
-- [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
-  accepts `small_sample_correction = "swain"`, `"none"`, or `"yuan"`.
-  Swain remains the default and existing `swain_correction` calls still
-  work. Yuan adds corrected results alongside the uncorrected statistics
-  for eligible ordinary ML covariance tests with listwise-complete
-  observations or Wishart moments. Verified complete normal-ML FIML uses
-  the same correction as normal listwise ML. Incomplete normal-ML FIML
-  and custom SB-FIML support empirical sensitivity analyses with
-  retained N, nominal p-values, and descriptive RMSEA (no validated
-  confidence intervals). Pool ordinary Yuan explicitly with
-  `chisq_col = "chisq.yuan", use_swain = FALSE`. For independent
-  configural custom SB-FIML, select `"chisq.sb.fiml.yuan"` instead.
-  Available per-cluster and pooled `cfi.yuan` and `tli.yuan` compare
-  Yuan-corrected targets to matching uncorrected independence baselines
-  for eligible complete/listwise ordinary ML. They are experimental, and
-  do not change ordinary CFI/TLI or SRMR.
-
-- Internal
-  [`.with_yuan_correction()`](https://marklhc.github.io/clustinvar/reference/dot-with_yuan_correction.md)
+- `"yuan"` and `"yuan2015"` select Yuan, Tian & Yanagihara (2015) and
+  add `.yuan2015` chi-square, p-value, and available RMSEA columns for
+  verified ML-family fits, including heuristic scaled tests and
+  retained-N sensitivities for incomplete FIML and SB-FIML. Small
+  retained samples (`N < max(50, 2*p)`) and `p < 6` trigger one warning
+  and row notes, without discarding the correction. Swain remains the
+  default for ordinary ML; invariance inference is unchanged.
+- Converged, verified covariance-only fits that are structurally
+  inadmissible now receive Yuan 2015 corrections with an extrapolation
+  note. The study excluded these fits, so its calibration evidence does
+  not validate this extension. Structural admissibility and
+  metric/scalar eligibility are unchanged.
+- Pool Yuan 2015 with `use_swain = FALSE` and
+  `chisq_col = "chisq.yuan2015"`, `"chisq.scaled.yuan2015"`, or
+  `"chisq.sb.fiml.yuan2015"`. Eligible results provide pooled RMSEA,
+  approximate intervals, or experimental robust indices; pooled tails
+  are nominal. Pooling includes finite verified statistics from
+  structurally inadmissible fits, records their IDs in
+  `yuan2015_inadmissible`, and prints an extrapolation note.
+  [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
+  still drops such rows by default and prioritizes corrected p-values
+  and RMSEA and no longer has a `p_value_family` argument.
+  `configural_diagnostics = "yuan"` or `"yuan2015"` exposes stored 2015
+  diagnostics without changing estimation in
+  [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
   and
-  [`.with_bartlett_correction()`](https://marklhc.github.io/clustinvar/reference/dot-with_bartlett_correction.md)
-  add `.yuan` and `.bartlett` columns to an existing `cluster_fit`
-  without refitting. The factors follow Herzog and Boomsma (2009): Yuan
-  is `1 - (2k + 2p + 7)/(6n)` and Bartlett is `1 - (4k + 2p + 5)/(6n)`,
-  where `k` is the number of latent variables. Bartlett and the
-  application of these factors to robust scaled tests remain research
-  comparisons. Approximate pooled RMSEA intervals support the unscaled
-  corrected columns for eligible configural fits.
+  [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md).
+- Swain- and Yuan 2015-corrected robust RMSEA now require finite base
+  robust RMSEA and verified pure scaling with unchanged degrees of
+  freedom. Shifted and otherwise unsupported tests return `NA` with a
+  row diagnostic; corrected ordinary and scaled RMSEA are unchanged.
+  Yuan 2015 no longer treats FIML fits as complete when originally
+  incomplete rows were dropped.
+- Select `"yuan2005"` for the legacy Yuan (2005)/Herzog–Boomsma
+  correction and its `.yuan2005` columns. This includes legacy FIML
+  sensitivities, approximate pooled RMSEA intervals for eligible
+  complete fits, and experimental `cfi.yuan2005`/`tli.yuan2005` against
+  uncorrected independence baselines.
+  [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
+  and
+  [`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md)
+  use `configural_diagnostics = "yuan2005"` to report stored Yuan 2005
+  diagnostics. Unversioned columns and pre-rename saved Yuan results are
+  rejected with migration guidance rather than silently interpreted as
+  uncorrected output.
 
 ### Profile estimation
 

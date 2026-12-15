@@ -19,8 +19,9 @@ p-value adjustment to the assembled results data frame.
   n_minus = FALSE,
   swain_issue = NULL,
   configural_provenance = NULL,
-  yuan_info = NULL,
-  yuan_indices = character()
+  yuan2005_info = NULL,
+  yuan2005_indices = character(),
+  yuan2015_info = NULL
 )
 ```
 
@@ -42,8 +43,7 @@ p-value adjustment to the assembled results data frame.
 
 - P:
 
-  Number of observed variables in the model (used by the Swain
-  correction).
+  Number of observed variables in the model.
 
 - adjust:
 
@@ -52,9 +52,9 @@ p-value adjustment to the assembled results data frame.
 
 - n_minus:
 
-  Logical. If `TRUE`, the Swain correction uses `n_j - 1` as the
-  effective sample size (for coherence with the Wishart likelihood's
-  `(n_j - 1)`-based reference chi-square). Default `FALSE`.
+  Logical. If `TRUE`, corrections use `n_j - 1` as the effective sample
+  size (for coherence with the Wishart likelihood's `(n_j - 1)`-based
+  reference chi-square). Default `FALSE`.
 
 - swain_issue:
 
@@ -67,14 +67,18 @@ p-value adjustment to the assembled results data frame.
   Optional per-row fit provenance, supplied only for configural fits to
   verify eligibility for saturated zero contributions.
 
-- yuan_info:
+- yuan2005_info:
 
-  Optional list of per-fit Yuan eligibility and dimension records.
-  Supplying it selects Yuan.
+  Optional list of per-fit Yuan 2005 eligibility and dimension records.
+  Supplying it selects Yuan 2005.
 
-- yuan_indices:
+- yuan2005_indices:
 
-  Requested experimental target-only Yuan index names.
+  Requested experimental target-only Yuan 2005 index names.
+
+- yuan2015_info:
+
+  Optional verified per-fit records for the 2015 correction.
 
 ## Value
 
