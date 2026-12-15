@@ -158,8 +158,8 @@
 #'   * `<pvalue>.swain`: p-value recomputed from the corrected chi-square
 #'   * `<rmsea>.swain`: Swain-corrected RMSEA (`c_hat = 1`)
 #'   * `<rmsea.robust>.swain`: Swain-corrected robust RMSEA (using the
-#'     scaling factor as `c_hat`), when robust RMSEA and the scaling factor
-#'     are available
+#'     scaling factor as `c_hat`), only when base robust RMSEA is finite and
+#'     the scaled statistic is verified to use pure scaling
 #'   * `c.swain`: the correction factor
 #'   * When the family is `"scaled"` and the unscaled `"chisq"` and `"df"`
 #'     columns are also present, the unscaled statistics are corrected
@@ -170,122 +170,11 @@
 .apply_swain_correction <- function(results, chisq_family, P, n_minus = FALSE,
                                     eligible = rep(TRUE, nrow(results)),
                                     configural_provenance = NULL) {
-    chisq_raw <- chisq_family$chisq
-    df_raw <- chisq_family$df
-
-    if (is.null(chisq_raw) || is.null(df_raw)) {
-        return(results)
-    }
-    if (!(chisq_raw %in% names(results)) || !(df_raw %in% names(results))) {
-        return(results)
-    }
-
-    chisq_vec <- results[[chisq_raw]]
-    df_vec <- results[[df_raw]]
-    n_vec <- results[["n_j"]]
-
-    eligible_df <- replace(df_vec, !eligible, NA_real_)
-    c_swain_vec <- .swain_correction_factor(eligible_df, n_vec, P, n_minus = n_minus)
-    chisq_swain_vec <- chisq_vec * c_swain_vec
-
-    results[[paste0(chisq_raw, ".swain")]] <- chisq_swain_vec
-    results[["c.swain"]] <- c_swain_vec
-
-    if (!is.null(chisq_family$pvalue) && chisq_family$pvalue %in% names(results)) {
-        results[[paste0(chisq_family$pvalue, ".swain")]] <- pchisq(
-            chisq_swain_vec,
-            df = df_vec,
-            lower.tail = FALSE
-        )
-    }
-
-    if (!is.null(chisq_family$rmsea) && chisq_family$rmsea %in% names(results)) {
-        results[[paste0(chisq_family$rmsea, ".swain")]] <- .swain_rmsea(
-            chisq_swain_vec,
-            df_vec,
-            n_vec,
-            c_hat = 1,
-            n_minus = n_minus
-        )
-    }
-
-    if (
-        !is.null(chisq_family$rmsea.robust) &&
-            chisq_family$rmsea.robust %in% names(results) &&
-            !is.null(chisq_family$scaling.factor) &&
-            chisq_family$scaling.factor %in% names(results)
-    ) {
-        c_hat_vec <- results[[chisq_family$scaling.factor]]
-        # Robust RMSEA uses the unscaled statistic.
-        chisq_std_swain_vec <- chisq_swain_vec * c_hat_vec
-        results[[paste0(chisq_family$rmsea.robust, ".swain")]] <- .swain_rmsea(
-            chisq_std_swain_vec,
-            df_vec,
-            n_vec,
-            c_hat = c_hat_vec,
-            n_minus = n_minus
-        )
-    }
-
-    # Keep corrected unscaled statistics available when both families are requested.
-    if (
-        "chisq" %in% names(results) &&
-        "df" %in% names(results) &&
-        chisq_raw != "chisq" &&
-        !"chisq.swain" %in% names(results)
-    ) {
-        chisq_unscaled_vec <- results[["chisq"]]
-        df_unscaled_vec <- results[["df"]]
-        eligible_df <- replace(df_unscaled_vec, !eligible, NA_real_)
-        c_unscaled <- .swain_correction_factor(eligible_df, n_vec, P, n_minus = n_minus)
-        chisq_unscaled_swain <- chisq_unscaled_vec * c_unscaled
-        results[["chisq.swain"]] <- chisq_unscaled_swain
-
-        if ("pvalue" %in% names(results)) {
-            results[["pvalue.swain"]] <- pchisq(
-                chisq_unscaled_swain,
-                df = df_unscaled_vec,
-                lower.tail = FALSE
-            )
-        }
-
-        if ("rmsea" %in% names(results)) {
-            results[["rmsea.swain"]] <- .swain_rmsea(
-                chisq_unscaled_swain,
-                df_unscaled_vec,
-                n_vec,
-                c_hat = 1,
-                n_minus = n_minus
-            )
-        }
-    }
-
-    # A saturated block has no factor or local test. Carry its zero
-    # discrepancy into absolute-fit pooling without changing local indices.
-    if (chisq_raw == "chisq" && df_raw == "df" && !is.null(configural_provenance)) {
-        n_eff <- if (n_minus) n_vec - 1 else n_vec
-        roundoff <- 100 * .Machine$double.eps * pmax(1, P) * n_eff
-        # Optional fit-measure diagnostics do not invalidate the standard test.
-        candidates <- which(eligible & results$admissible &
-            df_vec == 0 & is.finite(chisq_vec) & is.finite(n_eff) & n_eff > 0 &
-            abs(chisq_vec) <= roundoff)
-        verified <- vapply(configural_provenance[candidates], function(p) {
-            tests <- .provenance_test_parts(p)
-            identical(p$estimator, "ML") && identical(p$estimator.effective, "ML") &&
-                identical(tests, "standard") &&
-                isTRUE(p$likelihood %in% c("normal", "wishart")) &&
-                identical(p$missing, "listwise") && identical(p$unbounded, "TRUE")
-        }, logical(1))
-        saturated <- candidates[verified]
-        if (length(saturated)) {
-            results[["chisq.swain"]][saturated] <- 0
-            attr(results, "swain_saturated") <- stats::setNames(
-                rep(list(TRUE), length(saturated)), as.character(results$cluster[saturated])
-            )
-        }
-    }
-
-    results
+    .apply_correction_columns(
+        results, chisq_family, P, k = 0, n_minus = n_minus,
+        eligible = eligible, configural_provenance = configural_provenance,
+        suffix = "swain", factor_fun = .swain_factor_k
+    )
 }
 
 # Verify the local modeled moment space, not the number of free intercepts.
@@ -293,7 +182,8 @@
 # The mean rank at fixed covariance is rank(Delta) - rank(Delta_cov), both on
 # the equality-constrained tangent. Compare model df with the joint rank as a
 # guard against unidentified/nonregular models and incompatible Jacobians.
-.ordinary_swain_issue <- function(fit, verify_zero_df = FALSE) {
+.ordinary_swain_issue <- function(fit, verify_zero_df = FALSE,
+                                  verify_covariance_rank = FALSE) {
     unverified <- "Swain unavailable: covariance-only degrees of freedom could not be verified"
     tryCatch({
         opts <- lavaan::lavInspect(fit, "options")
@@ -307,9 +197,9 @@
             return(unverified)
         }
         has_means <- isTRUE(opts$meanstructure)
-        if (!has_means && !verify_zero_df) return("")
+        if (!has_means && !verify_zero_df && !verify_covariance_rank) return("")
         df <- lavaan::lavInspect(fit, "test")$standard$df
-        if (!has_means && !isTRUE(df == 0)) return("")
+        if (!has_means && !isTRUE(df == 0) && !verify_covariance_rank) return("")
 
         pt <- lavaan::partable(fit)
         free <- pt$free > 0L
@@ -328,14 +218,35 @@
             return(unverified)
         }
         if (nrow(eq) && ncol(eq) != ncol(delta)) return(unverified)
-        if (verify_zero_df && df == 0 && ncol(delta)) {
+        if ((verify_covariance_rank || (verify_zero_df && df == 0)) && ncol(delta)) {
             # Balance the moment and parameter bases before measuring rank.
             # The equality Jacobian acts on the same parameter coordinates.
-            row_scale <- apply(abs(delta), 1L, max)
-            row_scale[row_scale == 0] <- 1
+            if (verify_covariance_rank) {
+                # Yuan2015 needs unit-free moments: row maxima can inherit
+                # the units of whichever parameter dominates that row.
+                sd <- sqrt(diag(lavaan::lavInspect(fit, "sampstat")$cov))
+                sd_outer <- tcrossprod(sd)
+                row_scale <- c(if (has_means) sd,
+                               sd_outer[lower.tri(sd_outer, diag = TRUE)])
+                if (length(row_scale) != nrow(delta) ||
+                    any(!is.finite(row_scale) | row_scale <= 0)) return(unverified)
+            } else {
+                row_scale <- apply(abs(delta), 1L, max)
+                row_scale[row_scale == 0] <- 1
+            }
             delta <- delta / row_scale
             col_scale <- apply(abs(delta), 2L, max)
-            if (nrow(eq)) col_scale <- pmax(col_scale, apply(abs(eq), 2L, max))
+            if (nrow(eq)) {
+                eq_col_scale <- apply(abs(eq), 2L, max)
+                if (verify_covariance_rank) {
+                    # An equality can identify a parameter whose moment
+                    # derivative vanishes. Only then use its equality scale.
+                    zero <- col_scale == 0
+                    col_scale[zero] <- eq_col_scale[zero]
+                } else {
+                    col_scale <- pmax(col_scale, eq_col_scale)
+                }
+            }
             col_scale[col_scale == 0] <- 1
             delta <- sweep(delta, 2L, col_scale, "/")
             if (nrow(eq)) {
@@ -355,7 +266,8 @@
         }
         rank <- function(x) if (!ncol(x)) 0L else sum(svd(x, nu = 0L, nv = 0L)$d > tol)
         r_joint <- rank(delta)
-        if (nrow(delta) - r_joint != df) return(unverified)
+        if (nrow(delta) - r_joint != df ||
+            (verify_covariance_rank && r_joint != ncol(delta))) return(unverified)
         if (!has_means) return("")
         r_cov <- rank(delta[-seq_len(p), , drop = FALSE])
         if (r_joint - r_cov == p) "" else

@@ -148,7 +148,12 @@
 #'   `fit_indices$cfi_swain` entries use the same value and diagnostic
 #'   fields as the metric profile. An unavailable baseline affects only
 #'   these entries. `trace` records accepted
-#'   states. Optional `lavaan_fits` contains conditional fits. Profile
+#'   states. Optional `lavaan_fits` contains conditional fits. With
+#'   `configural_diagnostics = "yuan2005"`, `diagnostics$configural_yuan2005` is the
+#'   selected Yuan 2005 configural table; `"yuan"` or `"yuan2015"` instead returns
+#'   `diagnostics$configural_yuan2015` with the Yuan 2015 columns.
+#'   Both tables have stored records and adjusted p-values
+#'   preserved, but without the retained configural lavaan fits. Profile
 #'   statuses include `finite_step`, `score_converged`, `maximum_steps`,
 #'   `objective_stalled`, `line_search_failed`, `nuisance_not_converged`,
 #'   `initial_inadmissible`, and `initial_profile_failed`.
@@ -164,7 +169,8 @@
 #' @export
 cluster_scalar <- function(x, marker, method = c("profile", "md"),
                            clusters = NULL, max_steps = 10L, control = list(),
-                           return_lavaan = FALSE, scalar_rmsea_swain = FALSE,
+                           return_lavaan = FALSE, configural_diagnostics = NULL,
+                           scalar_rmsea_swain = FALSE,
                            cfi_robust = FALSE, cfi_robust_swain = FALSE) {
     call <- match.call()
     .reject_invariance_wrapper(x, "`x`")
@@ -191,6 +197,8 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
     }
     selected <- .select_cluster_rows(x, clusters)
     if (nrow(selected) < 2L) stop("At least two selected clusters are required.", call. = FALSE)
+    configural_diagnostics <- .resolve_configural_diagnostics(configural_diagnostics)
+    stored_diagnostics <- .invariance_configural_diagnostics(selected, configural_diagnostics)
     controls <- .metric_control(control)
     collected <- .metric_collect(selected, marker, verify_endpoint = method == "profile",
                                  allow_mlm = method == "profile",
@@ -342,6 +350,9 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
         }
         result$profile["likelihood_ratio"] <- list(lr)
         if (!is.null(profiling$lr_note)) result$profile$likelihood_ratio_note <- profiling$lr_note
+    }
+    if (!is.null(stored_diagnostics)) {
+        result$diagnostics[[paste0("configural_", configural_diagnostics)]] <- stored_diagnostics
     }
     class(result) <- "cluster_scalar"
     result

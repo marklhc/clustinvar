@@ -42,7 +42,7 @@ The test subtracts consecutive unrounded global discrepancies and
 degrees of freedom, counting common parameters just once. In particular,
 metric versus scalar tests the additional intercept restrictions, not
 the scalar model against the configural model. It does not compare
-conditional lavaan fits as joint models or use Swain corrections or
+conditional lavaan fits as joint models or use Swain or Yuan corrections or
 adjusted p-values. The chi-square reference is asymptotic and assumes
 independent clusters and regular, locally identified interior solutions.
 }

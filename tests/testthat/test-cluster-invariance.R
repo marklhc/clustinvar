@@ -42,6 +42,222 @@ invariance_profile_data <- function() {
     }))
 }
 
+test_that("fresh configural Yuan 2005 matches Wishart moment fits and retained sample sizes", {
+    dat <- invariance_profile_data()
+    dat$y4 <- rowMeans(dat[c("y1", "y2", "y3")]) + rnorm(nrow(dat))
+    dat$y4[1L] <- NA_real_
+    model <- "f =~ y1 + y2 + y3 + y4"
+    fit <- function(model, ...) cluster_invariance(dat, "country", model,
+        clusters = c("c3", "c1"), return_lavaan = FALSE, ...)$configural
+    raw <- fit(model, small_sample_correction = "yuan2005")
+    plain <- fit(model, small_sample_correction = "none")
+    base <- c("chisq", "df", "pvalue", "rmsea", "admissible", "admissibility_note")
+    expect_equal(as.data.frame(raw)[base], as.data.frame(plain)[base])
+    expect_identical(raw$cluster, c("c1", "c3"))
+    expect_equal(raw$n_j, c(59, 100))
+    expect_null(attr(raw, "lavaan_fits"))
+    expect_false(any(endsWith(names(raw), ".swain")))
+    expect_equal(raw$c.yuan2005, 1 - 17 / (6 * (raw$n_j - 1)))
+    expect_equal(raw$chisq.yuan2005, raw$chisq * raw$c.yuan2005)
+    expect_equal(raw$pvalue.yuan2005.adj, stats::p.adjust(raw$pvalue.yuan2005, "BH"))
+
+    groups <- split(dat[stats::complete.cases(dat), -1L], dat$country[stats::complete.cases(dat)])
+    args <- list(model = model, sample.cov = lapply(groups, stats::cov),
+        sample.mean = lapply(groups, colMeans),
+        sample.nobs = vapply(groups, nrow, integer(1)),
+        return_lavaan = FALSE, small_sample_correction = "yuan2005")
+    moments <- do.call(cluster_invariance, c(args, list(clusters = raw$cluster)))$configural
+    for (nm in c("sample.cov", "sample.mean", "sample.nobs")) {
+        args[[nm]] <- args[[nm]][raw$cluster]
+    }
+    reference <- do.call(cluster_fit, args)
+    for (nm in c("chisq.yuan2005", "c.yuan2005", "pvalue.yuan2005", "pvalue.yuan2005.adj", "rmsea.yuan2005")) {
+        expect_equal(raw[[nm]], moments[[nm]], tolerance = 1e-8)
+        expect_equal(moments[[nm]], reference[[nm]])
+    }
+    pooled <- pool_cluster_chisq(raw, chisq_col = "chisq.yuan2005", use_swain = FALSE)
+    expect_equal(pooled$chisq.yuan2005, sum(raw$chisq.yuan2005))
+
+    restricted <- fit(paste(model, "y1 ~ 0*1", sep = "\n"),
+        small_sample_correction = "yuan2005")
+    expect_true(all(is.na(restricted$chisq.yuan2005)))
+    expect_match(restricted$note, "restrictions on the observed means", all = TRUE)
+})
+
+test_that("stored configural Yuan 2005 reuse preserves adjusted columns and keyed records", {
+    dat <- invariance_profile_data()
+    dat$y4 <- rowMeans(dat[c("y1", "y2", "y3")]) + rnorm(nrow(dat))
+    model <- "f =~ y1 + y2 + y3 + y4"
+    fresh <- cluster_invariance(dat, "country", model, return_lavaan = FALSE,
+        small_sample_correction = "yuan2005")
+    expect_null(fresh$configural_test)
+    cols <- setdiff(names(fresh$configural), "cluster")
+    projected <- unserialize(serialize(fresh$configural[3:1, cols, drop = FALSE], NULL))
+    reused <- cluster_invariance(projected, clusters = c("c1", "c3"), adjust = NULL,
+        small_sample_correction = "yuan2005")
+    expect_identical(.pool_cluster_ids(reused$configural), c("c3", "c1"))
+    expect_identical(names(attr(reused$configural, "yuan2005_info")), c("c3", "c1"))
+    expect_identical(reused$configural$pvalue.yuan2005.adj, fresh$configural$pvalue.yuan2005.adj[c(3, 1)])
+    for (opts in list(list(), list(small_sample_correction = "none"))) {
+        expect_identical(do.call(cluster_invariance, c(list(projected), opts))$configural, projected)
+    }
+    no_record <- projected
+    attr(no_record, "yuan2005_info") <- NULL
+    expect_error(cluster_invariance(no_record, small_sample_correction = "yuan2005"),
+        "Yuan 2005 columns and records")
+    expect_error(cluster_invariance(projected[, setdiff(cols, "chisq.yuan2005"), drop = FALSE],
+        small_sample_correction = "yuan2005"), "Yuan 2005 columns and records")
+
+    dat$y4[1L] <- NA_real_
+    fiml <- cluster_fit(dat, "country", model, likelihood = "normal", missing = "ml",
+        small_sample_correction = "yuan2005", warn = FALSE)
+    expect_identical(cluster_invariance(fiml, small_sample_correction = "yuan2005")$configural, fiml)
+    expect_error(cluster_invariance(fiml, small_sample_correction = "yuan"),
+        "Yuan 2015 columns and records")
+    expect_identical(vapply(.yuan2005_records(fiml), `[[`, character(1), "mode"),
+        c("incomplete_fiml_sensitivity", "complete_fiml", "complete_fiml"))
+})
+
+test_that("the configural Yuan 2015 selector preserves defaults and inference boundaries", {
+    dat <- invariance_profile_data()
+    fit <- function(...) suppressWarnings(cluster_invariance(dat, "country", "f =~ y1 + y2 + y3", ...))
+    expect_true("chisq.swain" %in% names(fit()$configural))
+    expect_false("chisq.swain" %in% names(fit(small_sample_correction = "none")$configural))
+    expect_error(fit(small_sample_correction = "yuan2005", swain_correction = TRUE),
+        "Conflicting.*swain_correction")
+    expect_error(fit(small_sample_correction = "y"), "small_sample_correction.*must be")
+    expect_error(fit(small_sample_correction = "yuan2005", likelihood = "normal"), "wishart")
+    expect_error(fit(small_sample_correction = "yuan2005", estimator = "MLR"), "ordinary ML")
+    robust <- fit(estimator = "MLR")
+    expect_false("chisq.scaled.swain" %in% names(robust$configural))
+    robust_swain <- fit(estimator = "MLR", small_sample_correction = "swain")
+    expect_true("chisq.scaled.swain" %in% names(robust_swain$configural))
+    expect_identical(robust$configural_test, robust_swain$configural_test)
+    robust_yuan2015 <- fit(estimator = "MLR", small_sample_correction = "yuan")
+    expect_identical(robust$configural_test, robust_yuan2015$configural_test)
+    expect_true("chisq.scaled.yuan2015" %in% names(robust_yuan2015$configural))
+    expect_identical(cluster_invariance(robust_yuan2015$configural,
+        small_sample_correction = "yuan2015")$configural, robust_yuan2015$configural)
+    expect_error(cluster_invariance(robust$configural, small_sample_correction = "swain"),
+        "do not contain `chisq.scaled.swain`")
+
+    cfg <- fit(small_sample_correction = "yuan")
+    plain_cfg <- fit(small_sample_correction = "none")
+    expect_true(all(is.na(cfg$configural$chisq.yuan2015)))
+    expect_true(all(is.na(cfg$configural$c.yuan2015)))
+    expect_null(cfg$configural_test)
+    equal <- list("loadings", c("loadings", "intercepts"))
+    profiles <- lapply(equal, function(z) fit(cluster.equal = z, marker = "y1",
+        small_sample_correction = "yuan"))
+    plain <- lapply(equal, function(z) fit(cluster.equal = z, marker = "y1",
+        small_sample_correction = "none"))
+    for (i in seq_along(equal)) {
+        expect_true("chisq.yuan2015" %in% names(profiles[[i]]$configural))
+        expect_identical(profiles[[i]]$result$md, plain[[i]]$result$md)
+        expect_false(is.null(profiles[[i]]$result$profile$likelihood_ratio))
+        expect_identical(profiles[[i]]$result$profile$likelihood_ratio,
+            plain[[i]]$result$profile$likelihood_ratio)
+        md_fit <- function(x) cluster_invariance(x$configural, cluster.equal = equal[[i]],
+            marker = "y1", method = "md")$result$md
+        expect_identical(md_fit(cfg), md_fit(plain_cfg))
+    }
+    expect_identical(stats::anova(cfg, profiles[[1L]], profiles[[2L]]),
+        stats::anova(plain_cfg, plain[[1L]], plain[[2L]]))
+
+    restricted <- cluster_invariance(dat, "country", "f =~ y1 + 0.9*y2 + y3")
+    expect_identical(cluster_lrt(restricted$configural, cfg$configural),
+        cluster_lrt(restricted$configural, plain_cfg$configural))
+})
+
+test_that("standalone estimators expose only stored Yuan 2005 diagnostics for selected rows", {
+    dat <- invariance_profile_data()
+    dat$y4 <- rowMeans(dat[c("y1", "y2", "y3")]) + rnorm(nrow(dat))
+    model <- "f =~ y1 + y2 + y3 + y4"
+    cfg <- cluster_invariance(dat, "country", model,
+        small_sample_correction = "yuan2005")$configural
+    stored <- cfg[3:1, setdiff(names(cfg), "cluster"), drop = FALSE]
+    records <- attr(stored, "yuan2005_info")
+    attr(stored, "yuan2005_info") <- records[c("c3", "c1")]
+    selected <- .select_cluster_rows(stored, c("c1", "c3"))
+    expected <- selected
+    attr(expected, "lavaan_fits") <- NULL
+    expect_true(all(is.finite(expected$pvalue.yuan2005.adj)))
+
+    for (estimator in list(cluster_metric, cluster_scalar)) {
+        for (method in c("md", "profile")) {
+            plain <- estimator(stored, "y1", method = method, clusters = c("c1", "c3"))
+            got <- estimator(stored, "y1", method = method, clusters = c("c1", "c3"),
+                configural_diagnostics = "yuan2005")
+            expect_false("configural_yuan2005" %in% names(plain$diagnostics))
+            diagnostic <- got$diagnostics$configural_yuan2005
+            expect_identical(diagnostic, expected)
+            expect_identical(.pool_cluster_ids(diagnostic), c("c3", "c1"))
+            expect_identical(diagnostic$pvalue.yuan2005.adj, cfg$pvalue.yuan2005.adj[c(3, 1)])
+            expect_null(attr(diagnostic, "lavaan_fits"))
+            expect_false(is.null(attr(stored, "lavaan_fits")))
+            expect_true(is.finite(got$md$Q))
+            expect_identical(got$md, plain$md)
+            expect_identical(got$common, plain$common)
+            expect_identical(got$profile$status, plain$profile$status)
+            if (method == "profile") {
+                expect_false(is.null(got$profile$likelihood_ratio))
+                expect_identical(got$profile$likelihood_ratio, plain$profile$likelihood_ratio)
+            }
+        }
+        expect_error(estimator(stored, "y1", method = "md", configural_diagnostics = "yuan"),
+            'Yuan 2015.*use `configural_diagnostics = "yuan2005"`')
+        expect_error(estimator(cfg, "y1", configural_diagnostics = "y"),
+            'configural_diagnostics.*must be NULL, "yuan", "yuan2015", or "yuan2005"')
+    }
+})
+
+test_that("Yuan 2015 standalone diagnostics do not alter robust MD", {
+    dat <- invariance_profile_data()
+    dat$y4 <- rowMeans(dat[c("y1", "y2", "y3")]) +
+        withr::with_seed(409, stats::rnorm(nrow(dat)))
+    fit <- function(correction, equal = "none") suppressWarnings(cluster_invariance(
+        dat, "country", "f =~ y1+y2+y3+y4", estimator = "MLR",
+        cluster.equal = equal, marker = "y1", method = "md",
+        small_sample_correction = correction))
+    corrected <- fit("yuan2015", "loadings")
+    uncorrected <- fit("none", "loadings")
+    cfg <- corrected$configural
+    expect_true(all(cfg$df.scaled > 0 & is.finite(cfg$chisq.scaled.yuan2015)))
+    expect_true(any(abs(cfg$chisq.scaled - cfg$chisq.scaled.yuan2015) > 1e-6))
+    expect_identical(corrected$configural_test, uncorrected$configural_test)
+    expect_identical(corrected$result$md, uncorrected$result$md)
+    for (estimator in list(cluster_metric, cluster_scalar)) {
+        base <- estimator(cfg, "y1", method = "md")
+        got <- estimator(cfg, "y1", method = "md", configural_diagnostics = "yuan2015")
+        expect_identical(got$md, base$md)
+        alias <- estimator(cfg, "y1", method = "md", configural_diagnostics = "yuan")
+        expect_identical(alias$diagnostics, got$diagnostics)
+        expect_identical(alias$md, got$md)
+        expect_identical(got$diagnostics$configural_yuan2015$chisq.scaled.yuan2015,
+                         cfg$chisq.scaled.yuan2015)
+        expect_null(attr(got$diagnostics$configural_yuan2015, "lavaan_fits"))
+    }
+})
+
+test_that("standalone Yuan 2005 diagnostics require public ordinary-ML Yuan 2005 output", {
+    dat <- invariance_profile_data()
+    model <- "f =~ y1 + y2 + y3"
+    swain <- cluster_invariance(dat, "country", model)$configural
+    robust <- cluster_invariance(dat, "country", model, estimator = "MLR")$configural
+    yuan2005 <- cluster_invariance(dat, "country", model,
+        small_sample_correction = "yuan2005")$configural
+    for (estimator in list(cluster_metric, cluster_scalar)) {
+        expect_error(estimator(swain, "y1", method = "md", configural_diagnostics = "yuan2005"),
+            "Yuan 2005 columns and records")
+        expect_error(estimator(robust, "y1", method = "md", configural_diagnostics = "yuan2005"),
+            "ordinary ML.*stored scaled lavaan tests")
+        diagnostic <- estimator(yuan2005, "y1", method = "md",
+            configural_diagnostics = "yuan2005")$diagnostics$configural_yuan2005
+        expect_equal(diagnostic$chisq.yuan2005, rep(0, nrow(yuan2005)))
+        expect_true(all(is.na(diagnostic$pvalue.yuan2005)))
+    }
+})
+
 test_that("unsupported invariance options are identified without forcing dots", {
     expect_error(cluster_invariance(group.equal = stop("forced"), missing = stop("forced")),
                  "Unknown arguments: `group.equal`, `missing`.*Use `cluster.equal`")

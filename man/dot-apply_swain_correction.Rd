@@ -40,8 +40,8 @@ Data frame with the base columns unchanged and new columns added:
 \item \verb{<pvalue>.swain}: p-value recomputed from the corrected chi-square
 \item \verb{<rmsea>.swain}: Swain-corrected RMSEA (\code{c_hat = 1})
 \item \verb{<rmsea.robust>.swain}: Swain-corrected robust RMSEA (using the
-scaling factor as \code{c_hat}), when robust RMSEA and the scaling factor
-are available
+scaling factor as \code{c_hat}), only when base robust RMSEA is finite and
+the scaled statistic is verified to use pure scaling
 \item \code{c.swain}: the correction factor
 \item When the family is \code{"scaled"} and the unscaled \code{"chisq"} and \code{"df"}
 columns are also present, the unscaled statistics are corrected

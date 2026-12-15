@@ -12,7 +12,10 @@
   adjust,
   n_minus = FALSE,
   swain_issue = NULL,
-  configural_provenance = NULL
+  configural_provenance = NULL,
+  yuan2005_info = NULL,
+  yuan2005_indices = character(),
+  yuan2015_info = NULL
 )
 }
 \arguments{
@@ -24,27 +27,34 @@
 \item{chisq_family}{Named list with \code{chisq} and \code{df} element names, as
 returned by \code{.detect_chisq_family()}.}
 
-\item{P}{Number of observed variables in the model (used by the Swain
-correction).}
+\item{P}{Number of observed variables in the model.}
 
 \item{adjust}{P-value adjustment method passed to \code{\link[stats:p.adjust]{stats::p.adjust()}}.}
 
-\item{n_minus}{Logical. If \code{TRUE}, the Swain correction uses \code{n_j - 1} as
+\item{n_minus}{Logical. If \code{TRUE}, corrections use \code{n_j - 1} as
 the effective sample size (for coherence with the Wishart likelihood's
 \code{(n_j - 1)}-based reference chi-square). Default \code{FALSE}.}
 
 \item{swain_issue}{Optional character vector of reasons why the ordinary
-correction is unavailable in each row; use \code{""} for rows without an issue.}
+correction is unavailable in each row; \code{""} indicates a successful
+check and \code{NA} indicates no check.}
 
 \item{configural_provenance}{Optional per-row fit provenance, supplied only
 for configural fits to verify eligibility for saturated zero contributions.}
+
+\item{yuan2005_info}{Optional list of per-fit Yuan 2005 eligibility and dimension
+records. Supplying it selects Yuan 2005.}
+
+\item{yuan2005_indices}{Requested experimental target-only Yuan 2005 index names.}
+
+\item{yuan2015_info}{Optional verified per-fit records for the 2015 correction.}
 }
 \value{
 The processed results data frame.
 }
 \description{
 Shared by both \code{\link[=cluster_fit.lavaan]{cluster_fit.lavaan()}} and \code{\link[=cluster_fit.data.frame]{cluster_fit.data.frame()}}.
-Applies the Swain small-sample correction (if enabled) and the p-value
+Applies the selected small-sample correction (if enabled) and the p-value
 adjustment to the assembled results data frame.
 }
 \keyword{internal}

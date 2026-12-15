@@ -23,15 +23,24 @@ admissibility filter and only apply fit-quality thresholds. Older objects
 without an \code{admissible} column skip the admissibility filter.}
 
 \item{rmsea_cutoff}{\code{NULL} or a single finite real number. If supplied, also require RMSEA at or below this
-threshold. Column priority: \code{rmsea.sb.fiml.swain} > \code{rmsea.scaled.swain} >
+threshold. Yuan 2005 fits use \code{rmsea.yuan2005} (or
+\code{rmsea.sb.fiml.yuan2005} for custom SB-FIML), which
+must be present to apply the cutoff. Otherwise the column priority is
+\code{rmsea.sb.fiml.swain} > \code{rmsea.scaled.swain} >
 \code{rmsea.robust.swain} > \code{rmsea.swain} > \code{rmsea.sb.fiml} >
 \code{rmsea.scaled} > \code{rmsea.robust} > \code{rmsea} (first found is used).
+Available \code{.yuan2015} columns take precedence, in the same family order
+as \code{.swain} columns.
 Defaults to \code{NULL} (no filter).}
 
 \item{p_cutoff}{\code{NULL} or a single finite real number. If supplied, also require p-value at or above this
-threshold. Column priority: \code{pvalue.sb.fiml.swain} > \code{pvalue.scaled.swain} >
+threshold. Yuan 2005 fits use \code{pvalue.yuan2005} (or
+\code{pvalue.sb.fiml.yuan2005} for custom SB-FIML), which
+must be present to apply the cutoff. Otherwise the column priority is
+\code{pvalue.sb.fiml.swain} > \code{pvalue.scaled.swain} >
 \code{pvalue.swain} > \code{pvalue.sb.fiml} > \code{pvalue.scaled} > \code{pvalue}
-(first found is used). Missing values in that column are excluded without
+(first found is used). Available \code{.yuan2015} columns take precedence,
+in the same family order as \code{.swain} columns. Missing values in the selected column are excluded without
 falling back to another column. Multiplicity-adjusted columns are not used
 for filtering, and existing adjustments are retained. Defaults to \code{NULL}
 (no filter).}

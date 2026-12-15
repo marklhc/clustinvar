@@ -19,7 +19,8 @@
   adjust = "BH",
   return_lavaan = FALSE,
   fit_function_args = list(),
-  ...
+  ...,
+  small_sample_correction = "swain"
 )
 
 cluster_fit(x = NULL, ...)
@@ -32,7 +33,8 @@ cluster_fit(x = NULL, ...)
   swain_correction = TRUE,
   adjust = "BH",
   return_lavaan = FALSE,
-  ...
+  ...,
+  small_sample_correction = "swain"
 )
 
 \method{cluster_fit}{default}(
@@ -47,7 +49,8 @@ cluster_fit(x = NULL, ...)
   swain_correction = TRUE,
   adjust = "BH",
   return_lavaan = FALSE,
-  ...
+  ...,
+  small_sample_correction = "swain"
 )
 }
 \arguments{
@@ -72,7 +75,8 @@ For covariance-moment input, a lavaan model syntax string.}
 
 \item{fit_function}{The lavaan fitting function to call. Defaults to
 \code{lavaan::cfa}. Also accepts \code{lavaan::sem}, \code{lavaan::lavaan}, or
-\code{lavaan::efa} for exploratory factor analysis.}
+\code{lavaan::efa} for exploratory factor analysis. A custom fitter that
+returns an ML fit must honor the likelihood resolved by \code{cluster_fit()}.}
 
 \item{fit_measures}{Character vector of fit measures to extract. If \code{NULL},
 defaults to unscaled measures (\code{chisq}, \code{df}, \code{pvalue}, \code{rmsea}) for standard
@@ -84,7 +88,13 @@ numeric \code{NA} and omitted measures are identified in \code{note}. Request
 \code{srmr} here and \code{fit_indices = "srmr.rms"} in \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}}
 for pooled SRMR. Swain columns are derived from base measures when
 correction is enabled; requesting their names does not enable correction
-or add the base measures.}
+or add the base measures. With Yuan 2005 selected, the base chi-square, df,
+and p-value are always included; \code{rmsea} or \code{rmsea.yuan2005} also requests
+the base RMSEA. Request \code{cfi.yuan2005} and/or \code{tli.yuan2005} to collect the
+ordinary independence baseline and compute experimental target-only
+indices for eligible complete/listwise ML fits. Request \code{cfi} and/or
+\code{tli} separately to also report the uncorrected indices. Unversioned
+\code{.yuan} column names are no longer accepted.}
 
 \item{constraint}{A single constraint level: \code{"none"} (configural: no
 parameters fixed to reference estimates), \code{"loadings"} (metric: loadings
@@ -98,7 +108,9 @@ pattern across clusters, use \code{\link[=cluster_invariance]{cluster_invariance
 \code{cluster.equal = c("loadings", "intercepts")}. Covariance-moment input
 currently supports only \code{"none"}.}
 
-\item{swain_correction}{A single \code{TRUE} or \code{FALSE}. If \code{TRUE} (default), applies Swain's (1975)
+\item{swain_correction}{A single \code{TRUE} or \code{FALSE}. If
+\code{small_sample_correction} is omitted, \code{TRUE} (default) selects Swain
+and \code{FALSE} disables correction. Swain's (1975) method applies a
 small-sample correction to chi-square statistics for each cluster and
 adds the corrected values as new columns, alongside the always-present
 uncorrected statistics. For unscaled fit measures this adds \code{chisq.swain},
@@ -109,12 +121,14 @@ Swain-corrected versions (\code{rmsea.swain}, \code{rmsea.scaled.swain},
 \code{rmsea.robust.swain}) are added too. If both raw and scaled families
 are present, each uses its own degrees of freedom; \code{c.swain} records
 the active (scaled) family's factor. The base columns (\code{chisq},
-\code{chisq.scaled}, etc.) are never overwritten. If \code{FALSE}, no correction
-columns are added. Outside \code{test = "fiml.sb"}, Swain requires a verified
+\code{chisq.scaled}, etc.) are never overwritten. Outside
+\code{test = "fiml.sb"}, Swain requires a verified
 covariance-only test. A mean structure is allowed if all observed means
 can vary freely at fixed covariance. If means are restricted or this
 condition cannot be verified, the corrected values are \code{NA} and \code{note}
-explains why; base statistics and admissibility are unchanged.}
+explains why; base statistics and admissibility are unchanged.
+Corrected robust RMSEA additionally requires a finite base \code{rmsea.robust}
+and a test verified to use pure scaling with unchanged degrees of freedom.}
 
 \item{adjust}{\code{NULL} or a single p-value adjustment method (or unambiguous
 prefix) accepted by \code{\link[stats:p.adjust]{stats::p.adjust()}}.
@@ -151,6 +165,13 @@ calls to \code{\link[=cluster_metric]{cluster_metric()}}, \code{\link[=cluster_s
 \code{test = "fiml.sb"} selects the custom SB-FIML correction for raw
 observations (see Details).}
 
+\item{small_sample_correction}{A single string, named exactly:
+\code{"swain"} (default), \code{"none"}, \code{"yuan"} (an alias for \code{"yuan2015"}),
+\code{"yuan2015"} (Yuan, Tian, and Yanagihara, 2015), or \code{"yuan2005"} (legacy
+Yuan 2005/Herzog–Boomsma correction). Neither correction is a
+Yuan–Bentler robust test. If both selectors are supplied,
+\code{swain_correction} must be \code{TRUE} for \code{"swain"} and \code{FALSE} otherwise.}
+
 \item{sample.cov}{A named covariance matrix for one cluster, or a named list
 of covariance matrices for multiple clusters. Matrices should use the
 unbiased \code{(n - 1)} denominator. With multiple matrices, their names become
@@ -177,12 +198,19 @@ with one row per reported cluster containing:
 \item \code{n_j}: Sample size in that cluster
 \item Fit measure columns as requested, using lavaan's native (dot-style)
 naming, e.g. \code{chisq}, \code{df}, \code{pvalue}, \code{rmsea} for unscaled measures.
-\item When \code{swain_correction = TRUE}, additional \code{chisq.swain} /
+\item When Swain is selected, additional \code{chisq.swain} /
 \code{chisq.scaled.swain}, \code{pvalue.swain} / \code{pvalue.scaled.swain},
 \code{rmsea.swain} / \code{rmsea.scaled.swain} / \code{rmsea.robust.swain} (as
 applicable), and \code{c.swain} columns. When \code{df <= 0} (saturated cluster
 model), the Swain correction is not applied and \code{c.swain = NA} for
 that row.
+\item With \code{"yuan2005"}, additional \code{chisq.yuan2005}, \code{pvalue.yuan2005}, and
+\code{c.yuan2005} columns, plus \code{rmsea.yuan2005} when base RMSEA is returned.
+For custom SB-FIML, the corrected columns are \code{chisq.sb.fiml.yuan2005},
+\code{pvalue.sb.fiml.yuan2005}, and \code{rmsea.sb.fiml.yuan2005} (factor \code{c.yuan2005}).
+Ineligible corrections are \code{NA} and explained in \code{note}, without
+changing the base statistics or admissibility. The \code{yuan2005_info}
+attribute contains per-cluster eligibility and data-mode records.
 \item When \code{adjust} is not \code{"none"} or \code{NULL}, adjusted p-value columns with
 an \code{.adj} suffix (e.g., \code{pvalue.adj}, \code{pvalue.scaled.swain.adj}).
 \item \code{note}: Any warnings (e.g., \code{"n_j <= P"}, \code{"Fit failed"})
@@ -210,6 +238,78 @@ records their IDs, and one warning lists them unless \code{warn = FALSE} is
 explicitly supplied. This includes whole clusters dropped for missing
 fixed exogenous variables under ordinary FIML (\code{missing = "ml"}); the
 \code{missing = "ml.x"} option does not apply that deletion.
+
+The \code{"yuan"} and \code{"yuan2015"} options implement the \verb{q - 2p} variant
+of Yuan, Tian, and Yanagihara (2015, Table 3, \doi{10.1007/s11336-013-9386-5}).
+It multiplies the Wishart statistic by
+\code{(N - (2.381 + 0.367*p + 0.003*(q - 2*p))) / (N - 1)}, where \code{N} is
+retained sample size, \code{p} is the number of observed variables, and
+\code{q = p*(p + 1)/2 - df} is the verified covariance dimension when \code{df} is
+the structural degrees of freedom of the ordinary test.
+The correction requires a converged, verified continuous covariance-only
+ML-family fit. Structurally inadmissible fits that otherwise qualify receive
+the correction with an extrapolation note, without changing admissibility.
+The study excluded inadmissible fits, so this extension is not validated by
+the calibration evidence. Ridge-modified covariance and constrained observed
+means are unsupported. Freely varying observed means do not count in \code{q}. Ineligible
+rows retain their base results and admissibility. A zero-df model has no
+local correction; verified saturated ordinary configural fits can
+contribute zero chi-square and zero df when pooling.
+
+Like Swain, Yuan 2015 adds chi-square, p-value, and available RMSEA columns
+with its own suffix (\code{.yuan2015}), and \code{c.yuan2015} for the active family.
+Each family uses its own df; for MLMV the multiplier is applied directly
+to the shifted statistic. For MLMVS, the fractional reference df is used
+both to evaluate the scaled statistic and as a heuristic plug-in in
+\code{q = p*(p + 1)/2 - df}; the resulting \code{q} is not a structural dimension.
+Adjusted p-values are
+added if requested. The normal-likelihood multiplier uses \code{N} instead of
+\code{N - 1} in the denominator. Scaled tests are heuristic extensions, not
+calibrated Yuan 2015 tests. As with Swain, corrected robust RMSEA is
+unavailable without finite base \code{rmsea.robust} and verified pure scaling.
+Verified complete FIML uses the normal listwise convention; incomplete
+FIML and custom SB-FIML use retained-N sensitivity with nominal p-values
+and descriptive RMSEA. Completeness is checked before case deletion.
+Ordinary FIML correction is unavailable if original completeness cannot
+be determined. Reusing reference estimates is not an independent calibration
+setting.
+
+\code{N < max(50, 2*p)} or \code{p < 6} is flagged in the row note and in one
+aggregated warning per fit, but does not by itself suppress the correction.
+\code{\link[=filter_clusters]{filter_clusters()}} uses available corrected p-values and RMSEA by default.
+
+The legacy \code{"yuan2005"} option supports ordinary continuous ML covariance
+tests using listwise observations or Wishart covariance moments.
+Yuan 2005 requires independent configural fits (\code{constraint = "none"}).
+The normal and Wishart likelihoods use
+effective cluster sizes of N and N minus 1, respectively. The correction
+uses the numbers of observed and latent variables in the actual cluster
+model; between-level factors in a multilevel reference are not counted.
+Mean structures are allowed only when observed means can vary freely at
+fixed covariance. Scaled lavaan tests (including MLR with FIML), inequality
+constraints, finite bounds on free parameters, and unverified
+covariance-only tests receive no Yuan 2005 correction; no other correction
+is substituted. To pool Yuan 2005 explicitly, use
+\code{pool_cluster_chisq(result, chisq_col = "chisq.yuan2005", use_swain = FALSE)}.
+A verified saturated configural fit can contribute zero to this pooled
+statistic, but has no local correction factor, p-value, or RMSEA.
+
+For ordinary normal-ML FIML (\verb{likelihood = "normal", missing = "ml"}),
+Yuan 2005 uses the same correction as normal listwise ML when
+all modeled observations were complete before deletion and retained.
+With incomplete FIML and verified saturated H1 estimation, the same factor
+using the retained sample size is an empirical sensitivity analysis, not a pattern-specific calibration:
+the p-value is nominal and RMSEA is descriptive. The same sensitivity
+calculation can instead be applied to the custom SB-FIML statistic
+(\code{test = "fiml.sb"}); this is not a Yuan–Bentler robust test. Pool the
+latter explicitly with \verb{chisq_col = "chisq.sb.fiml.yuan2005", use_swain = FALSE}.
+
+The experimental \code{cfi.yuan2005} and \code{tli.yuan2005} use the Yuan 2005-adjusted target
+against the uncorrected ordinary ML independence model fitted to the same
+observations (or covariance moments). No Yuan 2005 or Bartlett factor is
+applied to the baseline. These indices require the verified matching
+baseline and are not available for incomplete FIML, custom SB-FIML, or
+scaled robust statistics. SRMR is not changed.
 
 Calling \code{cluster_fit()} on an existing \code{cluster_fit} object is an error;
 use \code{\link[=cluster_invariance]{cluster_invariance()}} for invariance analysis or \code{\link[=filter_clusters]{filter_clusters()}}

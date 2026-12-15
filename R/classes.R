@@ -119,8 +119,29 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
 }
 
 #' @export
+`$.cluster_fit` <- function(x, name) {
+    .reject_unversioned_yuan_columns(name)
+    NextMethod("$")
+}
+
+#' @export
+`[[.cluster_fit` <- function(x, ..., exact = TRUE) {
+    if (...length() >= 2L) {
+        .reject_unversioned_yuan_columns(..2)
+    } else if (...length() == 1L) {
+        .reject_unversioned_yuan_columns(..1)
+    }
+    NextMethod("[[")
+}
+
+#' @export
 `[.cluster_fit` <- function(x, i, j, drop) {
     n_args <- nargs() - !missing(drop)
+    if (n_args >= 3L) {
+        if (!missing(j)) .reject_unversioned_yuan_columns(j)
+    } else if (!missing(i)) {
+        .reject_unversioned_yuan_columns(i)
+    }
     row_subset <- n_args >= 3L && !missing(i)
     out <- NextMethod("[")
     if (!inherits(out, "cluster_fit")) return(out)
@@ -142,10 +163,32 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
     out
 }
 
+#' @export
+`$.cluster_fit_pooled` <- `$.cluster_fit`
+
+#' @export
+`[[.cluster_fit_pooled` <- `[[.cluster_fit`
+
+#' @export
+`[.cluster_fit_pooled` <- function(x, i, j, drop) {
+    if (nargs() - !missing(drop) >= 3L) {
+        if (!missing(j)) .reject_unversioned_yuan_columns(j)
+    } else if (!missing(i)) {
+        .reject_unversioned_yuan_columns(i)
+    }
+    NextMethod("[")
+}
+
 .align_cluster_metadata <- function(x, ids, rows, n) {
+    issue <- attr(x, "swain_issue", exact = TRUE)
+    if (!is.null(issue)) {
+        attr(x, "swain_issue") <- if (is.character(issue) && length(issue) == n)
+            issue[rows]
+    }
     keys <- ids[rows]
     for (attribute in c("lavaan_fits", "provenance", "robust_test", "test_components",
-                        "lrt_rmsea_checks", "swain_saturated")) {
+                        "lrt_rmsea_checks", "swain_saturated", "yuan2005_saturated",
+                        "bartlett_saturated", "yuan2015_saturated", "yuan2005_info")) {
         value <- attr(x, attribute, exact = TRUE)
         if (!is.list(value)) next
         value_names <- names(value)
@@ -164,6 +207,16 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
                 !keys %in% value_names[duplicate[conflicts]]
             attr(x, attribute) <- value[index[keep]]
         }
+    }
+    records <- attr(x, "yuan2015_records", exact = TRUE)
+    if (!is.null(records)) {
+        # Preserve duplicates introduced by row selection so pooling can
+        # reject them; do not silently repair malformed source keys.
+        attr(x, "yuan2015_records") <- if (is.list(records) &&
+            length(ids) == n && length(records) == n &&
+            !anyDuplicated(names(records)) && setequal(ids, names(records))) {
+            records[match(keys, names(records))]
+        } else list()
     }
     x
 }
@@ -278,6 +331,7 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
 #' @export
 #' @method print cluster_fit
 print.cluster_fit <- function(x, digits = 3, ...) {
+    .reject_unversioned_yuan_result(x)
     header <- sprintf("<cluster_fit> %d clusters", nrow(x))
     constraint <- attr(x, "constraint", exact = TRUE)
     if (length(constraint) == 1L && constraint %in%
@@ -309,11 +363,19 @@ print.cluster_fit <- function(x, digits = 3, ...) {
 
     print.data.frame(formatted, row.names = FALSE, quote = FALSE)
 
+    yuan2005_indices <- intersect(.yuan2005_index_names, names(x))
+    if (any(vapply(x[yuan2005_indices], function(index) any(is.finite(index)), logical(1)))) {
+        cat("\n", .yuan2005_index_method, ".\n", sep = "")
+    }
+
     if (any(is.finite(x[["chisq.scaled.swain"]])) &&
         any(vapply(attr(x, "provenance", exact = TRUE), function(p) {
             is.list(p) && identical(p$estimator, "MLMVS")
         }, logical(1)))) {
         cat("\nMLMVS with Swain uses the reference df in an unvalidated heuristic.\n")
+    }
+    if (any(is.finite(x[["chisq.scaled.yuan2015"]]))) {
+        cat("\nScaled Yuan 2015 is a heuristic extension; p-values are nominal.\n")
     }
 
     if (!is.null(attr(x, "lavaan_fits", exact = TRUE))) {
@@ -334,6 +396,9 @@ print.cluster_fit <- function(x, digits = 3, ...) {
 #' @param use_swain Logical. If `TRUE` (default), use Swain-corrected columns
 #'   when available. Passed to [pool_cluster_chisq()].
 #' @param ... Additional arguments passed to [pool_cluster_chisq()], such as `chisq_col`.
+#'   To summarize Yuan 2005 or Yuan 2015 statistics, pass `use_swain = FALSE` with
+#'   the corresponding chi-square column, such as `"chisq.yuan2015"`,
+#'   `"chisq.scaled.yuan2015"`, or `"chisq.yuan2005"` (legacy Yuan 2005).
 #'
 #' @return The result of [pool_cluster_chisq()], typically a one-row data frame
 #'   with class `"cluster_fit_pooled"`.

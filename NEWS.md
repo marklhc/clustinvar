@@ -115,6 +115,44 @@
   unavailable. Swain omission diagnostics report both invalid and unavailable
   corrections and use retained cluster IDs after `cluster_fit` column selection.
 
+## Small-sample corrections
+
+* `"yuan"` and `"yuan2015"` select Yuan, Tian & Yanagihara (2015) and add
+  `.yuan2015` chi-square, p-value, and available RMSEA columns for verified
+  ML-family fits, including heuristic
+  scaled tests and retained-N sensitivities for incomplete FIML and SB-FIML.
+  Small retained samples (`N < max(50, 2*p)`) and `p < 6` trigger one warning
+  and row notes, without discarding the correction. Swain remains the default
+  for ordinary ML; invariance inference is unchanged.
+* Converged, verified covariance-only fits that are structurally inadmissible
+  now receive Yuan 2015 corrections with an extrapolation note. The study
+  excluded these fits, so its calibration evidence does not validate this
+  extension. Structural admissibility and metric/scalar eligibility are unchanged.
+* Pool Yuan 2015 with `use_swain = FALSE` and `chisq_col = "chisq.yuan2015"`,
+  `"chisq.scaled.yuan2015"`, or `"chisq.sb.fiml.yuan2015"`. Eligible results
+  provide pooled RMSEA, approximate intervals, or experimental robust
+  indices; pooled tails are nominal. Pooling includes finite verified
+  statistics from structurally inadmissible fits, records their IDs in
+  `yuan2015_inadmissible`, and prints an extrapolation note.
+  `filter_clusters()` still drops such rows by default and prioritizes corrected
+  p-values and RMSEA and no longer has a `p_value_family` argument.
+  `configural_diagnostics = "yuan"` or `"yuan2015"` exposes stored 2015
+  diagnostics without changing estimation in `cluster_metric()` and
+  `cluster_scalar()`.
+* Swain- and Yuan 2015-corrected robust RMSEA now require finite base robust
+  RMSEA and verified pure scaling with unchanged degrees of freedom. Shifted
+  and otherwise unsupported tests return `NA` with a row diagnostic; corrected
+  ordinary and scaled RMSEA are unchanged. Yuan 2015 no longer treats FIML fits
+  as complete when originally incomplete rows were dropped.
+* Select `"yuan2005"` for the legacy Yuan (2005)/Herzog–Boomsma correction
+  and its `.yuan2005` columns. This includes legacy FIML sensitivities, approximate
+  pooled RMSEA intervals for eligible complete fits, and experimental
+  `cfi.yuan2005`/`tli.yuan2005` against uncorrected independence baselines.
+  `cluster_metric()` and `cluster_scalar()` use
+  `configural_diagnostics = "yuan2005"` to report stored Yuan 2005 diagnostics.
+  Unversioned columns and pre-rename saved Yuan results are rejected with
+  migration guidance rather than silently interpreted as uncorrected output.
+
 ## Profile estimation
 
 * `cluster_metric(method = "profile")` supports deterministic alternate MD

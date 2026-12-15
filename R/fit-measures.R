@@ -506,14 +506,20 @@
 
 # Keep package-derived columns out of lavaan's request. They are added only
 # by the relevant postprocessor, so placeholders cannot mask a correction.
-.prepare_fit_measure_request <- function(measures, fiml_sb_test = FALSE) {
-    if (is.null(measures)) return(list(measures = NULL, swain = character()))
+.yuan2005_index_names <- c("cfi.yuan2005", "tli.yuan2005")
+
+.prepare_fit_measure_request <- function(measures, fiml_sb_test = FALSE, yuan2005_requested = FALSE,
+                                         yuan2015_requested = FALSE) {
+    if (is.null(measures)) {
+        return(list(measures = NULL, swain = character(), yuan2005 = character()))
+    }
     if (!is.character(measures) || !is.null(dim(measures)) ||
         anyNA(measures) || any(!nzchar(measures))) {
         stop("`fit_measures` must be NULL or a character vector of fit measure names.",
              call. = FALSE)
     }
     measures <- unique(tolower(measures))
+    .reject_unversioned_yuan_columns(measures)
     if ("all" %in% measures) {
         stop("`fit_measures` does not support lavaan's \"all\" selector; ",
              "list the desired measures or use NULL for defaults.",
@@ -529,10 +535,34 @@
                 call. = FALSE)
     }
     swain <- measures[grepl("\\.swain($|\\.adj$)", measures)]
+    yuan2005 <- measures[grepl("\\.yuan2005($|\\.adj$)", measures)]
+    yuan2015 <- measures[grepl("\\.yuan2015($|\\.adj$)", measures)]
+    if (length(yuan2015) && !yuan2015_requested) {
+        stop('Yuan2015 measures require `small_sample_correction = "yuan2015"`.',
+             call. = FALSE)
+    }
     if (fiml_sb_test) {
         measures <- setdiff(measures, .fiml_sb_columns())
     }
-    list(measures = setdiff(measures, swain), swain = swain)
+    base <- setdiff(measures, c(swain, yuan2005, yuan2015))
+    yuan2015_base <- sub("\\.yuan2015(\\.adj)?$", "", yuan2015)
+    yuan2015_base <- setdiff(yuan2015_base, c("c", .fiml_sb_columns()))
+    yuan2015_base <- sub("^pvalue", "chisq", yuan2015_base)
+    if ("rmsea.scaled" %in% yuan2015_base) yuan2015_base <- c(yuan2015_base, "chisq.scaled")
+    base <- unique(c(base, yuan2015_base))
+    if ("rmsea.yuan2005" %in% yuan2005) base <- unique(c(base, "rmsea"))
+    if (yuan2005_requested && !fiml_sb_test && any(.yuan2005_index_names %in% yuan2005)) {
+        base <- unique(c(base, "baseline.chisq", "baseline.df"))
+    }
+    list(measures = base, swain = swain, yuan2005 = yuan2005, yuan2015 = yuan2015)
+}
+
+.report_unavailable_yuan2015_measures <- function(results, requested) {
+    missing <- setdiff(requested, names(results))
+    if (length(missing)) {
+        warning("Yuan2015-derived fit measure(s) not produced: ",
+                paste(missing, collapse = ", "), ".", call. = FALSE)
+    }
 }
 
 .report_unavailable_swain_measures <- function(results, requested) {
@@ -541,6 +571,17 @@
         warning("Swain-derived fit measure(s) not produced: ", paste(missing, collapse = ", "),
                 ". Request the corresponding base measures and set `swain_correction = TRUE`.",
                 call. = FALSE)
+    }
+}
+
+.report_unavailable_yuan2005_measures <- function(results, requested) {
+    missing <- setdiff(requested, names(results))
+    if (length(missing)) {
+        warning("Yuan 2005-derived fit measure(s) not produced: ", paste(missing, collapse = ", "),
+                 if (isTRUE(attr(results, "yuan2005_correction"))) {
+                     ". The requested measures are not available for this statistic family."
+                  } else '. Use `small_sample_correction = "yuan2005"` for eligible fits.',
+                 call. = FALSE)
     }
 }
 

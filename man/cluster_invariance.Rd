@@ -24,6 +24,7 @@ cluster_invariance(
   ...,
   estimator = NULL,
   likelihood = NULL,
+  small_sample_correction = "swain",
   metric_rmsea_swain = FALSE,
   scalar_rmsea_swain = FALSE,
   cfi_robust = FALSE,
@@ -117,6 +118,16 @@ For metric or scalar models fitted from raw data, robust
 \code{likelihood = "wishart"}. Robust \code{method = "md"} supports the robust
 aliases listed under \code{estimator}.}
 
+\item{small_sample_correction}{Configural-stage correction: \code{"swain"},
+\code{"none"}, \code{"yuan"} (alias for \code{"yuan2015"}), \code{"yuan2015"} (Yuan, Tian, and
+Yanagihara, 2015), or \code{"yuan2005"} (legacy Yuan 2005 correction). If omitted,
+the legacy \code{swain_correction} behavior applies. If both are supplied,
+\code{swain_correction} must be \code{TRUE} for \code{"swain"} and \code{FALSE} otherwise.
+For stored input, omission or \code{"none"} preserves the results as stored;
+a Yuan selector requires stored columns and records for that version
+without refitting or readjusting. Explicit \code{"swain"} follows the legacy
+\code{TRUE} behavior. Yuan corrections affect configural fit statistics only.}
+
 \item{metric_rmsea_swain}{Logical. Request the experimental Swain-adjusted
 absolute robust metric RMSEA for a verified MLM Wishart metric profile.
 Default \code{FALSE}; independent of the configural \code{swain_correction} setting.
@@ -206,6 +217,25 @@ or \code{anova()}. If you separately pass \verb{$configural} to \code{\link[=poo
 or \code{\link[=filter_clusters]{filter_clusters()}} with fit thresholds, their usual column-selection
 rules apply. Use \code{use_swain = FALSE} to pool the base statistics where
 eligible; legacy scaled pooling still excludes MLMV and MLMVS.
+
+\code{"yuan"} and \code{"yuan2015"} add the \code{.yuan2015} correction family to
+\verb{$configural}, including RMSEA. Otherwise eligible structurally inadmissible
+fits receive these diagnostics with an extrapolation note: the calibration
+study excluded such fits. This does not waive the admissibility requirement
+for the metric or scalar comparison. Scaled corrections are heuristic and
+leave the robust omnibus unchanged.
+\code{"yuan2005"} adds the legacy \code{.yuan2005} columns, including \code{rmsea.yuan2005}.
+Fresh fits use the corresponding \code{\link[=cluster_fit]{cluster_fit()}} eligibility rules for
+ordinary listwise Wishart ML or covariance moments. Ineligible rows keep
+their base statistics and admissibility. Both corrections require ordinary
+ML for moment inputs; fresh robust raw-data fits can select Yuan 2015 but
+not Yuan 2005. Reusing stored correction diagnostics does not enable fresh
+FIML fitting.
+
+These corrections affect only \verb{$configural}. To pool corrected fit, pass
+\code{fit$configural} to \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}} with \code{use_swain = FALSE} and
+\code{chisq_col = "chisq.yuan2015"} (or \code{"chisq.scaled.yuan2015"} where supported)
+or, for Yuan 2005, \code{"chisq.yuan2005"}.
 
 Inference assumes independent clusters, regular locally identified models
 with interior parameters, and common observed units and origins. Retained

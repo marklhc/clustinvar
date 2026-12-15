@@ -468,3 +468,29 @@ test_that("an incompatible lavaan information interface is rejected", {
         "Incompatible lavaan information-matrix interface"
     )
 })
+test_that("Yuan 2015 FIML sensitivity retains corrected and base families", {
+    d <- lavaan::HolzingerSwineford1939
+    d$x3[1] <- NA_real_
+    fit <- function(...) suppressWarnings(cluster_fit(d, "school", "f =~ x1+x2+x3+x4",
+        warn = FALSE, small_sample_correction = "yuan", ...))
+    ordinary <- fit(missing = "ml", likelihood = "normal")
+    expect_true(all(is.finite(ordinary$chisq.yuan2015)))
+    expect_setequal(.yuan2015_modes(ordinary),
+                    c("complete_fiml", "incomplete_fiml_sensitivity"))
+    p <- pool_cluster_chisq(ordinary, chisq_col = "chisq.yuan2015",
+                           use_swain = FALSE, rmsea_ci = TRUE)
+    expect_true(is.na(p$rmsea.ci.upper))
+    expect_match(attr(p, "rmsea_ci_note"), "incomplete FIML")
+    expect_match(attr(p, "p_value_note"), "descriptive RMSEA")
+
+    sb <- fit(test = "fiml.sb")
+    expect_equal(sb$chisq.sb.fiml.yuan2015, sb$chisq.sb.fiml * sb$c.yuan2015)
+    expect_equal(sb$pvalue.sb.fiml.yuan2015.adj, stats::p.adjust(sb$pvalue.sb.fiml.yuan2015, "BH"))
+    expect_true(all(is.finite(sb$rmsea.sb.fiml.yuan2015)))
+    pooled <- pool_cluster_chisq(sb, chisq_col = "chisq.sb.fiml.yuan2015",
+                                use_swain = FALSE, rmsea_ci = TRUE)
+    expect_equal(pooled$chisq.sb.fiml.yuan2015, sum(sb$chisq.sb.fiml.yuan2015))
+    expect_true(is.finite(pooled$rmsea))
+    expect_match(attr(pooled, "p_value_note"), "Nominal.*sensitivity")
+    expect_match(attr(pooled, "rmsea_ci_note"), "SB-FIML")
+})

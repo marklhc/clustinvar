@@ -58,14 +58,18 @@ test_demo_fit <- function(..., constraint = "none",
     })
 }
 
-test_tiny_cluster_fit <- function() {
+test_tiny_cluster_fit <- function(..., constraint = "none") {
     set.seed(123)
     dat <- data.frame(cluster = rep(1:5, times = c(3, 10, 8, 6, 9)),
                       y1 = rnorm(36), y2 = rnorm(36),
                       y3 = rnorm(36), y4 = rnorm(36))
     model <- "level: 1\n  fw =~ y1 + y2 + y3 + y4\nlevel: 2\n  y1 ~~ y2 + y3 + y4"
-    test_fixture("tiny-cluster-fit", list(data = dat, model = model), function() {
+    fit_options <- utils::modifyList(
+        list(constraint = constraint, warn = FALSE), list(...)
+    )
+    test_fixture("tiny-cluster-fit", list(data = dat, model = model, fit_options = fit_options),
+                 function() {
         ref <- lavaan::cfa(model, data = dat, cluster = "cluster")
-        cluster_fit(ref, constraint = "none", warn = FALSE)
+        do.call(cluster_fit, c(list(ref), fit_options))
     })
 }

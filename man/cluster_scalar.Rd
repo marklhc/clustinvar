@@ -12,6 +12,7 @@ cluster_scalar(
   max_steps = 10L,
   control = list(),
   return_lavaan = FALSE,
+  configural_diagnostics = NULL,
   scalar_rmsea_swain = FALSE,
   cfi_robust = FALSE,
   cfi_robust_swain = FALSE
@@ -32,6 +33,14 @@ allowed. Verified MLM inference may separately polish the robust endpoints.}
 \item{control}{Named profile-control list; see \code{\link[=cluster_metric]{cluster_metric()}}.}
 
 \item{return_lavaan}{Retain final conditional lavaan fits (profile only).}
+
+\item{configural_diagnostics}{\code{NULL} (default), \code{"yuan"} or \code{"yuan2015"} for
+Yuan, Tian, and Yanagihara (2015), or \code{"yuan2005"} for legacy Yuan 2005
+diagnostics. These selectors include the corresponding stored diagnostics for the
+selected clusters. Supply results from \code{\link[=cluster_fit]{cluster_fit()}} or \verb{$configural}
+from \code{\link[=cluster_invariance]{cluster_invariance()}} with the matching \code{small_sample_correction}
+and \code{return_lavaan = TRUE}.
+The diagnostics preserve stored p-values and do not affect inference.}
 
 \item{scalar_rmsea_swain}{Logical. Request a separate experimental Swain
 sensitivity estimate for absolute robust scalar RMSEA in a verified MLM
@@ -79,7 +88,12 @@ not a valid difference test. Requested \code{fit_indices$cfi} and
 \code{fit_indices$cfi_swain} entries use the same value and diagnostic
 fields as the metric profile. An unavailable baseline affects only
 these entries. \code{trace} records accepted
-states. Optional \code{lavaan_fits} contains conditional fits. Profile
+states. Optional \code{lavaan_fits} contains conditional fits. With
+\code{configural_diagnostics = "yuan2005"}, \code{diagnostics$configural_yuan2005} is the
+selected Yuan 2005 configural table; \code{"yuan"} or \code{"yuan2015"} instead returns
+\code{diagnostics$configural_yuan2015} with the Yuan 2015 columns.
+Both tables have stored records and adjusted p-values
+preserved, but without the retained configural lavaan fits. Profile
 statuses include \code{finite_step}, \code{score_converged}, \code{maximum_steps},
 \code{objective_stalled}, \code{line_search_failed}, \code{nuisance_not_converged},
 \code{initial_inadmissible}, and \code{initial_profile_failed}.

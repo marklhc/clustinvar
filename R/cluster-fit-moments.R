@@ -1,7 +1,8 @@
 .cluster_fit_moments <- function(moments, model, sample.cov.rescale = FALSE,
                                  fit_measures = NULL, swain_correction = TRUE,
                                  adjust = "BH", return_lavaan = TRUE,
-                                 call = match.call(), ...) {
+                                 call = match.call(), ..., yuan2005_requested = FALSE,
+                                 yuan2015_requested = FALSE) {
     if (!is.list(moments) || !length(moments) || is.null(names(moments)) ||
         anyNA(names(moments)) || any(!nzchar(names(moments))) || anyDuplicated(names(moments))) {
         stop("Moment input must be a non-empty named list of uniquely named clusters.", call. = FALSE)
@@ -35,7 +36,8 @@
     if (is.character(fit_measures) && anyDuplicated(fit_measures)) {
         stop("`fit_measures` must be NULL or a character vector of unique fit measures.", call. = FALSE)
     }
-    request <- .prepare_fit_measure_request(fit_measures)
+    request <- .prepare_fit_measure_request(fit_measures, yuan2005_requested = yuan2005_requested,
+                                            yuan2015_requested = yuan2015_requested)
     requested_measures <- request$measures
     if (is.null(requested_measures)) requested_measures <- c("chisq", "df", "pvalue", "rmsea")
     fit_measures <- unique(c("chisq", "df", "pvalue", requested_measures))
@@ -126,8 +128,20 @@
         chisq_family = chisq_family, P = P, adjust = adjust, n_minus = TRUE,
         swain_issue = if (swain_enabled) vapply(fits, .ordinary_swain_issue,
             character(1), verify_zero_df = TRUE),
-        configural_provenance = provenance)
+        configural_provenance = provenance,
+        yuan2005_info = if (yuan2005_requested) Map(function(fit, prov, row) {
+            .yuan2005_fit_info(fit, prov, is_wishart = TRUE, verify_zero_df = TRUE,
+                           fm = unlist(row[intersect(names(row),
+                               c("baseline.chisq", "baseline.df"))]))
+        }, fits, provenance, rows),
+        yuan2005_indices = intersect(request$yuan2005, .yuan2005_index_names),
+        yuan2015_info = if (yuan2015_requested) Map(function(fit, prov, row, z) {
+            .yuan2015_fit_info(fit, prov, row$admissible, sample.cov = z$covariance,
+                               input_n = z$n)
+        }, fits, provenance, rows, moments))
     .report_unavailable_swain_measures(result, request$swain)
+    .report_unavailable_yuan2005_measures(result, request$yuan2005)
+    .report_unavailable_yuan2015_measures(result, request$yuan2015)
     new_cluster_fit(result, constraint = "none", fit_measures = fit_measures,
         is_scaled = FALSE, chisq_family = chisq_family,
         swain_correction = swain_enabled, adjust = adjust, P = P,

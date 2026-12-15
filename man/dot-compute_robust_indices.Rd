@@ -10,7 +10,7 @@
   fit_indices,
   likelihood,
   selected_chisq_col,
-  swain = FALSE
+  correction = ""
 )
 }
 \arguments{
@@ -24,7 +24,8 @@
 
 \item{selected_chisq_col}{Effective selected target statistic column.}
 
-\item{swain}{Whether to compute the experimental Swain variant.}
+\item{correction}{Empty for uncorrected indices, \code{"swain"} or
+\code{"yuan2015"} for the experimental target-only variants.}
 }
 \value{
 A list with index values and named \code{methods}/\code{notes} vectors.
