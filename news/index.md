@@ -1,5 +1,7 @@
 # Changelog
 
+## clustinvar 0.1.0.9000 (development version)
+
 ## clustinvar 0.1.0
 
 ### lavaan compatibility
