@@ -98,6 +98,11 @@ arithmetic, and Yuan2015 admissibility. Analysis checks synthetic
 full/partial/empty and differing native masks, and prefix aliases.
 Smoke has two attempts per factor design and is for plumbing only.
 
+The checkpoint check that Yuan2015 is recorded only for admissible fits is a
+study-era rule. Later package versions intentionally compute Yuan 2015 for
+structurally inadmissible fits, so run these runners only against the frozen
+`RUN/source` tree to reproduce the archived results, not a later checkout.
+
 **Do not launch production without authorization.** After review and
 authorization, use `production` instead of `smoke`, a fresh output
 directory (e.g. `data-local/yuan2015-study-production-v1`), and `primary`

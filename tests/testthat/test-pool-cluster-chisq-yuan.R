@@ -134,6 +134,16 @@ test_that("Yuan 2005 pooling reports invalid corrections instead of filling them
     expect_equal(attr(pooled, "included_clusters"), c("a", "c"))
 })
 
+test_that("Yuan 2005 pooling prints omitted contributors from a cluster_fit", {
+    result <- test_demo_fit(swain_correction = TRUE)
+    corrected <- clustinvar:::.with_yuan2005_correction(result, k = 1)
+    corrected$chisq.yuan2005[2] <- NA_real_
+    pooled <- pool_cluster_chisq(corrected, chisq_col = "chisq.yuan2005",
+                                use_swain = FALSE)
+    expect_equal(attr(pooled, "yuan2005_omitted")$n, 1L)
+    expect_output(print(pooled), "Yuan 2005-corrected pooling omitted 1 cluster")
+})
+
 test_that("Yuan 2005-corrected pooling supports an RMSEA interval", {
     result <- test_tiny_cluster_fit(swain_correction = TRUE)
     corrected <- clustinvar:::.with_yuan2005_correction(result, k = 1)

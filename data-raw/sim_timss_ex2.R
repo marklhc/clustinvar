@@ -85,13 +85,13 @@ simulate <- function(r) {
         fit_measures = c("chisq", "df", "pvalue"))
     # Same fit and covariance-only verdict; the repository uses this same
     # Yuan 2005 factor for its public correction on these ordinary fits.
-    ml <- clustinvar:::.with_yuan_correction(ml, k = 1L)
+    ml <- clustinvar:::.with_yuan2005_correction(ml, k = 1L)
     mlm <- clustinvar::cluster_fit(d, cluster = "school", model = model, constraint = "none",
         estimator = "MLM", likelihood = "normal", missing = "listwise",
         meanstructure = TRUE, se = "robust.sem", information = "expected",
         warn = FALSE, adjust = "none", swain_correction = TRUE,
         fit_measures = c("chisq.scaled", "df.scaled", "pvalue.scaled", "chisq.scaling.factor"))
-    stopifnot(all(c("chisq", "df", "chisq.swain", "chisq.yuan") %in% names(ml)),
+    stopifnot(all(c("chisq", "df", "chisq.swain", "chisq.yuan2005") %in% names(ml)),
               all(c("chisq.scaled", "df.scaled", "chisq.scaled.swain",
                     "chisq.scaling.factor") %in% names(mlm)),
               identical(as.integer(ml$cluster), ok), identical(as.integer(mlm$cluster), ok),
@@ -105,7 +105,7 @@ simulate <- function(r) {
     # Research-only extrapolation: arithmetic does NOT create public
     # Yuan 2015 eligibility records, or pass through the public pooler.
     y15 <- ml$chisq * clustinvar:::.yuan2015_correction_factor(ml$df, ml$n_j, p)
-    stat <- cbind(ml$chisq, ml$chisq.swain, ml$chisq.yuan, y15,
+    stat <- cbind(ml$chisq, ml$chisq.swain, ml$chisq.yuan2005, y15,
                   mlm$chisq.scaled, mlm$chisq.scaled.swain)
     available <- is.finite(stat) & stat >= 0 &
         cbind(matrix(ml_status == "admissible", nrow = length(ok), ncol = 4L),
@@ -118,7 +118,7 @@ simulate <- function(r) {
     pooled <- if (!n_matched) rep(NA_real_, length(arms)) else c(
         pool_p(ml, keep, "chisq"),
         pool_p(ml, keep, "chisq", swain = TRUE),
-        pool_p(ml, keep, "chisq.yuan"),
+        pool_p(ml, keep, "chisq.yuan2005"),
         stats::pchisq(sum(y15[keep]), sum(ml$df[keep]), lower.tail = FALSE),
         pool_p(mlm, keep, "chisq.scaled"),
         pool_p(mlm, keep, "chisq.scaled", swain = TRUE)

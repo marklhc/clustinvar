@@ -440,6 +440,9 @@
 #' Swain-corrected result can be pooled, use `use_swain = FALSE`.
 #' `swain_saturated_clusters` identifies the verified saturated clusters
 #' retained as zero contributions in Swain-corrected absolute-fit pooling.
+#' Yuan 2005 and Yuan 2015 selections use the same pattern with
+#' `yuan2005_omitted`/`yuan2005_saturated_clusters` and
+#' `yuan2015_omitted`/`yuan2015_saturated_clusters`.
 #'
 #' @export
 pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, chisq_col = NULL,
@@ -521,13 +524,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
 
     valid_results <- cluster_results[valid_idx, , drop = FALSE]
     J <- nrow(valid_results)
-    correction_label <- if (correction == "yuan2005") {
-        "Yuan 2005"
-    } else if (nzchar(correction)) {
-        paste0(toupper(substring(correction, 1L, 1L)), substring(correction, 2L))
-    } else {
-        "corrected"
-    }
+    correction_label <- .chisq_correction_label(correction)
     omitted <- .correction_omitted(cluster_results, pool_col, df_col, valid_idx, scaling,
                                    base_ok = yuan2015_base_ok)
 
@@ -838,7 +835,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     } else {
         ""
     }
-    label <- paste0(toupper(substring(suffix, 1L, 1L)), substring(suffix, 2L))
+    label <- .chisq_correction_label(suffix)
     list(
         n = n,
         ids = ids,
@@ -965,6 +962,18 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         if (endsWith(chisq_col, paste0(".", suffix))) return(suffix)
     }
     ""
+}
+
+# Human-readable label for a correction suffix, shared by pooling messages
+# and the pooled print method.
+.chisq_correction_label <- function(suffix) {
+    if (identical(suffix, "yuan2005")) {
+        "Yuan 2005"
+    } else if (nzchar(suffix)) {
+        paste0(toupper(substring(suffix, 1L, 1L)), substring(suffix, 2L))
+    } else {
+        "corrected"
+    }
 }
 
 #' Validate optional pooled fit-index requests
@@ -2617,21 +2626,15 @@ print.cluster_fit_pooled <- function(x, digits = 3, ...) {
             cat(sprintf("  - %s: %s\n", names(notes)[i], notes[i]))
         }
     }
-    swain_omitted <- attr(x, "swain_omitted")
-    if (!is.null(swain_omitted)) {
-        cat("\n", swain_omitted$text, "\n", sep = "")
-    }
-    saturated <- attr(x, "swain_saturated_clusters", exact = TRUE)
-    if (length(saturated)) {
-        cat("\nSwain pooling retained saturated clusters as zero contributions: ",
-            paste(saturated, collapse = ", "), ".\n", sep = "")
-    }
-    omitted <- attr(x, "yuan2015_omitted", exact = TRUE)
-    if (!is.null(omitted)) cat("\n", omitted$text, "\n", sep = "")
-    saturated <- attr(x, "yuan2015_saturated_clusters", exact = TRUE)
-    if (length(saturated)) {
-        cat("\nYuan2015 pooling retained saturated clusters as zero contributions: ",
-            paste(saturated, collapse = ", "), ".\n", sep = "")
+    for (suffix in c("swain", "yuan2005", "yuan2015", "bartlett")) {
+        omitted <- attr(x, paste0(suffix, "_omitted"), exact = TRUE)
+        if (!is.null(omitted)) cat("\n", omitted$text, "\n", sep = "")
+        saturated <- attr(x, paste0(suffix, "_saturated_clusters"), exact = TRUE)
+        if (length(saturated)) {
+            cat("\n", .chisq_correction_label(suffix),
+                " pooling retained saturated clusters as zero contributions: ",
+                paste(saturated, collapse = ", "), ".\n", sep = "")
+        }
     }
     pooling_note <- attr(x, "pooling_note")
     if (!is.null(pooling_note)) cat("\nPooling note: ", pooling_note, "\n", sep = "")

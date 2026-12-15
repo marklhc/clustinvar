@@ -1,5 +1,10 @@
 # From the package root: Rscript --vanilla data-raw/yuan2015-study-run.R ...
 # See yuan2015-study.md for commands and protocol. Not package runtime code.
+# This is the prespecified study runner. Its checks encode the study-era rule
+# that Yuan 2015 was computed only for admissible fits. Later package versions
+# intentionally correct structurally inadmissible fits too, so reproduce the
+# archived results from the frozen `RUN/source` tree (yuan2015-study-results.md)
+# rather than a later checkout.
 study_files <- paste0("data-raw/yuan2015-study", c("-run.R", "-summarize.R", ".md"))
 p <- 24L
 Jmax <- 50L
@@ -163,6 +168,10 @@ check_record <- function(x, g, k) {
         stopifnot(all(is.na(x[[f]]) | v), all(!v | valid(x$raw, x$df)),
                   all(abs(x[[f]][v] - x$raw[v] * multipliers(k, x$N)[v, f]) < 1e-6))
     }
+    # Study-era eligibility rule: Yuan2015 was only computed for admissible
+    # fits. Later package versions intentionally compute it for structurally
+    # inadmissible fits, so this prespecified check fails outside the frozen
+    # study source (see yuan2015-study-results.md).
     stopifnot(all(!valid(x$yuan2015, x$df) | x$admissible %in% TRUE))
     invisible(x)
 }

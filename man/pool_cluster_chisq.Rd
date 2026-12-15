@@ -207,6 +207,9 @@ the omitted clusters. When base statistics are available but no selected
 Swain-corrected result can be pooled, use \code{use_swain = FALSE}.
 \code{swain_saturated_clusters} identifies the verified saturated clusters
 retained as zero contributions in Swain-corrected absolute-fit pooling.
+Yuan 2005 and Yuan 2015 selections use the same pattern with
+\code{yuan2005_omitted}/\code{yuan2005_saturated_clusters} and
+\code{yuan2015_omitted}/\code{yuan2015_saturated_clusters}.
 }
 \description{
 Combines cluster-specific chi-square test statistics into a single omnibus

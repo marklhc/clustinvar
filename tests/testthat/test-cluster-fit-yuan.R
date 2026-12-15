@@ -449,6 +449,7 @@ test_that("correction eligibility and saturation stay with the selected row", {
     pooled <- pool_cluster_chisq(chosen, FALSE, "chisq.yuan2005")
     expect_equal(pooled$n_clusters, 1L)
     expect_identical(attr(pooled, "yuan2005_saturated_clusters"), yuan2005$cluster[1L])
+    expect_output(print(pooled), "Yuan 2005 pooling retained saturated clusters")
     attr(chosen, "yuan2005_saturated") <- NULL
     expect_error(pool_cluster_chisq(chosen, FALSE, "chisq.yuan2005"),
                  "No clusters have a valid Yuan 2005-corrected statistic")
