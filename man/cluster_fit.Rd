@@ -246,9 +246,12 @@ It multiplies the Wishart statistic by
 retained sample size, \code{p} is the number of observed variables, and
 \code{q = p*(p + 1)/2 - df} is the verified covariance dimension when \code{df} is
 the structural degrees of freedom of the ordinary test.
-The correction requires a converged, admissible, continuous covariance-only
-ML-family fit. Ridge-modified covariance and constrained observed means are
-unsupported. Freely varying observed means do not count in \code{q}. Ineligible
+The correction requires a converged, verified continuous covariance-only
+ML-family fit. Structurally inadmissible fits that otherwise qualify receive
+the correction with an extrapolation note, without changing admissibility.
+The study excluded inadmissible fits, so this extension is not validated by
+the calibration evidence. Ridge-modified covariance and constrained observed
+means are unsupported. Freely varying observed means do not count in \code{q}. Ineligible
 rows retain their base results and admissibility. A zero-df model has no
 local correction; verified saturated ordinary configural fits can
 contribute zero chi-square and zero df when pooling.

@@ -28,6 +28,10 @@
 #'   p-value is nominal; the scaled option is heuristic and retains the
 #'   legacy exclusions for MLMV and MLMVS. RMSEA for incomplete FIML and
 #'   custom SB-FIML is descriptive.
+#'   Verified, finite Yuan 2015 statistics from structurally inadmissible fits
+#'   are included with an extrapolation note. The calibration study excluded
+#'   inadmissible fits and does not validate this extension. Use
+#'   [filter_clusters()] before pooling to require structural admissibility.
 #'   For both corrections, unusable corrected statistics are omitted rather
 #'   than replaced by base statistics. The research-only inputs
 #'   `"chisq.bartlett"`, `"chisq.scaled.yuan2005"`, and `"chisq.scaled.bartlett"`
@@ -416,8 +420,11 @@
 #' identifies omnibus contributors when IDs are available. Under legacy
 #' pooling, `chisq_source` names the per-cluster column actually used, and
 #' `swain_fallback_note` records any fallback to the other column in the
-#' selected family. These attributes are printed for pooled objects and
-#' are also available for plain data-frame results. `cfi_tli_included_clusters` identifies the cohort
+#' selected family. If any Yuan 2015 contributors are structurally inadmissible,
+#' `yuan2015_inadmissible` records their IDs and `pooling_note` flags the
+#' extrapolation. Source, fallback, and pooling notes are printed for pooled
+#' objects. Source and fallback attributes are also available for plain
+#' data-frame results. `cfi_tli_included_clusters` identifies the cohort
 #' used for ordinary CFI/TLI when requested and IDs are available;
 #' `cfi_tli_cohort_note` describes any reduction due to the matching
 #' requirements. `constrained_cohort_note` describes changes to the cohort or
@@ -642,6 +649,23 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         result_df <- .report_pooled_yuan2005(result_df, valid_results, sb_fiml)
     }
     if (correction == "yuan2015") {
+        # Use the verified records even when the fit was projected without
+        # its admissible column.
+        ids <- .pool_cluster_ids(valid_results)
+        records <- attr(valid_results, "yuan2015_records", exact = TRUE)
+        inadmissible <- ids[vapply(records[ids], function(row) {
+            isTRUE(.yuan2015_record(row)$values[["admissible"]] == 0)
+        }, logical(1))]
+        if (length(inadmissible)) {
+            attr(result_df, "yuan2015_inadmissible") <- inadmissible
+            attr(result_df, "pooling_note") <- paste(c(
+                attr(result_df, "pooling_note", exact = TRUE),
+                sprintf(paste0(
+                    "Yuan2015 pooling includes structurally inadmissible fits; ",
+                    "treat the pooled statistic as an extrapolation. (%d of %d contributors)"
+                ), length(inadmissible), J)
+            ), collapse = " ")
+        }
         modes <- .yuan2015_modes(valid_results)
         sensitivity <- sb_fiml || any(modes == "incomplete_fiml_sensitivity")
         attr(result_df, "p_value_note") <- if (sensitivity) {

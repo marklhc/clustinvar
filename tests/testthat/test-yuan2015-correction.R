@@ -207,7 +207,7 @@ test_that("the size gate uses twice the observed dimension when it exceeds 50", 
     expect_equal(out$c.yuan2015[2], (52 - 2.381 - 0.367 * p) / 51)
 })
 
-test_that("raw, moment and fitted-reference paths agree and omit a local Heywood fit", {
+test_that("raw, moment and fitted-reference paths agree for a local Heywood fit", {
     d <- lavaan::Demo.twolevel
     d$big <- ceiling(d$cluster / 10)
     vars <- paste0("y", 1:4)
@@ -234,7 +234,7 @@ test_that("raw, moment and fitted-reference paths agree and omit a local Heywood
         warn = FALSE)
     expect_identical(attr(out, "constraint"), "none")
     expect_equal(out$df, rep(2, nrow(out)))
-    expect_equal(out$c.yuan2015[-1], ((out$n_j - 3.849) / (out$n_j - 1))[-1])
+    expect_equal(out$c.yuan2015, (out$n_j - 3.849) / (out$n_j - 1))
     expect_equal(out$chisq, base$chisq)
     expect_identical(out$admissibility_note, base$admissibility_note)
     expect_identical(out$admissible, base$admissible)
@@ -242,14 +242,16 @@ test_that("raw, moment and fitted-reference paths agree and omit a local Heywood
         expect_identical(x$admissible, c(FALSE, TRUE))
         expect_equal(x$chisq, out$chisq[1:2], tolerance = 1e-6)
         expect_equal(x$chisq.yuan2015, out$chisq.yuan2015[1:2], tolerance = 1e-6)
-        expect_true(is.na(x$c.yuan2015[1]))
-        expect_true(is.na(x$pvalue.yuan2015[1]))
-        expect_match(x$note[1], "structurally admissible")
-        projected <- x[setdiff(names(x), "cluster")]
-        expect_warning(pooled <- pool_cluster_chisq(projected, chisq_col = "chisq.yuan2015",
-            use_swain = FALSE), "omitted")
-        expect_identical(attr(pooled, "included_clusters"), "2")
-        expect_identical(attr(pooled, "yuan2015_omitted")$ids, "1")
+        expect_true(is.finite(x$chisq.yuan2015[1]))
+        expect_true(is.finite(x$pvalue.yuan2015[1]))
+        expect_match(x$note[1], "inadmissible.*extrapolation")
+        projected <- x[setdiff(names(x), c("cluster", "admissible"))]
+        pooled <- pool_cluster_chisq(projected, chisq_col = "chisq.yuan2015",
+                                     use_swain = FALSE)
+        expect_identical(attr(pooled, "included_clusters"), c("1", "2"))
+        expect_null(attr(pooled, "yuan2015_omitted"))
+        expect_identical(attr(pooled, "yuan2015_inadmissible"), "1")
+        expect_match(attr(pooled, "pooling_note"), "inadmissible.*extrapolation")
     }
 
     ref_ridge <- lavaan::cfa(model, d, cluster = "big", warn = FALSE,
@@ -271,6 +273,47 @@ test_that("raw, moment and fitted-reference paths agree and omit a local Heywood
                                 std.ov = FALSE, warn = FALSE)
     expect_true(all(is.na(standardized$chisq.yuan2015)))
     expect_match(standardized$note, "unstandardized retained reference data", all = TRUE)
+})
+
+test_that("Yuan 2015 includes verified inadmissible Demo.twolevel clusters", {
+    ids <- c("1", "2", "5", "6", "9")
+    d <- lavaan::Demo.twolevel[lavaan::Demo.twolevel$cluster %in% ids, ]
+    model <- "f =~ y1 + y2 + y3 + y4"
+    out <- suppressWarnings(cluster_fit(d, "cluster", model, warn = FALSE,
+        small_sample_correction = "yuan"))
+    expect_identical(as.character(out$cluster), ids)
+    expect_identical(out$admissible, rep(FALSE, length(ids)))
+    for (column in c("chisq.yuan2015", "pvalue.yuan2015", "c.yuan2015")) {
+        expect_true(all(is.finite(out[[column]])))
+    }
+    expect_match(out$note, "inadmissible.*extrapolation", all = TRUE)
+
+    pooled <- pool_cluster_chisq(out, chisq_col = "chisq.yuan2015", use_swain = FALSE)
+    expect_equal(pooled$chisq.yuan2015, sum(out$chisq.yuan2015))
+    expect_identical(attr(pooled, "included_clusters"), ids)
+    expect_identical(attr(pooled, "yuan2015_inadmissible"), ids)
+    expect_null(attr(pooled, "yuan2015_omitted"))
+    expect_match(attr(pooled, "pooling_note"), "inadmissible.*extrapolation.*5 of 5 contributors")
+    expect_output(print(pooled), "Pooling note:.*inadmissible.*extrapolation")
+
+    expect_equal(nrow(filter_clusters(out, verbose = FALSE)), 0L)
+    expect_identical(filter_clusters(out, admissible = FALSE, verbose = FALSE)$cluster,
+                     out$cluster)
+    i <- match("5", ids)
+    expect_gt(out$pvalue.yuan2015[i], out$pvalue[i])
+    cutoff <- mean(c(out$pvalue.yuan2015[i], out$pvalue[i]))
+    expect_identical(filter_clusters(out, clusters = "5", admissible = FALSE,
+        p_cutoff = cutoff, verbose = FALSE)$cluster, out$cluster[i])
+    expect_equal(nrow(filter_clusters(out, clusters = "5", admissible = FALSE,
+        p_cutoff = mean(c(out$pvalue.yuan2015[i], 1)), verbose = FALSE)), 0L)
+
+    cfg <- suppressWarnings(cluster_invariance(d, "cluster", model,
+        small_sample_correction = "yuan", return_lavaan = TRUE))$configural
+    expect_identical(cfg$admissible, out$admissible)
+    expect_equal(cfg$chisq.yuan2015, out$chisq.yuan2015)
+    expect_equal(cfg$pvalue.yuan2015, out$pvalue.yuan2015)
+    expect_error(cluster_metric(cfg, marker = "y1"), "not a converged admissible lavaan fit")
+    expect_error(cluster_scalar(cfg, marker = "y1"), "not a converged admissible lavaan fit")
 })
 
 test_that("original FIML completeness governs Yuan 2015 intervals after row deletion", {

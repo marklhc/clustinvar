@@ -109,6 +109,8 @@
 
 # Yuan, Tian & Yanagihara (2015), Table 3: T_e / T_Wishart. This arithmetic
 # helper deliberately does not impose the paper's sample-size guidance.
+# The study excluded inadmissible fits; applying the factor to them is an
+# extrapolation not covered by the calibration evidence.
 # Fractional df is accepted for the heuristic scaled extension.
 .yuan2015_correction_factor <- function(df, n, p, k = 0, n_minus = TRUE) {
     len <- max(length(df), length(n), length(p))
@@ -143,8 +145,8 @@
     if (!identical(provenance$unbounded, "TRUE")) {
         return(unavailable("inequality constraints or parameter bounds"))
     }
-    if (!isTRUE(admissible) || !isTRUE(lavaan::lavInspect(fit, "converged"))) {
-        return(unavailable("requires a converged, structurally admissible fit"))
+    if (!isTRUE(lavaan::lavInspect(fit, "converged"))) {
+        return(unavailable("requires a converged fit"))
     }
     opts <- lavaan::lavInspect(fit, "options")
     if (!identical(provenance$std.ov, "FALSE") ||
@@ -182,7 +184,7 @@
         } else {
             return(unavailable("original FIML completeness could not be verified"))
         }
-        return(list(issue = "", mode = mode))
+        return(list(issue = "", mode = mode, admissible = isTRUE(admissible)))
     }
     # Inspecting sampstat alone cannot detect a covariance that lavaan or a
     # custom fitter changed before computing the standard test.
@@ -225,7 +227,8 @@
                 abs(test$stat - discrepancy) <= tol)) {
         return(unavailable("standard chi-square could not be verified against the covariance discrepancy"))
     }
-    list(issue = "", mode = "listwise_ml", chisq = test$stat, df = test$df)
+    list(issue = "", mode = "listwise_ml", chisq = test$stat, df = test$df,
+         admissible = isTRUE(admissible))
 }
 
 .apply_yuan2015 <- function(results, info, family, P, n_minus, provenance) {
@@ -255,6 +258,9 @@
     issue[unavailable] <- ifelse(df[unavailable] %in% 0,
         "Yuan2015 unavailable: no local correction for df = 0",
         "Yuan2015 unavailable: invalid df or nonpositive correction factor")
+    inadmissible <- vapply(info, function(row) identical(row$admissible, FALSE), logical(1))
+    issue[inadmissible & !nzchar(issue)] <-
+        "Yuan2015 computed for an inadmissible fit; correction is an extrapolation"
     sensitivity <- mode %in% c("incomplete_fiml_sensitivity", "sb_fiml_sensitivity")
     issue[sensitivity] <- .append_fit_note(issue[sensitivity], rep(
         "Yuan2015 retained-N sensitivity: nominal p-value and descriptive RMSEA", sum(sensitivity)))
@@ -320,7 +326,7 @@
                         is.null(dim(value)) && same(value[i], row$values[[field]])
                 }, logical(1))) &&
                 (identical(row$values[[pool_col]], NA_real_) ||
-                    isTRUE(row$values[["admissible"]] == 1 && row$values[[df_col]] > 0 &&
+                    isTRUE(row$values[["admissible"]] %in% c(0, 1) && row$values[[df_col]] > 0 &&
                         row$values[["n_j"]] > 0))
         }, logical(1)))) {
         stop("Yuan2015 contributors must have unique IDs and match their verified statistics, df, and sample sizes.",

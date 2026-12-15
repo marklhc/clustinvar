@@ -137,8 +137,11 @@
 #' eligible; legacy scaled pooling still excludes MLMV and MLMVS.
 #'
 #' `"yuan"` and `"yuan2015"` add the `.yuan2015` correction family to
-#' `$configural`, including RMSEA. Scaled corrections are heuristic and
-#' leave the unmodified robust omnibus unchanged.
+#' `$configural`, including RMSEA. Otherwise eligible structurally inadmissible
+#' fits receive these diagnostics with an extrapolation note: the calibration
+#' study excluded such fits. This does not waive the admissibility requirement
+#' for the metric or scalar comparison. Scaled corrections are heuristic and
+#' leave the robust omnibus unchanged.
 #' `"yuan2005"` adds the legacy `.yuan2005` columns, including `rmsea.yuan2005`.
 #' Fresh fits use the corresponding [cluster_fit()] eligibility rules for
 #' ordinary listwise Wishart ML or covariance moments. Ineligible rows keep

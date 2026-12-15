@@ -83,6 +83,10 @@ With \code{use_swain = FALSE}, select \code{"chisq.yuan2015"}, \code{"chisq.scal
 p-value is nominal; the scaled option is heuristic and retains the
 legacy exclusions for MLMV and MLMVS. RMSEA for incomplete FIML and
 custom SB-FIML is descriptive.
+Verified, finite Yuan 2015 statistics from structurally inadmissible fits
+are included with an extrapolation note. The calibration study excluded
+inadmissible fits and does not validate this extension. Use
+\code{\link[=filter_clusters]{filter_clusters()}} before pooling to require structural admissibility.
 For both corrections, unusable corrected statistics are omitted rather
 than replaced by base statistics. The research-only inputs
 \code{"chisq.bartlett"}, \code{"chisq.scaled.yuan2005"}, and \code{"chisq.scaled.bartlett"}
@@ -183,8 +187,11 @@ When called on a \code{cluster_fit} or \code{cluster_lrt} object, the result has
 identifies omnibus contributors when IDs are available. Under legacy
 pooling, \code{chisq_source} names the per-cluster column actually used, and
 \code{swain_fallback_note} records any fallback to the other column in the
-selected family. These attributes are printed for pooled objects and
-are also available for plain data-frame results. \code{cfi_tli_included_clusters} identifies the cohort
+selected family. If any Yuan 2015 contributors are structurally inadmissible,
+\code{yuan2015_inadmissible} records their IDs and \code{pooling_note} flags the
+extrapolation. Source, fallback, and pooling notes are printed for pooled
+objects. Source and fallback attributes are also available for plain
+data-frame results. \code{cfi_tli_included_clusters} identifies the cohort
 used for ordinary CFI/TLI when requested and IDs are available;
 \code{cfi_tli_cohort_note} describes any reduction due to the matching
 requirements. \code{constrained_cohort_note} describes changes to the cohort or
