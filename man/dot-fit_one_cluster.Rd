@@ -22,7 +22,8 @@
   verify_zero_df = FALSE,
   check_identification = FALSE,
   check_yuan2005 = FALSE,
-  check_yuan2015 = FALSE
+  check_yuan2015 = FALSE,
+  check_yuan2017 = FALSE
 )
 }
 \arguments{
@@ -80,6 +81,9 @@ for public Yuan 2005 from the effective fit.}
 
 \item{check_yuan2015}{Logical. Whether to verify the effective local test
 for the Yuan, Tian, and Yanagihara (2015) correction.}
+
+\item{check_yuan2017}{Logical. Whether to retain the optional SB-FIML
+spectrum for the complete-data Yuan 2017 correction.}
 }
 \value{
 A list with:
@@ -92,6 +96,7 @@ A list with:
 unavailable, or empty if it was verified. Absent if not checked.
 \item \code{yuan2005_info}: Eligibility and dimensions for public Yuan 2005 when requested.
 \item \code{yuan2015_info}: Verified covariance test or an ineligibility reason.
+\item \code{sb}: Internal SB-FIML record for Yuan 2017, when requested.
 \item \code{admissible}: Logical. \code{TRUE} if the cluster fit is structurally valid.
 \item \code{admissibility_note}: Character string explaining why inadmissible, or
 empty string if admissible.

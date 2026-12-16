@@ -96,6 +96,7 @@ which auto-detects the column from the \code{chisq_family} attribute
 (backward compatible). Use \code{"chisq"} to pool the raw ML statistic.}
 
 \item{fit_indices}{Character or NULL. Optional pooled fit indices to compute.
+Yuan 2017 indices are local per-cluster diagnostics and cannot be pooled.
 Supported names: \code{"cfi"} and \code{"tli"} (computed from pooled target and
 baseline totals, honoring the \code{use_swain} selection with a separate,
 model-specific baseline factor for Swain or Yuan 2015), and \code{"srmr.rms"} (a sample-size-weighted

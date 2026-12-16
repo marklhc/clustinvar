@@ -3,6 +3,9 @@
 ##   MLM_CORES=32 Rscript data-raw/sim_res_mlm_yuan.R pilot
 ##   MLM_CORES=32 Rscript data-raw/sim_res_mlm_yuan.R production
 ## See sim_res_mlm_yuan.md for estimands and output.
+##
+## Yuan 2017 is a separate local Wishart MLM arm. It does not enter the
+## legacy pool, corrected RMSEA, or any of the normal-likelihood arms.
 if (!file.exists("DESCRIPTION")) stop("Run from the package root.")
 source("data-raw/yuan-gaussian-design.R", local = TRUE)
 
@@ -99,6 +102,121 @@ mlm_factors <- function(n) {
     Bartlett = clustinvar:::.bartlett_correction_factor(mlm_df, n, 8L, 2L))
 }
 
+## Yuan, Yang & Jiang (2017) e20 arm. This is a separate public
+## cluster_fit() call per replication: one preliminary reference fit and one
+## independent local Wishart MLM fit per cluster. It must not change the
+## archived normal-likelihood SB/Swain/Yuan 2005/ML/Bartlett/MLMVS arms.
+mlm_yuan2017 <- function(data) {
+  combined <- do.call(rbind, lapply(seq_along(data), function(i) {
+    cbind(data[[i]], cluster = i)
+  }))
+  fit <- tryCatch(
+    clustinvar::cluster_fit(
+      combined, cluster = "cluster", model = mlm_model,
+      estimator = "MLM", likelihood = "wishart", missing = "listwise",
+      information = "expected", h1.information = "structured",
+      constraint = "none", meanstructure = FALSE, adjust = "none",
+      small_sample_correction = "yuan2017", warn = FALSE
+    ),
+    error = function(e) NULL
+  )
+  if (is.null(fit)) {
+    return(data.frame(
+      cluster = seq_along(data), Yuan2017 = NA_real_, Yuan2017_p = NA_real_,
+      Yuan2017_factor = NA_real_, SB_wishart = NA_real_,
+      Yuan2017_available = FALSE, Yuan2017_issue = "cluster_fit failed",
+      Yuan2017_extrapolation = ""
+    ))
+  }
+  records <- attr(fit, "yuan2017_records")
+  if (is.null(records)) records <- rep(list(NULL), nrow(fit))
+  records <- records[as.character(fit$cluster)]
+  ## cluster_fit() returns integer cluster labels for this fixture.
+  ids <- as.integer(as.character(fit$cluster))
+  out <- data.frame(
+    cluster = ids,
+    Yuan2017 = fit$chisq.scaled.yuan2017,
+    Yuan2017_p = fit$pvalue.scaled.yuan2017,
+    Yuan2017_factor = fit$c.yuan2017,
+    SB_wishart = fit$chisq.scaled,
+    Yuan2017_available = is.finite(fit$chisq.scaled.yuan2017),
+    Yuan2017_issue = vapply(records, function(r) {
+      if (is.null(r) || is.null(r$issue)) "no verified cluster fit" else r$issue
+    }, character(1)),
+    Yuan2017_extrapolation = vapply(records, function(r) {
+      if (is.null(r) || is.null(r$extrapolation)) "" else r$extrapolation
+    }, character(1))
+  )
+  out[order(out$cluster), ]
+}
+
+mlm_attach_yuan2017 <- function(local, y17) {
+  idx <- match(local$cluster, y17$cluster)
+  for (nm in c("Yuan2017", "Yuan2017_p", "Yuan2017_factor", "SB_wishart",
+                "Yuan2017_available", "Yuan2017_issue", "Yuan2017_extrapolation")) {
+    local[[nm]] <- y17[[nm]][idx]
+  }
+  local$Yuan2017_available[is.na(local$Yuan2017_available)] <- FALSE
+  local$Yuan2017_issue[is.na(local$Yuan2017_issue)] <- "cluster omitted from cluster_fit"
+  local$usable_yuan2017 <- local$usable & local$Yuan2017_available
+  local
+}
+
+## Yuan, Tian & Yanagihara (2015) arm. Same Wishart MLM fits as Yuan 2017, but
+## the package's heuristic scaled extension: a closed-form factor applied to the
+## mean-scaled SB statistic. Like Yuan 2017 it is local only and never pooled.
+mlm_yuan2015 <- function(data) {
+  combined <- do.call(rbind, lapply(seq_along(data), function(i) {
+    cbind(data[[i]], cluster = i)
+  }))
+  fit <- tryCatch(
+    suppressWarnings(clustinvar::cluster_fit(
+      combined, cluster = "cluster", model = mlm_model,
+      estimator = "MLM", likelihood = "wishart", missing = "listwise",
+      information = "expected", h1.information = "structured",
+      constraint = "none", meanstructure = FALSE, adjust = "none",
+      small_sample_correction = "yuan2015", warn = FALSE
+    )),
+    error = function(e) NULL
+  )
+  if (is.null(fit)) {
+    return(data.frame(
+      cluster = seq_along(data), Yuan2015 = NA_real_, Yuan2015_p = NA_real_,
+      Yuan2015_factor = NA_real_, Yuan2015_available = FALSE,
+      Yuan2015_issue = "cluster_fit failed"
+    ))
+  }
+  records <- attr(fit, "yuan2015_records")
+  if (is.null(records)) records <- rep(list(NULL), nrow(fit))
+  records <- records[as.character(fit$cluster)]
+  out <- data.frame(
+    cluster = as.integer(as.character(fit$cluster)),
+    Yuan2015 = fit$chisq.scaled.yuan2015,
+    Yuan2015_p = fit$pvalue.scaled.yuan2015,
+    Yuan2015_factor = fit$c.yuan2015,
+    Yuan2015_available = is.finite(fit$chisq.scaled.yuan2015),
+    Yuan2015_issue = vapply(records, function(r) {
+      if (is.null(r) || is.null(r$issue)) "no verified cluster fit" else r$issue
+    }, character(1)),
+    stringsAsFactors = FALSE
+  )
+  unavailable <- !out$Yuan2015_available & !nzchar(out$Yuan2015_issue)
+  out$Yuan2015_issue[unavailable] <- "non-finite corrected statistic"
+  out[order(out$cluster), ]
+}
+
+mlm_attach_yuan2015 <- function(local, y15) {
+  idx <- match(local$cluster, y15$cluster)
+  for (nm in c("Yuan2015", "Yuan2015_p", "Yuan2015_factor",
+               "Yuan2015_available", "Yuan2015_issue")) {
+    local[[nm]] <- y15[[nm]][idx]
+  }
+  local$Yuan2015_available[is.na(local$Yuan2015_available)] <- FALSE
+  local$Yuan2015_issue[is.na(local$Yuan2015_issue)] <- "cluster omitted from cluster_fit"
+  local$usable_yuan2015 <- local$usable & local$Yuan2015_available
+  local
+}
+
 mlm_pool <- function(local, ids = mlm_prefixes) {
   ## MLMVS uses the SB cohort's subset with validated moments, reported
   ## separately if its availability differs. It cannot change the SB cohort.
@@ -130,9 +248,10 @@ mlm_pool <- function(local, ids = mlm_prefixes) {
   }))
 }
 
-mlm_replicate <- function(n, distribution, rep, rng) {
+mlm_replicate <- function(n, distribution, rep, rng, yuan2017 = TRUE, yuan2015 = TRUE) {
   assign(".Random.seed", rng, envir = .GlobalEnv)
-  records <- lapply(seq_len(max(mlm_prefixes)), function(i) mlm_local(mlm_generate(n, distribution)))
+  data <- lapply(seq_len(max(mlm_prefixes)), function(i) mlm_generate(n, distribution))
+  records <- lapply(data, mlm_local)
   local <- as.data.frame(lapply(records[[1L]], function(x) vector(typeof(x), length(records))))
   for (nm in names(local)) local[[nm]] <- vapply(records, `[[`, records[[1L]][[nm]], nm)
   factors <- mlm_factors(n)
@@ -140,6 +259,8 @@ mlm_replicate <- function(n, distribution, rep, rng) {
   for (nm in names(factors)) local[[nm]] <- local$SB * factors[[nm]]
   local$rep <- rep
   local$cluster <- seq_along(records)
+  if (yuan2017) local <- mlm_attach_yuan2017(local, mlm_yuan2017(data))
+  if (yuan2015) local <- mlm_attach_yuan2015(local, mlm_yuan2015(data))
   pools <- mlm_pool(local)
   pools$rep <- rep
   list(local = local, pools = pools)
@@ -235,11 +356,98 @@ mlm_summarize <- function(local, pools, reps) {
                a_only = sum(a & !b), b_only = sum(b & !a),
                difference = effect[["rate"]], mcse = effect[["mcse"]])
   }))
+  ## Yuan 2017 is local only: it never enters mlm_pool() and uses its own
+  ## availability cohort. Pair it with the archived SB and Swain indicators on
+  ## that same cohort, not with the legacy pool cohort. SB_wishart is the
+  ## Wishart-scaled SB statistic from the same fit, so the Yuan2017-vs-SB_wishart
+  ## contrast isolates e20 from the N versus N - 1 likelihood convention.
+  y17_cols <- c("Yuan2017", "SB_wishart", "usable_yuan2017", "Yuan2017_available",
+                "Yuan2017_issue", "Yuan2015", "usable_yuan2015",
+                "Yuan2015_available", "Yuan2015_issue")
+  if (!all(y17_cols %in% names(local))) {
+    stop("`local` lacks the Yuan 2017 or Yuan 2015 columns; replicate with ",
+         "`yuan2017 = TRUE` and `yuan2015 = TRUE`.", call. = FALSE)
+  }
+  use_y17 <- local$usable_yuan2017
+  denom_y17 <- group_sum(use_y17)
+  rej_y17 <- use_y17 & (stats::pchisq(local$Yuan2017, mlm_df, lower.tail = FALSE) < mlm_alpha)
+  rej_sb_wishart <- use_y17 &
+    (stats::pchisq(local$SB_wishart, mlm_df, lower.tail = FALSE) < mlm_alpha)
+  rej[["Yuan2017"]] <- rej_y17
+  rej[["SB_wishart"]] <- rej_sb_wishart
+  local_rates <- rbind(
+    local_rates,
+    data.frame(
+      method = "Yuan2017", reps = reps, attempted_clusters = nrow(local),
+      usable_clusters = sum(denom_y17), rejections = sum(rej_y17),
+      as.list(mlm_rate(group_sum(rej_y17), denom_y17)),
+      as.list(mlm_moments(local$Yuan2017[use_y17], rep(mlm_df, sum(use_y17))))
+    ),
+    data.frame(
+      method = "SB_wishart", reps = reps, attempted_clusters = nrow(local),
+      usable_clusters = sum(denom_y17), rejections = sum(rej_sb_wishart),
+      as.list(mlm_rate(group_sum(rej_sb_wishart), denom_y17)),
+      as.list(mlm_moments(local$SB_wishart[use_y17], rep(mlm_df, sum(use_y17))))
+    )
+  )
+  local_pairs_y17 <- list(c("Yuan2017", "SB_wishart"),
+                          c("Yuan2017", "SB"), c("Yuan2017", "Swain"))
+  local_paired <- rbind(local_paired, bind(lapply(local_pairs_y17, function(pair) {
+    a <- rej[[pair[1L]]] & use_y17
+    b <- rej[[pair[2L]]] & use_y17
+    effect <- mlm_rate(group_sum(a) - group_sum(b), denom_y17)
+    data.frame(a = pair[1L], b = pair[2L], usable_clusters = sum(denom_y17),
+               a_only = sum(a & !b), b_only = sum(b & !a),
+               difference = effect[["rate"]], mcse = effect[["mcse"]])
+  })))
+  prefix_availability <- function(flag, issue) bind(lapply(mlm_prefixes, function(J) {
+    ## Cluster IDs are seq_along(records), so a prefix is cluster <= J.
+    x <- local[local$cluster <= J, ]
+    avail <- x[[flag]]
+    matched <- x$usable & avail
+    reasons <- table(x[[issue]][!avail])
+    data.frame(J = J, attempted_clusters = nrow(x),
+               available_clusters = sum(avail), matched_clusters = sum(matched),
+               unavailable_clusters = sum(!avail),
+               top_reason = if (length(reasons)) names(reasons)[which.max(reasons)] else "")
+  }))
+  yuan2017_availability <- prefix_availability("Yuan2017_available", "Yuan2017_issue")
+  ## Yuan 2015 is the heuristic scaled extension on the same Wishart fits. Its
+  ## rates use its own cohort. Head-to-head contrasts with Yuan 2017 use the
+  ## common cohort, so the two corrections are scored on identical clusters.
+  use_y15 <- local$usable_yuan2015
+  denom_y15 <- group_sum(use_y15)
+  rej_y15 <- use_y15 & (stats::pchisq(local$Yuan2015, mlm_df, lower.tail = FALSE) < mlm_alpha)
+  rej[["Yuan2015"]] <- rej_y15
+  local_rates <- rbind(
+    local_rates,
+    data.frame(
+      method = "Yuan2015", reps = reps, attempted_clusters = nrow(local),
+      usable_clusters = sum(denom_y15), rejections = sum(rej_y15),
+      as.list(mlm_rate(group_sum(rej_y15), denom_y15)),
+      as.list(mlm_moments(local$Yuan2015[use_y15], rep(mlm_df, sum(use_y15))))
+    )
+  )
+  common <- use_y15 & use_y17
+  denom_common <- group_sum(common)
+  local_pairs_y15 <- list(c("Yuan2015", "Yuan2017"), c("Yuan2015", "SB_wishart"),
+                          c("Yuan2015", "SB"), c("Yuan2015", "Swain"))
+  local_paired <- rbind(local_paired, bind(lapply(local_pairs_y15, function(pair) {
+    a <- rej[[pair[1L]]] & common
+    b <- rej[[pair[2L]]] & common
+    effect <- mlm_rate(group_sum(a) - group_sum(b), denom_common)
+    data.frame(a = pair[1L], b = pair[2L], usable_clusters = sum(denom_common),
+               a_only = sum(a & !b), b_only = sum(b & !a),
+               difference = effect[["rate"]], mcse = effect[["mcse"]])
+  })))
+  yuan2015_availability <- prefix_availability("Yuan2015_available", "Yuan2015_issue")
   z <- local[use, "scale"]
   scales <- data.frame(mean = mean(z), sd = stats::sd(z),
                        as.list(stats::quantile(z, c(.05, .50, .95))), check.names = FALSE)
   list(availability = availability, rates = rates, paired = paired,
-       local_rates = local_rates, local_paired = local_paired, scales = scales)
+       local_rates = local_rates, local_paired = local_paired, scales = scales,
+       yuan2017_availability = yuan2017_availability,
+       yuan2015_availability = yuan2015_availability)
 }
 
 mlm_smoke <- function() {
@@ -316,6 +524,91 @@ mlm_smoke <- function() {
                                      meanstructure = FALSE, swain_correction = FALSE)
     pooled <- clustinvar::pool_cluster_chisq(vs_fit, pooling = "satterthwaite", use_swain = FALSE)
     same(c(pooled$chisq.scaled, pooled$df, pooled$p.value), c(target$stat, target$df, target$p))
+    ## Yuan 2017 is a separate local Wishart MLM arm. It must reproduce its
+    ## own factor and nominal tail, and it must leave the legacy arms alone.
+    y17 <- clustinvar::cluster_fit(
+      dat, cluster = "cluster", model = mlm_model, estimator = "MLM",
+      likelihood = "wishart", missing = "listwise", information = "expected",
+      h1.information = "structured", constraint = "none", meanstructure = FALSE,
+      adjust = "none", small_sample_correction = "yuan2017", warn = FALSE)
+    stopifnot(all(is.finite(y17$chisq.scaled.yuan2017)),
+              all(is.finite(y17$pvalue.scaled.yuan2017)),
+              all(is.finite(y17$c.yuan2017)))
+    same(y17$chisq.scaled.yuan2017, y17$c.yuan2017 * y17$chisq.scaled)
+    same(y17$pvalue.scaled.yuan2017,
+         stats::pchisq(y17$chisq.scaled.yuan2017, y17$df.scaled, lower.tail = FALSE))
+    y17_records <- attr(y17, "yuan2017_records")
+    stopifnot(all(vapply(y17_records, function(r) identical(r$issue, ""), logical(1))))
+    ## The arm helper retains the Wishart SB statistic from the same fit, so
+    ## on available clusters the corrected statistic equals the factor times
+    ## SB_wishart, and every unavailable cluster carries a reason.
+    y17_arm <- mlm_yuan2017(blocks)
+    ok <- y17_arm$Yuan2017_available
+    stopifnot(any(ok))
+    same(y17_arm$Yuan2017[ok],
+         y17_arm$Yuan2017_factor[ok] * y17_arm$SB_wishart[ok])
+    stopifnot(all(is.finite(y17_arm$SB_wishart[ok])),
+              all(y17_arm$Yuan2017_issue[!ok] != ""))
+    ## Yuan 2015 is computed from the same Wishart fit: its SB statistic must
+    ## match the Yuan 2017 fit, and its corrected statistic is factor * SB.
+    y15 <- suppressWarnings(clustinvar::cluster_fit(
+      dat, cluster = "cluster", model = mlm_model, estimator = "MLM",
+      likelihood = "wishart", missing = "listwise", information = "expected",
+      h1.information = "structured", constraint = "none", meanstructure = FALSE,
+      adjust = "none", small_sample_correction = "yuan2015", warn = FALSE))
+    stopifnot(any(is.finite(y15$chisq.scaled.yuan2015)))
+    same(y15$chisq.scaled.yuan2015, y15$c.yuan2015 * y15$chisq.scaled)
+    same(y15$chisq.scaled, y17$chisq.scaled)
+    y15_arm <- mlm_yuan2015(blocks)
+    ok15 <- y15_arm$Yuan2015_available
+    stopifnot(any(ok15), all(y15_arm$Yuan2015_issue[!ok15] != ""))
+    sb17 <- y17_arm$SB_wishart[match(y15_arm$cluster, y17_arm$cluster)]
+    same(y15_arm$Yuan2015[ok15], y15_arm$Yuan2015_factor[ok15] * sb17[ok15])
+    wrong <- clustinvar::cluster_fit(
+      dat, cluster = "cluster", model = mlm_model, estimator = "MLM",
+      likelihood = "normal", missing = "listwise", information = "expected",
+      h1.information = "structured", constraint = "none", meanstructure = FALSE,
+      adjust = "none", small_sample_correction = "yuan2017", warn = FALSE)
+    stopifnot(all(is.na(wrong$chisq.scaled.yuan2017)),
+              all(grepl("Yuan 2017 unavailable", wrong$note)))
+    rng_state <- .Random.seed
+    no_y17 <- mlm_replicate(nrow(blocks[[1L]]), distribution, 1L, rng_state,
+                            yuan2017 = FALSE, yuan2015 = FALSE)
+    with_y17 <- mlm_replicate(nrow(blocks[[1L]]), distribution, 1L, rng_state,
+                              yuan2017 = TRUE, yuan2015 = TRUE)
+    legacy <- c("ML", "SB", "Swain", "Yuan", "Bartlett", "MLMVS")
+    stopifnot(all(vapply(legacy, function(nm) {
+      identical(no_y17$local[[nm]], with_y17$local[[nm]])
+    }, logical(1))),
+      identical(no_y17$pools, with_y17$pools),
+      all(is.finite(with_y17$local$Yuan2017) == with_y17$local$Yuan2017_available))
+    ## mlm_summarize must stack availability across replications and keep
+    ## every Yuan 2017 contrast on one availability cohort.
+    sm <- mlm_summarize(with_y17$local, with_y17$pools, reps = 1L)
+    k_y17 <- sum(with_y17$local$usable_yuan2017)
+    stopifnot(k_y17 > 0L,
+              identical(as.integer(sm$yuan2017_availability$attempted_clusters),
+                        as.integer(mlm_prefixes)),
+              nrow(sm$local_rates[
+                sm$local_rates$method %in% c("Yuan2017", "SB_wishart"), ]) == 2L,
+              all(sm$local_rates$usable_clusters[
+                sm$local_rates$method %in% c("Yuan2017", "SB_wishart")] == k_y17))
+    y17_pairs <- sm$local_paired[sm$local_paired$a == "Yuan2017", ]
+    stopifnot(nrow(y17_pairs) == 3L,
+              identical(sort(y17_pairs$b), sort(c("SB_wishart", "SB", "Swain"))),
+              all(y17_pairs$usable_clusters == k_y17))
+    k_y15 <- sum(with_y17$local$usable_yuan2015)
+    y15_rows <- sm$local_rates$method == "Yuan2015"
+    stopifnot(k_y15 > 0L, sum(y15_rows) == 1L,
+              sm$local_rates$usable_clusters[y15_rows] == k_y15,
+              identical(as.integer(sm$yuan2015_availability$attempted_clusters),
+                        as.integer(mlm_prefixes)))
+    y15_pairs <- sm$local_paired[sm$local_paired$a == "Yuan2015", ]
+    k_common <- sum(with_y17$local$usable_yuan2015 & with_y17$local$usable_yuan2017)
+    stopifnot(nrow(y15_pairs) == 4L,
+              identical(sort(y15_pairs$b),
+                        sort(c("Yuan2017", "SB_wishart", "SB", "Swain"))),
+              all(y15_pairs$usable_clusters == k_common))
     ## Empty pools must not fabricate a zero statistic or a non-rejection.
     local$usable <- FALSE
     empty <- mlm_pool(local, ids = c(1L, 3L))
@@ -352,7 +645,7 @@ mlm_run <- function(mode) {
   writeLines(as.character(Sys.getpid()), file.path(lock, "pid"))
   sources <- c("data-raw/sim_res_mlm_yuan.R", "data-raw/yuan-gaussian-design.R",
                list.files("R", full.names = TRUE), "DESCRIPTION", "NAMESPACE")
-  manifest <- list(version = 1L, mode = mode, config = config, design = mlm_design,
+  manifest <- list(version = 3L, mode = mode, config = config, design = mlm_design,
                    prefixes = mlm_prefixes, alpha = mlm_alpha, source_md5 = tools::md5sum(sources),
                    R = R.version.string, lavaan = as.character(utils::packageVersion("lavaan")),
                    BLAS = extSoftVersion()[["BLAS"]], LAPACK = La_library(),

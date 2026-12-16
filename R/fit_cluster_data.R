@@ -52,6 +52,7 @@ cluster_fit.data.frame <- function(
         swain_correction, !missing(swain_correction), !missing(small_sample_correction))
     yuan2005_requested <- identical(correction, "yuan2005")
     yuan2015_requested <- identical(correction, "yuan2015")
+    yuan2017_requested <- identical(correction, "yuan2017")
     .validate_adjust(adjust)
     cluster_input <- .raw_cluster_ids(x, cluster)
     cluster_vec <- cluster_input$ids
@@ -106,6 +107,7 @@ cluster_fit.data.frame <- function(
     dots <- .normalize_lavaan_args(dots, fit_function)
     fit_function_args <- .normalize_lavaan_args(fit_function_args, fit_function)
     fiml_sb_test <- .requests_fiml_sb(dots) || .requests_fiml_sb(fit_function_args)
+    if (yuan2017_requested) .check_yuan2017_scope(constraint)
     explicit <- if (fiml_sb_test) {
         .fiml_sb_options(dots, constraint, fit_function_args)
     } else {
@@ -158,7 +160,8 @@ cluster_fit.data.frame <- function(
         dots = explicit,
         fiml_sb_test = fiml_sb_test,
         yuan2005_requested = yuan2005_requested,
-        yuan2015_requested = yuan2015_requested
+        yuan2015_requested = yuan2015_requested,
+        yuan2017_requested = yuan2017_requested
     )
     fit_measures <- resolved$fit_measures
     lav_opts <- resolved$lav_opts
@@ -248,7 +251,8 @@ cluster_fit.data.frame <- function(
             verify_zero_df = constraint == "none" && (!is_scaled || yuan2005_requested),
             check_identification = constraint %in% c("intercepts", "lv.means"),
             check_yuan2005 = yuan2005_requested && constraint == "none",
-            check_yuan2015 = yuan2015_requested
+            check_yuan2015 = yuan2015_requested,
+            check_yuan2017 = yuan2017_requested && fiml_sb_test
         )
 
         provenance <- cluster_result$provenance
@@ -266,6 +270,11 @@ cluster_fit.data.frame <- function(
         row$swain_issue <- cluster_result$swain_issue
         row$yuan2005_info <- cluster_result$yuan2005_info
         row$yuan2015_info <- cluster_result$yuan2015_info
+        if (yuan2017_requested) {
+            row$yuan2017_info <- .yuan2017_cluster_info(cluster_result$fit,
+                cluster_result$admissible, resolved$yuan2017_indices,
+                fiml_sb = fiml_sb_test, sb = cluster_result$sb)
+        }
         row$admissible <- cluster_result$admissible
         row$admissibility_note <- cluster_result$admissibility_note
         result_rows[[i]] <- row
@@ -295,7 +304,9 @@ cluster_fit.data.frame <- function(
         configural_provenance = if (constraint == "none") cluster_provenance,
         yuan2005_info = if (yuan2005_requested) .collect_yuan2005_info(result_rows, constraint),
         yuan2005_indices = intersect(resolved$yuan2005_measures, .yuan2005_index_names),
-        yuan2015_info = if (yuan2015_requested) lapply(result_rows, `[[`, "yuan2015_info")
+        yuan2015_info = if (yuan2015_requested) lapply(result_rows, `[[`, "yuan2015_info"),
+        yuan2017_info = if (yuan2017_requested) lapply(result_rows, `[[`, "yuan2017_info"),
+        yuan2017_indices = resolved$yuan2017_indices
     )
     .report_unavailable_swain_measures(results, resolved$swain_measures)
     .report_unavailable_yuan2005_measures(results, resolved$yuan2005_measures)

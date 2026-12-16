@@ -507,9 +507,21 @@
 # Keep package-derived columns out of lavaan's request. They are added only
 # by the relevant postprocessor, so placeholders cannot mask a correction.
 .yuan2005_index_names <- c("cfi.yuan2005", "tli.yuan2005")
+.yuan2017_columns <- c(chisq.scaled.yuan2017 = "statistic",
+                       pvalue.scaled.yuan2017 = "p_value", c.yuan2017 = "factor")
+
+.yuan2017_fiml_columns <- c(chisq.sb.fiml.yuan2017 = "statistic",
+                            pvalue.sb.fiml.yuan2017 = "p_value",
+                            c.sb.fiml.yuan2017 = "factor")
+
+.yuan2017_cfi_columns <- c(cfi.scaled.yuan2017 = "cfi_scaled",
+                           cfi.robust.yuan2017 = "cfi_robust")
+.yuan2017_index_columns <- c(rmsea.scaled.yuan2017 = "rmsea_scaled",
+                             rmsea.robust.yuan2017 = "rmsea_robust",
+                             .yuan2017_cfi_columns)
 
 .prepare_fit_measure_request <- function(measures, fiml_sb_test = FALSE, yuan2005_requested = FALSE,
-                                         yuan2015_requested = FALSE) {
+                                          yuan2015_requested = FALSE, yuan2017_requested = FALSE) {
     if (is.null(measures)) {
         return(list(measures = NULL, swain = character(), yuan2005 = character()))
     }
@@ -541,10 +553,36 @@
         stop('Yuan2015 measures require `small_sample_correction = "yuan2015"`.',
              call. = FALSE)
     }
+    yuan2017 <- measures[grepl("\\.yuan2017($|\\.adj$)", measures)]
+    yuan2017_base <- sub("\\.adj$", "", yuan2017)
+    if (fiml_sb_test && any(!grepl("^(chisq|pvalue|c)\\.", yuan2017_base))) {
+        stop("Yuan 2017 fit indices are not yet supported for SB-FIML.", call. = FALSE)
+    }
+    if (fiml_sb_test && any(yuan2017_base %in% names(.yuan2017_columns))) {
+        stop("Wishart Yuan 2017 measure names are not supported for SB-FIML; use the ",
+             "`.sb.fiml.yuan2017` family.", call. = FALSE)
+    }
+    if (!fiml_sb_test && any(yuan2017_base %in% names(.yuan2017_fiml_columns))) {
+        stop("SB-FIML Yuan 2017 measure names require `test = \"fiml.sb\"`.", call. = FALSE)
+    }
+    if (length(yuan2017) && !yuan2017_requested) {
+        stop('Yuan 2017 measures require `small_sample_correction = "yuan2017"`.',
+             call. = FALSE)
+    }
+    allowed <- if (fiml_sb_test) {
+        c(names(.yuan2017_fiml_columns), "pvalue.sb.fiml.yuan2017.adj")
+    } else {
+        c(names(.yuan2017_columns), names(.yuan2017_index_columns), "pvalue.scaled.yuan2017.adj")
+    }
+    unsupported <- setdiff(yuan2017, allowed)
+    if (length(unsupported)) {
+        stop("Unsupported Yuan 2017 measure(s): ", paste(unsupported, collapse = ", "),
+             ".", call. = FALSE)
+    }
     if (fiml_sb_test) {
         measures <- setdiff(measures, .fiml_sb_columns())
     }
-    base <- setdiff(measures, c(swain, yuan2005, yuan2015))
+    base <- setdiff(measures, c(swain, yuan2005, yuan2015, yuan2017))
     yuan2015_base <- sub("\\.yuan2015(\\.adj)?$", "", yuan2015)
     yuan2015_base <- setdiff(yuan2015_base, c("c", .fiml_sb_columns()))
     yuan2015_base <- sub("^pvalue", "chisq", yuan2015_base)
@@ -554,7 +592,8 @@
     if (yuan2005_requested && !fiml_sb_test && any(.yuan2005_index_names %in% yuan2005)) {
         base <- unique(c(base, "baseline.chisq", "baseline.df"))
     }
-    list(measures = base, swain = swain, yuan2005 = yuan2005, yuan2015 = yuan2015)
+    list(measures = base, swain = swain, yuan2005 = yuan2005, yuan2015 = yuan2015,
+         yuan2017_indices = intersect(yuan2017, names(.yuan2017_index_columns)))
 }
 
 .report_unavailable_yuan2015_measures <- function(results, requested) {

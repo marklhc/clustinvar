@@ -12,6 +12,10 @@
 ## established categorical corrections; the Yuan/Bartlett arms are HEURISTIC and
 ## descriptive only.
 ##
+## Yuan, Yang & Jiang (2017) is not available here: it requires continuous
+## listwise Wishart MLM data, while this study fits numeric category codes with
+## ML or MLR.
+##
 ## Both designs cross 12 sampling cells x K={4,5} x symmetric/skewed.
 ## The observed-score null removes item-specific cluster shifts.
 ## Both estimators cross normal/Wishart x configural/metric x

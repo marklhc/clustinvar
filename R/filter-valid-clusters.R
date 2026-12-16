@@ -27,15 +27,17 @@
 #'   `rmsea.scaled` > `rmsea.robust` > `rmsea` (first found is used).
 #'   Available `.yuan2015` columns take precedence, in the same family order
 #'   as `.swain` columns.
+#'   Yuan 2017 local RMSEA columns are never used for filtering.
 #'   Defaults to `NULL` (no filter).
 #' @param p_cutoff `NULL` or a single finite real number. If supplied, also require p-value at or above this
 #'   threshold. Yuan 2005 fits use `pvalue.yuan2005` (or
 #'   `pvalue.sb.fiml.yuan2005` for custom SB-FIML), which
-#'   must be present to apply the cutoff. Otherwise the column priority is
+#'   must be present to apply the cutoff. Otherwise `pvalue.sb.fiml.yuan2017`
+#'   takes precedence, followed by `.yuan2015` columns in the same family order
+#'   as `.swain` columns, then `pvalue.scaled.yuan2017`. If none are present, use
 #'   `pvalue.sb.fiml.swain` > `pvalue.scaled.swain` >
 #'   `pvalue.swain` > `pvalue.sb.fiml` > `pvalue.scaled` > `pvalue`
-#'   (first found is used). Available `.yuan2015` columns take precedence,
-#'   in the same family order as `.swain` columns. Missing values in the selected column are excluded without
+#'   (first found is used). Missing values in the selected column are excluded without
 #'   falling back to another column. Multiplicity-adjusted columns are not used
 #'   for filtering, and existing adjustments are retained. Defaults to `NULL`
 #'   (no filter).
@@ -139,10 +141,11 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
         rmsea_cols <- rmsea_cols[rmsea_cols %in% names(x)]
 
         if (length(rmsea_cols) == 0) {
-            warning(
-                "No RMSEA column found in 'x'. RMSEA cutoff will be ignored. ",
-                "Request RMSEA via fit_measures in cluster_fit()."
-            )
+            local_rmsea <- any(c("rmsea.scaled.yuan2017", "rmsea.robust.yuan2017") %in% names(x))
+            warning(if (local_rmsea) {
+                "Yuan 2017 local RMSEA columns are ignored by design for filtering. "
+            } else "No RMSEA column found in 'x'. ",
+                "RMSEA cutoff will be ignored. Request RMSEA via fit_measures in cluster_fit().")
         } else {
             rmsea_col <- rmsea_cols[1]
             keep_rmsea <- !is.na(x[[rmsea_col]]) & x[[rmsea_col]] <= rmsea_cutoff
@@ -152,7 +155,9 @@ filter_clusters <- function(x, admissible = TRUE, rmsea_cutoff = NULL, p_cutoff 
     keep_p <- rep_len(TRUE, n_original)
     p_col <- NULL
     if (!is.null(p_cutoff)) {
-        p_cols <- c("pvalue.sb.fiml.yuan2015", "pvalue.scaled.yuan2015", "pvalue.yuan2015",
+        p_cols <- c("pvalue.sb.fiml.yuan2017", "pvalue.sb.fiml.yuan2015",
+                    "pvalue.scaled.yuan2015", "pvalue.yuan2015",
+                    "pvalue.scaled.yuan2017",
                     "pvalue.sb.fiml.swain", "pvalue.scaled.swain", "pvalue.swain",
                     "pvalue.sb.fiml", "pvalue.scaled", "pvalue")
         if (use_yuan2005) p_cols <- paste0("pvalue", yuan2005_suffix)

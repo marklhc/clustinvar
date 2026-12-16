@@ -94,7 +94,12 @@ the base RMSEA. Request \code{cfi.yuan2005} and/or \code{tli.yuan2005} to collec
 ordinary independence baseline and compute experimental target-only
 indices for eligible complete/listwise ML fits. Request \code{cfi} and/or
 \code{tli} separately to also report the uncorrected indices. Unversioned
-\code{.yuan} column names are no longer accepted.}
+\code{.yuan} column names are no longer accepted.
+With \code{small_sample_correction = "yuan2017"} on Wishart MLM fits, request any of
+\code{rmsea.scaled.yuan2017}, \code{rmsea.robust.yuan2017}, \code{cfi.scaled.yuan2017},
+and \code{cfi.robust.yuan2017} for local sensitivity diagnostics. The
+corresponding uncorrected indices need not be requested. No Yuan 2017
+fit indices are supported for SB-FIML.}
 
 \item{constraint}{A single constraint level: \code{"none"} (configural: no
 parameters fixed to reference estimates), \code{"loadings"} (metric: loadings
@@ -167,9 +172,9 @@ observations (see Details).}
 
 \item{small_sample_correction}{A single string, named exactly:
 \code{"swain"} (default), \code{"none"}, \code{"yuan"} (an alias for \code{"yuan2015"}),
-\code{"yuan2015"} (Yuan, Tian, and Yanagihara, 2015), or \code{"yuan2005"} (legacy
-Yuan 2005/Herzog–Boomsma correction). Neither correction is a
-Yuan–Bentler robust test. If both selectors are supplied,
+\code{"yuan2015"} (Yuan, Tian, and Yanagihara, 2015), \code{"yuan2005"} (legacy
+Yuan 2005/Herzog–Boomsma correction), or \code{"yuan2017"} (Yuan, Yang, and
+Jiang, 2017). If both selectors are supplied,
 \code{swain_correction} must be \code{TRUE} for \code{"swain"} and \code{FALSE} otherwise.}
 
 \item{sample.cov}{A named covariance matrix for one cluster, or a named list
@@ -211,6 +216,16 @@ For custom SB-FIML, the corrected columns are \code{chisq.sb.fiml.yuan2005},
 Ineligible corrections are \code{NA} and explained in \code{note}, without
 changing the base statistics or admissibility. The \code{yuan2005_info}
 attribute contains per-cluster eligibility and data-mode records.
+\item With \code{"yuan2017"}, \code{chisq.scaled.yuan2017}, \code{pvalue.scaled.yuan2017}, and
+\code{c.yuan2017} report the corrected statistic, nominal p-value on
+\code{df.scaled}, and multiplier of \code{chisq.scaled}. The \code{yuan2017_records}
+attribute is keyed by cluster and details eligibility and computation.
+Requested Yuan 2017 fit indices are added as separate columns.
+With \code{test = "fiml.sb"}, the columns are instead \code{chisq.sb.fiml.yuan2017},
+\code{pvalue.sb.fiml.yuan2017}, and \code{c.sb.fiml.yuan2017} (the net multiplier
+of \code{chisq.sb.fiml}). The SB-FIML corrected p-value uses \code{df} and receives
+the usual cross-cluster adjustment when \code{adjust} is not \code{"none"} or \code{NULL}.
+Ineligible corrections are \code{NA} with a reason in \code{note}.
 \item When \code{adjust} is not \code{"none"} or \code{NULL}, adjusted p-value columns with
 an \code{.adj} suffix (e.g., \code{pvalue.adj}, \code{pvalue.scaled.swain.adj}).
 \item \code{note}: Any warnings (e.g., \code{"n_j <= P"}, \code{"Fit failed"})
@@ -277,6 +292,61 @@ setting.
 \code{N < max(50, 2*p)} or \code{p < 6} is flagged in the row note and in one
 aggregated warning per fit, but does not by itself suppress the correction.
 \code{\link[=filter_clusters]{filter_clusters()}} uses available corrected p-values and RMSEA by default.
+
+The \code{"yuan2017"} option implements the recommended 20-predictor (\code{e20})
+empirical correction to the mean-scaled Satorra–Bentler statistic (Yuan,
+Yang, and Jiang, 2017, Tables 5 and 7, \doi{10.1080/00273171.2017.1354759}).
+Use it with \code{constraint = "none"}, \code{estimator = "MLM"}, and
+\code{likelihood = "wishart"}; \code{cluster_fit()} already defaults to Wishart for
+MLM, so \code{likelihood} may be omitted. \code{\link[=cluster_invariance]{cluster_invariance()}} instead requires
+explicit \code{likelihood = "wishart"} because robust configural fits default to
+normal likelihood. Outside the complete-data SB-FIML extension below,
+other estimators and tests are ineligible; other cluster constraints
+and moment input are unsupported. A compatible fit
+that cannot verify the required provenance gets \code{NA} and a reason in \code{note}.
+A fitted reference supplies its retained raw cases, but its inherited options
+are not overridden; set \code{information = "expected"} when a multilevel reference
+does not already use it.
+It uses the exact retained observations from a
+converged, admissible, unweighted, continuous listwise fit, with expected
+information and positive model df. An unrestricted observed-mean
+structure is allowed. Fixed exogenous moments, equality and inequality
+constraints, parameter bounds, and user-supplied asymptotic covariances
+are unsupported.
+The observed covariance must be nonsingular with
+\code{n_j > p}; the covariance of the casewise products may be rank deficient.
+Sample conditions outside the study's size ranges are marked as
+extrapolations. The published calibration covers correctly specified CFAs
+with unidimensional indicators; path models, free-mean models, and
+misspecified models are extrapolations.
+For \code{test = "fiml.sb"}, the extension requires complete retained raw
+observations for every model variable and a verified, admissible SB-FIML
+fit with unrestricted observed means at fixed covariance. The SB-FIML
+trace sets its information options internally. Partially missing retained
+data yield \code{NA} corrections with a reason in \code{note};
+no complete-case substitute is used. This extension uses the same
+sandwich spectrum as the base SB-FIML trace, converted to the Wishart
+covariance scale by \code{((N - 1) / N)^2} for the e20 predictors and the
+calibrated SB statistic. This conversion assumes a scale-equivariant model;
+its use with other models is an extrapolation. The e20 multiplier of that
+calibrated statistic uses the normal-likelihood divisor \code{N}. The reported
+net multiplier also includes this covariance-scale conversion. The underlying
+SB-FIML result is unchanged. The extension does not apply to
+\code{\link[=cluster_invariance]{cluster_invariance()}}.
+The correction assumes independent observations within each cluster and
+does not account for serial dependence or missingness mechanisms. The
+optional scaled indices use the corrected statistic minus its df. The
+robust indices rescale the corrected statistic to the raw ML scale and
+subtract df times the original Satorra–Bentler scaling factor. Both RMSEA
+variants use retained \code{N - 1} Wishart normalization. CFI compares the target
+with an independence model fit on exactly the same cases; that model is fit
+only when a corrected CFI is requested, has its own \code{e20} correction, and
+uses its own df and scaling factor. An unavailable baseline yields \code{NA} only
+for corrected CFI, with a reason in \code{note}.
+These indices are local sensitivity diagnostics, not validated corrections.
+Neither the corrected tests nor indices are pooled. Base fit statistics,
+admissibility, and RMSEA cutoffs are unchanged;
+\code{\link[=filter_clusters]{filter_clusters()}} p-value cutoffs use the corrected p-value when present.
 
 The legacy \code{"yuan2005"} option supports ordinary continuous ML covariance
 tests using listwise observations or Wishart covariance moments.

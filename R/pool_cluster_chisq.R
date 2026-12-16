@@ -62,6 +62,7 @@
 #'   are labeled as empirical sensitivity results using retained sample
 #'   sizes, even when all observations are complete.
 #' @param fit_indices Character or NULL. Optional pooled fit indices to compute.
+#'   Yuan 2017 indices are local per-cluster diagnostics and cannot be pooled.
 #'   Supported names: `"cfi"` and `"tli"` (computed from pooled target and
 #'   baseline totals, honoring the `use_swain` selection with a separate,
 #'   model-specific baseline factor for Swain or Yuan 2015), and `"srmr.rms"` (a sample-size-weighted
@@ -452,7 +453,20 @@ pool_cluster_chisq <- function(cluster_results, use_swain = TRUE, chisq_col = NU
     .reject_unversioned_yuan_columns(chisq_col)
     .reject_unversioned_yuan_columns(fit_indices)
     .reject_unversioned_yuan_result(cluster_results)
+    .reject_yuan2017_pooled_indices(c(chisq_col, fit_indices))
     UseMethod("pool_cluster_chisq")
+}
+
+.reject_yuan2017_pooled_indices <- function(measures) {
+    if (any(measures %in% c(names(.yuan2017_fiml_columns), "pvalue.sb.fiml.yuan2017.adj"))) {
+        stop("SB-FIML Yuan 2017 is available only for per-cluster tests and cannot be pooled. ",
+             'To pool the base statistic, select `chisq_col = "chisq.sb.fiml"`.',
+             call. = FALSE)
+    }
+    if (any(measures %in% names(.yuan2017_index_columns))) {
+        stop("Yuan 2017 fit indices are local per-cluster diagnostics and cannot be pooled.",
+             call. = FALSE)
+    }
 }
 
 #' @rdname pool_cluster_chisq
@@ -886,6 +900,12 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
         stop("Input data frame must contain chi-square and df columns.")
     }
     .reject_unversioned_yuan_columns(chisq_col)
+    .reject_yuan2017_pooled_indices(chisq_col)
+    if (identical(chisq_col, "chisq.scaled.yuan2017")) {
+        stop("Yuan 2017 is available only for per-cluster tests. ",
+             'Select the base statistic with `chisq_col = "chisq.scaled", use_swain = FALSE`.',
+             call. = FALSE)
+    }
     allowed <- c(
         "chisq", "chisq.scaled", "chisq.sb.fiml",
         "chisq.yuan2005", "chisq.sb.fiml.yuan2005", "chisq.yuan2015", "chisq.bartlett",
@@ -1011,6 +1031,7 @@ pool_cluster_chisq.default <- function(cluster_results, use_swain = TRUE,
     if (!is.character(fit_indices) || anyNA(fit_indices) || any(!nzchar(fit_indices))) {
         stop("fit_indices must be NULL or a character vector of index names.")
     }
+    .reject_yuan2017_pooled_indices(fit_indices)
     if (for_lrt && length(fit_indices) && all(fit_indices == "rmsea.diff.multigroup")) {
         return(invisible(NULL))
     }

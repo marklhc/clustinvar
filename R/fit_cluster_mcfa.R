@@ -54,6 +54,11 @@
 #'   indices for eligible complete/listwise ML fits. Request `cfi` and/or
 #'   `tli` separately to also report the uncorrected indices. Unversioned
 #'   `.yuan` column names are no longer accepted.
+#'   With `small_sample_correction = "yuan2017"` on Wishart MLM fits, request any of
+#'   `rmsea.scaled.yuan2017`, `rmsea.robust.yuan2017`, `cfi.scaled.yuan2017`,
+#'   and `cfi.robust.yuan2017` for local sensitivity diagnostics. The
+#'   corresponding uncorrected indices need not be requested. No Yuan 2017
+#'   fit indices are supported for SB-FIML.
 #' @param swain_correction A single `TRUE` or `FALSE`. If
 #'   `small_sample_correction` is omitted, `TRUE` (default) selects Swain
 #'   and `FALSE` disables correction. Swain's (1975) method applies a
@@ -100,9 +105,9 @@
 #'   observations (see Details).
 #' @param small_sample_correction A single string, named exactly:
 #'   `"swain"` (default), `"none"`, `"yuan"` (an alias for `"yuan2015"`),
-#'   `"yuan2015"` (Yuan, Tian, and Yanagihara, 2015), or `"yuan2005"` (legacy
-#'   Yuan 2005/Herzog–Boomsma correction). Neither correction is a
-#'   Yuan–Bentler robust test. If both selectors are supplied,
+#'   `"yuan2015"` (Yuan, Tian, and Yanagihara, 2015), `"yuan2005"` (legacy
+#'   Yuan 2005/Herzog–Boomsma correction), or `"yuan2017"` (Yuan, Yang, and
+#'   Jiang, 2017). If both selectors are supplied,
 #'   `swain_correction` must be `TRUE` for `"swain"` and `FALSE` otherwise.
 #'
 #' @return A data frame with class `"cluster_fit"` (inherits `"data.frame"`)
@@ -124,6 +129,16 @@
 #'     Ineligible corrections are `NA` and explained in `note`, without
 #'     changing the base statistics or admissibility. The `yuan2005_info`
 #'     attribute contains per-cluster eligibility and data-mode records.
+#'   * With `"yuan2017"`, `chisq.scaled.yuan2017`, `pvalue.scaled.yuan2017`, and
+#'     `c.yuan2017` report the corrected statistic, nominal p-value on
+#'     `df.scaled`, and multiplier of `chisq.scaled`. The `yuan2017_records`
+#'     attribute is keyed by cluster and details eligibility and computation.
+#'     Requested Yuan 2017 fit indices are added as separate columns.
+#'     With `test = "fiml.sb"`, the columns are instead `chisq.sb.fiml.yuan2017`,
+#'     `pvalue.sb.fiml.yuan2017`, and `c.sb.fiml.yuan2017` (the net multiplier
+#'     of `chisq.sb.fiml`). The SB-FIML corrected p-value uses `df` and receives
+#'     the usual cross-cluster adjustment when `adjust` is not `"none"` or `NULL`.
+#'     Ineligible corrections are `NA` with a reason in `note`.
 #'   * When `adjust` is not `"none"` or `NULL`, adjusted p-value columns with
 #'     an `.adj` suffix (e.g., `pvalue.adj`, `pvalue.scaled.swain.adj`).
 #'   * `note`: Any warnings (e.g., `"n_j <= P"`, `"Fit failed"`)
@@ -174,6 +189,61 @@
 #' `N < max(50, 2*p)` or `p < 6` is flagged in the row note and in one
 #' aggregated warning per fit, but does not by itself suppress the correction.
 #' [filter_clusters()] uses available corrected p-values and RMSEA by default.
+#'
+#' The `"yuan2017"` option implements the recommended 20-predictor (`e20`)
+#' empirical correction to the mean-scaled Satorra–Bentler statistic (Yuan,
+#' Yang, and Jiang, 2017, Tables 5 and 7, \doi{10.1080/00273171.2017.1354759}).
+#' Use it with `constraint = "none"`, `estimator = "MLM"`, and
+#' `likelihood = "wishart"`; `cluster_fit()` already defaults to Wishart for
+#' MLM, so `likelihood` may be omitted. [cluster_invariance()] instead requires
+#' explicit `likelihood = "wishart"` because robust configural fits default to
+#' normal likelihood. Outside the complete-data SB-FIML extension below,
+#' other estimators and tests are ineligible; other cluster constraints
+#' and moment input are unsupported. A compatible fit
+#' that cannot verify the required provenance gets `NA` and a reason in `note`.
+#' A fitted reference supplies its retained raw cases, but its inherited options
+#' are not overridden; set `information = "expected"` when a multilevel reference
+#' does not already use it.
+#' It uses the exact retained observations from a
+#' converged, admissible, unweighted, continuous listwise fit, with expected
+#' information and positive model df. An unrestricted observed-mean
+#' structure is allowed. Fixed exogenous moments, equality and inequality
+#' constraints, parameter bounds, and user-supplied asymptotic covariances
+#' are unsupported.
+#' The observed covariance must be nonsingular with
+#' `n_j > p`; the covariance of the casewise products may be rank deficient.
+#' Sample conditions outside the study's size ranges are marked as
+#' extrapolations. The published calibration covers correctly specified CFAs
+#' with unidimensional indicators; path models, free-mean models, and
+#' misspecified models are extrapolations.
+#' For `test = "fiml.sb"`, the extension requires complete retained raw
+#' observations for every model variable and a verified, admissible SB-FIML
+#' fit with unrestricted observed means at fixed covariance. The SB-FIML
+#' trace sets its information options internally. Partially missing retained
+#' data yield `NA` corrections with a reason in `note`;
+#' no complete-case substitute is used. This extension uses the same
+#' sandwich spectrum as the base SB-FIML trace, converted to the Wishart
+#' covariance scale by `((N - 1) / N)^2` for the e20 predictors and the
+#' calibrated SB statistic. This conversion assumes a scale-equivariant model;
+#' its use with other models is an extrapolation. The e20 multiplier of that
+#' calibrated statistic uses the normal-likelihood divisor `N`. The reported
+#' net multiplier also includes this covariance-scale conversion. The underlying
+#' SB-FIML result is unchanged. The extension does not apply to
+#' [cluster_invariance()].
+#' The correction assumes independent observations within each cluster and
+#' does not account for serial dependence or missingness mechanisms. The
+#' optional scaled indices use the corrected statistic minus its df. The
+#' robust indices rescale the corrected statistic to the raw ML scale and
+#' subtract df times the original Satorra–Bentler scaling factor. Both RMSEA
+#' variants use retained `N - 1` Wishart normalization. CFI compares the target
+#' with an independence model fit on exactly the same cases; that model is fit
+#' only when a corrected CFI is requested, has its own `e20` correction, and
+#' uses its own df and scaling factor. An unavailable baseline yields `NA` only
+#' for corrected CFI, with a reason in `note`.
+#' These indices are local sensitivity diagnostics, not validated corrections.
+#' Neither the corrected tests nor indices are pooled. Base fit statistics,
+#' admissibility, and RMSEA cutoffs are unchanged;
+#' [filter_clusters()] p-value cutoffs use the corrected p-value when present.
 #'
 #' The legacy `"yuan2005"` option supports ordinary continuous ML covariance
 #' tests using listwise observations or Wishart covariance moments.
@@ -446,11 +516,13 @@ cluster_fit.lavaan <- function(
         swain_correction, !missing(swain_correction), !missing(small_sample_correction))
     yuan2005_requested <- identical(correction, "yuan2005")
     yuan2015_requested <- identical(correction, "yuan2015")
+    yuan2017_requested <- identical(correction, "yuan2017")
     .validate_adjust(adjust)
     dots <- .normalize_lavaan_args(list(...), lavaan::lavaan)
     .reject_unsupported_lavaan_scope(dots, fit = x)
     .reject_cluster_weights(dots, x)
     fiml_sb_test <- .requests_fiml_sb(dots)
+    if (yuan2017_requested) .check_yuan2017_scope(constraint)
     if (fiml_sb_test) dots <- .fiml_sb_options(dots, constraint)
 
     if (lavaan::lavInspect(x, "ngroups") != 1L) {
@@ -484,7 +556,8 @@ cluster_fit.lavaan <- function(
         dots = dots,
         fiml_sb_test = fiml_sb_test,
         yuan2005_requested = yuan2005_requested,
-        yuan2015_requested = yuan2015_requested
+        yuan2015_requested = yuan2015_requested,
+        yuan2017_requested = yuan2017_requested
     )
     fit_measures <- resolved$fit_measures
     lav_opts <- resolved$lav_opts
@@ -558,7 +631,8 @@ cluster_fit.lavaan <- function(
             verify_zero_df = constraint == "none" && (!is_scaled || yuan2005_requested),
             check_identification = constraint %in% c("intercepts", "lv.means"),
             check_yuan2005 = yuan2005_requested && constraint == "none",
-            check_yuan2015 = verify_yuan2015_input
+            check_yuan2015 = verify_yuan2015_input,
+            check_yuan2017 = yuan2017_requested && fiml_sb_test
         )
 
         row <- c(list(cluster = cl, n_j = cluster_result$n_j %||% n_j), as.list(cluster_result$fm))
@@ -568,6 +642,14 @@ cluster_fit.lavaan <- function(
         row$yuan2015_info <- if (yuan2015_requested && !verify_yuan2015_input) {
             list(issue = "Yuan2015 unavailable: requires unstandardized retained reference data")
         } else cluster_result$yuan2015_info
+        if (yuan2017_requested) {
+            row$yuan2017_info <- if (fiml_sb_test && isTRUE(x@Options$std.ov)) {
+                list(issue = "requires unstandardized retained reference data")
+            } else {
+                .yuan2017_cluster_info(cluster_result$fit, cluster_result$admissible,
+                    resolved$yuan2017_indices, fiml_sb = fiml_sb_test, sb = cluster_result$sb)
+            }
+        }
         row$admissible <- cluster_result$admissible
         row$admissibility_note <- cluster_result$admissibility_note
         result_rows[[i]] <- row
@@ -597,7 +679,9 @@ cluster_fit.lavaan <- function(
         configural_provenance = if (constraint == "none") cluster_provenance,
         yuan2005_info = if (yuan2005_requested) .collect_yuan2005_info(result_rows, constraint),
         yuan2005_indices = intersect(resolved$yuan2005_measures, .yuan2005_index_names),
-        yuan2015_info = if (yuan2015_requested) lapply(result_rows, `[[`, "yuan2015_info")
+        yuan2015_info = if (yuan2015_requested) lapply(result_rows, `[[`, "yuan2015_info"),
+        yuan2017_info = if (yuan2017_requested) lapply(result_rows, `[[`, "yuan2017_info"),
+        yuan2017_indices = resolved$yuan2017_indices
     )
     .report_unavailable_swain_measures(results, resolved$swain_measures)
     .report_unavailable_yuan2005_measures(results, resolved$yuan2005_measures)
@@ -642,6 +726,7 @@ cluster_fit.default <- function(x = NULL, model = NULL, sample.cov = NULL,
     if (is.null(sample.cov)) {
         stop("Supply a fitted lavaan object, a data.frame, or `sample.cov`, `sample.nobs`, and `model`.", call. = FALSE)
     }
+    if (correction == "yuan2017") .reject_yuan2017_moments()
     if (.requests_fiml_sb(list(...))) {
         stop('`test = "fiml.sb"` requires raw observations, not covariance moments.',
              call. = FALSE)

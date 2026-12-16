@@ -12,7 +12,9 @@
         return(results)
     }
 
-    pval_pattern <- "^pvalue((\\.scaled|\\.sb\\.fiml)?(\\.(swain|yuan2015))?|(\\.sb\\.fiml)?\\.yuan2005)$"
+    pval_pattern <- paste0("^pvalue((\\.scaled|\\.sb\\.fiml)?(\\.(swain|yuan2015))?",
+                           "|(\\.sb\\.fiml)?\\.yuan2005|\\.scaled\\.yuan2017",
+                           "|\\.sb\\.fiml\\.yuan2017)$")
     pval_cols <- grep(pval_pattern, names(results), value = TRUE)
 
     if (length(pval_cols) == 0) {

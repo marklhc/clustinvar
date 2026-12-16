@@ -28,7 +28,8 @@ cluster_invariance(
   metric_rmsea_swain = FALSE,
   scalar_rmsea_swain = FALSE,
   cfi_robust = FALSE,
-  cfi_robust_swain = FALSE
+  cfi_robust_swain = FALSE,
+  fit_measures = NULL
 )
 }
 \arguments{
@@ -120,7 +121,8 @@ aliases listed under \code{estimator}.}
 
 \item{small_sample_correction}{Configural-stage correction: \code{"swain"},
 \code{"none"}, \code{"yuan"} (alias for \code{"yuan2015"}), \code{"yuan2015"} (Yuan, Tian, and
-Yanagihara, 2015), or \code{"yuan2005"} (legacy Yuan 2005 correction). If omitted,
+Yanagihara, 2015), \code{"yuan2005"} (legacy Yuan 2005 correction), or
+\code{"yuan2017"} (Yuan, Yang, and Jiang, 2017). If omitted,
 the legacy \code{swain_correction} behavior applies. If both are supplied,
 \code{swain_correction} must be \code{TRUE} for \code{"swain"} and \code{FALSE} otherwise.
 For stored input, omission or \code{"none"} preserves the results as stored;
@@ -145,6 +147,12 @@ Wishart metric or scalar profile. Default \code{FALSE}.}
 \item{cfi_robust_swain}{Logical. Request both ordinary robust CFI and a
 separate experimental Swain sensitivity estimate. Default \code{FALSE}.
 Independent of the configural and absolute RMSEA Swain switches.}
+
+\item{fit_measures}{Optional character vector of local Yuan 2017 fit indices
+for \verb{$configural}: \code{rmsea.scaled.yuan2017}, \code{rmsea.robust.yuan2017},
+\code{cfi.scaled.yuan2017}, and \code{cfi.robust.yuan2017}. Requires
+\code{small_sample_correction = "yuan2017"} and adds to the default configural
+measures. For stored input, any requested indices must already be present.}
 }
 \value{
 A list of class \code{cluster_invariance} with elements \code{call} (the
@@ -236,6 +244,14 @@ These corrections affect only \verb{$configural}. To pool corrected fit, pass
 \code{fit$configural} to \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}} with \code{use_swain = FALSE} and
 \code{chisq_col = "chisq.yuan2015"} (or \code{"chisq.scaled.yuan2015"} where supported)
 or, for Yuan 2005, \code{"chisq.yuan2005"}.
+
+\code{"yuan2017"} adds the local \code{e20} Satorra–Bentler correction to \verb{$configural}.
+For fresh fits, explicitly specify \code{estimator = "MLM"} and
+\code{likelihood = "wishart"}. The same eligibility rules and columns as in
+\code{\link[=cluster_fit]{cluster_fit()}} apply, including the optional local RMSEA and CFI
+sensitivity indices requested through \code{fit_measures}.
+The configural omnibus uses the base statistics;
+the correction does not enter metric or scalar tests.
 
 Inference assumes independent clusters, regular locally identified models
 with interior parameters, and common observed units and origins. Retained

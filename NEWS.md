@@ -1,5 +1,19 @@
 # clustinvar 0.1.0.9000 (development version)
 
+* `cluster_fit()` and the configural stage of `cluster_invariance()` accept
+  `small_sample_correction = "yuan2017"` for eligible raw-data MLM Wishart
+  fits. The Yuan, Yang, and Jiang `e20` adjustment adds local Satorra–Bentler
+  chi-square and nominal p-value columns.
+* `cluster_fit(test = "fiml.sb")` now also supports Yuan 2017 e20 for
+  eligible complete retained data. Incomplete retained data get `NA` with
+  a reason; the base test is unchanged. Corrected p-values receive the usual
+  cross-cluster adjustment. No corrected fit indices or pooling are available
+  for the SB-FIML e20 family.
+* Eligible Yuan 2017 fits can also report opt-in scaled and robust RMSEA and
+  CFI sensitivity diagnostics through `fit_measures`. CFI uses a separately
+  corrected same-case independence fit. The new indices are per-cluster only
+  and do not affect the base results or cutoffs.
+
 # clustinvar 0.1.0
 
 ## lavaan compatibility

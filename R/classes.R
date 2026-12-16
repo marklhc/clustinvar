@@ -188,7 +188,8 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
     keys <- ids[rows]
     for (attribute in c("lavaan_fits", "provenance", "robust_test", "test_components",
                         "lrt_rmsea_checks", "swain_saturated", "yuan2005_saturated",
-                        "bartlett_saturated", "yuan2015_saturated", "yuan2005_info")) {
+                        "bartlett_saturated", "yuan2015_saturated", "yuan2005_info",
+                        "yuan2017_records")) {
         value <- attr(x, attribute, exact = TRUE)
         if (!is.list(value)) next
         value_names <- names(value)
@@ -376,6 +377,12 @@ print.cluster_fit <- function(x, digits = 3, ...) {
     }
     if (any(is.finite(x[["chisq.scaled.yuan2015"]]))) {
         cat("\nScaled Yuan 2015 is a heuristic extension; p-values are nominal.\n")
+    }
+    if (any(is.finite(x[["chisq.scaled.yuan2017"]]))) {
+        cat("\nYuan 2017 e20 p-values use a nominal chi-square reference.\n")
+    }
+    if (any(is.finite(x[["chisq.sb.fiml.yuan2017"]]))) {
+        cat("\nSB-FIML Yuan 2017 e20 is a complete-data extension; p-values are nominal.\n")
     }
 
     if (!is.null(attr(x, "lavaan_fits", exact = TRUE))) {
