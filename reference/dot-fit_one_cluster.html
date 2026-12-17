@@ -68,7 +68,8 @@ fallback. Generalized to work with any lavaan fitting function (e.g.,
 <span>  verify_zero_df <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  check_identification <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  check_yuan2005 <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  check_yuan2015 <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  check_yuan2015 <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  check_yuan2017 <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -166,6 +167,11 @@ for public Yuan 2005 from the effective fit.</p></dd>
 <dd><p>Logical. Whether to verify the effective local test
 for the Yuan, Tian, and Yanagihara (2015) correction.</p></dd>
 
+
+<dt id="arg-check-yuan-">check_yuan2017<a class="anchor" aria-label="anchor" href="#arg-check-yuan-"></a></dt>
+<dd><p>Logical. Whether to retain the optional SB-FIML
+spectrum for the complete-data Yuan 2017 correction.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -177,6 +183,7 @@ for the Yuan, Tian, and Yanagihara (2015) correction.</p></dd>
 unavailable, or empty if it was verified. Absent if not checked.</p></li>
 <li><p><code>yuan2005_info</code>: Eligibility and dimensions for public Yuan 2005 when requested.</p></li>
 <li><p><code>yuan2015_info</code>: Verified covariance test or an ineligibility reason.</p></li>
+<li><p><code>sb</code>: Internal SB-FIML record for Yuan 2017, when requested.</p></li>
 <li><p><code>admissible</code>: Logical. <code>TRUE</code> if the cluster fit is structurally valid.</p></li>
 <li><p><code>admissibility_note</code>: Character string explaining why inadmissible, or
 empty string if admissible.</p></li>

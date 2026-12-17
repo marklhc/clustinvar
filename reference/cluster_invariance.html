@@ -80,7 +80,8 @@ for scalar, common intercept contrasts using the distributed estimators of
 <span>  metric_rmsea_swain <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  scalar_rmsea_swain <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  cfi_robust <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  cfi_robust_swain <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  cfi_robust_swain <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  fit_measures <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -209,7 +210,8 @@ aliases listed under <code>estimator</code>.</p></dd>
 <dt id="arg-small-sample-correction">small_sample_correction<a class="anchor" aria-label="anchor" href="#arg-small-sample-correction"></a></dt>
 <dd><p>Configural-stage correction: <code>"swain"</code>,
 <code>"none"</code>, <code>"yuan"</code> (alias for <code>"yuan2015"</code>), <code>"yuan2015"</code> (Yuan, Tian, and
-Yanagihara, 2015), or <code>"yuan2005"</code> (legacy Yuan 2005 correction). If omitted,
+Yanagihara, 2015), <code>"yuan2005"</code> (legacy Yuan 2005 correction), or
+<code>"yuan2017"</code> (Yuan, Yang, and Jiang, 2017). If omitted,
 the legacy <code>swain_correction</code> behavior applies. If both are supplied,
 <code>swain_correction</code> must be <code>TRUE</code> for <code>"swain"</code> and <code>FALSE</code> otherwise.
 For stored input, omission or <code>"none"</code> preserves the results as stored;
@@ -242,6 +244,14 @@ Wishart metric or scalar profile. Default <code>FALSE</code>.</p></dd>
 <dd><p>Logical. Request both ordinary robust CFI and a
 separate experimental Swain sensitivity estimate. Default <code>FALSE</code>.
 Independent of the configural and absolute RMSEA Swain switches.</p></dd>
+
+
+<dt id="arg-fit-measures">fit_measures<a class="anchor" aria-label="anchor" href="#arg-fit-measures"></a></dt>
+<dd><p>Optional character vector of local Yuan 2017 fit indices
+for <code>$configural</code>: <code>rmsea.scaled.yuan2017</code>, <code>rmsea.robust.yuan2017</code>,
+<code>cfi.scaled.yuan2017</code>, and <code>cfi.robust.yuan2017</code>. Requires
+<code>small_sample_correction = "yuan2017"</code> and adds to the default configural
+measures. For stored input, any requested indices must already be present.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -323,6 +333,13 @@ FIML fitting.</p>
 <code>fit$configural</code> to <code><a href="pool_cluster_chisq.html">pool_cluster_chisq()</a></code> with <code>use_swain = FALSE</code> and
 <code>chisq_col = "chisq.yuan2015"</code> (or <code>"chisq.scaled.yuan2015"</code> where supported)
 or, for Yuan 2005, <code>"chisq.yuan2005"</code>.</p>
+<p><code>"yuan2017"</code> adds the local <code>e20</code> Satorra–Bentler correction to <code>$configural</code>.
+For fresh fits, explicitly specify <code>estimator = "MLM"</code> and
+<code>likelihood = "wishart"</code>. The same eligibility rules and columns as in
+<code><a href="cluster_fit.html">cluster_fit()</a></code> apply, including the optional local RMSEA and CFI
+sensitivity indices requested through <code>fit_measures</code>.
+The configural omnibus uses the base statistics;
+the correction does not enter metric or scalar tests.</p>
 <p>Inference assumes independent clusters, regular locally identified models
 with interior parameters, and common observed units and origins. Retained
 <code>std.ov = TRUE</code> is unsupported: cluster-specific standardization/centering

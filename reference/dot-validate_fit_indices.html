@@ -7,7 +7,11 @@ only when baseline-relative measures were requested; when the needed
 columns are absent, an error with actionable guidance is raised. The
 reserved robust indices (rmsea.robust, cfi.robust, tli.robust) pass
 validation and return NA columns with diagnostics (Stage D evaluates
-eligibility)."><meta property="og:description" content="Stage B/C validation for the fit_indices argument. The supported
+eligibility). When a Yuan 2017 e20 statistic is selected, scaled and ordinary
+pooled indices are withheld with diagnostics, while experimental target-only
+robust-plus-Yuan2017 indices are available for Wishart MLM; baseline columns
+are not required by validation, and missing ingredients yield NA with a
+diagnostic."><meta property="og:description" content="Stage B/C validation for the fit_indices argument. The supported
 optional index names are fixed by the API contract; unknown names are
 rejected with an informative error. Requesting cfi or tli requires
 per-cluster baseline chi-square/df columns, which cluster_fit() collects
@@ -15,7 +19,11 @@ only when baseline-relative measures were requested; when the needed
 columns are absent, an error with actionable guidance is raised. The
 reserved robust indices (rmsea.robust, cfi.robust, tli.robust) pass
 validation and return NA columns with diagnostics (Stage D evaluates
-eligibility)."></head><body>
+eligibility). When a Yuan 2017 e20 statistic is selected, scaled and ordinary
+pooled indices are withheld with diagnostics, while experimental target-only
+robust-plus-Yuan2017 indices are available for Wishart MLM; baseline columns
+are not required by validation, and missing ingredients yield NA with a
+diagnostic."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -60,7 +68,11 @@ only when baseline-relative measures were requested; when the needed
 columns are absent, an error with actionable guidance is raised. The
 reserved robust indices (<code>rmsea.robust</code>, <code>cfi.robust</code>, <code>tli.robust</code>) pass
 validation and return <code>NA</code> columns with diagnostics (Stage D evaluates
-eligibility).</p>
+eligibility). When a Yuan 2017 e20 statistic is selected, scaled and ordinary
+pooled indices are withheld with diagnostics, while experimental target-only
+robust-plus-Yuan2017 indices are available for Wishart MLM; baseline columns
+are not required by validation, and missing ingredients yield <code>NA</code> with a
+diagnostic.</p>
     </div>
 
     <div class="section level2">
@@ -69,7 +81,8 @@ eligibility).</p>
 <span>  <span class="va">fit_indices</span>,</span>
 <span>  <span class="va">results</span>,</span>
 <span>  for_lrt <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  is_fiml_sb <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  is_fiml_sb <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  yuan2017 <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -92,6 +105,14 @@ eligibility).</p>
 <dt id="arg-is-fiml-sb">is_fiml_sb<a class="anchor" aria-label="anchor" href="#arg-is-fiml-sb"></a></dt>
 <dd><p>Logical. TRUE when the selected statistic is SB-FIML;
 matching baseline indices are unavailable regardless of stored columns.</p></dd>
+
+
+<dt id="arg-yuan-">yuan2017<a class="anchor" aria-label="anchor" href="#arg-yuan-"></a></dt>
+<dd><p>Logical. TRUE when the selected statistic is a Yuan 2017 e20
+column; scaled and ordinary pooled indices are withheld, while experimental
+target-only robust-plus-Yuan2017 indices are available for Wishart MLM.
+Baseline columns are not required by validation; missing ingredients yield
+<code>NA</code> with a diagnostic.</p></dd>
 
 </dl></div>
     <div class="section level2">

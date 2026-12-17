@@ -36,7 +36,14 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.0.9000" id="clustinvar-0109000-development-version">clustinvar 0.1.0.9000 (development version)<a class="anchor" aria-label="anchor" href="#clustinvar-0109000-development-version"></a></h2>
-</div>
+<ul><li>
+<code><a href="../reference/cluster_fit.html">cluster_fit()</a></code> and the configural stage of <code><a href="../reference/cluster_invariance.html">cluster_invariance()</a></code> accept <code>small_sample_correction = "yuan2017"</code> for eligible raw-data MLM Wishart fits. The Yuan, Yang, and Jiang <code>e20</code> adjustment adds local Satorra–Bentler chi-square and nominal p-value columns.</li>
+<li>
+<code>cluster_fit(test = "fiml.sb")</code> now also supports Yuan 2017 e20 for eligible complete retained data. Incomplete retained data get <code>NA</code> with a reason; the base test is unchanged. Corrected p-values receive the usual cross-cluster adjustment. No corrected fit indices are available for the SB-FIML e20 family.</li>
+<li>Eligible Yuan 2017 fits can also report opt-in scaled and robust RMSEA and CFI sensitivity diagnostics through <code>fit_measures</code>. CFI uses a separately corrected same-case independence fit. The local indices themselves are not pooled and do not affect the base results or cutoffs.</li>
+<li>
+<code><a href="../reference/pool_cluster_chisq.html">pool_cluster_chisq()</a></code> can pool the verified per-cluster Yuan 2017 e20 statistics (<code>chisq_col = "chisq.scaled.yuan2017"</code> or <code>"chisq.sb.fiml.yuan2017"</code>, <code>use_swain = FALSE</code>) by direct summation with a nominal, exploratory reference tail. Unavailable corrections are omitted and reported; clusters outside the Table 2 calibration ranges are flagged as extrapolations. Pooled scaled CFI/TLI and ordinary robust indices are withheld; Wishart MLM pooling supports experimental target-only robust-plus-Yuan2017 RMSEA, CFI, and TLI indices, and no pooled RMSEA interval is validated.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.0" id="clustinvar-010">clustinvar 0.1.0<a class="anchor" aria-label="anchor" href="#clustinvar-010"></a></h2>
 <div class="section level3">

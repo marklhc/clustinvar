@@ -52,6 +52,49 @@ distributed invariance estimation from independent configural fits.
   [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
   still excludes inadmissible fits by default and prioritizes corrected
   p-values and RMSEA, as it does with Swain.
+- `small_sample_correction = "yuan2017"` implements Yuan, Yang &
+  Jiang’s (2017) e20 empirical correction of the mean-scaled
+  Satorra–Bentler statistic. It supports independent configural,
+  unweighted, continuous listwise MLM fits with Wishart likelihood,
+  expected information, a verified covariance-only test, and raw
+  retained cases; observed means may vary freely. The published
+  calibration covers correctly specified CFAs with unidimensional
+  indicators; path models, free-mean models, and misspecified models are
+  extrapolations. It adds `chisq.scaled.yuan2017`,
+  `pvalue.scaled.yuan2017`, and `c.yuan2017` with nominal p-values. For
+  `cluster_fit(test = "fiml.sb")`, the extension requires complete
+  retained data and freely varying observed means at fixed covariance;
+  the SB-FIML trace sets its information options internally. Its
+  Wishart-scale conversion assumes a scale-equivariant model; other
+  models are an extrapolation. It adds `chisq.sb.fiml.yuan2017`,
+  `pvalue.sb.fiml.yuan2017`, and `c.sb.fiml.yuan2017`; incomplete
+  retained data yield `NA` with a note, and no corrected fit indices are
+  available for SB-FIML. Corrected p-values receive the usual
+  cross-cluster adjustment for both families. Both paths leave base
+  statistics, admissibility, and RMSEA cutoffs unchanged;
+  [`filter_clusters()`](https://marklhc.github.io/clustinvar/reference/filter_clusters.md)
+  uses the corrected p-value when present. For Wishart only, request
+  `rmsea.scaled.yuan2017`, `rmsea.robust.yuan2017`,
+  `cfi.scaled.yuan2017`, or `cfi.robust.yuan2017` through `fit_measures`
+  for local sensitivity indices. CFI requires a separate, verified
+  same-case `e20` independence baseline; failure affects only CFI. To
+  pool the verified corrected statistics, select
+  `chisq_col = "chisq.scaled.yuan2017"` or `"chisq.sb.fiml.yuan2017"`
+  with `use_swain = FALSE`; pooling sums the corrected statistics
+  directly, requires independent configural fits, omits unavailable
+  corrections with `yuan2017_omitted`, flags out-of-range contributors
+  in `yuan2017_extrapolated`, and reports a nominal exploratory tail.
+  Pooled scaled CFI/TLI and robust indices are unsupported for e20
+  except experimental target-only robust-plus-Yuan2017
+  `rmsea.robust.yuan2017`, `cfi.robust.yuan2017`, and
+  `tli.robust.yuan2017` for Wishart MLM (raw baseline, not SB-FIML); no
+  pooled RMSEA confidence interval is validated. Moment input,
+  MLR/MLMV/MLMVS, and serial-dependence adjustments are unsupported.
+  Fresh robust configural fits in
+  [`cluster_invariance()`](https://marklhc.github.io/clustinvar/reference/cluster_invariance.md)
+  require explicit `likelihood = "wishart"`;
+  [`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+  already defaults to it for MLM.
 - `cluster_fit(test = "fiml.sb")` uses
   [`fiml_sb()`](https://marklhc.github.io/clustinvar/reference/fiml_sb.md)
   to compute a custom Satorra–Bentler correction for normal-ML FIML
@@ -186,7 +229,7 @@ distributed invariance estimation from independent configural fits.
 | Per-cluster fitting and diagnostics | `R/cluster-fit.R`, `R/cluster-fit-shared.R`, `R/cluster-partable.R`, `R/lavaan-options.R`, `R/fit-measures.R` |
 | Result classes, row selection, and metadata | `R/classes.R`, `R/filter-valid-clusters.R`, `R/summarize-cluster-fit.R` |
 | Distributed invariance and profiles | `R/cluster-invariance.R`, `R/cluster-metric.R`, `R/cluster-scalar.R`, `R/metric-profile.R`, `R/scalar-profile.R`, `R/profile-mlm.R` |
-| Nested comparisons, corrections, and adjustment | `R/cluster-lrt.R`, `R/swain-correction.R`, `R/fiml-sb.R`, `R/p-adjust.R` |
+| Nested comparisons, corrections, and adjustment | `R/cluster-lrt.R`, `R/swain-correction.R`, `R/yuan2017-correction.R`, `R/fiml-sb.R`, `R/p-adjust.R` |
 | Pooling and intervals | `R/pool_cluster_chisq.R`, `R/pooled-rmsea-ci.R`, `R/pool_cluster_mi.R` |
 
 `cluster_fit` and `cluster_lrt` are per-cluster data frames;

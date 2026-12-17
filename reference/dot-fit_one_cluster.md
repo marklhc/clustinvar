@@ -29,7 +29,8 @@ fitting function (e.g.,
   verify_zero_df = FALSE,
   check_identification = FALSE,
   check_yuan2005 = FALSE,
-  check_yuan2015 = FALSE
+  check_yuan2015 = FALSE,
+  check_yuan2017 = FALSE
 )
 ```
 
@@ -129,6 +130,11 @@ fitting function (e.g.,
   Logical. Whether to verify the effective local test for the Yuan,
   Tian, and Yanagihara (2015) correction.
 
+- check_yuan2017:
+
+  Logical. Whether to retain the optional SB-FIML spectrum for the
+  complete-data Yuan 2017 correction.
+
 ## Value
 
 A list with:
@@ -150,6 +156,8 @@ A list with:
   requested.
 
 - `yuan2015_info`: Verified covariance test or an ineligibility reason.
+
+- `sb`: Internal SB-FIML record for Yuan 2017, when requested.
 
 - `admissible`: Logical. `TRUE` if the cluster fit is structurally
   valid.

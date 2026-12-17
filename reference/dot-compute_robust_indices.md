@@ -43,8 +43,8 @@ required only for CFI and TLI, not robust RMSEA.
 
 - correction:
 
-  Empty for uncorrected indices, `"swain"` or `"yuan2015"` for the
-  experimental target-only variants.
+  Empty for uncorrected indices, `"swain"`, `"yuan2015"`, or
+  `"yuan2017"` for the experimental target-only variants.
 
 ## Value
 

@@ -13,7 +13,8 @@ methods.
   dots = list(),
   fiml_sb_test = FALSE,
   yuan2005_requested = FALSE,
-  yuan2015_requested = FALSE
+  yuan2015_requested = FALSE,
+  yuan2017_requested = FALSE
 )
 ```
 
@@ -54,6 +55,11 @@ methods.
   Logical. Whether to collect the ordinary test and resolve the active
   statistic family for Yuan, Tian, and Yanagihara (2015).
 
+- yuan2017_requested:
+
+  Logical. Whether to collect the base statistic for Yuan, Yang, and
+  Jiang (2017).
+
 ## Value
 
 A list with:
@@ -64,6 +70,8 @@ A list with:
   postprocessing.
 
 - `yuan2005_measures`: Explicitly requested Yuan 2005-derived names.
+
+- `yuan2017_indices`: Explicitly requested local Yuan 2017 indices.
 
 - `lav_opts`: The updated lavaan options (baseline, fast-fit options,
   and user overrides applied).

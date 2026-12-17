@@ -48,7 +48,8 @@
 <span>  dots <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  fiml_sb_test <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  yuan2005_requested <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  yuan2015_requested <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  yuan2015_requested <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  yuan2017_requested <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -89,6 +90,11 @@ and its dependencies for Yuan 2005, even when not requested explicitly.</p></dd>
 <dd><p>Logical. Whether to collect the ordinary test
 and resolve the active statistic family for Yuan, Tian, and Yanagihara (2015).</p></dd>
 
+
+<dt id="arg-yuan-requested">yuan2017_requested<a class="anchor" aria-label="anchor" href="#arg-yuan-requested"></a></dt>
+<dd><p>Logical. Whether to collect the base statistic
+for Yuan, Yang, and Jiang (2017).</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -96,6 +102,7 @@ and resolve the active statistic family for Yuan, Tian, and Yanagihara (2015).</
 <li><p><code>swain_measures</code>: Explicitly requested derived names to check after
 postprocessing.</p></li>
 <li><p><code>yuan2005_measures</code>: Explicitly requested Yuan 2005-derived names.</p></li>
+<li><p><code>yuan2017_indices</code>: Explicitly requested local Yuan 2017 indices.</p></li>
 <li><p><code>lav_opts</code>: The updated lavaan options (baseline, fast-fit options,
 and user overrides applied).</p></li>
 <li><p><code>chisq_family</code>: Named list identifying the chi-square family, as

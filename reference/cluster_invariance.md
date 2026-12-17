@@ -37,7 +37,8 @@ cluster_invariance(
   metric_rmsea_swain = FALSE,
   scalar_rmsea_swain = FALSE,
   cfi_robust = FALSE,
-  cfi_robust_swain = FALSE
+  cfi_robust_swain = FALSE,
+  fit_measures = NULL
 )
 ```
 
@@ -172,15 +173,15 @@ cluster_invariance(
 - small_sample_correction:
 
   Configural-stage correction: `"swain"`, `"none"`, `"yuan"` (alias for
-  `"yuan2015"`), `"yuan2015"` (Yuan, Tian, and Yanagihara, 2015), or
-  `"yuan2005"` (legacy Yuan 2005 correction). If omitted, the legacy
-  `swain_correction` behavior applies. If both are supplied,
-  `swain_correction` must be `TRUE` for `"swain"` and `FALSE` otherwise.
-  For stored input, omission or `"none"` preserves the results as
-  stored; a Yuan selector requires stored columns and records for that
-  version without refitting or readjusting. Explicit `"swain"` follows
-  the legacy `TRUE` behavior. Yuan corrections affect configural fit
-  statistics only.
+  `"yuan2015"`), `"yuan2015"` (Yuan, Tian, and Yanagihara, 2015),
+  `"yuan2005"` (legacy Yuan 2005 correction), or `"yuan2017"` (Yuan,
+  Yang, and Jiang, 2017). If omitted, the legacy `swain_correction`
+  behavior applies. If both are supplied, `swain_correction` must be
+  `TRUE` for `"swain"` and `FALSE` otherwise. For stored input, omission
+  or `"none"` preserves the results as stored; a Yuan selector requires
+  stored columns and records for that version without refitting or
+  readjusting. Explicit `"swain"` follows the legacy `TRUE` behavior.
+  Yuan corrections affect configural fit statistics only.
 
 - metric_rmsea_swain:
 
@@ -210,6 +211,15 @@ cluster_invariance(
   Logical. Request both ordinary robust CFI and a separate experimental
   Swain sensitivity estimate. Default `FALSE`. Independent of the
   configural and absolute RMSEA Swain switches.
+
+- fit_measures:
+
+  Optional character vector of local Yuan 2017 fit indices for
+  `$configural`: `rmsea.scaled.yuan2017`, `rmsea.robust.yuan2017`,
+  `cfi.scaled.yuan2017`, and `cfi.robust.yuan2017`. Requires
+  `small_sample_correction = "yuan2017"` and adds to the default
+  configural measures. For stored input, any requested indices must
+  already be present.
 
 ## Value
 
@@ -311,6 +321,15 @@ These corrections affect only `$configural`. To pool corrected fit, pass
 with `use_swain = FALSE` and `chisq_col = "chisq.yuan2015"` (or
 `"chisq.scaled.yuan2015"` where supported) or, for Yuan 2005,
 `"chisq.yuan2005"`.
+
+`"yuan2017"` adds the local `e20` Satorra–Bentler correction to
+`$configural`. For fresh fits, explicitly specify `estimator = "MLM"`
+and `likelihood = "wishart"`. The same eligibility rules and columns as
+in
+[`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md)
+apply, including the optional local RMSEA and CFI sensitivity indices
+requested through `fit_measures`. The configural omnibus uses the base
+statistics; the correction does not enter metric or scalar tests.
 
 Inference assumes independent clusters, regular locally identified
 models with interior parameters, and common observed units and origins.

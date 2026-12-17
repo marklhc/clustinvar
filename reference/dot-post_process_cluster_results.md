@@ -21,7 +21,9 @@ p-value adjustment to the assembled results data frame.
   configural_provenance = NULL,
   yuan2005_info = NULL,
   yuan2005_indices = character(),
-  yuan2015_info = NULL
+  yuan2015_info = NULL,
+  yuan2017_info = NULL,
+  yuan2017_indices = character()
 )
 ```
 
@@ -79,6 +81,14 @@ p-value adjustment to the assembled results data frame.
 - yuan2015_info:
 
   Optional verified per-fit records for the 2015 correction.
+
+- yuan2017_info:
+
+  Optional verified per-fit records for the 2017 correction.
+
+- yuan2017_indices:
+
+  Character vector of requested local Wishart Yuan 2017 indices.
 
 ## Value
 

@@ -69,6 +69,9 @@ test. It relies on private information-matrix interfaces in lavaan
 verified before computation; if they change, the function stops with
 guidance instead of returning a number. Refit objects saved with any
 other version using the installed version before calling this function.
+The complete-data Yuan 2017 extension is available separately through
+[`cluster_fit()`](https://marklhc.github.io/clustinvar/reference/cluster_fit.md);
+this function does not return the e20 correction.
 
 ## References
 

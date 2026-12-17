@@ -47,21 +47,24 @@ filter_clusters(
   \> `rmsea.swain` \> `rmsea.sb.fiml` \> `rmsea.scaled` \>
   `rmsea.robust` \> `rmsea` (first found is used). Available `.yuan2015`
   columns take precedence, in the same family order as `.swain` columns.
-  Defaults to `NULL` (no filter).
+  Yuan 2017 local RMSEA columns are never used for filtering. Defaults
+  to `NULL` (no filter).
 
 - p_cutoff:
 
   `NULL` or a single finite real number. If supplied, also require
   p-value at or above this threshold. Yuan 2005 fits use
   `pvalue.yuan2005` (or `pvalue.sb.fiml.yuan2005` for custom SB-FIML),
-  which must be present to apply the cutoff. Otherwise the column
-  priority is `pvalue.sb.fiml.swain` \> `pvalue.scaled.swain` \>
-  `pvalue.swain` \> `pvalue.sb.fiml` \> `pvalue.scaled` \> `pvalue`
-  (first found is used). Available `.yuan2015` columns take precedence,
-  in the same family order as `.swain` columns. Missing values in the
-  selected column are excluded without falling back to another column.
-  Multiplicity-adjusted columns are not used for filtering, and existing
-  adjustments are retained. Defaults to `NULL` (no filter).
+  which must be present to apply the cutoff. Otherwise
+  `pvalue.sb.fiml.yuan2017` takes precedence, followed by `.yuan2015`
+  columns in the same family order as `.swain` columns, then
+  `pvalue.scaled.yuan2017`. If none are present, use
+  `pvalue.sb.fiml.swain` \> `pvalue.scaled.swain` \> `pvalue.swain` \>
+  `pvalue.sb.fiml` \> `pvalue.scaled` \> `pvalue` (first found is used).
+  Missing values in the selected column are excluded without falling
+  back to another column. Multiplicity-adjusted columns are not used for
+  filtering, and existing adjustments are retained. Defaults to `NULL`
+  (no filter).
 
 - verbose:
 

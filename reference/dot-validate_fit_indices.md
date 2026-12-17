@@ -9,7 +9,11 @@ collects only when baseline-relative measures were requested; when the
 needed columns are absent, an error with actionable guidance is raised.
 The reserved robust indices (`rmsea.robust`, `cfi.robust`, `tli.robust`)
 pass validation and return `NA` columns with diagnostics (Stage D
-evaluates eligibility).
+evaluates eligibility). When a Yuan 2017 e20 statistic is selected,
+scaled and ordinary pooled indices are withheld with diagnostics, while
+experimental target-only robust-plus-Yuan2017 indices are available for
+Wishart MLM; baseline columns are not required by validation, and
+missing ingredients yield `NA` with a diagnostic.
 
 ## Usage
 
@@ -18,7 +22,8 @@ evaluates eligibility).
   fit_indices,
   results,
   for_lrt = FALSE,
-  is_fiml_sb = FALSE
+  is_fiml_sb = FALSE,
+  yuan2017 = FALSE
 )
 ```
 
@@ -40,6 +45,14 @@ evaluates eligibility).
 
   Logical. TRUE when the selected statistic is SB-FIML; matching
   baseline indices are unavailable regardless of stored columns.
+
+- yuan2017:
+
+  Logical. TRUE when the selected statistic is a Yuan 2017 e20 column;
+  scaled and ordinary pooled indices are withheld, while experimental
+  target-only robust-plus-Yuan2017 indices are available for Wishart
+  MLM. Baseline columns are not required by validation; missing
+  ingredients yield `NA` with a diagnostic.
 
 ## Value
 

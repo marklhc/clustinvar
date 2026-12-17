@@ -9,7 +9,7 @@ test.
 ## Usage
 
 ``` r
-.robust_pool_eligibility(results, rows)
+.robust_pool_eligibility(results, rows, yuan2017 = FALSE)
 ```
 
 ## Arguments
@@ -21,6 +21,10 @@ test.
 - rows:
 
   Integer row indices in the fixed target pooling cohort.
+
+- yuan2017:
+
+  Logical. Require Wishart MLM with the Satorra-Bentler test.
 
 ## Value
 
