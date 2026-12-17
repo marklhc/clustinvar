@@ -48,12 +48,18 @@
 #'   verified before computation; if they change, the function stops with
 #'   guidance instead of returning a number. Refit objects saved with any other
 #'   version using the installed version before calling this function.
+#'   The complete-data Yuan 2017 extension is available separately through
+#'   [cluster_fit()]; this function does not return the e20 correction.
 #' @references Savalei, V., & Rosseel, Y. (2022). Computational options for
 #'   standard errors and test statistics with incomplete normal and nonnormal
 #'   data in SEM. *Structural Equation Modeling*, 29(2), 163-181.
 #'   \doi{10.1080/10705511.2021.1877548}
 #' @export
 fiml_sb <- function(fit, swain_correction = TRUE) {
+    .fiml_sb_fit(fit, swain_correction)
+}
+
+.fiml_sb_fit <- function(fit, swain_correction = TRUE, spectrum = FALSE) {
     if (!inherits(fit, "lavaan")) {
         stop("`fit` must be a fitted lavaan object.", call. = FALSE)
     }
@@ -108,10 +114,12 @@ fiml_sb <- function(fit, swain_correction = TRUE) {
         stop("Unexpected lavaan moment Jacobian; refit with a compatible lavaan version.",
              call. = FALSE)
     }
-    trace <- tryCatch(.fiml_sb_trace(fit, opts, internals, delta), error = function(e) {
+    components <- tryCatch(.fiml_sb_trace(fit, opts, internals, delta, spectrum),
+                           error = function(e) {
         stop("Cannot compute the FIML SB-type correction: ", conditionMessage(e),
              call. = FALSE)
     })
+    trace <- components$trace
     scale <- trace / df
     if (!is.finite(scale) || scale <= 0 || !is.finite(raw / scale)) {
         stop("The FIML SB-type scaling factor does not yield a finite statistic.",
@@ -135,6 +143,7 @@ fiml_sb <- function(fit, swain_correction = TRUE) {
         result$pvalue.sb.fiml.swain <- stats::pchisq(result$chisq.sb.fiml.swain, df,
                                                      lower.tail = FALSE)
     }
+    if (spectrum) attr(result, "spectrum") <- components$spectrum
     result
 }
 
@@ -216,7 +225,7 @@ fiml_sb <- function(fit, swain_correction = TRUE) {
     invisible(NULL)
 }
 
-.fiml_sb_trace <- function(fit, opts, internal, delta) {
+.fiml_sb_trace <- function(fit, opts, internal, delta, spectrum = FALSE) {
     # Savalei & Rosseel (2022), Eqs. 30, 35-37, and 39: expected/structured W
     # defines U; saturated expected information and casewise scores
     # define the bread and meat of Omega, respectively.
@@ -239,7 +248,41 @@ fiml_sb <- function(fit, swain_correction = TRUE) {
     if (ncol(delta)) {
         u <- w - wd %*% chol2inv(chol(crossprod(delta, wd))) %*% t(wd)
     }
-    sum(u * t(omega))
+    trace <- sum(u * t(omega))
+    # The spectrum is optional: a failed spectral verification must not
+    # invalidate the existing mean-scaled statistic.
+    residual <- if (spectrum) tryCatch(
+        .fiml_sb_spectrum(w, delta, omega, trace), error = identity
+    )
+    list(trace = trace, spectrum = residual)
+}
+
+.fiml_sb_spectrum <- function(w, delta, omega, trace) {
+    # If R'R = W, U = R' Q_res Q_res' R. The nonzero spectrum of
+    # U Omega is that of Q_res' R Omega R' Q_res (symmetric PSD).
+    r <- chol(w)
+    tangent <- r %*% delta
+    if (ncol(tangent)) {
+        col_scale <- apply(abs(tangent), 2L, max)
+        if (any(!is.finite(col_scale) | col_scale <= 0)) stop("FIML tangent is rank deficient")
+        basis <- qr(sweep(tangent, 2L, col_scale, "/"))
+        if (basis$rank != ncol(tangent)) stop("FIML tangent is rank deficient")
+        coord <- crossprod(qr.Q(basis, complete = TRUE)[,
+                           -seq_len(basis$rank), drop = FALSE], r)
+    } else {
+        coord <- r
+    }
+    sandwich <- tcrossprod(coord %*% omega, coord)
+    values <- eigen((sandwich + t(sandwich)) / 2, symmetric = TRUE,
+                    only.values = TRUE)$values
+    cutoff <- length(values) * .Machine$double.eps * max(abs(values))
+    positive <- values[values > cutoff]
+    if (any(values < -10 * cutoff) ||
+        !isTRUE(all.equal(sum(positive), trace, tolerance = 1e-8))) {
+        stop("the FIML residual spectrum does not reproduce the SB trace")
+    }
+    list(rank = length(positive), t1 = sum(positive), t2 = sum(positive^2),
+         eigenvalues = positive)
 }
 
 .requests_fiml_sb <- function(args) {
@@ -314,7 +357,7 @@ fiml_sb <- function(fit, swain_correction = TRUE) {
 
 .is_sb_chisq_col <- function(x) {
     x %in% c("chisq.sb.fiml", "chisq.sb.fiml.swain", "chisq.sb.fiml.yuan2005",
-             "chisq.sb.fiml.yuan2015")
+             "chisq.sb.fiml.yuan2015", "chisq.sb.fiml.yuan2017")
 }
 
 .reject_fiml_sb_inference <- function(x) {

@@ -61,6 +61,10 @@ cannot be fitted by the current four-item fitting path. These remain explicit
 stress conditions. Partial-cohort metric pools still use loadings from the
 all-data reference and are approximate retained-cohort analyses.
 
+Yuan, Yang & Jiang's (2017) `e20` correction is not available in this study:
+it requires continuous listwise Wishart MLM data, whereas these responses are
+numeric category codes fitted with ML or MLR.
+
 ## Running
 
 Run from this worktree's package root:

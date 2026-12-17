@@ -15,7 +15,9 @@
   configural_provenance = NULL,
   yuan2005_info = NULL,
   yuan2005_indices = character(),
-  yuan2015_info = NULL
+  yuan2015_info = NULL,
+  yuan2017_info = NULL,
+  yuan2017_indices = character()
 )
 }
 \arguments{
@@ -48,6 +50,10 @@ records. Supplying it selects Yuan 2005.}
 \item{yuan2005_indices}{Requested experimental target-only Yuan 2005 index names.}
 
 \item{yuan2015_info}{Optional verified per-fit records for the 2015 correction.}
+
+\item{yuan2017_info}{Optional verified per-fit records for the 2017 correction.}
+
+\item{yuan2017_indices}{Character vector of requested local Wishart Yuan 2017 indices.}
 }
 \value{
 The processed results data frame.

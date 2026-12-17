@@ -4,12 +4,14 @@
 \alias{.robust_pool_eligibility}
 \title{Check robust-index provenance for the selected cluster cohort}
 \usage{
-.robust_pool_eligibility(results, rows)
+.robust_pool_eligibility(results, rows, yuan2017 = FALSE)
 }
 \arguments{
 \item{results}{A \code{cluster_fit} data frame with provenance metadata.}
 
 \item{rows}{Integer row indices in the fixed target pooling cohort.}
+
+\item{yuan2017}{Logical. Require Wishart MLM with the Satorra-Bentler test.}
 }
 \value{
 A list with \code{eligible} and \code{reason}.

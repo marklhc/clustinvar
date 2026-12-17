@@ -32,6 +32,10 @@
 ## hold. Results characterize this Gaussian DGP only; they do not establish
 ## robustness to nonnormality or exact joint multigroup inference.
 ##
+## Yuan, Yang & Jiang (2017) is not available here: it requires a continuous
+## listwise Wishart MLM fit, while this study uses MLR with observed/Hessian
+## information and the Yuan-Bentler Mplus test.
+##
 ## Two robust RMSEA columns are reported for the configural arms (uncorrected
 ## only, because pooled robust-plus-Swain is unsupported). For a configural fit
 ## the implemented indices satisfy, per replication,

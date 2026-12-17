@@ -2,7 +2,16 @@
 
 This note documents the research scripts that compare Yuan's (2005) small-sample
 chi-square correction, as reported by Herzog and Boomsma (2009), with the package's
-existing Swain (1975) correction and Bartlett's (1950) reference factor.
+existing Swain (1975) correction and Bartlett's (1950) reference factor. It also
+records the separate Yuan, Yang & Jiang (2017) `e20` arm.
+
+The package also implements Yuan, Yang & Jiang's (2017) `e20` empirical correction
+of the mean-scaled Satorra–Bentler statistic. Unlike the three factors above, it is
+not a closed-form multiplier: it uses 20 empirical predictors, the residual
+eigenvalue spectrum, and Mardia's multivariate skewness and kurtosis. It is available
+only for independent configural, unweighted, continuous listwise Wishart MLM fits
+with retained raw cases. The simulation arm is therefore local only and is added to
+the two-factor MLM study; it is not available for the MLR or ordinal designs.
 
 ## Correction factors
 
@@ -59,10 +68,13 @@ definitions without running the grid; `SIM_REPS=100` runs a pilot. Use
 production grids, and `SIM_PRODUCTION=true SIM_REPS=10000 SIM_SEED=12345`
 for the H&B grid. `SIM_CORES` controls forking. The pilot outputs are local;
 the ordinal runner also writes a separate `data/sim_res_ordinal_yuan.rda`
-after a complete production grid. Only pilots have been run for these four
-scripts. The completed robust studies are separate:
+after a complete production grid. Only pilots have been run for the four
+non-MLM scripts in the table. The completed robust studies are separate:
 [two-factor MLM](sim_res_mlm_yuan.md) and
-[one-factor Gaussian companion](sim_res_robust_gaussian.md).
+[one-factor Gaussian companion](sim_res_robust_gaussian.md). The two-factor
+MLM study has a local Yuan 2017 arm; its archived pilot and production tables
+predate that arm, and a dedicated 100-replication pilot with the arm enabled has
+now been run.
 
 The archival arm label `yuan` refers to Yuan 2005, not the package's `"yuan"`
 selector for Yuan 2015. Archive labels and filenames are unchanged.
@@ -72,6 +84,7 @@ selector for Yuan 2015. Archive labels and filenames are unchanged.
 | `sim_res_yuan.R` | ordinary ML, clustered two-level CFA | raw, swain, `yuan` (Yuan 2005), bartlett | `k` in `{1, 2}`; `k = 1` makes Yuan 2005 equal Bartlett, so the `k = 2` arm is the informative comparison |
 | `sim_res_mlr_yuan.R` | robust MLR, scaled omnibus | raw, swain, `yuan` (Yuan 2005), bartlett | Yuan 2005/Bartlett applied to the scaled statistic are labelled heuristic; the `k = 2` arm again separates Yuan 2005 from Bartlett |
 | `sim_res_ordinal_yuan.R` | ordinal category codes, ML and MLR | raw, swain, `yuan` (Yuan 2005), bartlett | categorical data violate the continuous-ML derivation, so all corrected arms are empirical extrapolations |
+| `sim_res_mlm_yuan.R` | continuous Wishart MLM, Gaussian and t10 | SB, Swain, Yuan 2005, ML, Bartlett, MLMVS, Yuan 2017, Yuan 2015 | the Yuan 2017 and Yuan 2015 local study arms are separate Wishart MLM refits; neither is pooled, and neither local arm is run in the MLR or ordinal designs |
 | `sim_hb2009_yuan.R` | single-level adaptation of H&B (2009) | T_ML, T_MLb, T_MLy, T_MLs | 24 indicators, four factors, M0-M4, `N` in `{50, 75, 100, 150, 200}`; checks the reported Swain example and compares relative bias and coverage |
 
 The Gaussian clustered studies generate data under the configural and metric
@@ -90,6 +103,32 @@ two-factor within model (`fw1 =~ y1 + y2 + y3 + y4`, `fw2 =~ y5 + y6 + y7 +
 y8`) with correlated within factors (`rho = .30`). The grid keeps `J` in `{10, 50}`
 and `n_j` in `{20, 50}` for `k = 2`, and the full `n_j = 500` cells for `k = 1`,
 so the two arms are comparable in cost.
+
+## Yuan 2017 arm
+
+`sim_res_mlm_yuan.R` adds a separate local `Yuan2017` arm to the two-factor
+Gaussian/t10 MLM study. Each replication refits all 50 clusters in one public
+`cluster_fit()` call with `estimator = "MLM"`, `likelihood = "wishart"`,
+listwise missingness, expected/structured information, and
+`small_sample_correction = "yuan2017"`. The archived normal-likelihood SB,
+Swain, Yuan 2005, ML, Bartlett, and MLMVS arms are unchanged.
+
+The arm requires a converged, structurally admissible, independent, single-group,
+single-level covariance model with retained unweighted continuous cases,
+positive df, and `p < N`. Observed means may vary freely, but fixed exogenous
+moments, custom NACOV, equality/inequality constraints, and bounds are rejected.
+It uses `(N - dot)/(N - 1)` on the Wishart SB statistic and a nominal
+chi-square tail. The same fits retain the Wishart SB statistic as `SB_wishart`,
+so the contrast against `SB_wishart` isolates `e20` from the likelihood
+convention; the contrasts against the archived normal-likelihood SB and Swain
+arms also mix the `N` versus `N - 1` scaling. All three contrasts restrict
+both sides to the arm's availability cohort. It is not pooled and has no
+corrected RMSEA. The arm's availability table aggregates package-available,
+matched, and unavailable counts across replications and reports the most
+common ineligibility reason. At `p = 8` and small `n`, the Table 2
+extrapolation note is descriptive, not an ineligibility flag. The archived pilot
+and production tables predate this arm and do not include it; a dedicated pilot
+with the arm enabled is reported in the [MLM study note](sim_res_mlm_yuan.md).
 
 ## Pilot check of the H&B design
 
@@ -221,4 +260,5 @@ the robust scaled statistic (`sim_res_mlr_yuan.R`) or to ordinal category codes
 (`sim_res_ordinal_yuan.R`) is a labelled heuristic; those arms are descriptive and
 do not establish a valid robust or categorical correction. Swain is the package's
 established correction, and the H&B single-level study is the direct validation of
-the formulas.
+the formulas. Yuan 2017 is also restricted to continuous Wishart MLM; the MLR and ordinal
+designs do not include it.

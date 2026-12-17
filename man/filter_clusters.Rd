@@ -31,16 +31,18 @@ must be present to apply the cutoff. Otherwise the column priority is
 \code{rmsea.scaled} > \code{rmsea.robust} > \code{rmsea} (first found is used).
 Available \code{.yuan2015} columns take precedence, in the same family order
 as \code{.swain} columns.
+Yuan 2017 local RMSEA columns are never used for filtering.
 Defaults to \code{NULL} (no filter).}
 
 \item{p_cutoff}{\code{NULL} or a single finite real number. If supplied, also require p-value at or above this
 threshold. Yuan 2005 fits use \code{pvalue.yuan2005} (or
 \code{pvalue.sb.fiml.yuan2005} for custom SB-FIML), which
-must be present to apply the cutoff. Otherwise the column priority is
+must be present to apply the cutoff. Otherwise \code{pvalue.sb.fiml.yuan2017}
+takes precedence, followed by \code{.yuan2015} columns in the same family order
+as \code{.swain} columns, then \code{pvalue.scaled.yuan2017}. If none are present, use
 \code{pvalue.sb.fiml.swain} > \code{pvalue.scaled.swain} >
 \code{pvalue.swain} > \code{pvalue.sb.fiml} > \code{pvalue.scaled} > \code{pvalue}
-(first found is used). Available \code{.yuan2015} columns take precedence,
-in the same family order as \code{.swain} columns. Missing values in the selected column are excluded without
+(first found is used). Missing values in the selected column are excluded without
 falling back to another column. Multiplicity-adjusted columns are not used
 for filtering, and existing adjustments are retained. Defaults to \code{NULL}
 (no filter).}

@@ -60,6 +60,8 @@ lavaan (tested with 0.7-3 and 0.7-4). The expected internal signatures are
 verified before computation; if they change, the function stops with
 guidance instead of returning a number. Refit objects saved with any other
 version using the installed version before calling this function.
+The complete-data Yuan 2017 extension is available separately through
+\code{\link[=cluster_fit]{cluster_fit()}}; this function does not return the e20 correction.
 }
 \references{
 Savalei, V., & Rosseel, Y. (2022). Computational options for

@@ -195,6 +195,8 @@
 #'   for public Yuan 2005 from the effective fit.
 #' @param check_yuan2015 Logical. Whether to verify the effective local test
 #'   for the Yuan, Tian, and Yanagihara (2015) correction.
+#' @param check_yuan2017 Logical. Whether to retain the optional SB-FIML
+#'   spectrum for the complete-data Yuan 2017 correction.
 #'
 #' @return A list with:
 #'   * `fm`: Named numeric vector of fit measures (or `NULL` if fitting failed).
@@ -205,6 +207,7 @@
 #'     unavailable, or empty if it was verified. Absent if not checked.
 #'   * `yuan2005_info`: Eligibility and dimensions for public Yuan 2005 when requested.
 #'   * `yuan2015_info`: Verified covariance test or an ineligibility reason.
+#'   * `sb`: Internal SB-FIML record for Yuan 2017, when requested.
 #'   * `admissible`: Logical. `TRUE` if the cluster fit is structurally valid.
 #'   * `admissibility_note`: Character string explaining why inadmissible, or
 #'     empty string if admissible.
@@ -230,7 +233,8 @@
     verify_zero_df = FALSE,
     check_identification = FALSE,
     check_yuan2005 = FALSE,
-    check_yuan2015 = FALSE
+    check_yuan2015 = FALSE,
+    check_yuan2017 = FALSE
 ) {
     n_j <- nrow(data_j)
     fiml_sb_test <- identical(chisq_family$family, "fiml.sb")
@@ -378,9 +382,12 @@
 
     sb_note <- ""
     sb_failed <- FALSE
+    sb <- NULL
     if (fiml_sb_test) {
         swain <- "chisq.sb.fiml.swain" %in% fit_measures
-        sb <- tryCatch(fiml_sb(cluster_result, swain_correction = swain), error = identity)
+        spectrum <- check_yuan2017 && !anyNA(cluster_result@Data@X[[1L]])
+        sb <- tryCatch(.fiml_sb_fit(cluster_result, swain_correction = swain,
+                                    spectrum = spectrum), error = identity)
         if (inherits(sb, "error")) {
             sb_failed <- TRUE
             sb_note <- paste0("SB-FIML: ", conditionMessage(sb))
@@ -428,6 +435,7 @@
         n_j = lavaan::lavInspect(cluster_result, "nobs"),
         note = note,
         swain_issue = swain_issue,
+        sb = if (check_yuan2017) sb,
         yuan2005_info = if (check_yuan2005) .yuan2005_fit_info(
             cluster_result, provenance, is_wishart, verify_zero_df,
             complete_data = complete_data, input_n = n_j, fm = fm, sb_fiml = fiml_sb_test

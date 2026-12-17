@@ -218,6 +218,16 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
             records[match(keys, names(records))]
         } else list()
     }
+    records <- attr(x, "yuan2017_records", exact = TRUE)
+    if (!is.null(records)) {
+        # Preserve duplicates introduced by row selection so pooling can
+        # reject them; do not silently repair malformed source keys.
+        attr(x, "yuan2017_records") <- if (is.list(records) &&
+            length(ids) == n && length(records) == n &&
+            !anyDuplicated(names(records)) && setequal(ids, names(records))) {
+            records[match(keys, names(records))]
+        } else list()
+    }
     x
 }
 
@@ -376,6 +386,12 @@ print.cluster_fit <- function(x, digits = 3, ...) {
     }
     if (any(is.finite(x[["chisq.scaled.yuan2015"]]))) {
         cat("\nScaled Yuan 2015 is a heuristic extension; p-values are nominal.\n")
+    }
+    if (any(is.finite(x[["chisq.scaled.yuan2017"]]))) {
+        cat("\nYuan 2017 e20 p-values use a nominal chi-square reference.\n")
+    }
+    if (any(is.finite(x[["chisq.sb.fiml.yuan2017"]]))) {
+        cat("\nSB-FIML Yuan 2017 e20 is a complete-data extension; p-values are nominal.\n")
     }
 
     if (!is.null(attr(x, "lavaan_fits", exact = TRUE))) {

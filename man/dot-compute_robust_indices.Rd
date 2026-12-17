@@ -24,8 +24,9 @@
 
 \item{selected_chisq_col}{Effective selected target statistic column.}
 
-\item{correction}{Empty for uncorrected indices, \code{"swain"} or
-\code{"yuan2015"} for the experimental target-only variants.}
+\item{correction}{Empty for uncorrected indices, \code{"swain"},
+\code{"yuan2015"}, or \code{"yuan2017"} for the experimental target-only
+variants.}
 }
 \value{
 A list with index values and named \code{methods}/\code{notes} vectors.
