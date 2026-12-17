@@ -59,10 +59,22 @@ test_that("complete-data SB-FIML e20 reproduces same-case Wishart MLM", {
     expect_output(print(fiml), "complete-data extension")
     expect_identical(attr(unserialize(serialize(fiml, NULL))[2:1, "df", drop = FALSE],
                           "yuan2017_records"), records[2:1])
-    for (measure in names(.yuan2017_fiml_columns)) {
-        expect_error(pool_cluster_chisq(fiml, chisq_col = measure), "cannot be pooled")
-        expect_error(pool_cluster_chisq(fiml, fit_indices = measure), "cannot be pooled")
-    }
+    pooled <- pool_cluster_chisq(fiml, chisq_col = "chisq.sb.fiml.yuan2017",
+                                use_swain = FALSE)
+    expect_identical(attr(pooled, "chisq_source"), "chisq.sb.fiml.yuan2017")
+    expect_equal(pooled$chisq.sb.fiml.yuan2017, sum(fiml$chisq.sb.fiml.yuan2017))
+    expect_equal(pooled$df, sum(fiml$df))
+    expect_true(is.na(pooled$scaling.factor))
+    expect_match(attr(pooled, "p_value_note"), "not a calibrated joint test")
+    expect_error(pool_cluster_chisq(fiml, chisq_col = "pvalue.sb.fiml.yuan2017"),
+                 "Invalid chisq_col")
+    expect_error(pool_cluster_chisq(fiml, chisq_col = "c.sb.fiml.yuan2017"),
+                 "Invalid chisq_col")
+    expect_error(pool_cluster_chisq(fiml, fit_indices = "chisq.sb.fiml.yuan2017",
+                                   use_swain = FALSE),
+                 "Unknown fit_indices")
+    expect_error(pool_cluster_chisq(fiml, chisq_col = "chisq.sb.fiml.yuan2017"),
+                 "use_swain")
     expect_equal(summarize_cluster_fit(fiml, "chisq.sb.fiml.yuan2017")$n_used, 2)
 })
 
@@ -366,8 +378,157 @@ test_that("Yuan 2017 adds a separate adjusted family using the retained cases", 
     expect_equal(fit$pvalue.scaled.yuan2017,
                  pchisq(fit$chisq.scaled.yuan2017, fit$df.scaled, lower.tail = FALSE))
     expect_equal(fit$pvalue.scaled.yuan2017.adj, p.adjust(fit$pvalue.scaled.yuan2017, "BH"))
-    expect_error(pool_cluster_chisq(fit, use_swain = FALSE, chisq_col = "chisq.scaled.yuan2017"),
-                 "only for per-cluster tests")
+    pooled <- pool_cluster_chisq(fit, use_swain = FALSE,
+                                chisq_col = "chisq.scaled.yuan2017")
+    expect_identical(attr(pooled, "chisq_source"), "chisq.scaled.yuan2017")
+    expect_equal(pooled$n_clusters, nrow(fit))
+    expect_equal(pooled$chisq.scaled.yuan2017, sum(fit$chisq.scaled.yuan2017))
+    expect_equal(pooled$df, sum(fit$df.scaled))
+    expect_equal(pooled$p.value,
+                 pchisq(sum(fit$chisq.scaled.yuan2017), sum(fit$df.scaled), lower.tail = FALSE))
+    expect_true(is.na(pooled$scaling.factor))
+    expect_identical(attr(pooled, "included_clusters"), as.character(fit$cluster))
+    expect_match(attr(pooled, "p_value_note"), "nominal", ignore.case = TRUE)
+    expect_match(attr(pooled, "p_value_note"), "not a calibrated joint test")
+    expect_null(attr(pooled, "yuan2017_omitted"))
+    expect_null(attr(pooled, "yuan2017_extrapolated"))
+    expect_output(print(pooled), "Yuan 2017")
+    robust_indices <- c("rmsea.robust.yuan2017", "cfi.robust.yuan2017",
+                        "tli.robust.yuan2017")
+    fit_robust <- cluster_fit(data, "school", yuan2017_hs_model, estimator = "MLM",
+                             small_sample_correction = "yuan2017",
+                             fit_measures = c("cfi.robust",
+                                              "rmsea.robust.yuan2017",
+                                              "cfi.robust.yuan2017"))
+    robust <- pool_cluster_chisq(fit_robust, use_swain = FALSE,
+                                chisq_col = "chisq.scaled.yuan2017",
+                                fit_indices = robust_indices, rmsea_ci = TRUE)
+    df <- fit_robust$df.scaled
+    scale <- fit_robust$chisq.scaling.factor
+    A <- sum(scale * (fit_robust$chisq.scaled.yuan2017 - df))
+    A0 <- sum(fit_robust$baseline.chisq -
+              fit_robust$baseline.chisq.scaling.factor * fit_robust$baseline.df)
+    J <- nrow(fit_robust)
+    N <- sum(fit_robust$n_j)
+    D <- sum(df)
+    expect_equal(robust$rmsea.robust.yuan2017,
+                 sqrt(J * max(A, 0) / (D * (N - J))))
+    expect_equal(robust$cfi.robust.yuan2017, 1 - max(A, 0) / max(A, A0, 0))
+    expect_equal(robust$tli.robust.yuan2017,
+                 1 - (A / D) / (A0 / sum(fit_robust$baseline.df)))
+    expect_true(is.na(robust$rmsea.ci.lower) && is.na(robust$rmsea.ci.upper))
+    expect_match(attr(robust, "fit_index_methods")[["rmsea.robust.yuan2017"]],
+                 "target-only Yuan2017")
+    expect_match(attr(robust, "fit_index_methods")[["cfi.robust.yuan2017"]],
+                 "target-only Yuan2017")
+    expect_match(attr(robust, "p_value_note"), "not a calibrated joint test")
+    expect_output(print(robust), "rmsea.robust.yuan2017")
+
+    # Pooled indices do not use raw target columns, local indices, or the
+    # baseline e20 record. Cluster IDs still work after a projection.
+    keep_cols <- c("chisq.scaled.yuan2017", "chisq.scaled", "df.scaled",
+                   "chisq.scaling.factor", "c.yuan2017", "n_j",
+                   "baseline.chisq", "baseline.df", "baseline.chisq.scaling.factor")
+    projected_robust <- fit_robust[2:1, keep_cols, drop = FALSE]
+    pick <- as.character(fit_robust$cluster[2L])
+    selected_robust <- pool_cluster_chisq(projected_robust, use_swain = FALSE,
+        chisq_col = "chisq.scaled.yuan2017", fit_indices = robust_indices, clusters = pick)
+    expected_robust <- pool_cluster_chisq(fit_robust, use_swain = FALSE,
+        chisq_col = "chisq.scaled.yuan2017", fit_indices = robust_indices, clusters = pick)
+    expect_identical(attr(selected_robust, "included_clusters"), pick)
+    expect_equal(as.data.frame(selected_robust)[robust_indices],
+                 as.data.frame(expected_robust)[robust_indices])
+    projected_pool <- pool_cluster_chisq(projected_robust, use_swain = FALSE,
+        chisq_col = "chisq.scaled.yuan2017", fit_indices = robust_indices)
+    expect_equal(as.data.frame(projected_pool)[robust_indices],
+                 as.data.frame(robust)[robust_indices])
+
+    for (scale_value in list(NULL, c(NA_real_, fit_robust$baseline.chisq.scaling.factor[2L]))) {
+        missing_scale <- fit_robust
+        missing_scale$baseline.chisq.scaling.factor <- scale_value
+        checked <- pool_cluster_chisq(missing_scale, use_swain = FALSE,
+            chisq_col = "chisq.scaled.yuan2017", fit_indices = robust_indices)
+        expect_equal(checked$rmsea.robust.yuan2017, robust$rmsea.robust.yuan2017)
+        for (idx in robust_indices[-1L]) {
+            expect_true(is.na(checked[[idx]]))
+            expect_match(attr(checked, "fit_index_notes")[[idx]],
+                         "baseline.*scaling.factor", ignore.case = TRUE)
+        }
+    }
+    missing_target_scale <- fit_robust
+    missing_target_scale$chisq.scaling.factor <- NULL
+    expect_error(pool_cluster_chisq(missing_target_scale, use_swain = FALSE,
+        chisq_col = "chisq.scaled.yuan2017", fit_indices = robust_indices),
+        "requires 'chisq.scaling.factor'")
+    nonpositive <- fit_robust
+    nonpositive$baseline.chisq <- nonpositive$baseline.chisq.scaling.factor *
+        nonpositive$baseline.df
+    nonpositive_result <- pool_cluster_chisq(nonpositive, use_swain = FALSE,
+        chisq_col = "chisq.scaled.yuan2017", fit_indices = robust_indices)
+    expect_equal(nonpositive_result$rmsea.robust.yuan2017,
+                 robust$rmsea.robust.yuan2017)
+    expect_equal(nonpositive_result$cfi.robust.yuan2017,
+                 1 - max(A, 0) / max(A, 0, 0))
+    expect_true(is.na(nonpositive_result$tli.robust.yuan2017))
+    expect_match(attr(nonpositive_result, "fit_index_notes")[["tli.robust.yuan2017"]],
+                 "baseline bias-adjusted excess ratio")
+    absent_prov <- fit_robust
+    attr(absent_prov, "provenance") <- NULL
+    expect_equal(pool_cluster_chisq(absent_prov, use_swain = FALSE,
+        chisq_col = "chisq.scaled.yuan2017", fit_indices = robust_indices)$chisq.scaled.yuan2017,
+        robust$chisq.scaled.yuan2017)
+    partial_prov <- fit_robust
+    prov <- attr(fit_robust, "provenance")
+    attr(partial_prov, "provenance") <- prov[1L]
+    expect_equal(pool_cluster_chisq(partial_prov, use_swain = FALSE,
+        chisq_col = "chisq.scaled.yuan2017", fit_indices = robust_indices)$chisq.scaled.yuan2017,
+        robust$chisq.scaled.yuan2017)
+    bad_prov <- fit_robust
+    prov[[1L]]$estimator <- "MLR"
+    attr(bad_prov, "provenance") <- prov
+    expect_error(pool_cluster_chisq(bad_prov, use_swain = FALSE,
+        chisq_col = "chisq.scaled.yuan2017"), "provenance consistent")
+
+    single <- pool_cluster_chisq(fit_robust, use_swain = FALSE,
+                                chisq_col = "chisq.scaled.yuan2017",
+                                fit_indices = "rmsea.robust.yuan2017",
+                                clusters = as.character(fit_robust$cluster[1L]))
+    expect_equal(single$rmsea.robust.yuan2017,
+                 fit_robust$rmsea.robust.yuan2017[1L])
+    no_baseline <- cluster_fit(data, "school", yuan2017_hs_model, estimator = "MLM",
+                              small_sample_correction = "yuan2017",
+                              fit_measures = "rmsea.robust.yuan2017")
+    rmsea_only <- pool_cluster_chisq(no_baseline, use_swain = FALSE,
+                                    chisq_col = "chisq.scaled.yuan2017",
+                                    fit_indices = c("rmsea.robust.yuan2017",
+                                                    "cfi.robust.yuan2017"))
+    expect_equal(rmsea_only$rmsea.robust.yuan2017,
+                 robust$rmsea.robust.yuan2017)
+    expect_true(is.na(rmsea_only$cfi.robust.yuan2017))
+    expect_match(attr(rmsea_only, "fit_index_notes")[["cfi.robust.yuan2017"]],
+                 "requires raw baseline")
+    expect_error(pool_cluster_chisq(fit_robust, use_swain = FALSE,
+                                   chisq_col = "chisq.scaled.yuan2017",
+                                   fit_indices = "cfi.scaled.yuan2017"),
+                 "cannot be pooled")
+    uncorrected <- cluster_fit(data, "school", yuan2017_hs_model, estimator = "MLM",
+                              likelihood = "wishart")
+    not_e20 <- pool_cluster_chisq(uncorrected, use_swain = FALSE,
+                                 chisq_col = "chisq.scaled",
+                                 fit_indices = c("rmsea.robust.yuan2017",
+                                                 "cfi.robust.yuan2017"))
+    expect_true(all(is.na(not_e20[c("rmsea.robust.yuan2017",
+                                  "cfi.robust.yuan2017")])))
+    expect_match(attr(not_e20, "fit_index_notes")[["rmsea.robust.yuan2017"]],
+                 "require a selected Yuan2017-corrected target statistic")
+    withheld <- pool_cluster_chisq(fit, use_swain = FALSE,
+                                  chisq_col = "chisq.scaled.yuan2017",
+                                  fit_indices = c("cfi", "tli", "rmsea.robust"),
+                                  rmsea_ci = TRUE)
+    expect_true(all(is.na(withheld[c("cfi", "tli", "rmsea.robust")])))
+    expect_match(attr(withheld, "fit_index_notes")[["cfi"]], "Yuan 2017")
+    expect_match(attr(withheld, "rmsea_ci_note"), "not validated for Yuan 2017")
+    expect_true(is.na(withheld$rmsea.ci.lower) && is.na(withheld$rmsea.ci.upper))
     kept <- filter_clusters(fit, p_cutoff = 0.002, verbose = FALSE)
     expect_equal(nrow(kept), 1L)
     expect_identical(as.character(kept$cluster), as.character(fit$cluster[1L]))
@@ -376,6 +537,224 @@ test_that("Yuan 2017 adds a separate adjusted family using the retained cases", 
     projected <- fit[2:1, setdiff(names(fit), "cluster"), drop = FALSE]
     expect_identical(names(records), as.character(fit$cluster))
     expect_identical(attr(projected, "yuan2017_records"), records[2:1])
+    projected_pool <- pool_cluster_chisq(projected, chisq_col = "chisq.scaled.yuan2017",
+                                       use_swain = FALSE)
+    expect_equal(projected_pool$chisq.scaled.yuan2017, pooled$chisq.scaled.yuan2017)
+    expect_equal(projected_pool$df, pooled$df)
+    expect_identical(attr(projected_pool, "included_clusters"),
+                     rev(as.character(fit$cluster)))
+    no_admissible <- fit[2:1, setdiff(names(fit), c("cluster", "admissible")), drop = FALSE]
+    expect_equal(pool_cluster_chisq(no_admissible,
+                                   chisq_col = "chisq.scaled.yuan2017",
+                                   use_swain = FALSE)$chisq.scaled.yuan2017,
+                 pooled$chisq.scaled.yuan2017)
+    selected <- pool_cluster_chisq(fit, chisq_col = "chisq.scaled.yuan2017",
+                                  use_swain = FALSE,
+                                  clusters = as.character(fit$cluster[1L]))
+    expect_equal(selected$n_clusters, 1L)
+    expect_equal(selected$chisq.scaled.yuan2017, fit$chisq.scaled.yuan2017[1L])
+    expect_equal(pooled$rmsea,
+                 sqrt(nrow(fit) * max(pooled$chisq.scaled.yuan2017 - pooled$df, 0) /
+                      (pooled$df * (sum(fit$n_j) - nrow(fit)))))
+})
+
+test_that("Yuan 2017 pooling ignores omitted shifted-test clusters and their missing baseline inputs", {
+    data <- lavaan::HolzingerSwineford1939
+    mixed_fitter <- function(model, data, ...) {
+        args <- list(model = model, data = data, ...)
+        if (nrow(data) == 145L) args$estimator <- "MLMVS"
+        do.call(lavaan::cfa, args)
+    }
+    mixed <- cluster_fit(data, "school", yuan2017_hs_model, estimator = "MLM",
+                         likelihood = "wishart", small_sample_correction = "yuan2017",
+                         fit_function = mixed_fitter,
+                         fit_measures = c("cfi.robust",
+                                          "rmsea.robust.yuan2017",
+                                          "cfi.robust.yuan2017"),
+                         warn = FALSE)
+    grant <- which(mixed$cluster == "Grant-White")
+    pasteur <- which(mixed$cluster == "Pasteur")
+    expect_true(is.na(mixed$chisq.scaled.yuan2017[grant]))
+    expect_true(is.finite(mixed$chisq.scaled.yuan2017[pasteur]))
+    robust_indices <- c("rmsea.robust.yuan2017", "cfi.robust.yuan2017",
+                        "tli.robust.yuan2017")
+    expect_warning(both <- pool_cluster_chisq(mixed,
+        chisq_col = "chisq.scaled.yuan2017", use_swain = FALSE,
+        fit_indices = robust_indices), "omitted 1 cluster")
+    expect_equal(both$n_clusters, 1L)
+    expect_identical(attr(both, "included_clusters"), "Pasteur")
+    single <- pool_cluster_chisq(mixed, chisq_col = "chisq.scaled.yuan2017",
+        use_swain = FALSE, fit_indices = robust_indices, clusters = "Pasteur")
+    expect_equal(both$rmsea.robust.yuan2017, single$rmsea.robust.yuan2017)
+    expect_equal(both$cfi.robust.yuan2017, single$cfi.robust.yuan2017)
+    expect_equal(both$tli.robust.yuan2017, single$tli.robust.yuan2017)
+    missing_omitted <- mixed
+    missing_omitted$baseline.chisq[grant] <- NA_real_
+    missing_omitted$baseline.df[grant] <- NA_real_
+    missing_omitted$baseline.chisq.scaling.factor[grant] <- NA_real_
+    expect_warning(missing_both <- pool_cluster_chisq(missing_omitted,
+        chisq_col = "chisq.scaled.yuan2017", use_swain = FALSE,
+        fit_indices = robust_indices), "omitted 1 cluster")
+    expect_equal(missing_both$cfi.robust.yuan2017, single$cfi.robust.yuan2017)
+    expect_equal(missing_both$tli.robust.yuan2017, single$tli.robust.yuan2017)
+})
+
+test_that("Yuan 2017 pooling reports unavailable corrections and extrapolated clusters", {
+    data <- lavaan::HolzingerSwineford1939
+    model <- "visual =~ x1+x2+x3\ntextual =~ x4+x5+x6"
+    small <- rbind(data[data$school == "Pasteur", ],
+                   data[data$school == "Grant-White", ][1:25, ])
+    fit <- cluster_fit(small, "school", model, estimator = "MLM",
+                       likelihood = "wishart", small_sample_correction = "yuan2017")
+    expect_true(all(fit$admissible))
+    expect_true(all(is.finite(fit$chisq.scaled.yuan2017)))
+    expect_match(fit$note[fit$n_j == 25], "extrapolation")
+    expect_identical(fit$note[fit$n_j == 156], "")
+    pooled <- pool_cluster_chisq(fit, chisq_col = "chisq.scaled.yuan2017",
+                                use_swain = FALSE)
+    expect_identical(attr(pooled, "yuan2017_extrapolated"),
+                     as.character(fit$cluster[fit$n_j == 25]))
+    expect_match(attr(pooled, "pooling_note"), "1 of 2 contributors")
+    expect_match(attr(pooled, "pooling_note"), "extrapolation")
+    expect_output(print(pooled), "Yuan 2017 pooling includes 1 of 2")
+})
+
+test_that("Yuan 2017 pooling omits clusters without verified corrections", {
+    data <- lavaan::HolzingerSwineford1939
+    data$x1[data$school == "Pasteur"][1L] <- NA_real_
+    fit <- cluster_fit(data, "school", yuan2017_hs_model, test = "fiml.sb",
+                       small_sample_correction = "yuan2017",
+                       fit_measures = "srmr")
+    complete <- which(fit$cluster == "Grant-White")
+    incomplete <- which(fit$cluster == "Pasteur")
+    expect_true(is.finite(fit$chisq.sb.fiml.yuan2017[complete]))
+    expect_true(is.na(fit$chisq.sb.fiml.yuan2017[incomplete]))
+    expect_warning(pooled <- pool_cluster_chisq(fit, chisq_col = "chisq.sb.fiml.yuan2017",
+                                               use_swain = FALSE),
+                   "omitted 1 cluster")
+    expect_equal(pooled$n_clusters, 1L)
+    expect_equal(pooled$chisq.sb.fiml.yuan2017, fit$chisq.sb.fiml.yuan2017[complete])
+    expect_equal(pooled$df, fit$df[complete])
+    expect_equal(pooled$n_total, fit$n_j[complete])
+    expect_equal(pooled$rmsea,
+                 sqrt(max(pooled$chisq.sb.fiml.yuan2017 - pooled$df, 0) /
+                      (pooled$df * pooled$n_total)))
+    expect_identical(attr(pooled, "yuan2017_omitted")$ids, "Pasteur")
+    expect_identical(attr(pooled, "yuan2017_omitted")$reasons,
+                     c("requires complete retained observations" = 1L))
+    expect_match(attr(pooled, "p_value_note"), "SB-FIML")
+    expect_match(attr(pooled, "p_value_note"), "not a calibrated joint test")
+    expect_warning(pooled_srmr <- pool_cluster_chisq(fit,
+        chisq_col = "chisq.sb.fiml.yuan2017", use_swain = FALSE,
+        fit_indices = "srmr.rms"), "omitted 1 cluster")
+    w <- fit$n_j
+    expect_equal(pooled_srmr$srmr.rms, sqrt(sum(w * fit$srmr^2) / sum(w)))
+    expect_match(attr(pooled_srmr, "fit_index_methods")[["srmr.rms"]],
+                 "2 of 2 clusters used")
+    expect_warning(pooled_sb_robust <- pool_cluster_chisq(fit,
+        chisq_col = "chisq.sb.fiml.yuan2017", use_swain = FALSE,
+        fit_indices = "rmsea.robust.yuan2017"), "omitted 1 cluster")
+    expect_true(is.na(pooled_sb_robust$rmsea.robust.yuan2017))
+    expect_match(attr(pooled_sb_robust, "fit_index_notes")[["rmsea.robust.yuan2017"]],
+                 "SB-FIML")
+    base_unavailable <- fit
+    base_unavailable$chisq.sb.fiml[incomplete] <- NA_real_
+    expect_warning(pooled_base_na <- pool_cluster_chisq(base_unavailable,
+        chisq_col = "chisq.sb.fiml.yuan2017", use_swain = FALSE),
+        "omitted 1 cluster")
+    expect_identical(attr(pooled_base_na, "yuan2017_omitted")$ids, "Pasteur")
+    expect_warning(no_e20 <- pool_cluster_chisq(fit, clusters = "Pasteur"),
+                   "Swain correction requested")
+    expect_false(grepl("Yuan 2017", attr(no_e20, "swain_fallback_note")))
+    expect_warning(with_e20 <- pool_cluster_chisq(fit, clusters = "Grant-White"),
+                   "Swain correction requested")
+    expect_match(attr(with_e20, "swain_fallback_note"), "To pool Yuan 2017")
+    expect_error(pool_cluster_chisq(fit, chisq_col = "chisq.sb.fiml.yuan2017"),
+                 "use_swain")
+})
+
+test_that("Yuan 2017 pooling validates verified records and constraints", {
+    data <- lavaan::HolzingerSwineford1939
+    fit <- cluster_fit(data, "school", yuan2017_hs_model, estimator = "MLM",
+                       likelihood = "wishart", small_sample_correction = "yuan2017")
+    tampered <- fit
+    records <- attr(fit, "yuan2017_records")
+    records[[1L]]$statistic <- 0
+    attr(tampered, "yuan2017_records") <- records
+    expect_error(pool_cluster_chisq(tampered, chisq_col = "chisq.scaled.yuan2017",
+                                   use_swain = FALSE),
+                 "unique IDs and match")
+    negative <- fit
+    negative$c.yuan2017[1L] <- -1
+    records <- attr(fit, "yuan2017_records")
+    records[[1L]]$factor <- -1
+    attr(negative, "yuan2017_records") <- records
+    expect_error(pool_cluster_chisq(negative, chisq_col = "chisq.scaled.yuan2017",
+                                   use_swain = FALSE),
+                 "unique IDs and match")
+    character_n <- fit
+    character_n$n_j <- as.character(character_n$n_j)
+    expect_error(pool_cluster_chisq(character_n, chisq_col = "chisq.scaled.yuan2017",
+                                   use_swain = FALSE),
+                 "numeric per-cluster")
+    na_p <- fit
+    records <- attr(fit, "yuan2017_records")
+    records[[1L]]$p <- NA_real_
+    attr(na_p, "yuan2017_records") <- records
+    expect_error(pool_cluster_chisq(na_p, chisq_col = "chisq.scaled.yuan2017",
+                                   use_swain = FALSE),
+                 "unique IDs and match")
+    wrong_p <- fit
+    records <- attr(fit, "yuan2017_records")
+    records[[1L]]$p_value <- 0.5
+    attr(wrong_p, "yuan2017_records") <- records
+    expect_error(pool_cluster_chisq(wrong_p, chisq_col = "chisq.scaled.yuan2017",
+                                   use_swain = FALSE),
+                 "unique IDs and match")
+    wrong_likelihood <- fit
+    attr(wrong_likelihood, "likelihood") <- "normal"
+    expect_error(pool_cluster_chisq(wrong_likelihood, chisq_col = "chisq.scaled.yuan2017",
+                                   use_swain = FALSE),
+                 "likelihood metadata consistent")
+    duplicated <- fit[c(1L, 1L), ]
+    expect_error(pool_cluster_chisq(duplicated, chisq_col = "chisq.scaled.yuan2017",
+                                   use_swain = FALSE),
+                 "unique IDs and match")
+    duplicated_source <- fit
+    records <- attr(fit, "yuan2017_records")
+    attr(duplicated_source, "yuan2017_records") <- c(records, records[1L])
+    expect_error(pool_cluster_chisq(duplicated_source,
+                                   chisq_col = "chisq.scaled.yuan2017",
+                                   use_swain = FALSE,
+                                   clusters = as.character(fit$cluster[1L])),
+                 "unique IDs and match")
+    constrained <- fit
+    attr(constrained, "constraint") <- "loadings"
+    expect_error(pool_cluster_chisq(constrained, chisq_col = "chisq.scaled.yuan2017",
+                                   use_swain = FALSE),
+                 "independent configural")
+    missing_count <- fit
+    attr(missing_count, "n_constrained") <- NULL
+    expect_error(pool_cluster_chisq(missing_count, chisq_col = "chisq.scaled.yuan2017",
+                                   use_swain = FALSE),
+                 "independent configural")
+    incompatible <- cluster_fit(data, "school", yuan2017_hs_model, estimator = "MLM",
+                               likelihood = "normal", small_sample_correction = "yuan2017")
+    expect_error(pool_cluster_chisq(incompatible, chisq_col = "chisq.scaled.yuan2017",
+                                   use_swain = FALSE),
+                 "likelihood metadata consistent")
+    saturated <- cluster_fit(data, "school", "x1 ~~ x2", estimator = "MLM",
+                            likelihood = "wishart", small_sample_correction = "yuan2017")
+    expect_error(pool_cluster_chisq(saturated, chisq_col = "chisq.scaled.yuan2017",
+                                   use_swain = FALSE),
+                 "No clusters have a valid Yuan 2017-corrected statistic")
+    for (bad in list(factor("chisq.scaled.yuan2017"),
+                     matrix("chisq.scaled.yuan2017", 1, 1),
+                     list("chisq.scaled.yuan2017"),
+                     c("chisq.scaled.yuan2017", "chisq.scaled"))) {
+        expect_error(pool_cluster_chisq(fit, chisq_col = bad, use_swain = FALSE),
+                     "Invalid chisq_col")
+    }
 })
 
 test_that("Yuan 2017 configural diagnostics do not change the robust omnibus", {
@@ -523,9 +902,12 @@ test_that("Yuan 2017 fit indices remain local and require eligible fits", {
     expect_true(all(fit$admissible))
     expect_true(all(is.na(as.data.frame(fit)[yuan2017_indices])))
     expect_true(all(grepl("Yuan 2017 unavailable", fit$note)))
-    for (index in yuan2017_indices) {
+    for (index in c("rmsea.scaled.yuan2017", "cfi.scaled.yuan2017")) {
         expect_error(pool_cluster_chisq(fit, chisq_col = index), "cannot be pooled")
         expect_error(pool_cluster_chisq(fit, fit_indices = index), "cannot be pooled")
+    }
+    for (index in c("rmsea.robust.yuan2017", "cfi.robust.yuan2017")) {
+        expect_error(pool_cluster_chisq(fit, chisq_col = index), "Invalid chisq_col")
     }
     expect_error(cluster_fit(data, "school", yuan2017_hs_model, fit_measures = yuan2017_indices),
                  'small_sample_correction = "yuan2017"')

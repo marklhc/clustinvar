@@ -427,3 +427,170 @@
     }
     record
 }
+
+# Verify keyed per-cluster Yuan 2017 records before pooling the corrected
+# statistic. Only records whose extracted test matches the retained columns are
+# eligible to contribute. Every selected row is returned as reportable so
+# unavailable corrections are included in the omission report even when the base
+# statistic is also unavailable.
+.verify_yuan2017_pool <- function(results, pool_col, df_col, scaling) {
+    records <- attr(results, "yuan2017_records", exact = TRUE)
+    if (!inherits(results, "cluster_fit") || !is.list(records)) {
+        stop("Yuan2017 pooling requires verified cluster_fit results.",
+             call. = FALSE)
+    }
+    n_constrained <- attr(results, "n_constrained", exact = TRUE)
+    if (!identical(attr(results, "constraint", exact = TRUE), "none") ||
+        !is.numeric(n_constrained) || is.complex(n_constrained) ||
+        !is.null(dim(n_constrained)) || length(n_constrained) != 1L ||
+        !is.finite(n_constrained) || n_constrained != 0) {
+        stop("Yuan2017 pooling requires independent configural fits ",
+             "(constraint = 'none', n_constrained = 0).", call. = FALSE)
+    }
+    fiml <- identical(pool_col, "chisq.sb.fiml.yuan2017")
+    raw_col <- if (fiml) "chisq.sb.fiml" else "chisq.scaled"
+    scale_col <- if (fiml) "c.sb.fiml" else "chisq.scaling.factor"
+    factor_col <- if (fiml) "c.sb.fiml.yuan2017" else "c.yuan2017"
+    needed <- c(pool_col, df_col, "n_j", raw_col, scale_col, factor_col)
+    if (!all(needed %in% names(results))) {
+        stop("Yuan2017 pooling requires verified cluster_fit results with ",
+             paste(needed, collapse = ", "), ".", call. = FALSE)
+    }
+    numeric_ok <- vapply(needed, function(field) {
+        value <- results[[field]]
+        is.numeric(value) && !is.complex(value) && is.null(dim(value))
+    }, logical(1))
+    admissible_ok <- !("admissible" %in% names(results)) ||
+        (is.logical(results$admissible) && is.null(dim(results$admissible)))
+    if (!all(numeric_ok) || !admissible_ok) {
+        stop("Yuan2017 pooling requires numeric per-cluster statistics, df, and ",
+             "sample sizes and logical admissibility.", call. = FALSE)
+    }
+    likelihood <- attr(results, "likelihood", exact = TRUE)
+    expected_likelihood <- if (fiml) "normal" else "wishart"
+    if (!is.character(likelihood) || length(likelihood) != 1L || is.na(likelihood) ||
+        !identical(tolower(likelihood), expected_likelihood)) {
+        stop("Yuan2017 pooling requires likelihood metadata consistent with the ",
+             "selected e20 family.", call. = FALSE)
+    }
+    ids <- .pool_cluster_ids(results)
+    if (is.null(ids) || length(ids) != nrow(results) || anyNA(ids) ||
+        any(!nzchar(ids)) || anyDuplicated(ids) ||
+        length(records) != length(ids) ||
+        (length(ids) && (anyDuplicated(names(records)) ||
+                         !setequal(names(records), ids)))) {
+        stop("Yuan2017 contributors must have unique IDs and match their verified ",
+             "statistics, df, and sample sizes.", call. = FALSE)
+    }
+    close <- function(x, y) {
+        isTRUE(all.equal(as.double(x), as.double(y), tolerance = 1e-8,
+                         check.attributes = FALSE))
+    }
+    scalar <- function(x, positive = FALSE, nonnegative = FALSE) {
+        is.numeric(x) && !is.complex(x) && is.null(dim(x)) &&
+            length(x) == 1L && is.finite(x) &&
+            (!positive || x > 0) && (!nonnegative || x >= 0)
+    }
+    ok <- vapply(seq_along(ids), function(i) {
+        row <- records[[ids[i]]]
+        if (!is.list(row) || !is.character(row$issue) ||
+            length(row$issue) != 1L || is.na(row$issue)) {
+            return(FALSE)
+        }
+        if (nzchar(row$issue)) {
+            return(is.na(results[[pool_col]][i]) &&
+                   is.na(results[[factor_col]][i]))
+        }
+        if (!scalar(row$n, positive = TRUE) ||
+            !scalar(row$p, positive = TRUE) ||
+            !scalar(row$df, positive = TRUE) ||
+            !scalar(row$base_statistic, nonnegative = TRUE) ||
+            !scalar(row$scaling_factor, positive = TRUE) ||
+            !scalar(row$statistic, nonnegative = TRUE) ||
+            !scalar(row$factor, positive = TRUE) ||
+            !scalar(row$p_value, nonnegative = TRUE) ||
+            !is.character(row$extrapolation) || length(row$extrapolation) != 1L ||
+            is.na(row$extrapolation)) {
+            return(FALSE)
+        }
+        is_fiml <- "spectrum_calibration" %in% names(row)
+        is_fiml == fiml &&
+            (!("admissible" %in% names(results)) || isTRUE(results$admissible[i])) &&
+            isTRUE(row$n == results$n_j[i]) &&
+            isTRUE(row$df == results[[df_col]][i]) &&
+            isTRUE(row$n == trunc(row$n)) &&
+            isTRUE(row$p == trunc(row$p)) &&
+            isTRUE(row$df == trunc(row$df)) &&
+            close(row$base_statistic, results[[raw_col]][i]) &&
+            close(row$scaling_factor, results[[scale_col]][i]) &&
+            close(row$statistic, results[[pool_col]][i]) &&
+            close(row$factor, results[[factor_col]][i]) &&
+            close(row$statistic, row$factor * row$base_statistic) &&
+            close(row$p_value, stats::pchisq(row$statistic, row$df,
+                                              lower.tail = FALSE)) &&
+            identical(row$extrapolation, .yuan2017_extrapolation(row$n, row$p))
+    }, logical(1))
+    if (!all(ok)) {
+        stop("Yuan2017 contributors must have unique IDs and match their verified ",
+             "statistics, df, and sample sizes.", call. = FALSE)
+    }
+    contributing <- vapply(seq_along(ids), function(i) {
+        row <- records[[ids[i]]]
+        is.list(row) && is.character(row$issue) && length(row$issue) == 1L &&
+            !is.na(row$issue) && !nzchar(row$issue)
+    }, logical(1))
+    provenance <- attr(results, "provenance", exact = TRUE)
+    if (is.list(provenance) && any(contributing)) {
+        provenance_names <- names(provenance)
+        get_provenance <- function(i) {
+            if (!is.null(provenance_names)) {
+                if (anyDuplicated(provenance_names)) return(NULL)
+                j <- match(ids[i], provenance_names)
+                if (is.na(j)) return(NULL)
+                provenance[[j]]
+            } else if (length(provenance) == nrow(results)) {
+                provenance[[i]]
+            } else {
+                NULL
+            }
+        }
+        known <- function(value) {
+            is.character(value) && length(value) == 1L && !is.na(value) &&
+                nzchar(value)
+        }
+        expected_estimator <- if (fiml) "ML" else "MLM"
+        expected_likelihood <- if (fiml) "normal" else "wishart"
+        expected_missing <- if (fiml) "ml" else "listwise"
+        expected_parts <- if (fiml) "fiml.sb" else c("standard", "satorra.bentler")
+        contradictory <- function(p) {
+            if (!is.list(p)) return(FALSE)
+            if ("estimator" %in% names(p) && known(p$estimator) &&
+                !identical(p$estimator, expected_estimator)) return(TRUE)
+            if ("estimator.effective" %in% names(p) &&
+                known(p$estimator.effective) &&
+                !identical(p$estimator.effective, "ML")) return(TRUE)
+            if ("likelihood" %in% names(p) && known(p$likelihood) &&
+                !identical(tolower(p$likelihood), expected_likelihood)) return(TRUE)
+            if ("missing" %in% names(p) && known(p$missing) &&
+                !identical(tolower(p$missing), expected_missing)) return(TRUE)
+            if ("categorical" %in% names(p) && known(p$categorical) &&
+                !identical(toupper(p$categorical), "FALSE")) return(TRUE)
+            if (any(c("test", "standard.test", "scaled.test") %in% names(p))) {
+                parts <- tryCatch(.provenance_test_parts(p), error = function(e) NULL)
+                if (!is.null(parts) && length(parts) &&
+                    all(vapply(parts, known, logical(1))) &&
+                    !identical(as.character(parts), expected_parts)) return(TRUE)
+            }
+            FALSE
+        }
+        bad_provenance <- vapply(which(contributing), function(i) {
+            p <- get_provenance(i)
+            !is.null(p) && contradictory(p)
+        }, logical(1))
+        if (any(bad_provenance)) {
+            stop("Yuan2017 contributors must have provenance consistent with ",
+                 "the selected e20 family.", call. = FALSE)
+        }
+    }
+    rep(TRUE, nrow(results))
+}

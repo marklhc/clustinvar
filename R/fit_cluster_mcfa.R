@@ -58,7 +58,13 @@
 #'   `rmsea.scaled.yuan2017`, `rmsea.robust.yuan2017`, `cfi.scaled.yuan2017`,
 #'   and `cfi.robust.yuan2017` for local sensitivity diagnostics. The
 #'   corresponding uncorrected indices need not be requested. No Yuan 2017
-#'   fit indices are supported for SB-FIML.
+#'   fit indices are supported for SB-FIML. To pool the corrected statistics,
+#'   use `pool_cluster_chisq(..., chisq_col = "chisq.scaled.yuan2017",
+#'   use_swain = FALSE)` (or `"chisq.sb.fiml.yuan2017"` for SB-FIML); the
+#'   pooled p-value is nominal and exploratory. Yuan 2017 scaled indices
+#'   remain local and cannot be pooled; Wishart MLM pooling also supports
+#'   experimental target-only `rmsea.robust.yuan2017`, `cfi.robust.yuan2017`,
+#'   and `tli.robust.yuan2017` indices.
 #' @param swain_correction A single `TRUE` or `FALSE`. If
 #'   `small_sample_correction` is omitted, `TRUE` (default) selects Swain
 #'   and `FALSE` disables correction. Swain's (1975) method applies a
@@ -241,8 +247,9 @@
 #' uses its own df and scaling factor. An unavailable baseline yields `NA` only
 #' for corrected CFI, with a reason in `note`.
 #' These indices are local sensitivity diagnostics, not validated corrections.
-#' Neither the corrected tests nor indices are pooled. Base fit statistics,
-#' admissibility, and RMSEA cutoffs are unchanged;
+#' The corrected tests can be pooled explicitly with [pool_cluster_chisq()] using
+#' `use_swain = FALSE` and a nominal reference tail; the local indices are not
+#' pooled. Base fit statistics, admissibility, and RMSEA cutoffs are unchanged;
 #' [filter_clusters()] p-value cutoffs use the corrected p-value when present.
 #'
 #' The legacy `"yuan2005"` option supports ordinary continuous ML covariance

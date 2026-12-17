@@ -99,7 +99,12 @@ With \code{small_sample_correction = "yuan2017"} on Wishart MLM fits, request an
 \code{rmsea.scaled.yuan2017}, \code{rmsea.robust.yuan2017}, \code{cfi.scaled.yuan2017},
 and \code{cfi.robust.yuan2017} for local sensitivity diagnostics. The
 corresponding uncorrected indices need not be requested. No Yuan 2017
-fit indices are supported for SB-FIML.}
+fit indices are supported for SB-FIML. To pool the corrected statistics,
+use \code{pool_cluster_chisq(..., chisq_col = "chisq.scaled.yuan2017", use_swain = FALSE)} (or \code{"chisq.sb.fiml.yuan2017"} for SB-FIML); the
+pooled p-value is nominal and exploratory. Yuan 2017 scaled indices
+remain local and cannot be pooled; Wishart MLM pooling also supports
+experimental target-only \code{rmsea.robust.yuan2017}, \code{cfi.robust.yuan2017},
+and \code{tli.robust.yuan2017} indices.}
 
 \item{constraint}{A single constraint level: \code{"none"} (configural: no
 parameters fixed to reference estimates), \code{"loadings"} (metric: loadings
@@ -344,8 +349,9 @@ only when a corrected CFI is requested, has its own \code{e20} correction, and
 uses its own df and scaling factor. An unavailable baseline yields \code{NA} only
 for corrected CFI, with a reason in \code{note}.
 These indices are local sensitivity diagnostics, not validated corrections.
-Neither the corrected tests nor indices are pooled. Base fit statistics,
-admissibility, and RMSEA cutoffs are unchanged;
+The corrected tests can be pooled explicitly with \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}} using
+\code{use_swain = FALSE} and a nominal reference tail; the local indices are not
+pooled. Base fit statistics, admissibility, and RMSEA cutoffs are unchanged;
 \code{\link[=filter_clusters]{filter_clusters()}} p-value cutoffs use the corrected p-value when present.
 
 The legacy \code{"yuan2005"} option supports ordinary continuous ML covariance

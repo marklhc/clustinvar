@@ -71,6 +71,9 @@
     if (!inherits(results, "cluster_fit")) {
         return(unavailable("RMSEA CI requires cluster_fit provenance metadata."))
     }
+    if (grepl("\\.yuan2017$", pool_col)) {
+        return(unavailable("RMSEA confidence intervals are not validated for Yuan 2017 pooling."))
+    }
     ci_columns <- c("chisq", "chisq.yuan2005", "chisq.yuan2015", "chisq.bartlett")
     if (!pool_col %in% ci_columns || isTRUE(use_swain)) {
         return(unavailable(paste0(

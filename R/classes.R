@@ -188,8 +188,7 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
     keys <- ids[rows]
     for (attribute in c("lavaan_fits", "provenance", "robust_test", "test_components",
                         "lrt_rmsea_checks", "swain_saturated", "yuan2005_saturated",
-                        "bartlett_saturated", "yuan2015_saturated", "yuan2005_info",
-                        "yuan2017_records")) {
+                        "bartlett_saturated", "yuan2015_saturated", "yuan2005_info")) {
         value <- attr(x, attribute, exact = TRUE)
         if (!is.list(value)) next
         value_names <- names(value)
@@ -214,6 +213,16 @@ new_cluster_fit <- function(df, constraint, fit_measures, is_scaled, chisq_famil
         # Preserve duplicates introduced by row selection so pooling can
         # reject them; do not silently repair malformed source keys.
         attr(x, "yuan2015_records") <- if (is.list(records) &&
+            length(ids) == n && length(records) == n &&
+            !anyDuplicated(names(records)) && setequal(ids, names(records))) {
+            records[match(keys, names(records))]
+        } else list()
+    }
+    records <- attr(x, "yuan2017_records", exact = TRUE)
+    if (!is.null(records)) {
+        # Preserve duplicates introduced by row selection so pooling can
+        # reject them; do not silently repair malformed source keys.
+        attr(x, "yuan2017_records") <- if (is.list(records) &&
             length(ids) == n && length(records) == n &&
             !anyDuplicated(names(records)) && setequal(ids, names(records))) {
             records[match(keys, names(records))]

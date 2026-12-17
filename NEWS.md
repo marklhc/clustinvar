@@ -7,12 +7,21 @@
 * `cluster_fit(test = "fiml.sb")` now also supports Yuan 2017 e20 for
   eligible complete retained data. Incomplete retained data get `NA` with
   a reason; the base test is unchanged. Corrected p-values receive the usual
-  cross-cluster adjustment. No corrected fit indices or pooling are available
-  for the SB-FIML e20 family.
+  cross-cluster adjustment. No corrected fit indices are available for the
+  SB-FIML e20 family.
 * Eligible Yuan 2017 fits can also report opt-in scaled and robust RMSEA and
   CFI sensitivity diagnostics through `fit_measures`. CFI uses a separately
-  corrected same-case independence fit. The new indices are per-cluster only
-  and do not affect the base results or cutoffs.
+  corrected same-case independence fit. The local indices themselves are not
+  pooled and do not affect the base results or cutoffs.
+* `pool_cluster_chisq()` can pool the verified per-cluster Yuan 2017 e20
+  statistics (`chisq_col = "chisq.scaled.yuan2017"` or
+  `"chisq.sb.fiml.yuan2017"`, `use_swain = FALSE`) by direct summation
+  with a nominal, exploratory reference tail. Unavailable corrections are
+  omitted and reported; clusters outside the Table 2 calibration ranges are
+  flagged as extrapolations. Pooled scaled CFI/TLI and ordinary robust indices
+  are withheld; Wishart MLM pooling supports experimental target-only
+  robust-plus-Yuan2017 RMSEA, CFI, and TLI indices, and no pooled RMSEA
+  interval is validated.
 
 # clustinvar 0.1.0
 
