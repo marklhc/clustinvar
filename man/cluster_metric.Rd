@@ -62,7 +62,8 @@ absolute robust metric RMSEA for a verified MLM Wishart profile. Default
 \code{FALSE}. This is independent of any configural Swain correction.}
 
 \item{cfi_robust}{Logical. Request absolute robust CFI for a verified MLM
-Wishart metric or scalar profile. Default \code{FALSE}.}
+Wishart metric or scalar profile. Also request absolute e20 robust CFI
+when \code{profile_e20 = TRUE}. Default \code{FALSE}.}
 
 \item{cfi_robust_swain}{Logical. Request both ordinary robust CFI and a
 separate experimental Swain sensitivity estimate. Default \code{FALSE}.
@@ -112,6 +113,13 @@ degrees of freedom and traces, with baseline provenance. The Swain
 entry also reports \code{correction_factor}, \code{df_local} and \code{effective_n}.
 Unavailable CFI entries instead give \code{status = "unavailable"} and a
 \code{reason}; a baseline failure does not affect RMSEA or tests.
+With \code{profile_e20 = TRUE}, \code{profile$fit_indices$e20$rmsea_robust} and,
+if \code{cfi_robust = TRUE}, \code{profile$fit_indices$e20$cfi_robust} give the
+absolute e20 values when available. The \code{e20$rmsea} and (if requested)
+\code{e20$cfi} entries record \code{status = "ok"} with the value and joint target
+provenance, or \code{status = "unavailable"} with a \code{reason}. \code{e20$cfi$baseline}
+separately records baseline availability and, on success, the raw
+independence discrepancy, trace, and df.
 \code{fit_indices} is absent for \code{method = "md"} and for ordinary ML without
 an optional fit-index request.
 Under \code{"allow"}, only the unscaled \code{profile$likelihood_ratio_unrestricted}
@@ -175,6 +183,18 @@ identifies cluster-specific failures at their source endpoint; a
 blocked joint computation is reported separately in \code{reason}. Both endpoints
 use the same retained cases and clusters. To use fewer clusters, specify
 \code{clusters} and refit the comparison rather than dropping any contributions.
+
+Absolute e20 RMSEA and CFI are descriptive sensitivity indices. Each
+corrected conditional chi-square statistic is multiplied by its original
+conditional SB scaling factor to return it to the raw Wishart scale. The
+sum is reduced by the unchanged joint MLM target trace. RMSEA uses the
+joint target df and the sum of retained cluster sizes minus one per cluster.
+CFI compares the target excess to the unchanged, same-case independence
+baseline excess with the usual nonnegative clipping and weak-baseline
+rule. A baseline failure affects only CFI; a missing target correction
+makes both e20 indices unavailable without changing the cohort. An
+unavailable comparison reference does not suppress the absolute indices.
+No e20 RMSEA difference, confidence intervals, or tests are added.
 
 Both methods require converged configural fits with stored lavaan
 objects. Profiles require continuous ordinary ML or MLM with Wishart
@@ -324,5 +344,11 @@ cfg <- cluster_fit(dat, cluster = "country", model = model,
   return_lavaan = TRUE, swain_correction = FALSE, adjust = NULL)
 md <- cluster_metric(cfg, marker = "item1", method = "md")
 profiled <- cluster_metric(cfg, marker = "item1", method = "profile")
+cfg_mlm <- cluster_fit(dat, cluster = "country", model = model,
+  constraint = "none", estimator = "MLM", likelihood = "wishart",
+  return_lavaan = TRUE)
+e20 <- cluster_metric(cfg_mlm, marker = "item1", profile_e20 = TRUE,
+  cfi_robust = TRUE)$profile$fit_indices$e20
+e20[c("rmsea_robust", "cfi_robust")]
 }
 }

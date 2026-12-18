@@ -41,7 +41,8 @@
 #'   absolute robust metric RMSEA for a verified MLM Wishart profile. Default
 #'   `FALSE`. This is independent of any configural Swain correction.
 #' @param cfi_robust Logical. Request absolute robust CFI for a verified MLM
-#'   Wishart metric or scalar profile. Default `FALSE`.
+#'   Wishart metric or scalar profile. Also request absolute e20 robust CFI
+#'   when `profile_e20 = TRUE`. Default `FALSE`.
 #' @param cfi_robust_swain Logical. Request both ordinary robust CFI and a
 #'   separate experimental Swain sensitivity estimate. Default `FALSE`.
 #'   Independent of the configural and absolute RMSEA Swain switches.
@@ -78,6 +79,18 @@
 #' blocked joint computation is reported separately in `reason`. Both endpoints
 #' use the same retained cases and clusters. To use fewer clusters, specify
 #' `clusters` and refit the comparison rather than dropping any contributions.
+#'
+#' Absolute e20 RMSEA and CFI are descriptive sensitivity indices. Each
+#' corrected conditional chi-square statistic is multiplied by its original
+#' conditional SB scaling factor to return it to the raw Wishart scale. The
+#' sum is reduced by the unchanged joint MLM target trace. RMSEA uses the
+#' joint target df and the sum of retained cluster sizes minus one per cluster.
+#' CFI compares the target excess to the unchanged, same-case independence
+#' baseline excess with the usual nonnegative clipping and weak-baseline
+#' rule. A baseline failure affects only CFI; a missing target correction
+#' makes both e20 indices unavailable without changing the cohort. An
+#' unavailable comparison reference does not suppress the absolute indices.
+#' No e20 RMSEA difference, confidence intervals, or tests are added.
 #'
 #' Both methods require converged configural fits with stored lavaan
 #' objects. Profiles require continuous ordinary ML or MLM with Wishart
@@ -226,6 +239,12 @@
 #'   return_lavaan = TRUE, swain_correction = FALSE, adjust = NULL)
 #' md <- cluster_metric(cfg, marker = "item1", method = "md")
 #' profiled <- cluster_metric(cfg, marker = "item1", method = "profile")
+#' cfg_mlm <- cluster_fit(dat, cluster = "country", model = model,
+#'   constraint = "none", estimator = "MLM", likelihood = "wishart",
+#'   return_lavaan = TRUE)
+#' e20 <- cluster_metric(cfg_mlm, marker = "item1", profile_e20 = TRUE,
+#'   cfi_robust = TRUE)$profile$fit_indices$e20
+#' e20[c("rmsea_robust", "cfi_robust")]
 #' }
 #' @return An object of class `cluster_metric`. `common` holds MD and final
 #'   ratios and model-based uncertainty; `md` holds Q, degrees of freedom,
@@ -264,6 +283,13 @@
 #'   entry also reports `correction_factor`, `df_local` and `effective_n`.
 #'   Unavailable CFI entries instead give `status = "unavailable"` and a
 #'   `reason`; a baseline failure does not affect RMSEA or tests.
+#'   With `profile_e20 = TRUE`, `profile$fit_indices$e20$rmsea_robust` and,
+#'   if `cfi_robust = TRUE`, `profile$fit_indices$e20$cfi_robust` give the
+#'   absolute e20 values when available. The `e20$rmsea` and (if requested)
+#'   `e20$cfi` entries record `status = "ok"` with the value and joint target
+#'   provenance, or `status = "unavailable"` with a `reason`. `e20$cfi$baseline`
+#'   separately records baseline availability and, on success, the raw
+#'   independence discrepancy, trace, and df.
 #'   `fit_indices` is absent for `method = "md"` and for ordinary ML without
 #'   an optional fit-index request.
 #'   Under `"allow"`, only the unscaled `profile$likelihood_ratio_unrestricted`
@@ -404,7 +430,8 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
         }
         if (profile_e20 && !identical(covariance_mode, "robust")) {
             result$profile <- .profile_attach_e20(result$profile, .profile_e20_unavailable(
-                ids, "metric", "Profile e20 requires a verified raw-case MLM Wishart profile."))
+                ids, "metric", "Profile e20 requires a verified raw-case MLM Wishart profile.",
+                cfi_robust = cfi_robust))
         }
         # Name both slots even when NULL to prevent `$` partial matching.
         result$profile["likelihood_ratio"] <- list(if (admissibility == "require") lr)

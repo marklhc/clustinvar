@@ -145,7 +145,8 @@ MLM Wishart scalar profile. Default \code{FALSE}, independent of
 eligibility and the limits of this extrapolation to mean restrictions.}
 
 \item{cfi_robust}{Logical. Request absolute robust CFI for a verified MLM
-Wishart metric or scalar profile. Default \code{FALSE}.}
+Wishart metric or scalar profile. Also request absolute e20 robust CFI
+when \code{profile_e20 = TRUE}. Default \code{FALSE}.}
 
 \item{cfi_robust_swain}{Logical. Request both ordinary robust CFI and a
 separate experimental Swain sensitivity estimate. Default \code{FALSE}.
@@ -302,8 +303,13 @@ selected complete cases. These requests do not enable either RMSEA
 sensitivity estimate or the configural Swain correction.
 \code{profile_e20 = TRUE} adds same-cohort endpoint and nominal comparison
 diagnostics to \code{result$profile$fit_indices$e20} and
-\code{result$profile$e20_comparisons}, respectively. See \code{\link[=cluster_metric]{cluster_metric()}} and
-\code{\link[=cluster_scalar]{cluster_scalar()}}. The \code{small_sample_correction = "yuan2017"} setting
+\code{result$profile$e20_comparisons}, respectively. For a metric or scalar
+profile, the \code{e20} entry also gives absolute \code{rmsea_robust} and, when
+\code{cfi_robust = TRUE} is forwarded, absolute \code{cfi_robust} when available.
+These descriptive indices have separate \code{e20$rmsea} and optional \code{e20$cfi}
+availability diagnostics; a baseline failure affects only CFI.
+See \code{\link[=cluster_metric]{cluster_metric()}} and \code{\link[=cluster_scalar]{cluster_scalar()}}; scalar e20 indices remain
+experimental for mean restrictions. The \code{small_sample_correction = "yuan2017"} setting
 controls the configural stage only and is not required for these diagnostics.
 
 Robust MD uses the complete delta-method covariance from

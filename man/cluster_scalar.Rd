@@ -49,7 +49,8 @@ Wishart profile. Default \code{FALSE}, independent of configural or metric
 Swain settings.}
 
 \item{cfi_robust}{Logical. Request absolute robust CFI for a verified MLM
-Wishart metric or scalar profile. Default \code{FALSE}.}
+Wishart metric or scalar profile. Also request absolute e20 robust CFI
+when \code{profile_e20 = TRUE}. Default \code{FALSE}.}
 
 \item{cfi_robust_swain}{Logical. Request both ordinary robust CFI and a
 separate experimental Swain sensitivity estimate. Default \code{FALSE}.
@@ -93,8 +94,12 @@ and \code{effective_n}, or \code{status = "unavailable"} with a \code{reason}.
 The experimental estimate only requires the verified scalar endpoint,
 not a valid difference test. Requested \code{fit_indices$cfi} and
 \code{fit_indices$cfi_swain} entries use the same value and diagnostic
-fields as the metric profile. An unavailable baseline affects only
-these entries. \code{trace} records accepted
+fields as the metric profile. An unavailable baseline affects only CFI.
+With \code{profile_e20 = TRUE}, \code{profile$fit_indices$e20$rmsea_robust} and
+optionally \verb{$cfi_robust} hold the corresponding descriptive indices
+when available. The \code{e20$rmsea} and optional \code{e20$cfi} entries give
+availability and provenance as in \code{\link[=cluster_metric]{cluster_metric()}}.
+\code{trace} records accepted
 states. Optional \code{lavaan_fits} contains conditional fits. With
 \code{configural_diagnostics = "yuan2005"}, \code{diagnostics$configural_yuan2005} is the
 selected Yuan 2005 configural table; \code{"yuan"} or \code{"yuan2015"} instead returns
@@ -123,6 +128,10 @@ and metric endpoints. See \code{\link[=cluster_metric]{cluster_metric()}} for th
 \code{profile$fit_indices$e20}, the strict cohort rule, and the nominal tail.
 The comparison is stored in \code{profile$e20_comparisons$vs_metric}; it is not
 an LR test and does not change standard inference.
+Absolute e20 RMSEA and, if \code{cfi_robust = TRUE}, absolute e20 CFI
+use the joint scalar trace and df and the uncorrected same-case
+independence baseline for CFI. Like the scalar e20 endpoint itself,
+these descriptive indices extrapolate to mean restrictions.
 
 The common coordinates are the loading ratios \code{lambda_i/lambda_marker} and
 intercept contrasts \code{nu_i - (lambda_i/lambda_marker) * nu_marker} for each
@@ -226,5 +235,11 @@ cfg <- cluster_fit(dat, cluster = "country", model = model,
   store.vcov = TRUE, return_lavaan = TRUE,
   swain_correction = FALSE, adjust = NULL)
 scalar <- cluster_scalar(cfg, marker = "item1")
+cfg_mlm <- cluster_fit(dat, cluster = "country", model = model,
+  constraint = "none", estimator = "MLM", likelihood = "wishart",
+  meanstructure = TRUE, return_lavaan = TRUE)
+e20 <- cluster_scalar(cfg_mlm, marker = "item1", profile_e20 = TRUE,
+  cfi_robust = TRUE)$profile$fit_indices$e20
+e20[c("rmsea_robust", "cfi_robust")]
 }
 }

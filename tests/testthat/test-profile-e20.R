@@ -53,8 +53,8 @@ test_that("profile e20 matches same-case conditional MLM refits and joint restri
     m <- "f =~ y1 + y2 + y3 + y4 + y5 + y6"
     cfg <- cluster_invariance(d, "cluster", m, estimator = "MLM",
         likelihood = "wishart", small_sample_correction = "none")$configural
-    metric <- cluster_metric(cfg, "y2", max_steps = 25, profile_e20 = TRUE)
-    scalar <- cluster_scalar(cfg, "y2", max_steps = 25, profile_e20 = TRUE)
+    metric <- cluster_metric(cfg, "y2", max_steps = 25, profile_e20 = TRUE, cfi_robust = TRUE)
+    scalar <- cluster_scalar(cfg, "y2", max_steps = 25, profile_e20 = TRUE, cfi_robust = TRUE)
     expect_null(metric$lavaan_fits)
     expect_null(scalar$lavaan_fits)
     me <- metric$profile$fit_indices$e20
@@ -66,6 +66,44 @@ test_that("profile e20 matches same-case conditional MLM refits and joint restri
     expect_identical(nzchar(me$per_cluster$extrapolation), c(FALSE, FALSE, TRUE))
     expect_identical(se$per_cluster$cluster, me$per_cluster$cluster)
     expect_equal(se$per_cluster$n, se$reference$per_cluster$n)
+    baseline <- vapply(cluster_lavaan_fits(cfg), function(fit) {
+        lavaan::fitMeasures(fit, c("baseline.chisq", "baseline.df", "baseline.chisq.scaling.factor"))
+    }, numeric(3))
+    baseline_chisq <- sum(baseline[1, ])
+    baseline_trace <- sum(baseline[2, ] * baseline[3, ])
+    for (result in list(metric, scalar)) {
+        profile <- result$profile
+        indices <- profile$fit_indices
+        e20 <- indices$e20
+        rows <- e20$per_cluster
+        joint <- indices$cfi$target
+        expect_equal(rows$statistic, rows$factor * rows$base_statistic)
+        raw <- rows$scaling_factor * rows$statistic
+        expect_equal(sum(raw), sum(rows$factor * rows$scaling_factor * rows$base_statistic))
+        expect_equal(e20$rmsea$target$chisq, sum(raw))
+        expect_equal(e20$rmsea$target$trace, joint$trace)
+        expect_equal(e20$rmsea$target$df, joint$df)
+        expect_equal(e20$rmsea$target$effective_n, sum(rows$n - 1))
+        expect_identical(e20$rmsea$target$clusters, result$cluster)
+        expect_equal(e20$cfi$target, e20$rmsea$target)
+        expect_identical(e20$cfi$baseline$status, "ok")
+        expect_equal(e20$cfi$baseline$chisq, baseline_chisq, tolerance = 1e-6)
+        expect_equal(e20$cfi$baseline$trace, baseline_trace, tolerance = 1e-6)
+        expect_equal(e20$cfi$baseline$df, sum(baseline[2, ]))
+        delta <- sum(raw) - joint$trace
+        base_delta <- baseline_chisq - baseline_trace
+        expect_gt(delta, 0)
+        expect_identical(e20$rmsea$status, "ok")
+        expect_identical(e20$cfi$status, "ok")
+        expect_equal(e20$rmsea_robust, sqrt(nrow(rows) * delta / (sum(rows$n - 1) * joint$df)))
+        expect_equal(e20$cfi_robust, 1 - max(delta, 0) / max(delta, base_delta, 0))
+        # Guard against using Normal n weighting, the uncorrected target,
+        # or the conditional trace/df (which ignore shared parameters).
+        expect_gt(abs(sum(raw) - sum(raw * rows$n / (rows$n - 1))), 1e-3)
+        expect_gt(abs(sum(raw) - joint$chisq), 1e-3)
+        expect_gt(abs(joint$trace - sum(rows$t1)), 1e-3)
+        expect_lt(joint$df, sum(rows$df))
+    }
     ratios <- metric$profile$likelihood_ratio_scaled$endpoint$ratios
     coordinates <- scalar$profile$robust_endpoints$scalar$coordinates
     reference_ratios <- scalar$profile$robust_endpoints$metric$ratios
@@ -136,29 +174,38 @@ test_that("profile e20 matches same-case conditional MLM refits and joint restri
     expect_equal(reordered$profile$e20_comparisons$vs_configural$reference_statistic,
                  sum(standalone$chisq.scaled.yuan2017))
 
-    for (fn in list(cluster_metric, cluster_scalar)) {
-        off <- fn(cfg, "y2", max_steps = 25)
-        explicit_off <- fn(cfg, "y2", max_steps = 25, profile_e20 = FALSE)
-        on <- fn(cfg, "y2", max_steps = 25, profile_e20 = TRUE)
+    for (pair in list(list(cluster_metric, metric), list(cluster_scalar, scalar))) {
+        fn <- pair[[1L]]
+        on <- pair[[2L]]
+        off <- fn(cfg, "y2", max_steps = 25, cfi_robust = TRUE)
+        explicit_off <- fn(cfg, "y2", max_steps = 25, cfi_robust = TRUE, profile_e20 = FALSE)
         expect_null(off$profile$fit_indices[["e20"]])
         expect_null(explicit_off$profile$e20_comparisons)
         for (slot in c("likelihood_ratio", "likelihood_ratio_scaled", "likelihood_ratio_scaled_vs_metric")) {
             expect_equal(on$profile[[slot]], off$profile[[slot]])
             expect_equal(explicit_off$profile[[slot]], off$profile[[slot]])
         }
+        expect_equal(on$profile$fit_indices[names(off$profile$fit_indices)], off$profile$fit_indices)
         expect_equal(on$md, off$md)
-        other_marker <- fn(cfg, "y1", max_steps = 25, profile_e20 = TRUE)
+        other_marker <- fn(cfg, "y1", max_steps = 25, profile_e20 = TRUE, cfi_robust = TRUE)
         expect_equal(other_marker$profile$fit_indices$e20$per_cluster$factor,
                      on$profile$fit_indices$e20$per_cluster$factor, tolerance = 2e-6)
         expect_equal(other_marker$profile$fit_indices$e20$statistic,
                      on$profile$fit_indices$e20$statistic, tolerance = 3e-5)
+        expect_equal(other_marker$profile$fit_indices$e20$rmsea$target,
+                     on$profile$fit_indices$e20$rmsea$target, tolerance = 3e-5)
+        expect_equal(other_marker$profile$fit_indices$e20$rmsea_robust,
+                     on$profile$fit_indices$e20$rmsea_robust, tolerance = 3e-5)
+        expect_equal(other_marker$profile$fit_indices$e20$cfi_robust,
+                     on$profile$fit_indices$e20$cfi_robust, tolerance = 3e-5)
     }
     wrapped <- cluster_invariance(d, "cluster", m, c("loadings", "intercepts"),
         marker = "y2", estimator = "MLM", likelihood = "wishart", return_lavaan = FALSE,
-        clusters = c("a", "c"), profile_e20 = TRUE, max_steps = 25)
+        clusters = c("a", "c"), profile_e20 = TRUE, max_steps = 25, cfi_robust = TRUE)
     expect_null(attr(wrapped$configural, "lavaan_fits", exact = TRUE))
     expect_null(wrapped$result$lavaan_fits)
     expect_identical(wrapped$result$profile$fit_indices$e20$per_cluster$cluster, c("a", "c"))
+    expect_identical(wrapped$result$profile$fit_indices$e20$cfi$status, "ok")
     expect_equal(wrapped$result$profile$e20_comparisons,
         cluster_scalar(cfg, "y2", clusters = c("a", "c"), max_steps = 25,
                        profile_e20 = TRUE)$profile$e20_comparisons)
@@ -209,6 +256,79 @@ test_that("profile e20 identifies a bad stored Gamma without blaming the cohort"
     }
 })
 
+test_that("absolute profile e20 isolates baseline and target failures", {
+    d <- profile_e20_data()
+    cfg <- cluster_invariance(d, "cluster", "f =~ y1 + y2 + y3 + y4 + y5 + y6",
+        estimator = "MLM", likelihood = "wishart")$configural
+    independence <- clustinvar:::.profile_mlm_independence
+    conditional <- clustinvar:::.profile_mlm_conditional_e20
+    baseline_calls <- 0L
+    fail_baseline <- FALSE
+    fail_target <- NULL
+    local_mocked_bindings(
+        .profile_mlm_independence = function(...) {
+            baseline_calls <<- baseline_calls + 1L
+            if (fail_baseline) stop("simulated independence baseline failure")
+            independence(...)
+        },
+        .profile_mlm_conditional_e20 = function(fit, cases, block, level) {
+            if (identical(level, fail_target) && nrow(cases) == 201L) {
+                stop("simulated target e20 failure")
+            }
+            conditional(fit, cases, block, level)
+        }
+    )
+    for (level in c("metric", "scalar")) {
+        fn <- if (level == "metric") cluster_metric else cluster_scalar
+        profile <- function(...) fn(cfg, "y2", max_steps = 25, profile_e20 = TRUE, ...)$profile
+        baseline_calls <- 0L
+        without_cfi <- profile()
+        expect_identical(baseline_calls, 0L)
+        expect_null(without_cfi$fit_indices$e20[["cfi"]])
+        expect_false("cfi_robust" %in% names(without_cfi$fit_indices$e20))
+        swain <- profile(cfi_robust_swain = TRUE)
+        expect_identical(baseline_calls, 1L)
+        expect_identical(swain$fit_indices$cfi_swain$status, "ok")
+        expect_null(swain$fit_indices$e20[["cfi"]])
+        baseline_calls <- 0L
+        both <- profile(cfi_robust = TRUE, cfi_robust_swain = TRUE)
+        expect_identical(baseline_calls, 1L)
+        expect_equal(without_cfi$fit_indices$e20$rmsea_robust, both$fit_indices$e20$rmsea_robust)
+        expect_equal(without_cfi$e20_comparisons, both$e20_comparisons)
+
+        fail_baseline <- TRUE
+        no_base <- profile(cfi_robust = TRUE)
+        fail_baseline <- FALSE
+        e20 <- no_base$fit_indices$e20
+        expect_identical(e20$cfi$status, "unavailable")
+        expect_identical(e20$cfi$baseline$status, "unavailable")
+        expect_match(e20$cfi$reason, "simulated independence baseline failure")
+        expect_false("cfi_robust" %in% names(e20))
+        expect_equal(e20$rmsea, both$fit_indices$e20$rmsea)
+        expect_equal(no_base$fit_indices$rmsea_robust, both$fit_indices$rmsea_robust)
+        expect_equal(no_base$likelihood_ratio, both$likelihood_ratio)
+        expect_equal(no_base$likelihood_ratio_scaled, both$likelihood_ratio_scaled)
+        expect_equal(no_base$e20_comparisons, both$e20_comparisons)
+
+        fail_target <- level
+        no_target <- profile(cfi_robust = TRUE)
+        e20 <- no_target$fit_indices$e20
+        expect_identical(e20$per_cluster$cluster, c("a", "b", "c"))
+        expect_identical(e20$issues$cluster, "b")
+        expect_identical(e20$issues$endpoint, level)
+        expect_identical(e20$rmsea$status, "unavailable")
+        expect_identical(e20$cfi$status, "unavailable")
+        expect_match(e20$rmsea$reason, "target e20 correction is unavailable")
+        expect_false(any(c("rmsea_robust", "cfi_robust") %in% names(e20)))
+        expect_identical(e20$cfi$baseline$status, "ok")
+        expect_equal(no_target$fit_indices$cfi, both$fit_indices$cfi)
+        expect_equal(no_target$fit_indices$rmsea_robust, both$fit_indices$rmsea_robust)
+        expect_equal(no_target$likelihood_ratio_scaled, both$likelihood_ratio_scaled)
+        expect_identical(no_target$e20_comparisons[[1L]]$status, "unavailable")
+        fail_target <- NULL
+    }
+})
+
 test_that("profile e20 comparisons keep negative differences and fail closed", {
     summarize <- clustinvar:::.profile_e20_summary
     compare <- clustinvar:::.profile_e20_compare
@@ -242,6 +362,9 @@ test_that("profile e20 comparisons keep negative differences and fail closed", {
         likelihood = "wishart")$configural
     metric <- cluster_metric(cfg, "y2", profile_e20 = TRUE, max_steps = 25)$profile
     expect_identical(metric$likelihood_ratio_scaled$status, "ok")
+    expect_identical(metric$fit_indices$e20$rmsea$status, "ok")
+    expect_null(metric$fit_indices$e20[["cfi_robust"]])
+    expect_null(metric$fit_indices$e20[["cfi"]])
     cmp <- metric$e20_comparisons$vs_configural
     expect_identical(cmp$status, "unavailable")
     expect_identical(cmp$issues$cluster, as.character(cfg$cluster))

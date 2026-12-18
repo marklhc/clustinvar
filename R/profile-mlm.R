@@ -193,10 +193,11 @@
     out
 }
 
-.profile_e20_unavailable <- function(ids, level, reason, issues = NULL) {
+.profile_e20_unavailable <- function(ids, level, reason, issues = NULL, cfi_robust = FALSE) {
     blocked <- if (is.null(issues)) reason else
         "Joint profile e20 computation blocked by stored configural Gamma verification; see issues."
     target <- .profile_e20_blocked(ids, level, blocked, issues)
+    target <- .profile_e20_absolute(target, cfi_robust = cfi_robust)
     reference <- if (level == "metric") "configural" else "metric"
     ref <- .profile_e20_blocked(ids, reference, "The same-cohort reference was not evaluated.")
     .profile_e20_output(target, ref, NA_real_)
@@ -361,16 +362,70 @@
     c(result, correction[names(correction) != "status"])
 }
 
-.profile_mlm_cfi_indices <- function(endpoint, summaries, cov_gammas, robust, swain,
-                                     correction) {
-    if (!(robust || swain)) return(list())
-    baseline <- .profile_index_guard(.profile_mlm_independence(summaries, cov_gammas))
+.profile_mlm_cfi_baseline <- function(summaries, cov_gammas, requested) {
+    if (requested) .profile_index_guard(.profile_mlm_independence(summaries, cov_gammas))
+}
+
+.profile_mlm_cfi_indices <- function(endpoint, baseline, robust, swain, correction) {
+    if (is.null(baseline)) return(list())
     if (identical(baseline$status, "unavailable")) {
         return(.profile_cfi_unavailable(baseline$reason, robust, swain))
     }
     result <- list(cfi = .profile_mlm_cfi(endpoint, baseline))
     if (swain) result$cfi_swain <- .profile_mlm_cfi(endpoint, baseline, correction)
     result
+}
+
+.profile_e20_raw_target <- function(summary, endpoint, n) {
+    if (!identical(summary$status, "ok")) {
+        return(.profile_index_unavailable(summary$reason %||%
+            "A target e20 correction is unavailable; see the endpoint issues."))
+    }
+    rows <- summary$per_cluster
+    if (!isTRUE(identical(rows$cluster, names(n)) && all(rows$n == n) &&
+                all(is.finite(n) & n > 1) && summary$joint_df == endpoint$df &&
+                is.finite(endpoint$df) && endpoint$df > 0 &&
+                is.finite(endpoint$trace) && endpoint$trace > 0 &&
+                all(is.finite(rows$scaling_factor) & rows$scaling_factor > 0) &&
+                all(is.finite(rows$statistic) & rows$statistic >= 0))) {
+        return(.profile_index_unavailable("Invalid same-cohort e20 target or joint MLM endpoint."))
+    }
+    # Conditional statistics are SB-scaled. Undo that scale once per
+    # cluster to recover corrected Wishart discrepancies, then use the
+    # joint trace and df that account for the fitted shared coordinates.
+    chisq <- sum(rows$scaling_factor * rows$statistic)
+    effective_n <- sum(n - 1)
+    if (!isTRUE(is.finite(chisq) && is.finite(effective_n) && effective_n > 0)) {
+        return(.profile_index_unavailable("Non-finite e20 raw Wishart target or effective sample size."))
+    }
+    list(chisq = chisq, trace = endpoint$trace, df = endpoint$df,
+         effective_n = effective_n, clusters = rows$cluster,
+         discrepancy_weights = "n-1", correction = "conditional.e20",
+         trace_source = "distributed.expected.sb")
+}
+
+.profile_e20_absolute <- function(summary, endpoint = NULL, n = NULL,
+                                  cfi_robust = FALSE, baseline = NULL) {
+    target <- .profile_e20_raw_target(summary, endpoint, n)
+    target_ok <- !identical(target$status, "unavailable")
+    summary$rmsea <- if (target_ok) {
+        c(.profile_mlm_absolute_rmsea(target, n, summary$endpoint), list(target = target))
+    } else target
+    summary$rmsea_robust <- summary$rmsea$rmsea_robust
+    if (cfi_robust) {
+        if (is.null(baseline)) {
+            baseline <- .profile_index_unavailable("The same-case independence baseline was not evaluated.")
+        } else if (is.null(baseline$status)) {
+            baseline$status <- "ok"
+        }
+        summary$cfi <- if (!target_ok) target else if (baseline$status != "ok") {
+            .profile_index_unavailable(baseline$reason)
+        } else .profile_mlm_cfi(target, baseline)
+        summary$cfi$baseline <- baseline
+        if (target_ok) summary$cfi$target <- target
+        summary$cfi_robust <- summary$cfi$cfi_robust
+    }
+    summary
 }
 
 .profile_mlm_polish_control <- function() {
@@ -477,7 +532,7 @@
                     likelihood_ratio_scaled_vs_metric = c(diagnostic, list(reference = "metric", target = "scalar")),
                     fit_indices = indices)
         if (profile_e20) out <- .profile_attach_e20(out,
-            .profile_e20_unavailable(names(summaries), "scalar", reason, issues))
+            .profile_e20_unavailable(names(summaries), "scalar", reason, issues, cfi_robust))
         out
     }
     issue <- .profile_mlm_issue(profiling)
@@ -535,13 +590,15 @@
     } else {
         correction <- NULL
     }
-    indices <- c(indices, .profile_mlm_cfi_indices(s, summaries, cov_gammas,
+    baseline <- .profile_mlm_cfi_baseline(summaries, cov_gammas, cfi_robust || cfi_robust_swain)
+    indices <- c(indices, .profile_mlm_cfi_indices(s, baseline,
                                                  cfi_robust, cfi_robust_swain, correction))
     out <- list(likelihood_ratio_scaled = vs_cfg, likelihood_ratio_scaled_vs_metric = vs_metric,
                 fit_indices = indices, robust_endpoints = list(scalar = scalar$endpoint, metric = metric$endpoint))
     if (profile_e20) {
         cases <- .profile_e20_cases(fits)
         target <- .profile_e20_endpoint(scalar, summaries, cases, "scalar")
+        target <- .profile_e20_absolute(target, s, n, cfi_robust, baseline)
         reference <- .profile_e20_endpoint(metric, summaries, cases, "metric")
         out <- .profile_attach_e20(out, .profile_e20_output(target, reference, step_df))
     }
@@ -560,7 +617,7 @@
         indices <- c(indices, .profile_cfi_unavailable(reason, cfi_robust, cfi_robust_swain))
         out <- list(likelihood_ratio_scaled = diagnostic, fit_indices = indices)
         if (profile_e20) out <- .profile_attach_e20(out,
-            .profile_e20_unavailable(names(summaries), "metric", reason, issues))
+            .profile_e20_unavailable(names(summaries), "metric", reason, issues, cfi_robust))
         out
     }
     if (admissibility != "require") {
@@ -599,12 +656,14 @@
     } else {
         correction <- NULL
     }
-    indices <- c(indices, .profile_mlm_cfi_indices(metric, summaries, cov_gammas,
+    baseline <- .profile_mlm_cfi_baseline(summaries, cov_gammas, cfi_robust || cfi_robust_swain)
+    indices <- c(indices, .profile_mlm_cfi_indices(metric, baseline,
                                                  cfi_robust, cfi_robust_swain, correction))
     out <- list(likelihood_ratio_scaled = scaled, fit_indices = indices)
     if (profile_e20) {
         cases <- .profile_e20_cases(fits)
         target <- .profile_e20_endpoint(fit, summaries, cases, "metric")
+        target <- .profile_e20_absolute(target, metric, n, cfi_robust, baseline)
         reference <- .profile_e20_summary(names(summaries), "configural", function(id) {
             # Verify each local reference, independently of the configured
             # configural correction (or results stored on cfg).

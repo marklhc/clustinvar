@@ -226,8 +226,13 @@
 #' sensitivity estimate or the configural Swain correction.
 #' `profile_e20 = TRUE` adds same-cohort endpoint and nominal comparison
 #' diagnostics to `result$profile$fit_indices$e20` and
-#' `result$profile$e20_comparisons`, respectively. See [cluster_metric()] and
-#' [cluster_scalar()]. The `small_sample_correction = "yuan2017"` setting
+#' `result$profile$e20_comparisons`, respectively. For a metric or scalar
+#' profile, the `e20` entry also gives absolute `rmsea_robust` and, when
+#' `cfi_robust = TRUE` is forwarded, absolute `cfi_robust` when available.
+#' These descriptive indices have separate `e20$rmsea` and optional `e20$cfi`
+#' availability diagnostics; a baseline failure affects only CFI.
+#' See [cluster_metric()] and [cluster_scalar()]; scalar e20 indices remain
+#' experimental for mean restrictions. The `small_sample_correction = "yuan2017"` setting
 #' controls the configural stage only and is not required for these diagnostics.
 #'
 #' Robust MD uses the complete delta-method covariance from
