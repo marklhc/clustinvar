@@ -41,10 +41,16 @@
 #'   absolute robust metric RMSEA for a verified MLM Wishart profile. Default
 #'   `FALSE`. This is independent of any configural Swain correction.
 #' @param cfi_robust Logical. Request absolute robust CFI for a verified MLM
-#'   Wishart metric or scalar profile. Default `FALSE`.
+#'   Wishart metric or scalar profile. Also request absolute e20 robust CFI
+#'   when `profile_e20 = TRUE`. Default `FALSE`.
 #' @param cfi_robust_swain Logical. Request both ordinary robust CFI and a
 #'   separate experimental Swain sensitivity estimate. Default `FALSE`.
 #'   Independent of the configural and absolute RMSEA Swain switches.
+#' @param profile_e20 Logical. Request experimental Yuan, Yang, and Jiang
+#'   (2017) e20 profile diagnostics. Default `FALSE`. Requires a metric or
+#'   scalar profile; available for verified continuous, unweighted, listwise
+#'   MLM Wishart fits with retained configural cases and score-converged,
+#'   interior endpoints. Conditional lavaan fits need not be returned.
 #' @details
 #' The `"md"` method combines independent ratio estimates with their complete
 #' delta-method covariance matrices. Its Q statistic is an asymptotic Wald-type
@@ -55,6 +61,36 @@
 #' optimization approximations; the metric-versus-configural likelihood-ratio
 #' test is included only at score convergence. Profile standard errors use the
 #' inverse expected efficient information and are not robust to misspecification.
+#'
+#' With `profile_e20 = TRUE`, the metric correction uses a covariance residual
+#' spectrum with the common loading ratios held fixed at the certified
+#' n-weighted endpoint. The same-cohort configural correction is computed
+#' independently of `small_sample_correction`. `profile$fit_indices$e20`
+#' contains the absolute sum of corrected conditional statistics, the joint
+#' and summed conditional degrees of freedom, a `per_cluster` table (including
+#' df, factors, and extrapolation notes), and the corresponding `reference`
+#' summary. `profile$e20_comparisons$vs_configural` reports both sums,
+#' their signed difference (`statistic`), joint profile difference `df`,
+#' and a nominal chi-square upper tail (`nominal_p_value`, `NA` if the
+#' difference is negative). This difference is a sensitivity diagnostic,
+#' not an LR test; the joint SB, LR, MD, and `anova()` results are unchanged.
+#' Any unavailable correction makes the comparison unavailable. `issues`
+#' identifies cluster-specific failures at their source endpoint; a
+#' blocked joint computation is reported separately in `reason`. Both endpoints
+#' use the same retained cases and clusters. To use fewer clusters, specify
+#' `clusters` and refit the comparison rather than dropping any contributions.
+#'
+#' Absolute e20 RMSEA and CFI are descriptive sensitivity indices. Each
+#' corrected conditional chi-square statistic is multiplied by its original
+#' conditional SB scaling factor to return it to the raw Wishart scale. The
+#' sum is reduced by the unchanged joint MLM target trace. RMSEA uses the
+#' joint target df and the sum of retained cluster sizes minus one per cluster.
+#' CFI compares the target excess to the unchanged, same-case independence
+#' baseline excess with the usual nonnegative clipping and weak-baseline
+#' rule. A baseline failure affects only CFI; a missing target correction
+#' makes both e20 indices unavailable without changing the cohort. An
+#' unavailable comparison reference does not suppress the absolute indices.
+#' No e20 RMSEA difference, confidence intervals, or tests are added.
 #'
 #' Both methods require converged configural fits with stored lavaan
 #' objects. Profiles require continuous ordinary ML or MLM with Wishart
@@ -203,6 +239,12 @@
 #'   return_lavaan = TRUE, swain_correction = FALSE, adjust = NULL)
 #' md <- cluster_metric(cfg, marker = "item1", method = "md")
 #' profiled <- cluster_metric(cfg, marker = "item1", method = "profile")
+#' cfg_mlm <- cluster_fit(dat, cluster = "country", model = model,
+#'   constraint = "none", estimator = "MLM", likelihood = "wishart",
+#'   return_lavaan = TRUE)
+#' e20 <- cluster_metric(cfg_mlm, marker = "item1", profile_e20 = TRUE,
+#'   cfi_robust = TRUE)$profile$fit_indices$e20
+#' e20[c("rmsea_robust", "cfi_robust")]
 #' }
 #' @return An object of class `cluster_metric`. `common` holds MD and final
 #'   ratios and model-based uncertainty; `md` holds Q, degrees of freedom,
@@ -241,6 +283,13 @@
 #'   entry also reports `correction_factor`, `df_local` and `effective_n`.
 #'   Unavailable CFI entries instead give `status = "unavailable"` and a
 #'   `reason`; a baseline failure does not affect RMSEA or tests.
+#'   With `profile_e20 = TRUE`, `profile$fit_indices$e20$rmsea_robust` and,
+#'   if `cfi_robust = TRUE`, `profile$fit_indices$e20$cfi_robust` give the
+#'   absolute e20 values when available. The `e20$rmsea` and (if requested)
+#'   `e20$cfi` entries record `status = "ok"` with the value and joint target
+#'   provenance, or `status = "unavailable"` with a `reason`. `e20$cfi$baseline`
+#'   separately records baseline availability and, on success, the raw
+#'   independence discrepancy, trace, and df.
 #'   `fit_indices` is absent for `method = "md"` and for ordinary ML without
 #'   an optional fit-index request.
 #'   Under `"allow"`, only the unscaled `profile$likelihood_ratio_unrestricted`
@@ -271,13 +320,15 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
                            admissibility = c("require", "allow"),
                            configural_diagnostics = NULL,
                            metric_rmsea_swain = FALSE,
-                           cfi_robust = FALSE, cfi_robust_swain = FALSE) {
+                           cfi_robust = FALSE, cfi_robust_swain = FALSE,
+                           profile_e20 = FALSE) {
     call <- match.call()
     .reject_invariance_wrapper(x, "`x`")
     method <- match.arg(method)
     admissibility <- match.arg(admissibility)
     .validate_logical_flag(metric_rmsea_swain, "metric_rmsea_swain")
     .profile_validate_cfi(cfi_robust, cfi_robust_swain, method, "metric")
+    .profile_validate_e20(profile_e20, method, "metric")
     if (metric_rmsea_swain && method != "profile") {
         stop("`metric_rmsea_swain = TRUE` requires `method = \"profile\"`.", call. = FALSE)
     }
@@ -359,9 +410,10 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
         lr <- profiling$lr
         if (identical(covariance_mode, "robust")) {
             robust <- .metric_mlm_inference(x, summaries, profiling, admissibility, metric_rmsea_swain,
-                                            cfi_robust, cfi_robust_swain)
+                                            cfi_robust, cfi_robust_swain, profile_e20)
             result$profile$likelihood_ratio_scaled <- robust$likelihood_ratio_scaled
             result$profile$fit_indices <- robust$fit_indices
+            if (profile_e20) result$profile$e20_comparisons <- robust$e20_comparisons
             if (admissibility == "require" && !is.null(lr)) {
                 lr <- list(statistic = lr$statistic, df = lr$df,
                            nominal_p_value = lr$p_value, nominal_log_p_value = lr$log_p_value,
@@ -375,6 +427,11 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
                     "Experimental Swain metric RMSEA requires a verified MLM Wishart profile.")
             }
             result$profile$fit_indices <- indices
+        }
+        if (profile_e20 && !identical(covariance_mode, "robust")) {
+            result$profile <- .profile_attach_e20(result$profile, .profile_e20_unavailable(
+                ids, "metric", "Profile e20 requires a verified raw-case MLM Wishart profile.",
+                cfi_robust = cfi_robust))
         }
         # Name both slots even when NULL to prevent `$` partial matching.
         result$profile["likelihood_ratio"] <- list(if (admissibility == "require") lr)
