@@ -16,7 +16,8 @@ cluster_metric(
   configural_diagnostics = NULL,
   metric_rmsea_swain = FALSE,
   cfi_robust = FALSE,
-  cfi_robust_swain = FALSE
+  cfi_robust_swain = FALSE,
+  profile_e20 = FALSE
 )
 }
 \arguments{
@@ -66,6 +67,12 @@ Wishart metric or scalar profile. Default \code{FALSE}.}
 \item{cfi_robust_swain}{Logical. Request both ordinary robust CFI and a
 separate experimental Swain sensitivity estimate. Default \code{FALSE}.
 Independent of the configural and absolute RMSEA Swain switches.}
+
+\item{profile_e20}{Logical. Request experimental Yuan, Yang, and Jiang
+(2017) e20 profile diagnostics. Default \code{FALSE}. Requires a metric or
+scalar profile; available for verified continuous, unweighted, listwise
+MLM Wishart fits with retained configural cases and score-converged,
+interior endpoints. Conditional lavaan fits need not be returned.}
 }
 \value{
 An object of class \code{cluster_metric}. \code{common} holds MD and final
@@ -150,6 +157,24 @@ expected-information scoring. Finite-step profile discrepancies are
 optimization approximations; the metric-versus-configural likelihood-ratio
 test is included only at score convergence. Profile standard errors use the
 inverse expected efficient information and are not robust to misspecification.
+
+With \code{profile_e20 = TRUE}, the metric correction uses a covariance residual
+spectrum with the common loading ratios held fixed at the certified
+n-weighted endpoint. The same-cohort configural correction is computed
+independently of \code{small_sample_correction}. \code{profile$fit_indices$e20}
+contains the absolute sum of corrected conditional statistics, the joint
+and summed conditional degrees of freedom, a \code{per_cluster} table (including
+df, factors, and extrapolation notes), and the corresponding \code{reference}
+summary. \code{profile$e20_comparisons$vs_configural} reports both sums,
+their signed difference (\code{statistic}), joint profile difference \code{df},
+and a nominal chi-square upper tail (\code{nominal_p_value}, \code{NA} if the
+difference is negative). This difference is a sensitivity diagnostic,
+not an LR test; the joint SB, LR, MD, and \code{anova()} results are unchanged.
+Any unavailable correction makes the comparison unavailable. \code{issues}
+identifies cluster-specific failures at their source endpoint; a
+blocked joint computation is reported separately in \code{reason}. Both endpoints
+use the same retained cases and clusters. To use fewer clusters, specify
+\code{clusters} and refit the comparison rather than dropping any contributions.
 
 Both methods require converged configural fits with stored lavaan
 objects. Profiles require continuous ordinary ML or MLM with Wishart

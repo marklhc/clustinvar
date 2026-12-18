@@ -15,7 +15,8 @@ cluster_scalar(
   configural_diagnostics = NULL,
   scalar_rmsea_swain = FALSE,
   cfi_robust = FALSE,
-  cfi_robust_swain = FALSE
+  cfi_robust_swain = FALSE,
+  profile_e20 = FALSE
 )
 }
 \arguments{
@@ -53,6 +54,12 @@ Wishart metric or scalar profile. Default \code{FALSE}.}
 \item{cfi_robust_swain}{Logical. Request both ordinary robust CFI and a
 separate experimental Swain sensitivity estimate. Default \code{FALSE}.
 Independent of the configural and absolute RMSEA Swain switches.}
+
+\item{profile_e20}{Logical. Request experimental Yuan, Yang, and Jiang
+(2017) e20 profile diagnostics. Default \code{FALSE}. Requires a metric or
+scalar profile; available for verified continuous, unweighted, listwise
+MLM Wishart fits with retained configural cases and score-converged,
+interior endpoints. Conditional lavaan fits need not be returned.}
 }
 \value{
 An object of class \code{cluster_scalar}. \code{common} contains MD and final
@@ -107,6 +114,16 @@ loadings only, see \code{\link[=cluster_metric]{cluster_metric()}}; for a single
 the configural, metric, and scalar stages, see \code{\link[=cluster_invariance]{cluster_invariance()}}.
 }
 \details{
+With \code{profile_e20 = TRUE}, scalar e20 uses the full mean–covariance residual
+spectrum, including its cross-covariances, with common ratios and contrasts
+held fixed. This is an experimental extension to mean restrictions. The
+package fits the metric reference internally on the same cohort and takes
+the difference of the corrected sums at the certified n-weighted scalar
+and metric endpoints. See \code{\link[=cluster_metric]{cluster_metric()}} for the structure of
+\code{profile$fit_indices$e20}, the strict cohort rule, and the nominal tail.
+The comparison is stored in \code{profile$e20_comparisons$vs_metric}; it is not
+an LR test and does not change standard inference.
+
 The common coordinates are the loading ratios \code{lambda_i/lambda_marker} and
 intercept contrasts \code{nu_i - (lambda_i/lambda_marker) * nu_marker} for each
 non-marker indicator. This uses marker-loading-one, marker-intercept-zero

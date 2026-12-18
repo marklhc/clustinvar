@@ -21,6 +21,16 @@
 #'   Swain settings.
 #' @inheritParams cluster_metric
 #' @details
+#' With `profile_e20 = TRUE`, scalar e20 uses the full mean–covariance residual
+#' spectrum, including its cross-covariances, with common ratios and contrasts
+#' held fixed. This is an experimental extension to mean restrictions. The
+#' package fits the metric reference internally on the same cohort and takes
+#' the difference of the corrected sums at the certified n-weighted scalar
+#' and metric endpoints. See [cluster_metric()] for the structure of
+#' `profile$fit_indices$e20`, the strict cohort rule, and the nominal tail.
+#' The comparison is stored in `profile$e20_comparisons$vs_metric`; it is not
+#' an LR test and does not change standard inference.
+#'
 #' The common coordinates are the loading ratios `lambda_i/lambda_marker` and
 #' intercept contrasts `nu_i - (lambda_i/lambda_marker) * nu_marker` for each
 #' non-marker indicator. This uses marker-loading-one, marker-intercept-zero
@@ -171,12 +181,14 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
                            clusters = NULL, max_steps = 10L, control = list(),
                            return_lavaan = FALSE, configural_diagnostics = NULL,
                            scalar_rmsea_swain = FALSE,
-                           cfi_robust = FALSE, cfi_robust_swain = FALSE) {
+                           cfi_robust = FALSE, cfi_robust_swain = FALSE,
+                           profile_e20 = FALSE) {
     call <- match.call()
     .reject_invariance_wrapper(x, "`x`")
     method <- match.arg(method)
     .validate_logical_flag(scalar_rmsea_swain, "scalar_rmsea_swain")
     .profile_validate_cfi(cfi_robust, cfi_robust_swain, method, "scalar")
+    .profile_validate_e20(profile_e20, method, "scalar")
     if (scalar_rmsea_swain && method != "profile") {
         stop("`scalar_rmsea_swain = TRUE` requires `method = \"profile\"`.", call. = FALSE)
     }
@@ -332,7 +344,7 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
         lr <- profiling$lr
         if (identical(covariance_mode, "robust")) {
             robust <- .scalar_mlm_inference(selected, scalar_summaries, profiling, scalar_rmsea_swain,
-                                            cfi_robust, cfi_robust_swain)
+                                            cfi_robust, cfi_robust_swain, profile_e20)
             result$profile <- c(result$profile, robust)
             if (!is.null(lr)) {
                 lr <- list(statistic = lr$statistic, df = lr$df,
@@ -347,6 +359,10 @@ cluster_scalar <- function(x, marker, method = c("profile", "md"),
                     "Experimental Swain scalar RMSEA requires a verified MLM Wishart profile.")
             }
             result$profile$fit_indices <- indices
+        }
+        if (profile_e20 && !identical(covariance_mode, "robust")) {
+            result$profile <- .profile_attach_e20(result$profile, .profile_e20_unavailable(
+                ids, "scalar", "Profile e20 requires a verified raw-case MLM Wishart profile."))
         }
         result$profile["likelihood_ratio"] <- list(lr)
         if (!is.null(profiling$lr_note)) result$profile$likelihood_ratio_note <- profiling$lr_note

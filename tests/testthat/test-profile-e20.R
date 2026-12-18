@@ -1,0 +1,251 @@
+profile_e20_data <- function() {
+    withr::with_seed(10027, {
+        d <- do.call(rbind, lapply(seq_along(c(137L, 202L, 520L)), function(g) {
+            n <- c(137L, 202L, 520L)[g]
+            eta <- rnorm(n, g / 2)
+            err <- matrix((rchisq(6L * n, 8) - 8) / 4, n, 6)
+            y <- outer(eta, c(1, .65, 1.3, .8, .9, .75) + (g - 1) * c(0, .1, 0, -.06, .04, 0))
+            y <- sweep(y + .7 * err, 2, c(0, .3 * g, .3, -.4, .5, 0), "+")
+            colnames(y) <- paste0("y", seq_len(6L))
+            data.frame(cluster = letters[g], y)
+        }))
+        d$y3[c(2L, 150L, 500L)] <- NA_real_
+        d
+    })
+}
+
+profile_e20_raw <- function(d, marker, ratios, contrasts = NULL) {
+    vars <- c(marker, sub("^ratio_", "", names(ratios)))
+    loading <- paste(sprintf("%.17g*%s", c(1, ratios), vars), collapse = " + ")
+    syntax <- c(paste("f =~", loading), "f ~~ NA*f")
+    if (!is.null(contrasts)) {
+        syntax <- c(syntax, sprintf("%s ~ %.17g*1", vars, c(0, contrasts)), "f ~ NA*1")
+    }
+    lavaan::cfa(paste(syntax, collapse = "\n"), data = d, estimator = "MLM",
+                likelihood = "wishart", meanstructure = TRUE, auto.fix.first = FALSE)
+}
+
+# Independent matrix calculation from raw MLM output: use the duplication
+# matrix, Kronecker information, and the oblique U Gamma product directly.
+profile_e20_matrix_spectrum <- function(fit, gamma = lavaan::lavInspect(fit, "gamma")) {
+    K <- solve(lavaan::lavInspect(fit, "implied")$cov)
+    p <- nrow(K)
+    lower <- lower.tri(K, diag = TRUE)
+    dup <- vapply(seq_len(sum(lower)), function(j) {
+        a <- matrix(0, p, p)
+        a[which(lower)[j]] <- 1
+        a[!lower] <- t(a)[!lower]
+        as.vector(a)
+    }, numeric(p^2))
+    wc <- crossprod(dup, kronecker(K, K) %*% dup) / 2
+    W <- matrix(0, p + nrow(wc), p + ncol(wc))
+    W[seq_len(p), seq_len(p)] <- K
+    W[-seq_len(p), -seq_len(p)] <- wc
+    D <- lavaan::lavInspect(fit, "delta")
+    U <- W - W %*% D %*% solve(crossprod(D, W %*% D), crossprod(D, W))
+    roots <- eigen(U %*% gamma, only.values = TRUE)$values
+    expect_lt(max(abs(Im(roots))), 1e-9)
+    sort(Re(roots)[Re(roots) > 1e-8], decreasing = TRUE)
+}
+
+test_that("profile e20 matches same-case conditional MLM refits and joint restriction counts", {
+    d <- profile_e20_data()
+    m <- "f =~ y1 + y2 + y3 + y4 + y5 + y6"
+    cfg <- cluster_invariance(d, "cluster", m, estimator = "MLM",
+        likelihood = "wishart", small_sample_correction = "none")$configural
+    metric <- cluster_metric(cfg, "y2", max_steps = 25, profile_e20 = TRUE)
+    scalar <- cluster_scalar(cfg, "y2", max_steps = 25, profile_e20 = TRUE)
+    expect_null(metric$lavaan_fits)
+    expect_null(scalar$lavaan_fits)
+    me <- metric$profile$fit_indices$e20
+    se <- scalar$profile$fit_indices$e20
+    expect_identical(me$status, "ok", info = paste(me$issues$reason, collapse = "; "))
+    expect_identical(se$status, "ok", info = paste(se$issues$reason, collapse = "; "))
+    expect_match(se$interpretation, "Experimental.*mean restrictions")
+    expect_equal(me$per_cluster$n, c(136, 201, 519))
+    expect_identical(nzchar(me$per_cluster$extrapolation), c(FALSE, FALSE, TRUE))
+    expect_identical(se$per_cluster$cluster, me$per_cluster$cluster)
+    expect_equal(se$per_cluster$n, se$reference$per_cluster$n)
+    ratios <- metric$profile$likelihood_ratio_scaled$endpoint$ratios
+    coordinates <- scalar$profile$robust_endpoints$scalar$coordinates
+    reference_ratios <- scalar$profile$robust_endpoints$metric$ratios
+    for (id in metric$cluster) {
+        sub <- d[d$cluster == id, , drop = FALSE]
+        raw_m <- profile_e20_raw(sub, "y2", ratios)
+        raw_s <- profile_e20_raw(sub, "y2", coordinates[seq_len(5L)], coordinates[6:10])
+        raw_ref <- profile_e20_raw(sub, "y2", reference_ratios)
+        for (pair in list(list(raw_m, me), list(raw_s, se), list(raw_ref, se$reference))) {
+            fit <- pair[[1L]]
+            row <- pair[[2L]]$per_cluster[pair[[2L]]$per_cluster$cluster == id, ]
+            roots <- profile_e20_matrix_spectrum(fit)
+            sb <- lavaan::lavInspect(fit, "test")$satorra.bentler
+            expect_equal(row$t1, sb$trace.UGamma, tolerance = 2e-6)
+            expect_equal(row$t1, sum(roots), tolerance = 2e-6)
+            expect_equal(row$t2, sum(roots^2), tolerance = 2e-6)
+            expect_equal(row$df, sb$df)
+            x <- scale(lavaan::lavInspect(fit, "data"), scale = FALSE)
+            n <- nrow(x)
+            predictors <- clustinvar:::.yuan2017_mardia(x %*% solve(chol(crossprod(x) / n)))
+            expected <- clustinvar:::.yuan2017_e20(n, ncol(x), sb$df, length(roots),
+                sum(roots), sum(roots^2), predictors[["skew"]], predictors[["kurt"]],
+                sb$stat, roots)
+            expect_equal(row$factor, expected$factor, tolerance = 1e-7)
+            expect_equal(row$statistic, expected$statistic, tolerance = 2e-6)
+        }
+        # With free observed means the mean part of U vanishes: stacking
+        # the full moments recovers the covariance-only spectrum.
+        x <- scale(lavaan::lavInspect(raw_m, "data"), scale = FALSE)
+        sigma <- lavaan::lavInspect(raw_m, "implied")$cov
+        delta <- lavaan::lavInspect(raw_m, "delta")
+        df <- lavaan::lavInspect(raw_m, "test")$standard$df
+        full <- clustinvar:::.yuan2017_spectrum(x, delta, sigma,
+            lower.tri(sigma, diag = TRUE), nrow(x), df, mean_structure = TRUE)
+        expect_equal(full$eigenvalues, profile_e20_matrix_spectrum(raw_m), tolerance = 1e-8)
+        expect_equal(full$t2, me$per_cluster$t2[me$per_cluster$cluster == id], tolerance = 2e-6)
+        gm <- lavaan::lavInspect(raw_s, "gamma")
+        gm[1:6, -(1:6)] <- gm[-(1:6), 1:6] <- 0
+        omit_cross <- profile_e20_matrix_spectrum(raw_s, gm)
+        expect_gt(abs(sum(omit_cross^2) - se$per_cluster$t2[se$per_cluster$cluster == id]), 1e-6)
+    }
+    for (pair in list(list(me, metric$profile$e20_comparisons$vs_configural),
+                      list(se, scalar$profile$e20_comparisons$vs_metric))) {
+        endpoint <- pair[[1L]]
+        cmp <- pair[[2L]]
+        expect_identical(cmp$status, "ok")
+        expect_identical(cmp$method, "e20 chi-square difference (nominal)")
+        target <- sum(endpoint$per_cluster$statistic)
+        reference <- sum(endpoint$reference$per_cluster$statistic)
+        expect_equal(cmp$target_statistic, target)
+        expect_equal(cmp$reference_statistic, reference)
+        expect_equal(cmp$statistic, target - reference)
+        expect_equal(cmp$df, (6 - 1) * (nrow(cfg) - 1))
+        expect_false(cmp$df == endpoint$conditional_df - endpoint$reference$conditional_df)
+        expect_equal(cmp$nominal_p_value, pchisq(target - reference, cmp$df, lower.tail = FALSE))
+    }
+
+    # Compare the metric reference to the standalone configural calculation,
+    # with deliberately different row orders to verify matching by ID.
+    standalone <- cluster_invariance(d, "cluster", m, estimator = "MLM",
+        likelihood = "wishart", small_sample_correction = "yuan2017")$configural
+    reordered <- cluster_metric(cfg[c(3, 1, 2), ], "y2", max_steps = 25, profile_e20 = TRUE)
+    rows <- reordered$profile$fit_indices$e20$reference$per_cluster
+    expect_identical(rows$cluster, c("c", "a", "b"))
+    by_id <- match(rows$cluster, standalone$cluster)
+    expect_equal(rows$factor, standalone$c.yuan2017[by_id])
+    expect_equal(rows$statistic, standalone$chisq.scaled.yuan2017[by_id])
+    expect_equal(reordered$profile$e20_comparisons$vs_configural$reference_statistic,
+                 sum(standalone$chisq.scaled.yuan2017))
+
+    for (fn in list(cluster_metric, cluster_scalar)) {
+        off <- fn(cfg, "y2", max_steps = 25)
+        explicit_off <- fn(cfg, "y2", max_steps = 25, profile_e20 = FALSE)
+        on <- fn(cfg, "y2", max_steps = 25, profile_e20 = TRUE)
+        expect_null(off$profile$fit_indices[["e20"]])
+        expect_null(explicit_off$profile$e20_comparisons)
+        for (slot in c("likelihood_ratio", "likelihood_ratio_scaled", "likelihood_ratio_scaled_vs_metric")) {
+            expect_equal(on$profile[[slot]], off$profile[[slot]])
+            expect_equal(explicit_off$profile[[slot]], off$profile[[slot]])
+        }
+        expect_equal(on$md, off$md)
+        other_marker <- fn(cfg, "y1", max_steps = 25, profile_e20 = TRUE)
+        expect_equal(other_marker$profile$fit_indices$e20$per_cluster$factor,
+                     on$profile$fit_indices$e20$per_cluster$factor, tolerance = 2e-6)
+        expect_equal(other_marker$profile$fit_indices$e20$statistic,
+                     on$profile$fit_indices$e20$statistic, tolerance = 3e-5)
+    }
+    wrapped <- cluster_invariance(d, "cluster", m, c("loadings", "intercepts"),
+        marker = "y2", estimator = "MLM", likelihood = "wishart", return_lavaan = FALSE,
+        clusters = c("a", "c"), profile_e20 = TRUE, max_steps = 25)
+    expect_null(attr(wrapped$configural, "lavaan_fits", exact = TRUE))
+    expect_null(wrapped$result$lavaan_fits)
+    expect_identical(wrapped$result$profile$fit_indices$e20$per_cluster$cluster, c("a", "c"))
+    expect_equal(wrapped$result$profile$e20_comparisons,
+        cluster_scalar(cfg, "y2", clusters = c("a", "c"), max_steps = 25,
+                       profile_e20 = TRUE)$profile$e20_comparisons)
+    ordinary <- cluster_invariance(d, "cluster", m, small_sample_correction = "none")
+    reuse <- function(e20) cluster_invariance(ordinary$configural, cluster.equal = "loadings",
+        marker = "y2", max_steps = 25, return_lavaan = FALSE, profile_e20 = e20)
+    ordinary_on <- reuse(TRUE)
+    expect_identical(ordinary_on$result$profile$e20_comparisons$vs_configural$status, "unavailable")
+    expect_equal(anova(ordinary, ordinary_on), anova(ordinary, reuse(FALSE)))
+})
+
+test_that("profile e20 identifies a bad stored Gamma without blaming the cohort", {
+    d <- profile_e20_data()
+    m <- "f =~ y1 + y2 + y3 + y4 + y5 + y6"
+    fit <- function(data, ...) {
+        cluster_fit(data, "cluster", m, estimator = "MLM", likelihood = "wishart",
+            meanstructure = TRUE, store.vcov = TRUE, return_lavaan = TRUE,
+            swain_correction = FALSE, ...)
+    }
+    cfg <- fit(d)
+    fits <- attr(cfg, "lavaan_fits")
+    gamma <- lavaan::lavInspect(fits[["b"]], "gamma")
+    changed <- fit(d[d$cluster == "b", ], nacov = gamma)
+    fits[["b"]] <- attr(changed, "lavaan_fits")[["b"]]
+    attr(cfg, "lavaan_fits") <- fits
+    for (fn in list(cluster_metric, cluster_scalar)) {
+        off <- fn(cfg, "y2", max_steps = 25)
+        on <- fn(cfg, "y2", max_steps = 25, profile_e20 = TRUE)
+        expect_identical(on$cluster, c("a", "b", "c"))
+        expect_equal(on$md, off$md)
+        for (slot in c("likelihood_ratio", "likelihood_ratio_scaled", "likelihood_ratio_scaled_vs_metric")) {
+            expect_equal(on$profile[[slot]], off$profile[[slot]])
+        }
+        expect_true(is.finite(on$profile$likelihood_ratio$statistic))
+        expect_identical(on$profile$likelihood_ratio_scaled$status, "unavailable")
+        e20 <- on$profile$fit_indices$e20
+        cmp <- on$profile$e20_comparisons[[1L]]
+        expect_identical(e20$per_cluster$cluster, on$cluster)
+        expect_identical(e20$reference$per_cluster$cluster, on$cluster)
+        expect_identical(cmp$status, "unavailable")
+        expect_true(is.na(cmp$statistic))
+        expect_match(cmp$reason, "Joint profile e20 computation blocked")
+        expect_identical(e20$issues, cmp$issues)
+        expect_identical(cmp$issues$cluster, "b")
+        expect_identical(cmp$issues$endpoint, "configural")
+        expect_match(cmp$issues$reason, "retained Gamma.*nacov")
+        expect_true(all(e20$per_cluster$reason == ""))
+    }
+})
+
+test_that("profile e20 comparisons keep negative differences and fail closed", {
+    summarize <- clustinvar:::.profile_e20_summary
+    compare <- clustinvar:::.profile_e20_compare
+    metric <- summarize(c("a", "b"), "metric", function(id) list(n = 50, statistic = 3), 10)
+    scalar <- summarize(c("a", "b"), "scalar", function(id) list(n = 50, statistic = 2), 12)
+    cmp <- compare(scalar, metric, 2)
+    expect_equal(cmp$statistic, -2)
+    expect_true(is.na(cmp$nominal_p_value))
+    expect_identical(cmp$status, "ok")
+    unavailable <- summarize(c("a", "b"), "metric", function(id) {
+        if (id == "b") stop("residual spectrum failed")
+        list(n = 50, statistic = 3)
+    }, 10)
+    cmp <- compare(scalar, unavailable, 2)
+    expect_identical(cmp$status, "unavailable")
+    expect_true(is.na(cmp$reference_statistic))
+    expect_true(is.na(cmp$statistic))
+    expect_equal(cmp$issues$cluster, "b")
+    expect_equal(cmp$issues$endpoint, "metric")
+    expect_match(cmp$issues$reason, "residual spectrum")
+    mismatch <- metric
+    mismatch$per_cluster$n[2] <- 49
+    expect_match(compare(scalar, mismatch, 2)$issues$reason, "same retained cohort")
+    mismatch$per_cluster$cluster[2] <- "c"
+    expect_setequal(compare(scalar, mismatch, 2)$issues$cluster, c("b", "c"))
+
+    # A real configural endpoint can have no positive-df e20 even though
+    # the conditional metric endpoint does, and the usual SB test remains.
+    d <- profile_e20_data()
+    cfg <- cluster_invariance(d, "cluster", "f =~ y1 + y2 + y3", estimator = "MLM",
+        likelihood = "wishart")$configural
+    metric <- cluster_metric(cfg, "y2", profile_e20 = TRUE, max_steps = 25)$profile
+    expect_identical(metric$likelihood_ratio_scaled$status, "ok")
+    cmp <- metric$e20_comparisons$vs_configural
+    expect_identical(cmp$status, "unavailable")
+    expect_identical(cmp$issues$cluster, as.character(cfg$cluster))
+    expect_true(all(cmp$issues$endpoint == "configural"))
+    expect_true(all(grepl("positive-df", cmp$issues$reason)))
+    expect_error(cluster_metric(cfg, "y2", method = "md", profile_e20 = TRUE), "requires.*profile")
+})

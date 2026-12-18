@@ -1,5 +1,10 @@
 # clustinvar 0.1.0.9000 (development version)
 
+* `profile_e20 = TRUE` adds experimental same-cohort metric–configural
+  and scalar–metric e20 diagnostics for eligible MLM Wishart profiles.
+  The differences are signed and have nominal chi-square tails only for
+  nonnegative values; they are not likelihood-ratio tests and do not
+  change standard inference. Scalar e20 extrapolates to mean restrictions.
 * `cluster_fit()` and the configural stage of `cluster_invariance()` accept
   `small_sample_correction = "yuan2017"` for eligible raw-data MLM Wishart
   fits. The Yuan, Yang, and Jiang `e20` adjustment adds local Satorra–Bentler
