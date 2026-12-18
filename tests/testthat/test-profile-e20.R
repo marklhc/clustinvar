@@ -107,12 +107,18 @@ test_that("profile e20 matches same-case conditional MLM refits and joint restri
     ratios <- metric$profile$likelihood_ratio_scaled$endpoint$ratios
     coordinates <- scalar$profile$robust_endpoints$scalar$coordinates
     reference_ratios <- scalar$profile$robust_endpoints$metric$ratios
-    for (id in metric$cluster) {
+    raw_ids <- sort(unique(d$cluster))
+    raw_targets <- matrix(NA_real_, 2L, length(raw_ids),
+                          dimnames = list(c("metric", "scalar"), raw_ids))
+    for (id in raw_ids) {
         sub <- d[d$cluster == id, , drop = FALSE]
         raw_m <- profile_e20_raw(sub, "y2", ratios)
         raw_s <- profile_e20_raw(sub, "y2", coordinates[seq_len(5L)], coordinates[6:10])
         raw_ref <- profile_e20_raw(sub, "y2", reference_ratios)
-        for (pair in list(list(raw_m, me), list(raw_s, se), list(raw_ref, se$reference))) {
+        refits <- list(metric = list(raw_m, me), scalar = list(raw_s, se),
+                       reference = list(raw_ref, se$reference))
+        for (level in names(refits)) {
+            pair <- refits[[level]]
             fit <- pair[[1L]]
             row <- pair[[2L]]$per_cluster[pair[[2L]]$per_cluster$cluster == id, ]
             roots <- profile_e20_matrix_spectrum(fit)
@@ -129,6 +135,9 @@ test_that("profile e20 matches same-case conditional MLM refits and joint restri
                 sb$stat, roots)
             expect_equal(row$factor, expected$factor, tolerance = 1e-7)
             expect_equal(row$statistic, expected$statistic, tolerance = 2e-6)
+            if (level != "reference") {
+                raw_targets[level, id] <- expected$factor * lavaan::lavInspect(fit, "test")$standard$stat
+            }
         }
         # With free observed means the mean part of U vanishes: stacking
         # the full moments recovers the covariance-only spectrum.
@@ -144,6 +153,31 @@ test_that("profile e20 matches same-case conditional MLM refits and joint restri
         gm[1:6, -(1:6)] <- gm[-(1:6), 1:6] <- 0
         omit_cross <- profile_e20_matrix_spectrum(raw_s, gm)
         expect_gt(abs(sum(omit_cross^2) - se$per_cluster$t2[se$per_cluster$cluster == id]), 1e-6)
+    }
+    # Use independently optimized multigroup MLM fits for the joint trace
+    # and df. Raw target contributions above come only from the conditional
+    # raw-data refits at the reported endpoint, not from the profile records.
+    complete <- d[stats::complete.cases(d), ]
+    n <- table(complete$cluster)
+    joint_model <- "f =~ y2 + y1 + y3 + y4 + y5 + y6"
+    for (level in c("metric", "scalar")) {
+        equal <- if (level == "metric") "loadings" else c("loadings", "intercepts")
+        joint <- lavaan::cfa(joint_model, data = complete, group = "cluster",
+            group.equal = equal, estimator = "MLM", likelihood = "wishart",
+            meanstructure = TRUE, ceq.simple = FALSE)
+        sb <- lavaan::lavInspect(joint, "test")$satorra.bentler
+        baseline_fit <- lavaan::fitMeasures(joint,
+            c("baseline.chisq", "baseline.df", "baseline.chisq.scaling.factor"))
+        baseline_excess <- unname(baseline_fit["baseline.chisq"] -
+            baseline_fit["baseline.df"] * baseline_fit["baseline.chisq.scaling.factor"])
+        target_excess <- sum(raw_targets[level, ]) - sb$trace.UGamma
+        expected_rmsea <- sqrt(length(n) * max(target_excess, 0) / (sum(n - 1) * sb$df))
+        expected_cfi <- 1 - max(target_excess, 0) / max(target_excess, baseline_excess, 0)
+        e20 <- if (level == "metric") me else se
+        expect_gt(baseline_excess, 0)
+        expect_gt(target_excess, 0)
+        expect_equal(e20$rmsea_robust, expected_rmsea, tolerance = 1e-6)
+        expect_equal(e20$cfi_robust, expected_cfi, tolerance = 1e-6)
     }
     for (pair in list(list(me, metric$profile$e20_comparisons$vs_configural),
                       list(se, scalar$profile$e20_comparisons$vs_metric))) {
@@ -326,6 +360,50 @@ test_that("absolute profile e20 isolates baseline and target failures", {
         expect_equal(no_target$likelihood_ratio_scaled, both$likelihood_ratio_scaled)
         expect_identical(no_target$e20_comparisons[[1L]]$status, "unavailable")
         fail_target <- NULL
+    }
+})
+
+test_that("absolute e20 indices clip both target-excess cases with a weak baseline", {
+    d <- profile_e20_data()
+    cfg <- cluster_invariance(d, "cluster", "f =~ y1 + y2 + y3 + y4 + y5 + y6",
+        estimator = "MLM", likelihood = "wishart")$configural
+    independence <- clustinvar:::.profile_mlm_independence
+    conditional <- clustinvar:::.profile_mlm_conditional_e20
+    shrink_target <- FALSE
+    local_mocked_bindings(
+        .profile_mlm_independence = function(...) {
+            baseline <- independence(...)
+            baseline$chisq <- baseline$trace / 2
+            baseline
+        },
+        .profile_mlm_conditional_e20 = function(...) {
+            info <- conditional(...)
+            if (shrink_target) {
+                info$factor <- 0.01
+                info$statistic <- info$factor * info$base_statistic
+            }
+            info
+        }
+    )
+    for (fn in list(cluster_metric, cluster_scalar)) {
+        for (shrink in c(TRUE, FALSE)) {
+            shrink_target <- shrink
+            e20 <- fn(cfg, "y2", max_steps = 25, profile_e20 = TRUE,
+                      cfi_robust = TRUE)$profile$fit_indices$e20
+            expect_identical(e20$rmsea$status, "ok")
+            expect_identical(e20$cfi$status, "ok")
+            expect_true(e20$cfi$weak_baseline)
+            expect_lte(e20$cfi$baseline_excess, 0)
+            if (shrink) {
+                expect_lte(e20$cfi$target_excess, 0)
+                expect_equal(e20$rmsea_robust, 0)
+                expect_equal(e20$cfi_robust, 1)
+            } else {
+                expect_gt(e20$cfi$target_excess, 0)
+                expect_gt(e20$rmsea_robust, 0)
+                expect_equal(e20$cfi_robust, 0)
+            }
+        }
     }
 })
 
