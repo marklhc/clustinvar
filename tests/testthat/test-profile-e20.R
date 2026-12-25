@@ -290,6 +290,65 @@ test_that("profile e20 identifies a bad stored Gamma without blaming the cohort"
     }
 })
 
+test_that("profile e20 rejects retained fits that disagree with the configural table", {
+    d <- profile_e20_data()
+    m <- "f =~ y1 + y2 + y3 + y4 + y5 + y6"
+    cfg <- cluster_invariance(d, "cluster", m, estimator = "MLM",
+        likelihood = "wishart")$configural
+    b <- d[d$cluster == "b", ]
+    same_n <- b
+    same_n$y6 <- b$y6 + 0.25 * b$y1
+    for (replacement in list(utils::tail(b, 150L), same_n)) {
+        changed <- lavaan::cfa(m, data = replacement, estimator = "MLM",
+            likelihood = "wishart", meanstructure = TRUE, store.vcov = TRUE)
+        stale <- cfg
+        fits <- cluster_lavaan_fits(stale)
+        fits[["b"]] <- changed
+        attr(stale, "lavaan_fits") <- fits
+        field <- if (nrow(replacement) == nrow(b)) "chisq" else "n_j"
+        reuse <- function(e20) cluster_invariance(stale, cluster.equal = "loadings",
+            marker = "y2", max_steps = 25, profile_e20 = e20, cfi_robust = TRUE)
+        on <- reuse(TRUE)
+        off <- reuse(FALSE)
+        expect_identical(on$configural$n_j, cfg$n_j)
+        expect_equal(on$configural_test, off$configural_test)
+        for (slot in c("likelihood_ratio", "likelihood_ratio_scaled")) {
+            expect_equal(on$result$profile[[slot]], off$result$profile[[slot]])
+        }
+        cmp <- on$result$profile$e20_comparisons$vs_configural
+        e20 <- on$result$profile$fit_indices$e20
+        expect_identical(cmp$status, "unavailable")
+        expect_identical(cmp$issues$cluster, "b")
+        expect_identical(cmp$issues$endpoint, "configural")
+        expect_match(cmp$issues$reason, field)
+        expect_identical(e20$per_cluster$cluster, cfg$cluster)
+        expect_identical(e20$rmsea$status, "unavailable")
+        expect_identical(e20$cfi$status, "unavailable")
+        scalar <- cluster_scalar(stale, "y2", max_steps = 25, profile_e20 = TRUE)
+        expect_identical(scalar$profile$e20_comparisons$vs_metric$issues, cmp$issues)
+    }
+})
+
+test_that("profile e20 computes case-only predictors once per cluster", {
+    d <- profile_e20_data()
+    cfg <- cluster_invariance(d, "cluster", "f =~ y1 + y2 + y3 + y4 + y5 + y6",
+        estimator = "MLM", likelihood = "wishart")$configural
+    mardia <- clustinvar:::.yuan2017_mardia
+    calls <- 0L
+    local_mocked_bindings(.yuan2017_mardia = function(...) {
+        calls <<- calls + 1L
+        mardia(...)
+    })
+    for (fit in list(cluster_metric, cluster_scalar)) {
+        calls <- 0L
+        fit(cfg, "y2", max_steps = 25)
+        expect_identical(calls, 0L)
+        result <- fit(cfg, "y2", max_steps = 25, profile_e20 = TRUE)
+        expect_identical(result$profile$e20_comparisons[[1L]]$status, "ok")
+        expect_identical(calls, nrow(cfg))
+    }
+})
+
 test_that("absolute profile e20 isolates baseline and target failures", {
     d <- profile_e20_data()
     cfg <- cluster_invariance(d, "cluster", "f =~ y1 + y2 + y3 + y4 + y5 + y6",
@@ -305,11 +364,11 @@ test_that("absolute profile e20 isolates baseline and target failures", {
             if (fail_baseline) stop("simulated independence baseline failure")
             independence(...)
         },
-        .profile_mlm_conditional_e20 = function(fit, cases, block, level) {
+        .profile_mlm_conditional_e20 = function(fit, cases, block, level, mardia) {
             if (identical(level, fail_target) && nrow(cases) == 201L) {
                 stop("simulated target e20 failure")
             }
-            conditional(fit, cases, block, level)
+            conditional(fit, cases, block, level, mardia)
         }
     )
     for (level in c("metric", "scalar")) {

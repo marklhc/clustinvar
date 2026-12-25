@@ -153,7 +153,8 @@
 
 # The caller verifies independent configural provenance; the fit alone
 # cannot reveal whether the cluster model reused reference estimates.
-.yuan2017_fit_info <- function(fit, admissible, fiml_sb = FALSE, sb = NULL) {
+.yuan2017_fit_info <- function(fit, admissible, fiml_sb = FALSE, sb = NULL,
+                               mardia = NULL) {
     if (fiml_sb) return(.yuan2017_fiml_fit_info(fit, admissible, sb))
     unavailable <- function(e) list(issue = conditionMessage(e))
     fail <- function(reason) stop(reason, call. = FALSE)
@@ -274,8 +275,7 @@
             !close(spectrum$t1, sb$trace.UGamma)) {
             fail("the empirical covariance spectrum does not reproduce the SB trace")
         }
-        sample_root <- chol(sample_cor * ((n - 1) / n))
-        mardia <- .yuan2017_mardia(x %*% backsolve(sample_root, diag(p)))
+        if (is.null(mardia)) mardia <- .yuan2017_wishart_mardia(x, sample_cor, n)
         e20 <- .yuan2017_e20(n, p, df, spectrum$rank, spectrum$t1, spectrum$t2,
                              mardia[["skew"]], mardia[["kurt"]], sb$stat,
                              eigenvalues = spectrum$eigenvalues)
@@ -285,6 +285,11 @@
           spectrum[setdiff(names(spectrum), "eigenvalues")], e20,
           list(m_skew = mardia[["skew"]], m_kurt = mardia[["kurt"]]))
     }, warning = unavailable, error = unavailable)
+}
+
+.yuan2017_wishart_mardia <- function(x, sample_cor, n) {
+    sample_root <- chol(sample_cor * ((n - 1) / n))
+    .yuan2017_mardia(x %*% backsolve(sample_root, diag(ncol(x))))
 }
 
 .yuan2017_fiml_fit_info <- function(fit, admissible, sb = NULL) {

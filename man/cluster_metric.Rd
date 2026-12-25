@@ -181,8 +181,10 @@ not an LR test; the joint SB, LR, MD, and \code{anova()} results are unchanged.
 Any unavailable correction makes the comparison unavailable. \code{issues}
 identifies cluster-specific failures at their source endpoint; a
 blocked joint computation is reported separately in \code{reason}. Both endpoints
-use the same retained cases and clusters. To use fewer clusters, specify
-\code{clusters} and refit the comparison rather than dropping any contributions.
+use the same retained cases and clusters. If a retained fit disagrees with
+the available configural sample sizes or base test statistics, e20 is
+unavailable. To use fewer clusters, specify \code{clusters} and refit the
+comparison rather than dropping any contributions.
 
 Absolute e20 RMSEA and CFI are descriptive sensitivity indices. Each
 corrected conditional chi-square statistic is multiplied by its original
