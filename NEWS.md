@@ -9,6 +9,14 @@
   robust RMSEA and, with `cfi_robust = TRUE`, absolute robust CFI. Both use
   the corrected target on the raw Wishart scale and the unchanged joint MLM
   trace. Only CFI uses the uncorrected same-case independence baseline.
+* `cluster_invariance(fit_measures = ...)` now adds ordinary lavaan fit
+  measures and their pooling components to the configural output, without
+  changing its defaults. This supports workflows that filter `$configural`
+  before requesting pooled indices with `pool_cluster_chisq(fit_indices = ...)`.
+  Names that R would rewrite as result columns are rejected. A failed
+  optional extraction no longer drops other available measures, and verified
+  ordinary independence baselines support pooled Yuan 2005 CFI/TLI for fresh
+  raw-data fits as well as moment fits.
 * `cluster_fit()` and the configural stage of `cluster_invariance()` accept
   `small_sample_correction = "yuan2017"` for eligible raw-data MLM Wishart
   fits. The Yuan, Yang, and Jiang `e20` adjustment adds local Satorra–Bentler

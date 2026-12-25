@@ -152,11 +152,21 @@ when \code{profile_e20 = TRUE}. Default \code{FALSE}.}
 separate experimental Swain sensitivity estimate. Default \code{FALSE}.
 Independent of the configural and absolute RMSEA Swain switches.}
 
-\item{fit_measures}{Optional character vector of local Yuan 2017 fit indices
-for \verb{$configural}: \code{rmsea.scaled.yuan2017}, \code{rmsea.robust.yuan2017},
-\code{cfi.scaled.yuan2017}, and \code{cfi.robust.yuan2017}. Requires
-\code{small_sample_correction = "yuan2017"} and adds to the default configural
-measures. For stored input, any requested indices must already be present.}
+\item{fit_measures}{Optional character vector of additional local lavaan fit
+measures for \verb{$configural}, such as \code{srmr}, \code{cfi}, or \code{tli}. The default
+columns are kept. Baseline-relative requests also store the required
+independence-model statistics. For fresh fits, scaled and robust measures
+(such as \code{rmsea.robust} and \code{cfi.robust}) require a robust estimator and
+raw data; moment input supports ordinary ML only. With
+\code{small_sample_correction = "yuan2017"}, you can also request
+\code{rmsea.scaled.yuan2017}, \code{rmsea.robust.yuan2017},
+\code{cfi.scaled.yuan2017}, or \code{cfi.robust.yuan2017}. Names are matched
+case-insensitively, duplicates are ignored, and names that R would rewrite
+when creating columns are rejected. Measures omitted by lavaan are
+stored as \code{NA} and noted per cluster; a named \code{NA} returned by lavaan
+does not itself add an omission note. For stored input, any requested
+columns must already be present, even if their values are \code{NA}. No
+models are refitted or missing pooling components restored.}
 
 \item{profile_e20}{Logical. Request experimental Yuan, Yang, and Jiang
 (2017) e20 profile diagnostics. Default \code{FALSE}. Requires a metric or
@@ -262,6 +272,13 @@ For fresh fits, explicitly specify \code{estimator = "MLM"} and
 sensitivity indices requested through \code{fit_measures}.
 The configural omnibus uses the base statistics;
 the correction does not enter metric or scalar tests.
+
+For pooled fit indices, first request the necessary local measures here,
+then pass \verb{$configural} to \code{\link[=filter_clusters]{filter_clusters()}} to select the clusters to
+include. Pass the filtered result to \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}} and specify
+the pooled indices with \code{fit_indices}. For example, request \code{srmr} locally
+for pooled \code{srmr.rms}. The stored measures and their components can be used
+for pooling even with \code{return_lavaan = FALSE}.
 
 Inference assumes independent clusters, regular locally identified models
 with interior parameters, and common observed units and origins. Retained

@@ -928,6 +928,12 @@ test_that("cluster_invariance can compute or reuse local Yuan 2017 indices", {
     base <- cluster_invariance(data, "school", yuan2017_hs_model, estimator = "MLM",
         likelihood = "wishart", small_sample_correction = "yuan2017", return_lavaan = FALSE)
     expect_identical(corrected$configural_test, base$configural_test)
+    mixed <- cluster_invariance(data, "school", yuan2017_hs_model, estimator = "MLM",
+        likelihood = "wishart", small_sample_correction = "yuan2017",
+        fit_measures = c(yuan2017_indices, "cfi.robust", "srmr"), return_lavaan = FALSE)
+    expect_identical(as.data.frame(mixed$configural)[names(cfg)], as.data.frame(cfg)[names(cfg)])
+    expect_true(all(is.finite(mixed$configural$cfi.robust)))
+    expect_true(all(is.finite(mixed$configural$srmr)))
     expect_error(cluster_invariance(base$configural, small_sample_correction = "yuan2017",
                                     fit_measures = yuan2017_indices), "requested Yuan 2017 fit indices")
 })

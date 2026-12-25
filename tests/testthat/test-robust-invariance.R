@@ -21,6 +21,47 @@ robust_configural_fixture <- function(estimator, data = robust_invariance_data()
                  function() do.call(cluster_invariance, args))
 }
 
+test_that("fresh MLM Wishart measures support robust pools without retained fits", {
+    dat <- robust_invariance_data()
+    dat$y4 <- dat$y4 + 0.5 * (dat$y1 - dat$y2)
+    model <- "f =~ y1 + y2 + y3 + y4"
+    measures <- c("rmsea.robust", "cfi.robust", "tli.robust", "srmr")
+    baseline <- c("baseline.chisq", "baseline.df", "baseline.chisq.scaling.factor",
+                  "baseline.chisq.scaled", "baseline.df.scaled")
+    fit <- function(...) cluster_invariance(dat, "cluster", model, estimator = "MLM",
+        likelihood = "wishart", return_lavaan = FALSE, ...)
+    base <- fit(swain_correction = TRUE)
+    local <- fit(fit_measures = measures, swain_correction = TRUE)
+    cfg <- local$configural
+    normal_default <- cluster_invariance(dat, "cluster", model, estimator = "MLR",
+                                         return_lavaan = FALSE)$configural
+    expect_identical(attr(normal_default, "likelihood"), "normal")
+    expect_false("chisq.scaled.swain" %in% names(normal_default))
+    expect_false(any(c(measures, baseline) %in% names(base$configural)))
+    base_names <- names(base$configural)
+    expect_identical(as.data.frame(cfg)[base_names], as.data.frame(base$configural)[base_names])
+    expect_identical(local$configural_test, base$configural_test)
+    expect_null(attr(cfg, "lavaan_fits"))
+    expect_true(all(is.finite(as.matrix(as.data.frame(cfg)[c(measures, baseline)]))))
+    reference <- cluster_fit(dat, "cluster", model, constraint = "none", estimator = "MLM",
+        likelihood = "wishart", meanstructure = TRUE, return_lavaan = FALSE,
+        swain_correction = TRUE, fit_measures = c("chisq.scaled", "rmsea.scaled", measures))
+    cohort <- function(x) filter_clusters(x, clusters = c("c1", "c3"), verbose = FALSE)
+    expect_identical(cohort(cfg)$cluster, c("c1", "c3"))
+    for (nm in c(measures, baseline)) {
+        expect_equal(cohort(cfg)[[nm]], cohort(reference)[[nm]], tolerance = 1e-8)
+    }
+    for (use_swain in c(FALSE, TRUE)) {
+        indices <- c("srmr.rms", if (use_swain) c("rmsea.robust.swain", "cfi.robust.swain")
+                     else c("rmsea.robust", "cfi.robust", "tli.robust"))
+        pool <- function(x) as.data.frame(pool_cluster_chisq(cohort(x),
+            fit_indices = indices, use_swain = use_swain))
+        pooled <- pool(cfg)
+        expect_true(all(is.finite(as.matrix(pooled[indices]))))
+        expect_equal(pooled, pool(reference), tolerance = 1e-8)
+    }
+})
+
 robust_family <- function(estimator) {
     switch(estimator,
         MLM = "satorra.bentler",

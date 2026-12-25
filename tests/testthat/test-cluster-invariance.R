@@ -42,6 +42,156 @@ invariance_profile_data <- function() {
     }))
 }
 
+test_that("fresh ML configural fits retain requested local measures and pooling inputs", {
+    dat <- invariance_profile_data()
+    dat$y4 <- rowMeans(dat[c("y1", "y2", "y3")]) + rnorm(nrow(dat))
+    model <- "f =~ y1 + y2 + y3 + y4"
+    measures <- c("cfi", "tli", "srmr")
+    baseline <- c("baseline.chisq", "baseline.df")
+    base <- cluster_invariance(dat, "country", model, return_lavaan = FALSE)$configural
+    raw <- cluster_invariance(dat, "country", model,
+        fit_measures = c(toupper(measures), "cfi", "Srmr"), return_lavaan = FALSE)$configural
+    expect_false(any(c(measures, baseline) %in% names(base)))
+    expect_identical(as.data.frame(raw)[names(base)], as.data.frame(base)[names(base)])
+    expect_identical(anyDuplicated(attr(raw, "fit_measures")), 0L)
+    expect_null(attr(raw, "lavaan_fits"))
+    expect_true(all(is.finite(as.matrix(as.data.frame(raw)[c(measures, baseline)]))))
+
+    groups <- split(dat[paste0("y", 1:4)], dat$country)
+    args <- list(model = model, sample.cov = lapply(groups, stats::cov),
+        sample.mean = lapply(groups, colMeans), sample.nobs = vapply(groups, nrow, integer(1)),
+        fit_measures = measures, return_lavaan = FALSE)
+    moments <- do.call(cluster_invariance, args)$configural
+    reference <- do.call(cluster_fit, args)
+    expect_null(attr(moments, "lavaan_fits"))
+    expect_true("rmsea" %in% names(moments))
+    for (nm in c(measures, baseline)) {
+        expect_equal(moments[[nm]], reference[[nm]])
+        expect_equal(raw[[nm]], moments[[nm]], tolerance = 1e-8)
+    }
+    pool <- function(cfg, use_swain) as.data.frame(pool_cluster_chisq(
+        filter_clusters(cfg, verbose = FALSE), fit_indices = c("cfi", "tli", "srmr.rms"),
+        use_swain = use_swain))
+    for (use_swain in c(FALSE, TRUE)) {
+        expected <- pool(reference, use_swain)
+        expect_true(all(is.finite(as.matrix(expected[c("cfi", "tli", "srmr.rms")]))))
+        expect_equal(pool(moments, use_swain), expected)
+        expect_equal(pool(raw, use_swain), expected, tolerance = 1e-8)
+    }
+    expect_identical(cluster_invariance(raw, fit_measures = measures)$configural, raw)
+    projected <- raw[, setdiff(names(raw), baseline), drop = FALSE]
+    reused <- cluster_invariance(projected, fit_measures = "CFI")$configural
+    expect_identical(reused, projected)
+    expect_error(pool_cluster_chisq(reused, use_swain = FALSE, fit_indices = "cfi"),
+                 "baseline statistics are missing")
+    expect_error(cluster_invariance(base, fit_measures = "cfi"),
+                 "Stored configural fits do not contain.*cfi")
+    expect_error(cluster_invariance(dat, "country", model, fit_measures = "srmr.rms"),
+                 "srmr.rms.*pooled index")
+    expect_error(cluster_invariance(dat, "country", model, fit_measures = "rmsea.robust"),
+                 "require a robust estimator")
+    alias <- cluster_invariance(dat, "country", model, fit_measures = "nnfi")$configural
+    expect_equal(alias$nnfi, raw$tli)
+    expect_equal(alias$baseline.chisq, raw$baseline.chisq)
+    pnfi <- cluster_invariance(dat, "country", model, fit_measures = "pnfi")$configural
+    expect_true(all(is.finite(pnfi$pnfi)))
+    expect_equal(pnfi$baseline.chisq, raw$baseline.chisq)
+    expect_equal(pnfi$baseline.df, raw$baseline.df)
+    args$fit_measures <- "cfi.scaled"
+    expect_error(do.call(cluster_invariance, args), "moment input supports ordinary ML only")
+    args$estimator <- "MLM"
+    expect_error(do.call(cluster_invariance, args), "Robust estimators require raw data")
+})
+
+test_that("configural measure names cannot create a spurious correction column", {
+    dat <- invariance_profile_data()
+    dat$y4 <- rowMeans(dat[c("y1", "y2", "y3")]) + rnorm(nrow(dat))
+    model <- "f =~ y1 + y2 + y3 + y4"
+    fit <- function(measures) cluster_invariance(dat, "country", model,
+        fit_measures = measures, small_sample_correction = "none",
+        return_lavaan = FALSE)$configural
+    expect_error(fit("chisq-swain"), "Invalid.*fit_measures.*chisq-swain")
+    cfg <- fit(c("chisq_swain", "SRMR"))
+    expect_true("chisq_swain" %in% names(cfg))
+    expect_false("chisq.swain" %in% names(cfg))
+    stored <- unserialize(serialize(cfg, NULL))
+    reused <- cluster_invariance(stored, fit_measures = c("CHISQ_SWAIN", "srmr"))$configural
+    expect_identical(reused, stored)
+    pooled <- pool_cluster_chisq(reused, use_swain = TRUE, fit_indices = "srmr.rms")
+    expect_identical(attr(pooled, "chisq_source"), "chisq")
+    expect_match(attr(pooled, "swain_fallback_note"), "pooled the uncorrected statistic")
+    expect_equal(pooled$chisq, sum(cfg$chisq))
+})
+
+test_that("configural extraction errors leave other optional measures available for pooling", {
+    dat <- invariance_profile_data()
+    dat$y4 <- rowMeans(dat[c("y1", "y2", "y3")]) + rnorm(nrow(dat))
+    model <- "f =~ y1 + y2 + y3 + y4"
+    extract <- .extract_lavaan_fit_measures
+    local_mocked_bindings(.extract_lavaan_fit_measures = function(fit, measures, ...) {
+        if ("failed.measure" %in% measures) stop("simulated optional extraction failure")
+        extract(fit, measures, ...)
+    })
+    fit <- function(measures) cluster_invariance(dat, "country", model,
+        fit_measures = measures, small_sample_correction = "none",
+        return_lavaan = FALSE)$configural
+    reference <- fit(c("srmr", "cfi"))
+    recovered <- fit(c("srmr", "failed.measure", "cfi"))
+    expect_true(all(is.na(recovered$failed.measure)))
+    expect_true(all(recovered$note == "Unavailable lavaan fit measures: failed.measure"))
+    expect_true(all(recovered$admissible))
+    for (measure in c("chisq", "srmr", "cfi", "baseline.chisq", "baseline.df")) {
+        expect_equal(recovered[[measure]], reference[[measure]])
+    }
+    pool <- function(cfg) pool_cluster_chisq(filter_clusters(cfg, verbose = FALSE),
+        use_swain = FALSE, fit_indices = c("srmr.rms", "cfi"))
+    pooled <- pool(recovered)
+    expect_true(all(is.finite(c(pooled$srmr.rms, pooled$cfi))))
+    expect_equal(pooled, pool(reference))
+})
+
+test_that("configural diagnostics distinguish omitted indices from named NAs", {
+    dat <- invariance_profile_data()
+    model <- "f =~ y1 + y2 + y3"
+    extract <- .extract_lavaan_fit_measures
+    requested <- c("omitted.measure", "na.measure")
+    local_mocked_bindings(.extract_lavaan_fit_measures = function(fit, measures, ...) {
+        values <- extract(fit, setdiff(measures, requested), ...)
+        if ("na.measure" %in% measures) values <- c(values, na.measure = NA_real_)
+        values
+    })
+    cfg <- cluster_invariance(dat, "country", model,
+        fit_measures = requested, return_lavaan = FALSE)$configural
+    expect_true(all(is.na(cfg$omitted.measure)))
+    expect_true(all(is.na(cfg$na.measure)))
+    expect_true(all(cfg$note == "Unavailable lavaan fit measures: omitted.measure"))
+    expect_true(all(cfg$admissible))
+    expect_identical(cluster_invariance(cfg, fit_measures = requested)$configural, cfg)
+})
+
+test_that("raw and moment configural fits pool Yuan 2005 CFI and TLI alike", {
+    dat <- lavaan::HolzingerSwineford1939
+    model <- "visual =~ x1 + x2 + x3
+              textual =~ x4 + x5 + x6
+              speed =~ x7 + x8 + x9"
+    opts <- list(model = model, fit_measures = "cfi", return_lavaan = FALSE,
+                 small_sample_correction = "yuan2005")
+    raw <- do.call(cluster_invariance, c(list(data = dat, cluster = "school"), opts))$configural
+    groups <- split(dat[paste0("x", 1:9)], dat$school)
+    moments <- do.call(cluster_invariance, c(list(sample.cov = lapply(groups, stats::cov),
+        sample.mean = lapply(groups, colMeans), sample.nobs = vapply(groups, nrow, integer(1))),
+        opts))$configural
+    indices <- c("cfi.yuan2005", "tli.yuan2005")
+    pool <- function(cfg) {
+        pooled <- pool_cluster_chisq(filter_clusters(cfg, verbose = FALSE),
+            use_swain = FALSE, chisq_col = "chisq.yuan2005", fit_indices = indices)
+        unlist(pooled[indices], use.names = TRUE)
+    }
+    raw_indices <- pool(raw)
+    expect_true(all(is.finite(raw_indices)))
+    expect_equal(raw_indices, pool(moments), tolerance = 1e-8)
+})
+
 test_that("fresh configural Yuan 2005 matches Wishart moment fits and retained sample sizes", {
     dat <- invariance_profile_data()
     dat$y4 <- rowMeans(dat[c("y1", "y2", "y3")]) + rnorm(nrow(dat))

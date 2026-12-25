@@ -87,11 +87,21 @@
 #'   a Yuan selector requires stored columns and records for that version
 #'   without refitting or readjusting. Explicit `"swain"` follows the legacy
 #'   `TRUE` behavior. Yuan corrections affect configural fit statistics only.
-#' @param fit_measures Optional character vector of local Yuan 2017 fit indices
-#'   for `$configural`: `rmsea.scaled.yuan2017`, `rmsea.robust.yuan2017`,
-#'   `cfi.scaled.yuan2017`, and `cfi.robust.yuan2017`. Requires
-#'   `small_sample_correction = "yuan2017"` and adds to the default configural
-#'   measures. For stored input, any requested indices must already be present.
+#' @param fit_measures Optional character vector of additional local lavaan fit
+#'   measures for `$configural`, such as `srmr`, `cfi`, or `tli`. The default
+#'   columns are kept. Baseline-relative requests also store the required
+#'   independence-model statistics. For fresh fits, scaled and robust measures
+#'   (such as `rmsea.robust` and `cfi.robust`) require a robust estimator and
+#'   raw data; moment input supports ordinary ML only. With
+#'   `small_sample_correction = "yuan2017"`, you can also request
+#'   `rmsea.scaled.yuan2017`, `rmsea.robust.yuan2017`,
+#'   `cfi.scaled.yuan2017`, or `cfi.robust.yuan2017`. Names are matched
+#'   case-insensitively, duplicates are ignored, and names that R would rewrite
+#'   when creating columns are rejected. Measures omitted by lavaan are
+#'   stored as `NA` and noted per cluster; a named `NA` returned by lavaan
+#'   does not itself add an omission note. For stored input, any requested
+#'   columns must already be present, even if their values are `NA`. No
+#'   models are refitted or missing pooling components restored.
 #' @param metric_rmsea_swain Logical. Request the experimental Swain-adjusted
 #'   absolute robust metric RMSEA for a verified MLM Wishart metric profile.
 #'   Default `FALSE`; independent of the configural `swain_correction` setting.
@@ -185,6 +195,13 @@
 #' sensitivity indices requested through `fit_measures`.
 #' The configural omnibus uses the base statistics;
 #' the correction does not enter metric or scalar tests.
+#'
+#' For pooled fit indices, first request the necessary local measures here,
+#' then pass `$configural` to [filter_clusters()] to select the clusters to
+#' include. Pass the filtered result to [pool_cluster_chisq()] and specify
+#' the pooled indices with `fit_indices`. For example, request `srmr` locally
+#' for pooled `srmr.rms`. The stored measures and their components can be used
+#' for pooling even with `return_lavaan = FALSE`.
 #'
 #' Inference assumes independent clusters, regular locally identified models
 #' with interior parameters, and common observed units and origins. Retained
@@ -318,11 +335,29 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
     yuan2005_requested <- correction == "yuan2005"
     yuan2015_requested <- correction == "yuan2015"
     yuan2017_requested <- correction == "yuan2017"
+    if (is.character(fit_measures) && "srmr.rms" %in% tolower(fit_measures)) {
+        stop("`srmr.rms` is a pooled index. Request `srmr` in `fit_measures` ",
+             "and `fit_indices = \"srmr.rms\"` in `pool_cluster_chisq()`.", call. = FALSE)
+    }
     fit_request <- .prepare_fit_measure_request(fit_measures, yuan2017_requested = yuan2017_requested)
     yuan2017_indices <- fit_request$yuan2017_indices %||% character()
-    if (length(setdiff(tolower(fit_measures %||% character()), names(.yuan2017_index_columns)))) {
-        stop("`fit_measures` in `cluster_invariance()` supports only Yuan 2017 fit indices.",
-             call. = FALSE)
+    local_measures <- fit_request$measures %||% character()
+    # Result assembly uses data.frame name repair. Do not allow a request to
+    # acquire a different name there (e.g., "chisq-swain" -> "chisq.swain").
+    malformed <- local_measures[make.names(local_measures) != local_measures]
+    if (length(malformed)) {
+        stop("Invalid `fit_measures` names (would be changed when creating result columns): ",
+             paste(shQuote(malformed), collapse = ", "), ".", call. = FALSE)
+    }
+    unsupported <- setdiff(tolower(fit_measures %||% character()),
+                           c(local_measures, yuan2017_indices))
+    unsupported <- c(unsupported, grep(
+        "\\.sb\\.fiml(\\.|$)|\\.(adj|multigroup)$|^yuan(2005|2015|2017)_info$",
+        local_measures, value = TRUE))
+    if (length(unsupported)) {
+        stop("`fit_measures` in `cluster_invariance()` accepts local lavaan measures ",
+             "and the supported Yuan 2017 fit indices. Unsupported measure(s): ",
+             paste(unsupported, collapse = ", "), ".", call. = FALSE)
     }
     .validate_logical_flag(sample.cov.rescale, "sample.cov.rescale")
     for (arg in c("metric_rmsea_swain", "scalar_rmsea_swain")) {
@@ -381,6 +416,12 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         }
         selected <- .select_cluster_rows(data, clusters)
         .check_invariance_cluster_count(nrow(selected), clusters)
+        missing_measures <- setdiff(local_measures, names(selected))
+        if (length(missing_measures)) {
+            stop("Stored configural fits do not contain the requested fit measures: ",
+                 paste(missing_measures, collapse = ", "),
+                 ". Refit with these measures in `fit_measures`.", call. = FALSE)
+        }
         selected
     } else if (!is.null(sample.cov)) {
         if (!is.null(data) || !is.null(cluster)) {
@@ -393,6 +434,7 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         .resolve_invariance_estimator(
             estimator = estimator, likelihood = likelihood, moments = TRUE
         )
+        .check_invariance_ml_measures(local_measures, moments = TRUE)
         moments <- .align_cluster_moments(sample.cov, sample.mean, sample.nobs)
         moments <- moments[.cluster_selection(names(moments), clusters)]
         .check_invariance_cluster_count(length(moments), clusters)
@@ -401,6 +443,8 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
             stop("`sample.mean` is required for every selected cluster in scalar models with moment input.", call. = FALSE)
         }
         .cluster_fit_moments(moments, model = model,
+            fit_measures = if (length(local_measures))
+                unique(c(.default_fit_measures(FALSE), local_measures)),
             sample.cov.rescale = sample.cov.rescale, swain_correction = correction == "swain",
             adjust = adjust, return_lavaan = return_lavaan, call = call,
              yuan2005_requested = yuan2005_requested, yuan2015_requested = yuan2015_requested)
@@ -413,6 +457,7 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         resolved <- .resolve_invariance_estimator(
             estimator = estimator, likelihood = likelihood, moments = FALSE
         )
+        if (!resolved$robust) .check_invariance_ml_measures(local_measures)
         if (resolved$robust && yuan2005_requested) {
             stop('`small_sample_correction = "', correction, '"` requires ordinary ML; ',
                  "scaled lavaan tests are not supported.", call. = FALSE)
@@ -437,7 +482,7 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
             resolved = resolved,
             adjust = adjust, call = call, yuan2005_requested = yuan2005_requested,
             yuan2015_requested = yuan2015_requested, yuan2017_requested = yuan2017_requested,
-            yuan2017_indices = yuan2017_indices)
+            yuan2017_indices = yuan2017_indices, local_measures = local_measures)
     }
 
     if (inherits(data, "cluster_fit") && (estimator_supplied || likelihood_supplied)) {
@@ -802,6 +847,16 @@ anova.cluster_invariance <- function(object, ...) {
     }
 }
 
+.check_invariance_ml_measures <- function(measures, moments = FALSE) {
+    robust <- grep("(^|\\.)(scaled|robust|scaling\\.factor|shift\\.parameter)(\\.|$)",
+                   measures, value = TRUE)
+    if (length(robust)) {
+        stop("Robust or scaled `fit_measures` require a robust estimator",
+             if (moments) " and raw data; moment input supports ordinary ML only",
+             ": ", paste(robust, collapse = ", "), ".", call. = FALSE)
+    }
+}
+
 # Direct raw-data configural fitting, without a pooled reference. Use a mean
 # structure so these fits can also be reused for scalar analysis.
 .cluster_invariance_configural <- function(data, cluster, model, clusters,
@@ -813,7 +868,8 @@ anova.cluster_invariance <- function(object, ...) {
                                             yuan2005_requested = FALSE,
                                             yuan2015_requested = FALSE,
                                             yuan2017_requested = FALSE,
-                                            yuan2017_indices = character()) {
+                                            yuan2017_indices = character(),
+                                            local_measures = character()) {
     is_robust <- resolved$robust
 
     if (is.null(data) || is.null(cluster) || is.null(model)) {
@@ -846,6 +902,12 @@ anova.cluster_invariance <- function(object, ...) {
         chisq_family <- as.list(stats::setNames(scaled_measures, measures))
         measures <- c(measures, scaled_measures, "chisq.scaling.factor")
     }
+    core_measures <- measures
+    measures <- unique(c(core_measures, local_measures))
+    measures <- .inject_dependent_fit_measures(measures, is_scaled = is_robust)
+    measures <- .inject_baseline_measures(measures, is_scaled = is_robust)
+    extra_measures <- setdiff(measures, core_measures)
+    needs_baseline <- .needs_baseline_measures(measures)
     swain_enabled <- swain_correction
     keep_components <- identical(resolved$estimator, "MLMVS")
     cluster_list <- function() stats::setNames(vector("list", length(ids)), ids)
@@ -872,6 +934,7 @@ anova.cluster_invariance <- function(object, ...) {
             fit_args$se <- "standard"
             fit_args$information <- "expected"
         }
+        if (needs_baseline) fit_args$baseline <- TRUE
         fit <- tryCatch(do.call(lavaan::cfa, fit_args), error = function(e) e)
         if (inherits(fit, "error")) {
             stop("Cluster '", id, "' fit failed: ", conditionMessage(fit), call. = FALSE)
@@ -881,9 +944,18 @@ anova.cluster_invariance <- function(object, ...) {
         if (is.null(P)) P <- length(observed)
         nobs <- lavaan::lavInspect(fit, "nobs")
         n_j <- if (length(nobs)) as.numeric(nobs)[1L] else nrow(data_j)
-        fm <- tryCatch(suppressWarnings(lavaan::fitMeasures(fit, measures)),
-            error = function(e) NULL)
-        fm <- .normalize_fit_measures(fm, measures)
+        extract <- function(request) {
+            tryCatch(suppressWarnings(.extract_lavaan_fit_measures(fit, request)),
+                     error = function(e) NULL)
+        }
+        extracted <- extract(measures)
+        if (is.null(extracted) && length(extra_measures)) {
+            # An optional failure must not drop the core test or other
+            # optional indices and their pooling components.
+            extracted <- do.call(c, c(list(extract(core_measures)),
+                                      lapply(extra_measures, extract)))
+        }
+        fm <- .normalize_fit_measures(extracted, measures)
         post_check <- tryCatch(suppressWarnings(lavaan::lavInspect(fit, "post.check")),
             error = function(e) FALSE)
         converged <- isTRUE(lavaan::lavInspect(fit, "converged"))
@@ -903,11 +975,12 @@ anova.cluster_invariance <- function(object, ...) {
         rows[[i]] <- c(
             list(cluster = id, n_j = n_j),
             as.list(fm),
-            list(note = note,
+            list(note = .append_fit_note(note, .fit_measure_note(extracted, extra_measures)),
                  swain_issue = if (swain_enabled && converged)
                      .ordinary_swain_issue(fit, verify_zero_df = !is_robust),
                  yuan2005_info = if (yuan2005_requested && converged)
-                     .yuan2005_fit_info(fit, provenance[[i]], is_wishart, verify_zero_df = TRUE),
+                     .yuan2005_fit_info(fit, provenance[[i]], is_wishart,
+                         verify_zero_df = TRUE, fm = fm),
                  yuan2015_info = if (yuan2015_requested)
                      .yuan2015_fit_info(fit, provenance[[i]], admissible, data = data_j),
                  yuan2017_info = if (yuan2017_requested)
