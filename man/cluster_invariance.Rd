@@ -29,7 +29,8 @@ cluster_invariance(
   scalar_rmsea_swain = FALSE,
   cfi_robust = FALSE,
   cfi_robust_swain = FALSE,
-  fit_measures = NULL
+  fit_measures = NULL,
+  profile_e20 = FALSE
 )
 }
 \arguments{
@@ -80,8 +81,10 @@ updates; see \code{\link[=cluster_scalar]{cluster_scalar()}}.}
 list; see \code{\link[=cluster_metric]{cluster_metric()}}. \code{retry_markers} applies only to metric profiles.}
 
 \item{return_lavaan}{Logical. Retain the per-cluster configural lavaan fits
-(required for metric and scalar models) and, for profile fits, the final
-conditional fits.}
+and, for profile fits, the final conditional fits. Metric and scalar
+models need the configural fits for estimation. For fresh raw input
+with \code{profile_e20 = TRUE}, \code{FALSE} keeps those fits only during estimation
+and does not return them.}
 
 \item{sample.cov, sample.mean, sample.nobs}{Covariance-moment input in
 lavaan's style; see \code{\link[=cluster_fit]{cluster_fit()}}. A named covariance matrix or list of
@@ -142,7 +145,8 @@ MLM Wishart scalar profile. Default \code{FALSE}, independent of
 eligibility and the limits of this extrapolation to mean restrictions.}
 
 \item{cfi_robust}{Logical. Request absolute robust CFI for a verified MLM
-Wishart metric or scalar profile. Default \code{FALSE}.}
+Wishart metric or scalar profile. Also request absolute e20 robust CFI
+when \code{profile_e20 = TRUE}. Default \code{FALSE}.}
 
 \item{cfi_robust_swain}{Logical. Request both ordinary robust CFI and a
 separate experimental Swain sensitivity estimate. Default \code{FALSE}.
@@ -153,6 +157,12 @@ for \verb{$configural}: \code{rmsea.scaled.yuan2017}, \code{rmsea.robust.yuan201
 \code{cfi.scaled.yuan2017}, and \code{cfi.robust.yuan2017}. Requires
 \code{small_sample_correction = "yuan2017"} and adds to the default configural
 measures. For stored input, any requested indices must already be present.}
+
+\item{profile_e20}{Logical. Request experimental Yuan, Yang, and Jiang
+(2017) e20 profile diagnostics. Default \code{FALSE}. Requires a metric or
+scalar profile; available for verified continuous, unweighted, listwise
+MLM Wishart fits with retained configural cases and score-converged,
+interior endpoints. Conditional lavaan fits need not be returned.}
 }
 \value{
 A list of class \code{cluster_invariance} with elements \code{call} (the
@@ -291,6 +301,17 @@ experimental Swain CFI. The results and availability diagnostics are in
 respectively. Both use the same analytic independence baseline on the
 selected complete cases. These requests do not enable either RMSEA
 sensitivity estimate or the configural Swain correction.
+\code{profile_e20 = TRUE} adds same-cohort endpoint and nominal comparison
+diagnostics to \code{result$profile$fit_indices$e20} and
+\code{result$profile$e20_comparisons}, respectively. For a metric or scalar
+profile, the \code{e20} entry also gives absolute \code{rmsea_robust} and, when
+\code{cfi_robust = TRUE} is forwarded, absolute \code{cfi_robust} when available.
+These descriptive indices have separate \code{e20$rmsea} and optional \code{e20$cfi}
+availability diagnostics; a baseline failure affects only CFI.
+See \code{\link[=cluster_metric]{cluster_metric()}} and \code{\link[=cluster_scalar]{cluster_scalar()}}; scalar e20 indices remain
+experimental for mean restrictions. The \code{small_sample_correction = "yuan2017"} setting
+controls the configural stage only and is not required for these diagnostics.
+
 Robust MD uses the complete delta-method covariance from
 lavaan's robust parameter covariance and reports an asymptotic Wald-type
 equality test. It does not apply configural scaling factors, shifts, Swain, or

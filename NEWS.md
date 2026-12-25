@@ -1,5 +1,14 @@
 # clustinvar 0.1.0.9000 (development version)
 
+* `profile_e20 = TRUE` adds experimental same-cohort metric–configural
+  and scalar–metric e20 diagnostics for eligible MLM Wishart profiles.
+  The differences are signed and have nominal chi-square tails only for
+  nonnegative values; they are not likelihood-ratio tests and do not
+  change standard inference. Scalar e20 extrapolates to mean restrictions.
+* Verified metric and scalar e20 profiles also report descriptive absolute
+  robust RMSEA and, with `cfi_robust = TRUE`, absolute robust CFI. Both use
+  the corrected target on the raw Wishart scale and the unchanged joint MLM
+  trace. Only CFI uses the uncorrected same-case independence baseline.
 * `cluster_fit()` and the configural stage of `cluster_invariance()` accept
   `small_sample_correction = "yuan2017"` for eligible raw-data MLM Wishart
   fits. The Yuan, Yang, and Jiang `e20` adjustment adds local Satorra–Bentler

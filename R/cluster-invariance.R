@@ -45,8 +45,10 @@
 #' @param control For metric and scalar profile models, named profile-control
 #'   list; see [cluster_metric()]. `retry_markers` applies only to metric profiles.
 #' @param return_lavaan Logical. Retain the per-cluster configural lavaan fits
-#'   (required for metric and scalar models) and, for profile fits, the final
-#'   conditional fits.
+#'   and, for profile fits, the final conditional fits. Metric and scalar
+#'   models need the configural fits for estimation. For fresh raw input
+#'   with `profile_e20 = TRUE`, `FALSE` keeps those fits only during estimation
+#'   and does not return them.
 #' @param sample.cov,sample.mean,sample.nobs Covariance-moment input in
 #'   lavaan's style; see [cluster_fit()]. A named covariance matrix or list of
 #'   matrices per cluster, optional means (required for scalar models), and
@@ -222,6 +224,17 @@
 #' respectively. Both use the same analytic independence baseline on the
 #' selected complete cases. These requests do not enable either RMSEA
 #' sensitivity estimate or the configural Swain correction.
+#' `profile_e20 = TRUE` adds same-cohort endpoint and nominal comparison
+#' diagnostics to `result$profile$fit_indices$e20` and
+#' `result$profile$e20_comparisons`, respectively. For a metric or scalar
+#' profile, the `e20` entry also gives absolute `rmsea_robust` and, when
+#' `cfi_robust = TRUE` is forwarded, absolute `cfi_robust` when available.
+#' These descriptive indices have separate `e20$rmsea` and optional `e20$cfi`
+#' availability diagnostics; a baseline failure affects only CFI.
+#' See [cluster_metric()] and [cluster_scalar()]; scalar e20 indices remain
+#' experimental for mean restrictions. The `small_sample_correction = "yuan2017"` setting
+#' controls the configural stage only and is not required for these diagnostics.
+#'
 #' Robust MD uses the complete delta-method covariance from
 #' lavaan's robust parameter covariance and reports an asymptotic Wald-type
 #' equality test. It does not apply configural scaling factors, shifts, Swain, or
@@ -277,7 +290,7 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
                                small_sample_correction = "swain",
                                metric_rmsea_swain = FALSE, scalar_rmsea_swain = FALSE,
                                cfi_robust = FALSE, cfi_robust_swain = FALSE,
-                               fit_measures = NULL) {
+                               fit_measures = NULL, profile_e20 = FALSE) {
     call <- match.call(expand.dots = FALSE)
     .reject_invariance_wrapper(data, "`data`", require_fits = FALSE)
     dots <- call[["..."]]
@@ -343,11 +356,15 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
              call. = FALSE)
     }
     .profile_validate_cfi(cfi_robust, cfi_robust_swain, method, level)
+    .profile_validate_e20(profile_e20, method, level)
     if (level != "configural" &&
         (!is.character(marker) || length(marker) != 1L || is.na(marker) || !nzchar(marker))) {
         stop("`marker` is required for metric and scalar models.", call. = FALSE)
     }
-    if (level != "configural" && !inherits(data, "cluster_fit") && !return_lavaan) {
+    transient_configural <- profile_e20 && !inherits(data, "cluster_fit") &&
+        is.null(sample.cov) && !return_lavaan
+    if (level != "configural" && !inherits(data, "cluster_fit") && !return_lavaan &&
+        !transient_configural) {
         stop("Configural fits must be retained for metric and scalar models: use `return_lavaan = TRUE`.", call. = FALSE)
     }
 
@@ -415,7 +432,7 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
             )
         }
         .cluster_invariance_configural(data = data, cluster = cluster,
-            model = model, clusters = clusters, return_lavaan = return_lavaan,
+            model = model, clusters = clusters, return_lavaan = return_lavaan || transient_configural,
             swain_correction = if (resolved$robust) swain_requested else correction == "swain",
             resolved = resolved,
             adjust = adjust, call = call, yuan2005_requested = yuan2005_requested,
@@ -465,14 +482,15 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
             max_steps = max_steps, control = control,
             return_lavaan = return_lavaan && method == "profile",
             metric_rmsea_swain = metric_rmsea_swain,
-            cfi_robust = cfi_robust, cfi_robust_swain = cfi_robust_swain)
+            cfi_robust = cfi_robust, cfi_robust_swain = cfi_robust_swain, profile_e20 = profile_e20)
     } else {
         cluster_scalar(configural, marker = marker, method = method,
             max_steps = max_steps, control = control,
             return_lavaan = return_lavaan && method == "profile",
             scalar_rmsea_swain = scalar_rmsea_swain,
-            cfi_robust = cfi_robust, cfi_robust_swain = cfi_robust_swain)
+            cfi_robust = cfi_robust, cfi_robust_swain = cfi_robust_swain, profile_e20 = profile_e20)
     }
+    if (transient_configural) attr(configural, "lavaan_fits") <- NULL
     out <- list(call = call, level = level, method = method,
         configural = configural, result = result,
         configural_test = configural_test)

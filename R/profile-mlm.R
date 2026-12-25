@@ -48,6 +48,232 @@
     tryCatch(expr, warning = handler, error = handler)
 }
 
+.profile_validate_e20 <- function(profile_e20, method, level) {
+    .validate_logical_flag(profile_e20, "profile_e20")
+    if (profile_e20 && (method != "profile" || level == "configural")) {
+        stop("`profile_e20 = TRUE` requires a metric or scalar model with `method = \"profile\"`.",
+             call. = FALSE)
+    }
+}
+
+# The conditional fits use moments (ordinary ML, without Gamma) from the
+# very same configural cases. Compare the spectrum obtained with lavaan's
+# conditional derivatives to the analytic conditional SB trace (the trace
+# before the shared-coordinate projection), not the joint endpoint trace.
+.profile_mlm_conditional_e20 <- function(fit, cases, block, level, mardia) {
+    fail <- function(reason) stop(reason, call. = FALSE)
+    vars <- lavaan::lavNames(fit, "ov")
+    p <- length(vars)
+    n <- nrow(cases)
+    if (!isTRUE(n > p) || !setequal(vars, colnames(cases)) ||
+        !isTRUE(lavaan::lavInspect(fit, "nobs") == n)) {
+        fail("conditional fit does not match the retained cases")
+    }
+    x <- cases[, vars, drop = FALSE]
+    sample <- lavaan::lavInspect(fit, "sampstat")
+    implied <- lavaan::lavInspect(fit, "implied")
+    has_means <- isTRUE(lavaan::lavInspect(fit, "options")$meanstructure)
+    means <- seq_len(p)
+    center <- colMeans(x)
+    sd <- sqrt(diag(sample$cov[vars, vars]))
+    x <- sweep(sweep(x, 2L, center, "-"), 2L, sd, "/")
+    scale_cov <- function(s) s[vars, vars] / outer(sd, sd)
+    sample_cor <- crossprod(x) / (n - 1)
+    if (!isTRUE(all(abs(sample_cor - scale_cov(sample$cov)) <= 1e-8)) ||
+        (has_means && !isTRUE(all(abs(center - sample$mean[vars]) <= 1e-8 * sd)))) {
+        fail("conditional moments do not match the retained cases")
+    }
+    st <- lavaan::lavInspect(fit, "test")$standard
+    df <- block$df
+    if (!isTRUE(df > 0 && st$df == df && is.finite(block$trace) && block$trace > 0)) {
+        fail("requires a verified positive-df conditional SB trace")
+    }
+    lower <- lower.tri(sample_cor, diag = TRUE)
+    pairs <- which(lower, arr.ind = TRUE)
+    cov_rows <- paste(vars[pairs[, 2L]], vars[pairs[, 1L]], sep = "~~")
+    delta <- lavaan::lavInspect(fit, "delta")
+    if (!is.matrix(delta) || !all(is.finite(delta)) ||
+        !identical(rownames(delta), c(if (has_means) paste0(vars, "~1"), cov_rows))) {
+        fail("conditional moment derivative ordering could not be verified")
+    }
+    full <- identical(level, "scalar")
+    if (full && !has_means) fail("scalar e20 requires a mean structure")
+    if (!full && has_means) {
+        if (!.metric_mlm_swain_free_means(fit, vars, 1L)) {
+            fail("conditional metric means are not freely varying")
+        }
+        delta <- delta[-means, , drop = FALSE]
+        delta <- delta[, colSums(delta != 0) > 0, drop = FALSE]
+    }
+    cov_factor <- sd[pairs[, 1L]] * sd[pairs[, 2L]]
+    delta <- delta / c(if (full) sd, cov_factor)
+    spectrum <- .yuan2017_spectrum(x, delta, scale_cov(implied$cov), lower, n, df,
+                                   mean_structure = full)
+    if (!isTRUE(all.equal(spectrum$t1, block$trace, tolerance = 1e-7))) {
+        fail("empirical residual spectrum does not reproduce the conditional SB trace")
+    }
+    scaling <- block$trace / df
+    # Match the endpoint's verified Wishart discrepancy and its convention
+    # for roundoff-sized negatives.
+    chisq <- st$stat
+    if (!isTRUE(is.finite(chisq) &&
+                chisq >= -.profile_discrepancy_tolerance(chisq, 0, n - 1))) {
+        fail("invalid conditional Wishart discrepancy")
+    }
+    base <- max(chisq, 0) / scaling
+    correction <- .yuan2017_e20(n, p, df, spectrum$rank, spectrum$t1, spectrum$t2,
+                                mardia[["skew"]], mardia[["kurt"]], base, spectrum$eigenvalues)
+    c(list(n = n, df = df, base_statistic = base, scaling_factor = scaling,
+           extrapolation = .yuan2017_extrapolation(n, p)),
+      spectrum[c("rank", "t1", "t2")], correction)
+}
+
+.profile_e20_summary <- function(ids, level, compute, joint_df = NA_real_) {
+    records <- lapply(ids, function(id) {
+        info <- .profile_index_guard(compute(id))
+        reason <- info$reason %||% info$issue %||% ""
+        data.frame(cluster = id, endpoint = level,
+                   n = info$n %||% NA_real_, df = info$df %||% NA_real_,
+                   statistic = info$statistic %||% NA_real_, factor = info$factor %||% NA_real_,
+                   base_statistic = info$base_statistic %||% NA_real_,
+                   scaling_factor = info$scaling_factor %||% NA_real_,
+                   rank = info$rank %||% NA_real_, t1 = info$t1 %||% NA_real_,
+                   t2 = info$t2 %||% NA_real_, extrapolation = info$extrapolation %||% NA_character_,
+                   reason = reason, stringsAsFactors = FALSE)
+    })
+    rows <- do.call(rbind, records)
+    bad <- nzchar(rows$reason)
+    issues <- rows[bad, c("cluster", "endpoint", "reason"), drop = FALSE]
+    ok <- !any(bad) && length(ids) > 0L && is.finite(joint_df)
+    list(status = if (ok) "ok" else "unavailable", endpoint = level,
+         statistic = if (ok) sum(rows$statistic) else NA_real_,
+         joint_df = joint_df, conditional_df = if (ok) sum(rows$df) else NA_real_,
+         per_cluster = rows, issues = issues,
+         interpretation = if (level == "scalar") "Experimental e20 extension to mean restrictions")
+}
+
+.profile_e20_compare <- function(target, reference, df) {
+    issues <- rbind(target$issues, reference$issues)
+    a <- target$per_cluster
+    b <- reference$per_cluster
+    j <- match(a$cluster, b$cluster)
+    mismatch <- is.na(j) | (!is.na(a$n) & !is.na(b$n[j]) & a$n != b$n[j])
+    differing <- union(a$cluster[mismatch], setdiff(b$cluster, a$cluster))
+    if (length(differing)) {
+        issues <- rbind(issues, data.frame(cluster = differing, endpoint = reference$endpoint,
+            reason = "Endpoints do not use the same retained cohort; refit both endpoints."))
+    }
+    ok <- identical(target$status, "ok") && identical(reference$status, "ok") &&
+        !nrow(issues) && isTRUE(df > 0 && df == target$joint_df - reference$joint_df)
+    difference <- if (ok) target$statistic - reference$statistic else NA_real_
+    list(status = if (ok) "ok" else "unavailable",
+         method = "e20 chi-square difference (nominal)",
+         target = target$endpoint, reference = reference$endpoint,
+         target_statistic = target$statistic, reference_statistic = reference$statistic,
+         statistic = difference, df = df,
+         nominal_p_value = if (ok && difference >= 0) stats::pchisq(difference, df, lower.tail = FALSE) else NA_real_,
+         issues = issues,
+         reason = if (!ok) target$reason %||% reference$reason %||%
+             if (!nrow(issues)) "Joint profile difference degrees of freedom could not be verified.")
+}
+
+.profile_e20_output <- function(target, reference, df) {
+    comparison <- .profile_e20_compare(target, reference, df)
+    target$reference <- reference
+    list(e20 = target, e20_comparisons = stats::setNames(list(comparison),
+                                                        paste0("vs_", reference$endpoint)))
+}
+
+.profile_e20_blocked <- function(ids, level, reason, issues = NULL) {
+    # Preserve the full cohort without attributing a joint failure to each row.
+    out <- .profile_e20_summary(ids, level, function(id) list())
+    out$reason <- reason
+    if (!is.null(issues)) out$issues <- issues
+    out
+}
+
+.profile_e20_unavailable <- function(ids, level, reason, issues = NULL, cfi_robust = FALSE) {
+    blocked <- if (is.null(issues)) reason else
+        "Joint profile e20 computation blocked by stored configural verification; see issues."
+    target <- .profile_e20_blocked(ids, level, blocked, issues)
+    target <- .profile_e20_absolute(target, cfi_robust = cfi_robust)
+    reference <- if (level == "metric") "configural" else "metric"
+    ref <- .profile_e20_blocked(ids, reference, "The same-cohort reference was not evaluated.")
+    .profile_e20_output(target, ref, NA_real_)
+}
+
+.profile_e20_endpoint <- function(endpoint, summaries, inputs, level) {
+    if (identical(endpoint$status, "unavailable")) {
+        return(.profile_e20_blocked(names(summaries), level, endpoint$reason))
+    }
+    .profile_e20_summary(names(summaries), level, function(id) {
+        block <- endpoint$blocks[[id]]
+        mardia <- inputs$mardia[[id]]
+        info <- if (identical(mardia$status, "unavailable")) mardia else
+            .profile_index_guard(.profile_mlm_conditional_e20(
+                endpoint$fits[[id]], inputs$cases[[id]], block, level, mardia$value))
+        if (identical(info$status, "unavailable")) {
+            n <- summaries[[id]]$moments$n
+            p <- length(summaries[[id]]$indicators)
+            info <- c(info, list(n = n, df = block$df, extrapolation = .yuan2017_extrapolation(n, p)))
+        }
+        info
+    }, joint_df = endpoint$stats$df %||% NA_real_)
+}
+
+.profile_e20_inputs <- function(cfg, fits, summaries) {
+    ids <- names(summaries)
+    rows <- match(ids, .pool_cluster_ids(cfg))
+    stored_tests <- attr(cfg, "robust_test", exact = TRUE)
+    same <- function(a, b) isTRUE(all.equal(as.numeric(a), as.numeric(b), tolerance = 1e-8))
+    issues <- Map(function(id, row, fit) {
+        test <- lavaan::lavInspect(fit, "test")
+        standard <- test$standard
+        sb <- test$satorra.bentler
+        actual <- list(n_j = lavaan::lavInspect(fit, "nobs"),
+                       chisq = standard$stat, df = standard$df,
+                       chisq.scaled = sb$stat, df.scaled = sb$df,
+                       chisq.scaling.factor = sb$scaling.factor)
+        fields <- intersect(names(actual), names(cfg))
+        mismatch <- fields[!vapply(fields, function(name) {
+            same(cfg[[name]][row], actual[[name]])
+        }, logical(1))]
+        record <- stored_tests[[id]]
+        if (!is.null(record)) {
+            recorded <- list(statistic = sb$stat, df = sb$df, scaling_factor = sb$scaling.factor)
+            fields <- intersect(names(recorded), names(record))
+            mismatch <- c(mismatch, sprintf("robust_test.%s", fields[!vapply(fields, function(name) {
+                same(record[[name]], recorded[[name]])
+            }, logical(1))]))
+        }
+        if (length(mismatch)) {
+            data.frame(cluster = id, endpoint = "configural", reason = paste0(
+                "Retained fit disagrees with stored configural results: ",
+                paste(mismatch, collapse = ", "), "."))
+        }
+    }, ids, rows, fits)
+    issues <- do.call(rbind, issues)
+    if (!is.null(issues)) return(list(issues = issues))
+
+    # Both endpoints share the verified cases and their case-only predictors.
+    cases <- lapply(fits, lavaan::lavInspect, what = "data")
+    mardia <- Map(function(x, s) .profile_index_guard({
+        vars <- s$indicators
+        sd <- sqrt(diag(s$moments$covariance[vars, vars]))
+        x <- x[, vars, drop = FALSE]
+        x <- sweep(sweep(x, 2L, colMeans(x), "-"), 2L, sd, "/")
+        n <- nrow(x)
+        list(value = .yuan2017_wishart_mardia(x, crossprod(x) / (n - 1), n))
+    }), cases, summaries)
+    list(cases = cases, mardia = mardia)
+}
+
+.profile_attach_e20 <- function(profile, output) {
+    profile$fit_indices$e20 <- output$e20
+    profile$e20_comparisons <- output$e20_comparisons
+    profile
+}
+
 .profile_validate_cfi <- function(cfi_robust, cfi_robust_swain, method, level) {
     .validate_logical_flag(cfi_robust, "cfi_robust")
     .validate_logical_flag(cfi_robust_swain, "cfi_robust_swain")
@@ -178,16 +404,70 @@
     c(result, correction[names(correction) != "status"])
 }
 
-.profile_mlm_cfi_indices <- function(endpoint, summaries, cov_gammas, robust, swain,
-                                     correction) {
-    if (!(robust || swain)) return(list())
-    baseline <- .profile_index_guard(.profile_mlm_independence(summaries, cov_gammas))
+.profile_mlm_cfi_baseline <- function(summaries, cov_gammas, requested) {
+    if (requested) .profile_index_guard(.profile_mlm_independence(summaries, cov_gammas))
+}
+
+.profile_mlm_cfi_indices <- function(endpoint, baseline, robust, swain, correction) {
+    if (is.null(baseline)) return(list())
     if (identical(baseline$status, "unavailable")) {
         return(.profile_cfi_unavailable(baseline$reason, robust, swain))
     }
     result <- list(cfi = .profile_mlm_cfi(endpoint, baseline))
     if (swain) result$cfi_swain <- .profile_mlm_cfi(endpoint, baseline, correction)
     result
+}
+
+.profile_e20_raw_target <- function(summary, endpoint, n) {
+    if (!identical(summary$status, "ok")) {
+        return(.profile_index_unavailable(summary$reason %||%
+            "A target e20 correction is unavailable; see the endpoint issues."))
+    }
+    rows <- summary$per_cluster
+    if (!isTRUE(identical(rows$cluster, names(n)) && all(rows$n == n) &&
+                all(is.finite(n) & n > 1) && summary$joint_df == endpoint$df &&
+                is.finite(endpoint$df) && endpoint$df > 0 &&
+                is.finite(endpoint$trace) && endpoint$trace > 0 &&
+                all(is.finite(rows$scaling_factor) & rows$scaling_factor > 0) &&
+                all(is.finite(rows$statistic) & rows$statistic >= 0))) {
+        return(.profile_index_unavailable("Invalid same-cohort e20 target or joint MLM endpoint."))
+    }
+    # Conditional statistics are SB-scaled. Undo that scale once per
+    # cluster to recover corrected Wishart discrepancies, then use the
+    # joint trace and df that account for the fitted shared coordinates.
+    chisq <- sum(rows$scaling_factor * rows$statistic)
+    effective_n <- sum(n - 1)
+    if (!isTRUE(is.finite(chisq) && is.finite(effective_n) && effective_n > 0)) {
+        return(.profile_index_unavailable("Non-finite e20 raw Wishart target or effective sample size."))
+    }
+    list(chisq = chisq, trace = endpoint$trace, df = endpoint$df,
+         effective_n = effective_n, clusters = rows$cluster,
+         discrepancy_weights = "n-1", correction = "conditional.e20",
+         trace_source = "distributed.expected.sb")
+}
+
+.profile_e20_absolute <- function(summary, endpoint = NULL, n = NULL,
+                                  cfi_robust = FALSE, baseline = NULL) {
+    target <- .profile_e20_raw_target(summary, endpoint, n)
+    target_ok <- !identical(target$status, "unavailable")
+    summary$rmsea <- if (target_ok) {
+        c(.profile_mlm_absolute_rmsea(target, n, summary$endpoint), list(target = target))
+    } else target
+    summary$rmsea_robust <- summary$rmsea$rmsea_robust
+    if (cfi_robust) {
+        if (is.null(baseline)) {
+            baseline <- .profile_index_unavailable("The same-case independence baseline was not evaluated.")
+        } else if (is.null(baseline$status)) {
+            baseline$status <- "ok"
+        }
+        summary$cfi <- if (!target_ok) target else if (baseline$status != "ok") {
+            .profile_index_unavailable(baseline$reason)
+        } else .profile_mlm_cfi(target, baseline)
+        summary$cfi$baseline <- baseline
+        if (target_ok) summary$cfi$target <- target
+        summary$cfi_robust <- summary$cfi$cfi_robust
+    }
+    summary
 }
 
 .profile_mlm_polish_control <- function() {
@@ -240,7 +520,7 @@
     list(chisq = sum_component("chisq"), trace = sum_component("trace"), df = sum_component("df"))
 }
 
-.scalar_mlm_endpoint <- function(cfg, summaries, profiling, gammas) {
+.scalar_mlm_endpoint <- function(cfg, summaries, profiling, gammas, profile_e20 = FALSE) {
     polished <- .scalar_run_profile(profiling$coordinates, summaries, cfg,
         max_steps = .profile_mlm_polish_steps("scalar"),
         control = .profile_mlm_polish_control(), baseline = FALSE,
@@ -256,8 +536,13 @@
         }
         block
     }, polished$fits, summaries, gammas)
-    list(stats = .profile_mlm_endpoint_stats(blocks, summaries, polished, length(profiling$coordinates)),
-         endpoint = c(.profile_mlm_provenance(polished), list(coordinates = polished$coordinates)))
+    out <- list(stats = .profile_mlm_endpoint_stats(blocks, summaries, polished, length(profiling$coordinates)),
+                endpoint = c(.profile_mlm_provenance(polished), list(coordinates = polished$coordinates)))
+    if (profile_e20) {
+        out$fits <- polished$fits
+        out$blocks <- blocks
+    }
+    out
 }
 
 .scalar_mlm_trace_block <- function(fit, s, coordinates, gamma, marker_origin = 0) {
@@ -282,21 +567,25 @@
 }
 
 .scalar_mlm_inference <- function(cfg, summaries, profiling, scalar_rmsea_swain = FALSE,
-                                  cfi_robust = FALSE, cfi_robust_swain = FALSE) {
-    empty <- function(reason) {
+                                  cfi_robust = FALSE, cfi_robust_swain = FALSE,
+                                  profile_e20 = FALSE) {
+    empty <- function(reason, issues = NULL) {
         diagnostic <- .profile_index_unavailable(reason)
         indices <- c(diagnostic, list(vs_configural = diagnostic, vs_metric = diagnostic))
         if (scalar_rmsea_swain) indices$swain <- diagnostic
         indices <- c(indices, .profile_cfi_unavailable(reason, cfi_robust, cfi_robust_swain))
-        list(likelihood_ratio_scaled = c(diagnostic, list(reference = "configural", target = "scalar")),
-             likelihood_ratio_scaled_vs_metric = c(diagnostic, list(reference = "metric", target = "scalar")),
-             fit_indices = indices)
+        out <- list(likelihood_ratio_scaled = c(diagnostic, list(reference = "configural", target = "scalar")),
+                    likelihood_ratio_scaled_vs_metric = c(diagnostic, list(reference = "metric", target = "scalar")),
+                    fit_indices = indices)
+        if (profile_e20) out <- .profile_attach_e20(out,
+            .profile_e20_unavailable(names(summaries), "scalar", reason, issues, cfi_robust))
+        out
     }
     issue <- .profile_mlm_issue(profiling)
     if (!is.null(issue)) return(empty(issue))
     fits <- .stored_cluster_lavaan_fits(cfg)[names(summaries)]
-    gammas <- .profile_index_guard(Map(.profile_mlm_case_gamma, fits, summaries, names(summaries)))
-    if (identical(gammas$status, "unavailable")) return(empty(gammas$reason))
+    gammas <- .profile_mlm_gammas(fits, summaries, profile_e20)
+    if (identical(gammas$status, "unavailable")) return(empty(gammas$reason, gammas$issues))
     n <- vapply(summaries, function(s) s$moments$n, numeric(1))
     vars <- summaries[[1L]]$indicators
     q <- length(vars) - 1L
@@ -304,12 +593,13 @@
     if (!isTRUE(profiling$lr$df == 2L * step_df)) {
         return(empty("Scalar profile degrees of freedom do not match the two joint equality steps."))
     }
-    scalar <- .profile_index_guard(.scalar_mlm_endpoint(cfg, summaries, profiling, gammas))
+    scalar <- .profile_index_guard(.scalar_mlm_endpoint(cfg, summaries, profiling, gammas, profile_e20))
     if (identical(scalar$status, "unavailable")) return(empty(scalar$reason))
     cov_gammas <- Map(.profile_mlm_cov_gamma, gammas, summaries)
     configural <- .profile_index_guard(list(stats = .profile_mlm_configural_endpoint(fits, summaries, gammas)))
     metric <- .profile_index_guard(.metric_mlm_endpoint(cfg, summaries,
-        stats::setNames(scalar$endpoint$coordinates[seq_len(q)], vars[-1L]), cov_gammas))
+        stats::setNames(scalar$endpoint$coordinates[seq_len(q)], vars[-1L]), cov_gammas,
+        profile_e20 = profile_e20))
 
     compare <- function(reference, level) {
         result <- if (identical(reference$status, "unavailable")) reference else .profile_index_guard({
@@ -347,22 +637,37 @@
     } else {
         correction <- NULL
     }
-    indices <- c(indices, .profile_mlm_cfi_indices(s, summaries, cov_gammas,
+    baseline <- .profile_mlm_cfi_baseline(summaries, cov_gammas, cfi_robust || cfi_robust_swain)
+    indices <- c(indices, .profile_mlm_cfi_indices(s, baseline,
                                                  cfi_robust, cfi_robust_swain, correction))
-    list(likelihood_ratio_scaled = vs_cfg, likelihood_ratio_scaled_vs_metric = vs_metric,
-         fit_indices = indices, robust_endpoints = list(scalar = scalar$endpoint, metric = metric$endpoint))
+    out <- list(likelihood_ratio_scaled = vs_cfg, likelihood_ratio_scaled_vs_metric = vs_metric,
+                fit_indices = indices, robust_endpoints = list(scalar = scalar$endpoint, metric = metric$endpoint))
+    if (profile_e20) {
+        inputs <- .profile_e20_inputs(cfg, fits, summaries)
+        if (!is.null(inputs$issues)) return(.profile_attach_e20(out,
+            .profile_e20_unavailable(names(summaries), "scalar", NULL, inputs$issues, cfi_robust)))
+        target <- .profile_e20_endpoint(scalar, summaries, inputs, "scalar")
+        target <- .profile_e20_absolute(target, s, n, cfi_robust, baseline)
+        reference <- .profile_e20_endpoint(metric, summaries, inputs, "metric")
+        out <- .profile_attach_e20(out, .profile_e20_output(target, reference, step_df))
+    }
+    out
 }
 
 # MLM inference has its own n-weighted endpoint. The reported nominal LR,
 # common estimates, retained fits, and profile covariance remain n-1 weighted.
 .metric_mlm_inference <- function(cfg, summaries, profiling, admissibility, metric_rmsea_swain = FALSE,
-                                  cfi_robust = FALSE, cfi_robust_swain = FALSE) {
-    unavailable <- function(reason) {
+                                  cfi_robust = FALSE, cfi_robust_swain = FALSE,
+                                  profile_e20 = FALSE) {
+    unavailable <- function(reason, issues = NULL) {
         diagnostic <- .profile_index_unavailable(reason)
         indices <- c(diagnostic, list(vs_configural = diagnostic))
         if (metric_rmsea_swain) indices$swain <- diagnostic
         indices <- c(indices, .profile_cfi_unavailable(reason, cfi_robust, cfi_robust_swain))
-        list(likelihood_ratio_scaled = diagnostic, fit_indices = indices)
+        out <- list(likelihood_ratio_scaled = diagnostic, fit_indices = indices)
+        if (profile_e20) out <- .profile_attach_e20(out,
+            .profile_e20_unavailable(names(summaries), "metric", reason, issues, cfi_robust))
+        out
     }
     if (admissibility != "require") {
         return(unavailable("Unrestricted sensitivity profiles do not support the scaled test."))
@@ -372,11 +677,11 @@
     fits <- .stored_cluster_lavaan_fits(cfg)[names(summaries)]
     vars <- summaries[[1L]]$indicators
     n <- vapply(summaries, function(z) z$moments$n, numeric(1))
-    gammas <- .profile_index_guard(Map(.profile_mlm_case_gamma, fits, summaries, names(summaries)))
-    if (identical(gammas$status, "unavailable")) return(unavailable(gammas$reason))
+    gammas <- .profile_mlm_gammas(fits, summaries, profile_e20)
+    if (identical(gammas$status, "unavailable")) return(unavailable(gammas$reason, gammas$issues))
     cov_gammas <- Map(.profile_mlm_cov_gamma, gammas, summaries)
     fit <- .profile_index_guard(.metric_mlm_endpoint(cfg, summaries, profiling$ratios, cov_gammas,
-                                                    initial_state = profiling$state))
+        initial_state = profiling$state, profile_e20 = profile_e20))
     if (identical(fit$status, "unavailable")) return(unavailable(fit$reason))
     metric <- fit$stats
 
@@ -400,12 +705,37 @@
     } else {
         correction <- NULL
     }
-    indices <- c(indices, .profile_mlm_cfi_indices(metric, summaries, cov_gammas,
+    baseline <- .profile_mlm_cfi_baseline(summaries, cov_gammas, cfi_robust || cfi_robust_swain)
+    indices <- c(indices, .profile_mlm_cfi_indices(metric, baseline,
                                                  cfi_robust, cfi_robust_swain, correction))
-    list(likelihood_ratio_scaled = scaled, fit_indices = indices)
+    out <- list(likelihood_ratio_scaled = scaled, fit_indices = indices)
+    if (profile_e20) {
+        inputs <- .profile_e20_inputs(cfg, fits, summaries)
+        if (!is.null(inputs$issues)) return(.profile_attach_e20(out,
+            .profile_e20_unavailable(names(summaries), "metric", NULL, inputs$issues, cfi_robust)))
+        target <- .profile_e20_endpoint(fit, summaries, inputs, "metric")
+        target <- .profile_e20_absolute(target, metric, n, cfi_robust, baseline)
+        reference <- .profile_e20_summary(names(summaries), "configural", function(id) {
+            # Verify each local reference, independently of the configured
+            # configural correction (or results stored on cfg).
+            block <- .metric_mlm_configural_block(fits[[id]], summaries[[id]], id, gammas[[id]])
+            mardia <- inputs$mardia[[id]]
+            info <- if (identical(mardia$status, "unavailable")) list(issue = mardia$reason) else
+                .yuan2017_fit_info(fits[[id]], admissible = TRUE, mardia = mardia$value)
+            if (nzchar(info$issue)) {
+                n <- summaries[[id]]$moments$n
+                p <- length(summaries[[id]]$indicators)
+                info <- c(info, list(n = n, df = block$df, extrapolation = .yuan2017_extrapolation(n, p)))
+            }
+            info
+        }, joint_df = configural$df %||% NA_real_)
+        out <- .profile_attach_e20(out, .profile_e20_output(target, reference, profiling$lr$df))
+    }
+    out
 }
 
-.metric_mlm_endpoint <- function(cfg, summaries, start, gammas, initial_state = NULL) {
+.metric_mlm_endpoint <- function(cfg, summaries, start, gammas, initial_state = NULL,
+                                 profile_e20 = FALSE) {
     polished <- .metric_run_profile(start, summaries, cfg,
         max_steps = .profile_mlm_polish_steps("metric"),
         control = .profile_mlm_polish_control(), baseline = FALSE, initial_state = initial_state,
@@ -421,9 +751,11 @@
         }
         block
     }, polished$fits, summaries, gammas)
-    list(stats = .profile_mlm_endpoint_stats(blocks, summaries, polished, length(start)),
-         endpoint = c(.profile_mlm_provenance(polished), list(ratios = polished$ratios)),
-         fits = polished$fits)
+    out <- list(stats = .profile_mlm_endpoint_stats(blocks, summaries, polished, length(start)),
+                endpoint = c(.profile_mlm_provenance(polished), list(ratios = polished$ratios)),
+                fits = polished$fits)
+    if (profile_e20) out$blocks <- blocks
+    out
 }
 
 .metric_mlm_sb <- function(configural, metric, expected_df, n) {
@@ -489,6 +821,24 @@
     means <- implied[s$indicators]
     length(means) == length(s$indicators) &&
         isTRUE(all(abs(means - s$moments$mean) <= 1e-5 * sqrt(diag(s$moments$covariance))))
+}
+
+.profile_mlm_gammas <- function(fits, summaries, profile_e20) {
+    ids <- names(summaries)
+    if (!profile_e20) return(.profile_index_guard(Map(.profile_mlm_case_gamma, fits, summaries, ids)))
+    gammas <- Map(function(fit, s, id) {
+        .profile_index_guard(.profile_mlm_case_gamma(fit, s, id))
+    }, fits, summaries, ids)
+    failed <- vapply(gammas, function(x) is.list(x) && identical(x$status, "unavailable"),
+                     logical(1))
+    if (!any(failed)) return(gammas)
+    reasons <- vapply(gammas[failed], `[[`, character(1), "reason")
+    # Keep the first failure as the standard inference diagnostic; e20
+    # additionally reports every affected stored fit at its source endpoint.
+    out <- .profile_index_unavailable(reasons[[1L]])
+    out$issues <- data.frame(cluster = ids[failed], endpoint = "configural",
+                             reason = unname(reasons), stringsAsFactors = FALSE)
+    out
 }
 
 .profile_mlm_case_gamma <- function(fit, s, id) {

@@ -104,34 +104,42 @@
 # sqrt(2) represents the expected ML metric 0.5 D'(Sigma^-1 %x% Sigma^-1)D.
 # Orthonormal residual coordinates remove the model covariance tangent. The
 # squared singular values of centered case products then give the spectrum.
-.yuan2017_spectrum <- function(x, delta, sigma, lower, n, df) {
+.yuan2017_spectrum <- function(x, delta, sigma, lower, n, df, mean_structure = FALSE) {
+    tangent <- if (mean_structure) "mean-covariance tangent" else "covariance tangent"
     whiten <- backsolve(chol(sigma), diag(ncol(x)))
     z <- x %*% whiten
     pairs <- which(lower, arr.ind = TRUE)
     weight <- ifelse(pairs[, 1L] == pairs[, 2L], sqrt(0.5), 1)
     products <- z[, pairs[, 1L], drop = FALSE] * z[, pairs[, 2L], drop = FALSE]
-    products <- t(sweep(products, 2L, colMeans(products), "-")) * (weight / sqrt(n))
+    products <- sweep(products, 2L, colMeans(products), "-")
+    products <- t(products) * (weight / sqrt(n))
+    # Stack linear and quadratic case contributions *before* projection and
+    # SVD so the empirical mean/covariance cross-block is retained.
+    if (mean_structure) products <- rbind(t(z) / sqrt(n), products)
     if (ncol(delta)) {
+        means <- if (mean_structure) seq_len(ncol(x)) else integer()
+        cov_rows <- setdiff(seq_len(nrow(delta)), means)
         d <- matrix(0, ncol(x), ncol(x))
         for (j in seq_len(ncol(delta))) {
-            d[lower] <- delta[, j]
+            d[lower] <- delta[cov_rows, j]
             d[!lower] <- t(d)[!lower]
-            delta[, j] <- (crossprod(whiten, d %*% whiten))[lower] * weight
+            delta[cov_rows, j] <- (crossprod(whiten, d %*% whiten))[lower] * weight
+            if (mean_structure) delta[means, j] <- crossprod(whiten, delta[means, j])
         }
         col_scale <- apply(abs(delta), 2L, max)
         if (any(!is.finite(col_scale) | col_scale <= 0)) {
-            stop("covariance tangent is singular or nonfinite", call. = FALSE)
+            stop(tangent, " is singular or nonfinite", call. = FALSE)
         }
         basis <- qr(sweep(delta, 2L, col_scale, "/"), tol = sqrt(.Machine$double.eps))
         if (nrow(delta) - basis$rank != df) {
-            stop("covariance tangent does not yield the reported degrees of freedom",
+            stop(tangent, " does not yield the reported degrees of freedom",
                  call. = FALSE)
         }
         if (basis$rank) {
             products <- qr.qty(basis, products)[-seq_len(basis$rank), , drop = FALSE]
         }
     } else if (nrow(delta) != df) {
-        stop("covariance tangent does not yield the reported degrees of freedom",
+        stop(tangent, " does not yield the reported degrees of freedom",
              call. = FALSE)
     }
     d <- svd(products, nu = 0L, nv = 0L)$d
@@ -145,7 +153,8 @@
 
 # The caller verifies independent configural provenance; the fit alone
 # cannot reveal whether the cluster model reused reference estimates.
-.yuan2017_fit_info <- function(fit, admissible, fiml_sb = FALSE, sb = NULL) {
+.yuan2017_fit_info <- function(fit, admissible, fiml_sb = FALSE, sb = NULL,
+                               mardia = NULL) {
     if (fiml_sb) return(.yuan2017_fiml_fit_info(fit, admissible, sb))
     unavailable <- function(e) list(issue = conditionMessage(e))
     fail <- function(reason) stop(reason, call. = FALSE)
@@ -266,8 +275,7 @@
             !close(spectrum$t1, sb$trace.UGamma)) {
             fail("the empirical covariance spectrum does not reproduce the SB trace")
         }
-        sample_root <- chol(sample_cor * ((n - 1) / n))
-        mardia <- .yuan2017_mardia(x %*% backsolve(sample_root, diag(p)))
+        if (is.null(mardia)) mardia <- .yuan2017_wishart_mardia(x, sample_cor, n)
         e20 <- .yuan2017_e20(n, p, df, spectrum$rank, spectrum$t1, spectrum$t2,
                              mardia[["skew"]], mardia[["kurt"]], sb$stat,
                              eigenvalues = spectrum$eigenvalues)
@@ -277,6 +285,11 @@
           spectrum[setdiff(names(spectrum), "eigenvalues")], e20,
           list(m_skew = mardia[["skew"]], m_kurt = mardia[["kurt"]]))
     }, warning = unavailable, error = unavailable)
+}
+
+.yuan2017_wishart_mardia <- function(x, sample_cor, n) {
+    sample_root <- chol(sample_cor * ((n - 1) / n))
+    .yuan2017_mardia(x %*% backsolve(sample_root, diag(ncol(x))))
 }
 
 .yuan2017_fiml_fit_info <- function(fit, admissible, sb = NULL) {
