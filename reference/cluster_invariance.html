@@ -81,7 +81,8 @@ for scalar, common intercept contrasts using the distributed estimators of
 <span>  scalar_rmsea_swain <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  cfi_robust <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  cfi_robust_swain <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  fit_measures <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  fit_measures <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  profile_e20 <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -155,8 +156,10 @@ list; see <code><a href="cluster_metric.html">cluster_metric()</a></code>. <code
 
 <dt id="arg-return-lavaan">return_lavaan<a class="anchor" aria-label="anchor" href="#arg-return-lavaan"></a></dt>
 <dd><p>Logical. Retain the per-cluster configural lavaan fits
-(required for metric and scalar models) and, for profile fits, the final
-conditional fits.</p></dd>
+and, for profile fits, the final conditional fits. Metric and scalar
+models need the configural fits for estimation. For fresh raw input
+with <code>profile_e20 = TRUE</code>, <code>FALSE</code> keeps those fits only during estimation
+and does not return them.</p></dd>
 
 
 <dt id="arg-sample-cov-sample-mean-sample-nobs">sample.cov, sample.mean, sample.nobs<a class="anchor" aria-label="anchor" href="#arg-sample-cov-sample-mean-sample-nobs"></a></dt>
@@ -237,7 +240,8 @@ eligibility and the limits of this extrapolation to mean restrictions.</p></dd>
 
 <dt id="arg-cfi-robust">cfi_robust<a class="anchor" aria-label="anchor" href="#arg-cfi-robust"></a></dt>
 <dd><p>Logical. Request absolute robust CFI for a verified MLM
-Wishart metric or scalar profile. Default <code>FALSE</code>.</p></dd>
+Wishart metric or scalar profile. Also request absolute e20 robust CFI
+when <code>profile_e20 = TRUE</code>. Default <code>FALSE</code>.</p></dd>
 
 
 <dt id="arg-cfi-robust-swain">cfi_robust_swain<a class="anchor" aria-label="anchor" href="#arg-cfi-robust-swain"></a></dt>
@@ -252,6 +256,14 @@ for <code>$configural</code>: <code>rmsea.scaled.yuan2017</code>, <code>rmsea.ro
 <code>cfi.scaled.yuan2017</code>, and <code>cfi.robust.yuan2017</code>. Requires
 <code>small_sample_correction = "yuan2017"</code> and adds to the default configural
 measures. For stored input, any requested indices must already be present.</p></dd>
+
+
+<dt id="arg-profile-e-">profile_e20<a class="anchor" aria-label="anchor" href="#arg-profile-e-"></a></dt>
+<dd><p>Logical. Request experimental Yuan, Yang, and Jiang
+(2017) e20 profile diagnostics. Default <code>FALSE</code>. Requires a metric or
+scalar profile; available for verified continuous, unweighted, listwise
+MLM Wishart fits with retained configural cases and score-converged,
+interior endpoints. Conditional lavaan fits need not be returned.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -378,7 +390,17 @@ experimental Swain CFI. The results and availability diagnostics are in
 respectively. Both use the same analytic independence baseline on the
 selected complete cases. These requests do not enable either RMSEA
 sensitivity estimate or the configural Swain correction.
-Robust MD uses the complete delta-method covariance from
+<code>profile_e20 = TRUE</code> adds same-cohort endpoint and nominal comparison
+diagnostics to <code>result$profile$fit_indices$e20</code> and
+<code>result$profile$e20_comparisons</code>, respectively. For a metric or scalar
+profile, the <code>e20</code> entry also gives absolute <code>rmsea_robust</code> and, when
+<code>cfi_robust = TRUE</code> is forwarded, absolute <code>cfi_robust</code> when available.
+These descriptive indices have separate <code>e20$rmsea</code> and optional <code>e20$cfi</code>
+availability diagnostics; a baseline failure affects only CFI.
+See <code><a href="cluster_metric.html">cluster_metric()</a></code> and <code><a href="cluster_scalar.html">cluster_scalar()</a></code>; scalar e20 indices remain
+experimental for mean restrictions. The <code>small_sample_correction = "yuan2017"</code> setting
+controls the configural stage only and is not required for these diagnostics.</p>
+<p>Robust MD uses the complete delta-method covariance from
 lavaan's robust parameter covariance and reports an asymptotic Wald-type
 equality test. It does not apply configural scaling factors, shifts, Swain, or
 multiple-testing corrections to Q.

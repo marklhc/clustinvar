@@ -37,6 +37,9 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.0.9000" id="clustinvar-0109000-development-version">clustinvar 0.1.0.9000 (development version)<a class="anchor" aria-label="anchor" href="#clustinvar-0109000-development-version"></a></h2>
 <ul><li>
+<code>profile_e20 = TRUE</code> adds experimental same-cohort metric–configural and scalar–metric e20 diagnostics for eligible MLM Wishart profiles. The differences are signed and have nominal chi-square tails only for nonnegative values; they are not likelihood-ratio tests and do not change standard inference. Scalar e20 extrapolates to mean restrictions.</li>
+<li>Verified metric and scalar e20 profiles also report descriptive absolute robust RMSEA and, with <code>cfi_robust = TRUE</code>, absolute robust CFI. Both use the corrected target on the raw Wishart scale and the unchanged joint MLM trace. Only CFI uses the uncorrected same-case independence baseline.</li>
+<li>
 <code><a href="../reference/cluster_fit.html">cluster_fit()</a></code> and the configural stage of <code><a href="../reference/cluster_invariance.html">cluster_invariance()</a></code> accept <code>small_sample_correction = "yuan2017"</code> for eligible raw-data MLM Wishart fits. The Yuan, Yang, and Jiang <code>e20</code> adjustment adds local Satorra–Bentler chi-square and nominal p-value columns.</li>
 <li>
 <code>cluster_fit(test = "fiml.sb")</code> now also supports Yuan 2017 e20 for eligible complete retained data. Incomplete retained data get <code>NA</code> with a reason; the base test is unchanged. Corrected p-values receive the usual cross-cluster adjustment. No corrected fit indices are available for the SB-FIML e20 family.</li>

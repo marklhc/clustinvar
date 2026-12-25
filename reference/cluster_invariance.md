@@ -38,7 +38,8 @@ cluster_invariance(
   scalar_rmsea_swain = FALSE,
   cfi_robust = FALSE,
   cfi_robust_swain = FALSE,
-  fit_measures = NULL
+  fit_measures = NULL,
+  profile_e20 = FALSE
 )
 ```
 
@@ -115,9 +116,11 @@ cluster_invariance(
 
 - return_lavaan:
 
-  Logical. Retain the per-cluster configural lavaan fits (required for
-  metric and scalar models) and, for profile fits, the final conditional
-  fits.
+  Logical. Retain the per-cluster configural lavaan fits and, for
+  profile fits, the final conditional fits. Metric and scalar models
+  need the configural fits for estimation. For fresh raw input with
+  `profile_e20 = TRUE`, `FALSE` keeps those fits only during estimation
+  and does not return them.
 
 - sample.cov, sample.mean, sample.nobs:
 
@@ -204,7 +207,8 @@ cluster_invariance(
 - cfi_robust:
 
   Logical. Request absolute robust CFI for a verified MLM Wishart metric
-  or scalar profile. Default `FALSE`.
+  or scalar profile. Also request absolute e20 robust CFI when
+  `profile_e20 = TRUE`. Default `FALSE`.
 
 - cfi_robust_swain:
 
@@ -220,6 +224,14 @@ cluster_invariance(
   `small_sample_correction = "yuan2017"` and adds to the default
   configural measures. For stored input, any requested indices must
   already be present.
+
+- profile_e20:
+
+  Logical. Request experimental Yuan, Yang, and Jiang (2017) e20 profile
+  diagnostics. Default `FALSE`. Requires a metric or scalar profile;
+  available for verified continuous, unweighted, listwise MLM Wishart
+  fits with retained configural cases and score-converged, interior
+  endpoints. Conditional lavaan fits need not be returned.
 
 ## Value
 
@@ -373,12 +385,26 @@ Swain CFI. The results and availability diagnostics are in
 `result$profile$fit_indices$cfi_swain`, respectively. Both use the same
 analytic independence baseline on the selected complete cases. These
 requests do not enable either RMSEA sensitivity estimate or the
-configural Swain correction. Robust MD uses the complete delta-method
-covariance from lavaan's robust parameter covariance and reports an
-asymptotic Wald-type equality test. It does not apply configural scaling
-factors, shifts, Swain, or multiple-testing corrections to Q. Robust MD
-accepts listwise fits or eligible retained normal-likelihood MLR FIML
-fits (see
+configural Swain correction. `profile_e20 = TRUE` adds same-cohort
+endpoint and nominal comparison diagnostics to
+`result$profile$fit_indices$e20` and `result$profile$e20_comparisons`,
+respectively. For a metric or scalar profile, the `e20` entry also gives
+absolute `rmsea_robust` and, when `cfi_robust = TRUE` is forwarded,
+absolute `cfi_robust` when available. These descriptive indices have
+separate `e20$rmsea` and optional `e20$cfi` availability diagnostics; a
+baseline failure affects only CFI. See
+[`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
+and
+[`cluster_scalar()`](https://marklhc.github.io/clustinvar/reference/cluster_scalar.md);
+scalar e20 indices remain experimental for mean restrictions. The
+`small_sample_correction = "yuan2017"` setting controls the configural
+stage only and is not required for these diagnostics.
+
+Robust MD uses the complete delta-method covariance from lavaan's robust
+parameter covariance and reports an asymptotic Wald-type equality test.
+It does not apply configural scaling factors, shifts, Swain, or
+multiple-testing corrections to Q. Robust MD accepts listwise fits or
+eligible retained normal-likelihood MLR FIML fits (see
 [`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
 for settings). Supply the latter as `cluster_fit` input; the raw-data
 interface still uses listwise handling. For retained FIML fits,

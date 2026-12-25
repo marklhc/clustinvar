@@ -77,7 +77,8 @@ see <code><a href="cluster_scalar.html">cluster_scalar()</a></code>.</p>
 <span>  configural_diagnostics <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  metric_rmsea_swain <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  cfi_robust <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  cfi_robust_swain <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  cfi_robust_swain <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  profile_e20 <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -147,13 +148,22 @@ absolute robust metric RMSEA for a verified MLM Wishart profile. Default
 
 <dt id="arg-cfi-robust">cfi_robust<a class="anchor" aria-label="anchor" href="#arg-cfi-robust"></a></dt>
 <dd><p>Logical. Request absolute robust CFI for a verified MLM
-Wishart metric or scalar profile. Default <code>FALSE</code>.</p></dd>
+Wishart metric or scalar profile. Also request absolute e20 robust CFI
+when <code>profile_e20 = TRUE</code>. Default <code>FALSE</code>.</p></dd>
 
 
 <dt id="arg-cfi-robust-swain">cfi_robust_swain<a class="anchor" aria-label="anchor" href="#arg-cfi-robust-swain"></a></dt>
 <dd><p>Logical. Request both ordinary robust CFI and a
 separate experimental Swain sensitivity estimate. Default <code>FALSE</code>.
 Independent of the configural and absolute RMSEA Swain switches.</p></dd>
+
+
+<dt id="arg-profile-e-">profile_e20<a class="anchor" aria-label="anchor" href="#arg-profile-e-"></a></dt>
+<dd><p>Logical. Request experimental Yuan, Yang, and Jiang
+(2017) e20 profile diagnostics. Default <code>FALSE</code>. Requires a metric or
+scalar profile; available for verified continuous, unweighted, listwise
+MLM Wishart fits with retained configural cases and score-converged,
+interior endpoints. Conditional lavaan fits need not be returned.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -195,6 +205,13 @@ degrees of freedom and traces, with baseline provenance. The Swain
 entry also reports <code>correction_factor</code>, <code>df_local</code> and <code>effective_n</code>.
 Unavailable CFI entries instead give <code>status = "unavailable"</code> and a
 <code>reason</code>; a baseline failure does not affect RMSEA or tests.
+With <code>profile_e20 = TRUE</code>, <code>profile$fit_indices$e20$rmsea_robust</code> and,
+if <code>cfi_robust = TRUE</code>, <code>profile$fit_indices$e20$cfi_robust</code> give the
+absolute e20 values when available. The <code>e20$rmsea</code> and (if requested)
+<code>e20$cfi</code> entries record <code>status = "ok"</code> with the value and joint target
+provenance, or <code>status = "unavailable"</code> with a <code>reason</code>. <code>e20$cfi$baseline</code>
+separately records baseline availability and, on success, the raw
+independence discrepancy, trace, and df.
 <code>fit_indices</code> is absent for <code>method = "md"</code> and for ordinary ML without
 an optional fit-index request.
 Under <code>"allow"</code>, only the unscaled <code>profile$likelihood_ratio_unrestricted</code>
@@ -229,6 +246,36 @@ expected-information scoring. Finite-step profile discrepancies are
 optimization approximations; the metric-versus-configural likelihood-ratio
 test is included only at score convergence. Profile standard errors use the
 inverse expected efficient information and are not robust to misspecification.</p>
+<p>With <code>profile_e20 = TRUE</code>, the metric correction uses a covariance residual
+spectrum with the common loading ratios held fixed at the certified
+n-weighted endpoint. The same-cohort configural correction is computed
+independently of <code>small_sample_correction</code>. <code>profile$fit_indices$e20</code>
+contains the absolute sum of corrected conditional statistics, the joint
+and summed conditional degrees of freedom, a <code>per_cluster</code> table (including
+df, factors, and extrapolation notes), and the corresponding <code>reference</code>
+summary. <code>profile$e20_comparisons$vs_configural</code> reports both sums,
+their signed difference (<code>statistic</code>), joint profile difference <code>df</code>,
+and a nominal chi-square upper tail (<code>nominal_p_value</code>, <code>NA</code> if the
+difference is negative). This difference is a sensitivity diagnostic,
+not an LR test; the joint SB, LR, MD, and <code><a href="https://rdrr.io/r/stats/anova.html" class="external-link">anova()</a></code> results are unchanged.
+Any unavailable correction makes the comparison unavailable. <code>issues</code>
+identifies cluster-specific failures at their source endpoint; a
+blocked joint computation is reported separately in <code>reason</code>. Both endpoints
+use the same retained cases and clusters. If a retained fit disagrees with
+the available configural sample sizes or base test statistics, e20 is
+unavailable. To use fewer clusters, specify <code>clusters</code> and refit the
+comparison rather than dropping any contributions.</p>
+<p>Absolute e20 RMSEA and CFI are descriptive sensitivity indices. Each
+corrected conditional chi-square statistic is multiplied by its original
+conditional SB scaling factor to return it to the raw Wishart scale. The
+sum is reduced by the unchanged joint MLM target trace. RMSEA uses the
+joint target df and the sum of retained cluster sizes minus one per cluster.
+CFI compares the target excess to the unchanged, same-case independence
+baseline excess with the usual nonnegative clipping and weak-baseline
+rule. A baseline failure affects only CFI; a missing target correction
+makes both e20 indices unavailable without changing the cohort. An
+unavailable comparison reference does not suppress the absolute indices.
+No e20 RMSEA difference, confidence intervals, or tests are added.</p>
 <p>Both methods require converged configural fits with stored lavaan
 objects. Profiles require continuous ordinary ML or MLM with Wishart
 likelihood, listwise observations, and the standard test. They require
@@ -372,6 +419,12 @@ baseline are unchanged. Neither CFI changes any estimate or test.</p>
 <span class="r-in"><span>  return_lavaan <span class="op">=</span> <span class="cn">TRUE</span>, swain_correction <span class="op">=</span> <span class="cn">FALSE</span>, adjust <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">md</span> <span class="op">&lt;-</span> <span class="fu">cluster_metric</span><span class="op">(</span><span class="va">cfg</span>, marker <span class="op">=</span> <span class="st">"item1"</span>, method <span class="op">=</span> <span class="st">"md"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">profiled</span> <span class="op">&lt;-</span> <span class="fu">cluster_metric</span><span class="op">(</span><span class="va">cfg</span>, marker <span class="op">=</span> <span class="st">"item1"</span>, method <span class="op">=</span> <span class="st">"profile"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">cfg_mlm</span> <span class="op">&lt;-</span> <span class="fu"><a href="cluster_fit.html">cluster_fit</a></span><span class="op">(</span><span class="va">dat</span>, cluster <span class="op">=</span> <span class="st">"country"</span>, model <span class="op">=</span> <span class="va">model</span>,</span></span>
+<span class="r-in"><span>  constraint <span class="op">=</span> <span class="st">"none"</span>, estimator <span class="op">=</span> <span class="st">"MLM"</span>, likelihood <span class="op">=</span> <span class="st">"wishart"</span>,</span></span>
+<span class="r-in"><span>  return_lavaan <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">e20</span> <span class="op">&lt;-</span> <span class="fu">cluster_metric</span><span class="op">(</span><span class="va">cfg_mlm</span>, marker <span class="op">=</span> <span class="st">"item1"</span>, profile_e20 <span class="op">=</span> <span class="cn">TRUE</span>,</span></span>
+<span class="r-in"><span>  cfi_robust <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">$</span><span class="va">profile</span><span class="op">$</span><span class="va">fit_indices</span><span class="op">$</span><span class="va">e20</span></span></span>
+<span class="r-in"><span><span class="va">e20</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rmsea_robust"</span>, <span class="st">"cfi_robust"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

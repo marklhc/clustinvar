@@ -24,7 +24,8 @@ cluster_scalar(
   configural_diagnostics = NULL,
   scalar_rmsea_swain = FALSE,
   cfi_robust = FALSE,
-  cfi_robust_swain = FALSE
+  cfi_robust_swain = FALSE,
+  profile_e20 = FALSE
 )
 ```
 
@@ -84,13 +85,22 @@ cluster_scalar(
 - cfi_robust:
 
   Logical. Request absolute robust CFI for a verified MLM Wishart metric
-  or scalar profile. Default `FALSE`.
+  or scalar profile. Also request absolute e20 robust CFI when
+  `profile_e20 = TRUE`. Default `FALSE`.
 
 - cfi_robust_swain:
 
   Logical. Request both ordinary robust CFI and a separate experimental
   Swain sensitivity estimate. Default `FALSE`. Independent of the
   configural and absolute RMSEA Swain switches.
+
+- profile_e20:
+
+  Logical. Request experimental Yuan, Yang, and Jiang (2017) e20 profile
+  diagnostics. Default `FALSE`. Requires a metric or scalar profile;
+  available for verified continuous, unweighted, listwise MLM Wishart
+  fits with retained configural cases and score-converged, interior
+  endpoints. Conditional lavaan fits need not be returned.
 
 ## Value
 
@@ -125,9 +135,14 @@ comparison. If requested, `profile$fit_indices$swain` reports
 experimental estimate only requires the verified scalar endpoint, not a
 valid difference test. Requested `fit_indices$cfi` and
 `fit_indices$cfi_swain` entries use the same value and diagnostic fields
-as the metric profile. An unavailable baseline affects only these
-entries. `trace` records accepted states. Optional `lavaan_fits`
-contains conditional fits. With `configural_diagnostics = "yuan2005"`,
+as the metric profile. An unavailable baseline affects only CFI. With
+`profile_e20 = TRUE`, `profile$fit_indices$e20$rmsea_robust` and
+optionally `$cfi_robust` hold the corresponding descriptive indices when
+available. The `e20$rmsea` and optional `e20$cfi` entries give
+availability and provenance as in
+[`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md).
+`trace` records accepted states. Optional `lavaan_fits` contains
+conditional fits. With `configural_diagnostics = "yuan2005"`,
 `diagnostics$configural_yuan2005` is the selected Yuan 2005 configural
 table; `"yuan"` or `"yuan2015"` instead returns
 `diagnostics$configural_yuan2015` with the Yuan 2015 columns. Both
@@ -138,6 +153,22 @@ the retained configural lavaan fits. Profile statuses include
 and `initial_profile_failed`.
 
 ## Details
+
+With `profile_e20 = TRUE`, scalar e20 uses the full mean–covariance
+residual spectrum, including its cross-covariances, with common ratios
+and contrasts held fixed. This is an experimental extension to mean
+restrictions. The package fits the metric reference internally on the
+same cohort and takes the difference of the corrected sums at the
+certified n-weighted scalar and metric endpoints. See
+[`cluster_metric()`](https://marklhc.github.io/clustinvar/reference/cluster_metric.md)
+for the structure of `profile$fit_indices$e20`, the strict cohort rule,
+and the nominal tail. The comparison is stored in
+`profile$e20_comparisons$vs_metric`; it is not an LR test and does not
+change standard inference. Absolute e20 RMSEA and, if
+`cfi_robust = TRUE`, absolute e20 CFI use the joint scalar trace and df
+and the uncorrected same-case independence baseline for CFI. Like the
+scalar e20 endpoint itself, these descriptive indices extrapolate to
+mean restrictions.
 
 The common coordinates are the loading ratios `lambda_i/lambda_marker`
 and intercept contrasts `nu_i - (lambda_i/lambda_marker) * nu_marker`
@@ -250,5 +281,11 @@ cfg <- cluster_fit(dat, cluster = "country", model = model,
   store.vcov = TRUE, return_lavaan = TRUE,
   swain_correction = FALSE, adjust = NULL)
 scalar <- cluster_scalar(cfg, marker = "item1")
+cfg_mlm <- cluster_fit(dat, cluster = "country", model = model,
+  constraint = "none", estimator = "MLM", likelihood = "wishart",
+  meanstructure = TRUE, return_lavaan = TRUE)
+e20 <- cluster_scalar(cfg_mlm, marker = "item1", profile_e20 = TRUE,
+  cfi_robust = TRUE)$profile$fit_indices$e20
+e20[c("rmsea_robust", "cfi_robust")]
 } # }
 ```
