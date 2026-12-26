@@ -356,6 +356,11 @@ print.cluster_fit <- function(x, digits = 3, ...) {
         header <- paste0(header, ", likelihood = normal")
     }
     cat(header, "\n", sep = "")
+    partial <- attr(x, "cluster_partial", exact = TRUE)
+    if (length(partial)) {
+        cat("Cluster-local loadings:", paste(partial, collapse = ", "), "\n")
+        cat("Fit statistics are conditional on the reused reference estimates.\n")
+    }
 
     formatted <- x
     num_cols <- vapply(formatted, is.numeric, logical(1))

@@ -410,7 +410,7 @@ test_that("standalone Yuan 2005 diagnostics require public ordinary-ML Yuan 2005
 
 test_that("unsupported invariance options are identified without forcing dots", {
     expect_error(cluster_invariance(group.equal = stop("forced"), missing = stop("forced")),
-                 "Unknown arguments: `group.equal`, `missing`.*Use `cluster.equal`")
+                 "Unknown arguments: `group.equal`, `missing`.*Use `cluster_equal`")
     expect_error(cluster_invariance(typo = ), "Unknown arguments: `typo`")
     expect_error(cluster_invariance(
         NULL, NULL, NULL, "none", NULL, "md", NULL, 0L, list(), TRUE,

@@ -54,13 +54,13 @@ Two things to keep in mind:
 - The built-in profile likelihood-ratio tests use the **configural** model as the baseline. The scalar profile test therefore assesses loading and intercept equality jointly.
 - The tests are likelihood-ratio comparisons, reported only after the profile reaches `"score_converged"`, the configural and conditional endpoints pass their checks, and the discrepancy difference is valid. Metric profiles also require valid global expected information. If `profile$likelihood_ratio` is `NULL`, read `profile$likelihood_ratio_note` before tabulating a test.
 
-Both models use `trstprl` (trust in parliament) to set the factor scale, and factor variances may differ across countries. Metric models estimate country-specific item intercepts and fix factor means to zero; scalar models instead allow country factor means to differ. Passing the stored `configural` result, as below, avoids refitting it; calls based on raw data or moment input refit the configural stage for the requested `cluster.equal` level.
+Both models use `trstprl` (trust in parliament) to set the factor scale, and factor variances may differ across countries. Metric models estimate country-specific item intercepts and fix factor means to zero; scalar models instead allow country factor means to differ. Passing the stored `configural` result, as below, avoids refitting it; calls based on raw data or moment input refit the configural stage for the requested `cluster_equal` level. Existing calls using `cluster.equal` still work, but do not supply both names.
 
 ```{r invariance}
-metric_fit <- cluster_invariance(configural, cluster.equal = "loadings",
+metric_fit <- cluster_invariance(configural, cluster_equal = "loadings",
   marker = "trstprl")
 scalar_fit <- cluster_invariance(configural,
-  cluster.equal = c("loadings", "intercepts"), marker = "trstprl",
+  cluster_equal = c("loadings", "intercepts"), marker = "trstprl",
   max_steps = 30)
 metric <- metric_fit$result
 scalar <- scalar_fit$result
@@ -79,6 +79,16 @@ round(scalar$common$final, 3)
 ```
 
 Check `profile$likelihood_ratio` directly; if it is `NULL`, read `profile$likelihood_ratio_note` for the reason. `common$final` holds the shared parameter estimates (the common loadings for metric; common loadings and intercept contrasts for scalar). Scalar `intercept_` values are contrasts relative to the marker, whose intercept is set to zero.
+
+For partial metric invariance, pass `cluster_partial = "f =~ y4"` (using the
+factor and item names in your model) with `cluster_equal = "loadings"`. That
+loading becomes cluster-specific and is omitted from `common$final`; keep
+the marker and at least one shared nonmarker loading. Ordinary ML Wishart
+profiles can be compared with `anova(configural_fit, partial_fit, metric_fit)`
+when all endpoints use the same cohort and the constrained endpoints use the
+same marker. MD also supports partial metric tests but not these sequential
+likelihood-ratio comparisons. Partial scalar models and robust partial
+profiles are not supported.
 
 To test whether equal intercepts worsen fit after imposing equal loadings, pass the full fits to `anova()`:
 
@@ -215,7 +225,7 @@ pool_cluster_chisq(cfg_mlmvs$configural, pooling = "satterthwaite",
   use_swain = FALSE)
 
 metric <- cluster_invariance(dat, cluster = "country", model = model,
-  cluster.equal = "loadings", marker = "trstprl", method = "md",
+  cluster_equal = "loadings", marker = "trstprl", method = "md",
   estimator = "MLM")
 metric$result$md
 ```
@@ -240,12 +250,12 @@ cfg_fiml <- cluster_fit(dat, cluster = "country", model = model,
   store.vcov = TRUE, swain_correction = FALSE)
 
 scalar_fiml <- cluster_invariance(cfg_fiml,
-  cluster.equal = c("loadings", "intercepts"), marker = "trstprl",
+  cluster_equal = c("loadings", "intercepts"), marker = "trstprl",
   method = "md")
 scalar_fiml$result$md
 ```
 
-Use `cluster.equal = "loadings"` for metric MD. The configural omnibus remains
+Use `cluster_equal = "loadings"` for metric MD. The configural omnibus remains
 unavailable with FIML. The Wald test uses the FIML estimates and their robust
 covariance; that covariance does not correct bias from a misspecified
 missing-data model.

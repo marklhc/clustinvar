@@ -119,6 +119,12 @@ cluster_lrt <- function(fit0, fit1, swain_correction = TRUE, adjust = "BH") {
 
     .reject_fiml_sb_inference(fit0)
     .reject_fiml_sb_inference(fit1)
+    if (length(attr(fit0, "cluster_partial", exact = TRUE)) ||
+        length(attr(fit1, "cluster_partial", exact = TRUE))) {
+        stop("`cluster_lrt()` does not support partial metric reference fits. ",
+             "For distributed partial metric profiles, use `anova()` on ",
+             "`cluster_invariance()` results.", call. = FALSE)
+    }
     fits0 <- .stored_cluster_lavaan_fits(fit0)
     fits1 <- .stored_cluster_lavaan_fits(fit1)
     if (is.null(fits0)) {

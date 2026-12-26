@@ -1,5 +1,17 @@
 # clustinvar 0.1.0.9000 (development version)
 
+* `cluster_invariance()` uses `cluster_equal`; the old `cluster.equal` name
+  and the existing positional interface still work. `cluster_invariance()`
+  and `cluster_metric()` support partial metric invariance through
+  `cluster_partial = "f =~ y4"` (ordinary or robust MD, or ordinary ML
+  Wishart profiles). `anova()` compares nested ordinary profiles, including
+  configural, partial metric, and full metric endpoints.
+* `cluster_fit(constraint = "loadings")` accepts the same loading exceptions
+  for ordinary listwise ML with marker-identified single-factor references.
+  These fits use reference estimates as plug-ins, not jointly estimated
+  common loadings; pooling and nested LRTs for these reference fits are not
+  supported. Partial scalar invariance is not yet implemented.
+
 * `profile_e20 = TRUE` adds experimental same-cohort metric–configural
   and scalar–metric e20 diagnostics for eligible MLM Wishart profiles.
   The differences are signed and have nominal chi-square tails only for

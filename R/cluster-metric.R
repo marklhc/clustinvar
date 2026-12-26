@@ -6,12 +6,20 @@
 #' estimate when available and refines it using separate conditional cluster fits. For a
 #' single entry point covering the configural, metric, and scalar stages, see
 #' [cluster_invariance()]; a
-#' `cluster_invariance(..., cluster.equal = "none")$configural` result is a
+#' `cluster_invariance(..., cluster_equal = "none")$configural` result is a
 #' valid `x`. For scalar invariance (common loadings and intercept contrasts),
 #' see [cluster_scalar()].
 #'
 #' @param x A configural [cluster_fit()] result with stored lavaan fits.
 #' @param marker Observed indicator used to normalize the loading pattern.
+#' @param cluster_partial Optional character vector of loading exceptions,
+#'   such as `"f =~ y4"`. Every selected cluster estimates the listed loadings
+#'   freely; only the remaining nonmarker ratios are compared and estimated
+#'   in `common`. Each exception must name a free loading in every configural
+#'   fit. The normalization marker cannot be released, and at least one shared
+#'   nonmarker ratio must remain. `NULL` or `character(0)` fits full metric
+#'   invariance. Partial metric supports ordinary and robust MD, but profiles
+#'   require ordinary ML Wishart and do not support `control$retry_markers`.
 #' @param method `"md"` or `"profile"`.
 #' @param clusters Optional cluster IDs to select and re-estimate the pattern.
 #' @param max_steps Maximum scoring updates for the nominal profile. Zero is
@@ -323,8 +331,9 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
                            configural_diagnostics = NULL,
                            metric_rmsea_swain = FALSE,
                            cfi_robust = FALSE, cfi_robust_swain = FALSE,
-                           profile_e20 = FALSE) {
+                           profile_e20 = FALSE, cluster_partial = NULL) {
     call <- match.call()
+    cluster_partial <- .normalize_cluster_partial(cluster_partial)
     .reject_invariance_wrapper(x, "`x`")
     method <- match.arg(method)
     admissibility <- match.arg(admissibility)
@@ -349,8 +358,16 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
     configural_diagnostics <- .resolve_configural_diagnostics(configural_diagnostics)
     stored_diagnostics <- .invariance_configural_diagnostics(x, configural_diagnostics)
     controls <- .metric_control(control, metric_profile = method == "profile")
+    if (length(cluster_partial) && length(controls$retry_markers)) {
+        stop("Partial metric profiles do not support `control$retry_markers`.", call. = FALSE)
+    }
+    if (length(cluster_partial) && any(c(metric_rmsea_swain, cfi_robust, cfi_robust_swain, profile_e20))) {
+        stop("Robust profile fit indices and e20 are unavailable for partial metric models.",
+             call. = FALSE)
+    }
     collected <- .metric_collect(x, marker, profile = method == "profile",
-                                  admissibility = admissibility, allow_mlm = TRUE)
+                                  admissibility = admissibility, allow_mlm = TRUE,
+                                  cluster_partial = cluster_partial)
     summaries <- collected$summaries
     ids <- collected$ids
     covariance_mode <- collected$covariance_mode
@@ -444,6 +461,7 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
         result$diagnostics[[paste0("configural_", configural_diagnostics)]] <- stored_diagnostics
     }
     class(result) <- "cluster_metric"
+    if (length(cluster_partial)) result$cluster_partial <- cluster_partial
     result
 }
 
@@ -485,6 +503,9 @@ cluster_metric <- function(x, marker, method = c("profile", "md"),
 print.cluster_metric <- function(x, ...) {
     cat("<cluster_metric>", x$method, "method; marker =", x$marker,
         ";", length(x$cluster), "clusters\n")
+    if (length(x[["cluster_partial"]])) {
+        cat("Cluster-local loadings:", paste(x[["cluster_partial"]], collapse = ", "), "\n")
+    }
     if (identical(x$md$status, "unavailable")) {
         cat("Loading-ratio MD unavailable (see md$note).\n")
     } else {
@@ -623,7 +644,8 @@ summary.cluster_metric <- function(object, ...) object
 # summaries shared by metric and scalar MD and profiling. No refits happen here.
 .metric_collect <- function(x, marker, profile = FALSE, admissibility = "require",
                             verify_endpoint = profile, allow_mlm = FALSE,
-                            optional_mlm_covariance = FALSE) {
+                            optional_mlm_covariance = FALSE,
+                            cluster_partial = character()) {
     fits <- .stored_cluster_lavaan_fits(x)
     if (is.null(fits)) {
         stop(
@@ -673,6 +695,12 @@ summary.cluster_metric <- function(object, ...) object
         mlm_wishart <- allow_mlm && identical(opts$estimator.orig %||% opts$estimator, "MLM") &&
             identical(opts$likelihood, "wishart")
         use_profile <- profile || (optional_mlm_covariance && mlm_wishart)
+        if (profile && length(cluster_partial) &&
+            ((opts$estimator.orig %||% opts$estimator) %in% .robust_estimators ||
+             .is_scaled_estimator(opts))) {
+            stop("Partial metric profiles require ordinary ML Wishart; use `method = \"md\"` ",
+                 "for supported robust configural fits.", call. = FALSE)
+        }
         mode <- if (use_profile) {
             .metric_profile_options(opts, id, allow_mlm = allow_mlm)
         } else {
@@ -789,6 +817,9 @@ summary.cluster_metric <- function(object, ...) object
         canonical_vars <- indicator_order
         rows <- load_rows[match(canonical_vars, pt$rhs[load_rows])]
         if (anyNA(rows)) stop("Selected fits have differing indicator structures.", call. = FALSE)
+        partial_items <- if (length(cluster_partial)) {
+            pt$rhs[.cluster_partial_rows(pt, cluster_partial, marker)]
+        } else character()
         fixed_loadings <- canonical_vars[pt$free[rows] == 0L]
         factor_variance <- which(pt$op == "~~" & pt$lhs == factor & pt$rhs == factor)
         if (length(factor_variance) != 1L || length(fixed_loadings) > 1L ||
@@ -861,12 +892,13 @@ summary.cluster_metric <- function(object, ...) object
         }
         covload <- if (use_profile) tryCatch(load_cov(), error = identity) else load_cov()
         loadings <- lambda[c(marker, setdiff(canonical_vars, marker))]
-        md_inputs <- .metric_ratio_summary(loadings, covload, marker, id, optional = use_profile)
+        md_inputs <- .metric_ratio_summary(loadings, covload, marker, id, optional = use_profile,
+                                           exclude = partial_items)
         if (use_profile) {
             profile_inputs["loading_covariance"] <- list(if (!inherits(covload, "error")) covload)
             profile_inputs$loading_covariance_note <- if (inherits(covload, "error")) conditionMessage(covload)
         }
-        c(md_inputs, list(
+        c(md_inputs, if (length(partial_items)) list(partial_items = partial_items), list(
             loadings = loadings, factor = factor, indicators = canonical_vars,
             residual_pairs = pair_keys, residual_pair_names = residual_pair_names,
             mean_structure = mean_structure, moments = moments, marker = marker,
@@ -911,7 +943,11 @@ summary.cluster_metric <- function(object, ...) object
     if (all(is.finite(ratios))) ratios else NULL
 }
 
-.metric_ratio_summary <- function(lambda, covload, marker, id, optional = FALSE) {
+.metric_ratio_summary <- function(lambda, covload, marker, id, optional = FALSE,
+                                  exclude = character()) {
+    # Subsetting before the delta method obtains the marginal covariance of
+    # the shared ratios, not the covariance conditional on local loadings.
+    lambda <- lambda[!names(lambda) %in% exclude]
     compute <- function() {
         if (inherits(covload, "error")) stop(covload)
         ratio <- .metric_ratios(lambda, marker)

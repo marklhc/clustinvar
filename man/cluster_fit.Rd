@@ -20,7 +20,8 @@
   return_lavaan = FALSE,
   fit_function_args = list(),
   ...,
-  small_sample_correction = "swain"
+  small_sample_correction = "swain",
+  cluster_partial = NULL
 )
 
 cluster_fit(x = NULL, ...)
@@ -34,7 +35,8 @@ cluster_fit(x = NULL, ...)
   adjust = "BH",
   return_lavaan = FALSE,
   ...,
-  small_sample_correction = "swain"
+  small_sample_correction = "swain",
+  cluster_partial = NULL
 )
 
 \method{cluster_fit}{default}(
@@ -50,7 +52,8 @@ cluster_fit(x = NULL, ...)
   adjust = "BH",
   return_lavaan = FALSE,
   ...,
-  small_sample_correction = "swain"
+  small_sample_correction = "swain",
+  cluster_partial = NULL
 )
 }
 \arguments{
@@ -115,7 +118,7 @@ means), \code{"lv.variances"} (metric plus fixed latent variances),
 covariance fit, with means handled subject to the reference restrictions).
 Supply one level rather than a combination. To estimate a common scalar
 pattern across clusters, use \code{\link[=cluster_invariance]{cluster_invariance()}} with
-\code{cluster.equal = c("loadings", "intercepts")}. Covariance-moment input
+\code{cluster_equal = c("loadings", "intercepts")}. Covariance-moment input
 currently supports only \code{"none"}.}
 
 \item{swain_correction}{A single \code{TRUE} or \code{FALSE}. If
@@ -181,6 +184,21 @@ observations (see Details).}
 Yuan 2005/Herzog–Boomsma correction), or \code{"yuan2017"} (Yuan, Yang, and
 Jiang, 2017). If both selectors are supplied,
 \code{swain_correction} must be \code{TRUE} for \code{"swain"} and \code{FALSE} otherwise.}
+
+\item{cluster_partial}{Optional character vector of loading exceptions, such
+as \code{"f =~ y4"}, applied to every cluster with \code{constraint = "loadings"}.
+The listed loadings are estimated locally; the remaining loadings are
+fixed to reference estimates (not jointly estimated across clusters).
+Requires a continuous, untied, marker-identified single-factor CFA and
+ordinary listwise ML without reference or local parameter bounds.
+Keep at least one free reference loading constrained,
+in addition to the fixed marker. \code{NULL} or \code{character(0)} leaves the full
+constraint unchanged. Partial scalar, moment input, and reference-based
+partial metric pooling and nested LRTs are unsupported. Per-cluster
+reference tails treat reused estimates as fixed (conditional diagnostics).
+For these fits, omitting \code{likelihood} uses the package's Wishart default;
+explicitly passing \code{"default"} uses lavaan's default for the chosen
+\code{mimic} option.}
 
 \item{sample.cov}{A named covariance matrix for one cluster, or a named list
 of covariance matrices for multiple clusters. Matrices should use the

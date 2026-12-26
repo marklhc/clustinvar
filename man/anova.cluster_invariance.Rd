@@ -10,8 +10,10 @@
 \item{object}{The least restricted \code{\link[=cluster_invariance]{cluster_invariance()}} result.}
 
 \item{...}{One or two more \code{cluster_invariance} results, in order of
-increasing restriction: configural, metric, scalar. Levels may be
-skipped, so configural versus scalar is also supported.}
+increasing restriction: configural, partial metric, full metric, scalar.
+Levels may be skipped. Two metric models must have strictly nested sets
+of shared loadings; comparisons involving partial metric require the
+same normalization marker at constrained endpoints.}
 }
 \value{
 An \code{anova} data frame with one row per model, global \code{Df} and
@@ -35,7 +37,7 @@ profile tolerances, even if looser controls were used for fitting.
 MD, robust ML, and unrestricted sensitivity profiles are not supported.
 Conditional fits need not be retained for
 profiles that recorded final-fit interiority. Different normalization
-markers are allowed if both fitted loading patterns can be expressed
+markers are allowed for full metric/scalar fits if both loading patterns can be expressed
 stably using either marker.
 
 The test subtracts consecutive unrounded global discrepancies and

@@ -17,7 +17,8 @@ cluster_metric(
   metric_rmsea_swain = FALSE,
   cfi_robust = FALSE,
   cfi_robust_swain = FALSE,
-  profile_e20 = FALSE
+  profile_e20 = FALSE,
+  cluster_partial = NULL
 )
 }
 \arguments{
@@ -74,6 +75,15 @@ Independent of the configural and absolute RMSEA Swain switches.}
 scalar profile; available for verified continuous, unweighted, listwise
 MLM Wishart fits with retained configural cases and score-converged,
 interior endpoints. Conditional lavaan fits need not be returned.}
+
+\item{cluster_partial}{Optional character vector of loading exceptions,
+such as \code{"f =~ y4"}. Every selected cluster estimates the listed loadings
+freely; only the remaining nonmarker ratios are compared and estimated
+in \code{common}. Each exception must name a free loading in every configural
+fit. The normalization marker cannot be released, and at least one shared
+nonmarker ratio must remain. \code{NULL} or \code{character(0)} fits full metric
+invariance. Partial metric supports ordinary and robust MD, but profiles
+require ordinary ML Wishart and do not support \code{control$retry_markers}.}
 }
 \value{
 An object of class \code{cluster_metric}. \code{common} holds MD and final
@@ -151,7 +161,7 @@ delta-method covariance matrices. The profile method starts at that MD
 estimate when available and refines it using separate conditional cluster fits. For a
 single entry point covering the configural, metric, and scalar stages, see
 \code{\link[=cluster_invariance]{cluster_invariance()}}; a
-\code{cluster_invariance(..., cluster.equal = "none")$configural} result is a
+\code{cluster_invariance(..., cluster_equal = "none")$configural} result is a
 valid \code{x}. For scalar invariance (common loadings and intercept contrasts),
 see \code{\link[=cluster_scalar]{cluster_scalar()}}.
 }

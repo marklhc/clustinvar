@@ -30,13 +30,15 @@ cluster_invariance(
   cfi_robust = FALSE,
   cfi_robust_swain = FALSE,
   fit_measures = NULL,
-  profile_e20 = FALSE
+  profile_e20 = FALSE,
+  cluster_partial = NULL,
+  cluster_equal = "none"
 )
 }
 \arguments{
 \item{data}{A data frame containing the observed variables and cluster IDs;
 an existing configural \code{\link[=cluster_fit]{cluster_fit()}} object (\code{constraint = "none"}, with
-lavaan fits retained via \code{return_lavaan = TRUE} when \code{cluster.equal}
+lavaan fits retained via \code{return_lavaan = TRUE} when \code{cluster_equal}
 requests metric or scalar models; \code{cluster}, \code{model}, and the moment
 arguments must then be \code{NULL}); or \code{NULL} when supplying the
 covariance-moment arguments (leave \code{cluster} unspecified and supply
@@ -53,13 +55,8 @@ single-factor CFA. The lavaan model and data restrictions described in
 \code{\link[=cluster_fit]{cluster_fit()}} also apply here; in particular, reshape long repeated-measures
 data to wide format before fitting an ordinary repeated-measures CFA.}
 
-\item{cluster.equal}{Character vector selecting the invariance level:
-\code{character(0)} or \code{"none"} (configural), \code{"loadings"} (metric), or
-\code{c("loadings", "intercepts")} (scalar). Names follow lavaan's
-\code{group.equal} vocabulary but are interpreted by this package, because
-passing them to single-cluster fits cannot impose equality across
-clusters. Additional \code{group.equal} values such as \code{"residuals"} are not
-yet supported and are rejected with an error.}
+\item{cluster.equal}{Legacy alias for \code{cluster_equal}. Do not
+supply both names, even if their values agree.}
 
 \item{marker}{For metric and scalar models, the observed indicator that
 normalizes the common loading (and intercept) pattern.}
@@ -105,7 +102,7 @@ readjusted: existing Swain columns are preserved even with \code{FALSE}, and
 explicit \code{TRUE} requires a stored \code{chisq.scaled.swain} column for robust fits.}
 
 \item{...}{Reserved; additional arguments are not accepted. Use
-\code{cluster.equal}, not lavaan's \code{group.equal}, to select the invariance level.}
+\code{cluster_equal}, not lavaan's \code{group.equal}, to select the invariance level.}
 
 \item{estimator}{Optional estimator for raw-data configural fits. \code{NULL}
 (ordinary ML) preserves the current behavior. Supported robust aliases are
@@ -173,6 +170,19 @@ models are refitted or missing pooling components restored.}
 scalar profile; available for verified continuous, unweighted, listwise
 MLM Wishart fits with retained configural cases and score-converged,
 interior endpoints. Conditional lavaan fits need not be returned.}
+
+\item{cluster_partial}{Optional loading exceptions for a metric model,
+e.g., \code{"f =~ y4"}. The same exceptions apply to every selected cluster;
+see \code{\link[=cluster_metric]{cluster_metric()}} for validation and method support. Nonempty
+exceptions are not supported for configural or scalar models.}
+
+\item{cluster_equal}{Character vector selecting the invariance level:
+\code{character(0)} or \code{"none"} (configural), \code{"loadings"} (metric), or
+\code{c("loadings", "intercepts")} (scalar). Names follow lavaan's
+\code{group.equal} vocabulary but are interpreted by this package, because
+passing them to single-cluster fits cannot impose equality across
+clusters. Additional \code{group.equal} values such as \code{"residuals"} are not
+yet supported and are rejected with an error.}
 }
 \value{
 A list of class \code{cluster_invariance} with elements \code{call} (the
@@ -351,14 +361,14 @@ versus scalar.
 \dontrun{
 cfg <- cluster_invariance(dat, cluster = "country", model = model)
 metric <- cluster_invariance(cfg$configural,
-  cluster.equal = "loadings", marker = "item1")
+  cluster_equal = "loadings", marker = "item1")
 scalar <- cluster_invariance(dat, cluster = "country", model = model,
-  cluster.equal = c("loadings", "intercepts"), marker = "item1")
+  cluster_equal = c("loadings", "intercepts"), marker = "item1")
 anova(metric, scalar)
 anova(cfg, metric, scalar)
 # Covariance-moment input
 moment_fit <- cluster_invariance(model = model,
   sample.cov = covariances, sample.mean = means, sample.nobs = sizes,
-  cluster.equal = "loadings", marker = "item1")
+  cluster_equal = "loadings", marker = "item1")
 }
 }
