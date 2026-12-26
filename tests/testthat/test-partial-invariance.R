@@ -18,6 +18,126 @@ partial_configural <- function() {
     })
 }
 
+fixed_factor_data <- function(n = c(360, 460, 530)) {
+    withr::with_seed(158, {
+        do.call(rbind, lapply(seq_along(n), function(g) {
+            a <- c(c(.65, 1.05, 1.38)[g], 1.2, .82, .68, .92)
+            eta <- (rchisq(n[g], df = 5) - 5) / sqrt(10) * c(.70, 1.05, 1.50)[g]
+            y <- outer(eta, a) + matrix(rnorm(n[g] * 5, sd = .56), n[g])
+            setNames(data.frame(site = g, y), c("site", paste0("y", 1:5)))
+        }))
+    })
+}
+
+test_that("automatic metric ML profiles match full and partial fixed-factor lavaan", {
+    # Use equal group sizes for parameter comparisons so that the distributed
+    # ordinary n-1 objective and lavaan's n weighting are proportional.
+    dat <- fixed_factor_data(rep(460, 3))
+    cfg <- cluster_invariance(dat, "site", partial_model, std.lv = TRUE,
+        swain_correction = FALSE)
+    cfg_fits <- cluster_lavaan_fits(cfg$configural)
+    expect_true(all(vapply(cfg_fits, function(fit) {
+        pt <- lavaan::parTable(fit)
+        psi <- pt$lhs == "f" & pt$op == "~~" & pt$rhs == "f"
+        all(pt$free[pt$op == "=~"] > 0) && pt$free[psi] == 0 && pt$est[psi] == 1
+    }, logical(1))))
+    for (exceptions in list(character(), "f =~ y1")) {
+        control <- list(score_tolerance = 1e-8, objective_tolerance = 1e-9)
+        out <- cluster_invariance(cfg$configural, cluster_equal = "loadings",
+            cluster_partial = exceptions, control = control)
+        result <- out$result
+        ref <- lavaan::cfa(partial_model, dat, group = "site", std.lv = TRUE,
+            meanstructure = TRUE, likelihood = "wishart", group.equal = "loadings",
+            group.partial = exceptions)
+        estimates <- lavaan::lavInspect(ref, "est")
+        marker <- result$marker
+        expect_identical(result$identification, "automatic_marker")
+        expect_true(marker %in% paste0("y", 1:5))
+        if (length(exceptions)) expect_false(identical(marker, "y1"))
+        expect_output(print(result), "automatic internal marker")
+        expect_identical(result$md$status, "unavailable")
+        expect_null(result$common$md)
+        expect_identical(result$profile$status, "score_converged")
+        expect_equal(result$profile$final_chisq, unname(lavaan::fitMeasures(ref, "chisq")),
+            tolerance = 1e-6)
+        expect_equal(result$profile$likelihood_ratio$df, (4 - length(exceptions)) * 2)
+        expect_equal(stats::anova(cfg, out)$Df[2L], unname(lavaan::fitMeasures(ref, "df")))
+        for (g in seq_along(estimates)) {
+            mg <- estimates[[g]]
+            cond <- lavaan::lavInspect(result$lavaan_fits[[g]], "est")
+            expect_equal(cond$psi["f", "f"],
+                mg$psi["f", "f"] * mg$lambda[marker, "f"]^2, tolerance = 1e-5)
+            expect_equal(cond$lambda[, "f"][rownames(mg$lambda)],
+                mg$lambda[, "f"] / mg$lambda[marker, "f"], tolerance = 1e-5)
+        }
+        expect_gt(estimates[[3]]$psi["f", "f"], 2 * estimates[[1]]$psi["f", "f"])
+        explicit <- cluster_metric(cfg$configural, marker, cluster_partial = exceptions,
+            control = control)
+        expect_true(is.finite(explicit$md$Q))
+        expect_equal(result$profile$likelihood_ratio, explicit$profile$likelihood_ratio)
+    }
+})
+
+test_that("automatic metric MLM profiles match full and partial fixed-factor SB2001", {
+    dat <- fixed_factor_data()
+    dat$y4[c(2, 405, 900)] <- NA_real_
+    joint <- list(model = partial_model, data = dat, group = "site", std.lv = TRUE,
+        meanstructure = TRUE, estimator = "MLM", likelihood = "wishart", missing = "listwise")
+    configural <- do.call(lavaan::cfa, joint)
+    sb_trace <- function(fit) lavaan::lavInspect(fit, "test")$satorra.bentler$trace.UGamma
+    for (exceptions in list(character(), "f =~ y1")) {
+        out <- cluster_invariance(dat, "site", partial_model, std.lv = TRUE,
+            cluster_equal = "loadings", cluster_partial = exceptions,
+            estimator = "MLM", likelihood = "wishart", swain_correction = FALSE)
+        ref <- do.call(lavaan::cfa, c(joint, list(group.equal = "loadings",
+            group.partial = exceptions)))
+        comparison <- lavaan::lavTestLRT(configural, ref, method = "satorra.bentler.2001")
+        scaled <- out$result$profile$likelihood_ratio_scaled
+        expect_identical(out$result$identification, "automatic_marker")
+        expect_identical(scaled$status, "ok")
+        expect_equal(scaled$df, (4 - length(exceptions)) * 2)
+        expect_equal(scaled$statistic, comparison$`Chisq diff`[2L], tolerance = 3e-6)
+        expect_equal(scaled$configural_trace, sb_trace(configural), tolerance = 1e-6)
+        expect_equal(scaled$metric_trace, sb_trace(ref), tolerance = 1e-6)
+        expect_equal(scaled$joint_metric_chisq, unname(lavaan::fitMeasures(ref, "chisq")),
+            tolerance = 1e-6)
+    }
+})
+
+test_that("automatic identification preserves input and explicit-marker contracts", {
+    dat <- fixed_factor_data()
+    dat_by_site <- split(dat[-1], dat$site)
+    args <- list(model = partial_model, cluster_equal = "loadings",
+        cluster_partial = "f =~ y1", swain_correction = FALSE)
+    raw <- do.call(cluster_invariance, c(args, list(data = dat, cluster = "site", std.lv = TRUE)))
+    moments <- do.call(cluster_invariance, c(args, list(std.lv = TRUE,
+        sample.cov = lapply(dat_by_site, stats::cov), sample.mean = lapply(dat_by_site, colMeans),
+        sample.nobs = vapply(dat_by_site, nrow, integer(1)))))
+    stored <- cluster_fit(dat, "site", partial_model, constraint = "none", std.lv = TRUE,
+        swain_correction = FALSE, return_lavaan = TRUE)
+    reused <- cluster_invariance(stored, cluster_equal = "loadings", cluster_partial = "f =~ y1")
+    for (out in list(moments, reused)) {
+        expect_identical(out$result$marker, raw$result$marker)
+        expect_equal(out$result$profile$likelihood_ratio, raw$result$profile$likelihood_ratio,
+            tolerance = 1e-6)
+    }
+    expect_error(cluster_invariance(stored, std.lv = FALSE), "Omit `std.lv`")
+    expect_error(cluster_invariance(dat, "site", partial_model, std.lv = 1), "`std.lv`")
+    expect_error(cluster_invariance(stored, cluster_equal = "loadings", method = "md"),
+        "marker")
+    expect_error(cluster_metric(stored, method = "md"), "required for metric MD")
+    expect_error(cluster_invariance(stored, cluster_equal = c("loadings", "intercepts")),
+        "marker")
+    expect_error(cluster_metric(stored, cluster_partial = paste("f =~", paste0("y", 1:4))),
+        "at least two shared")
+    expect_error(cluster_metric(stored, marker = "y1", cluster_partial = "f =~ y1"),
+        "fixed or marker")
+    expect_error(cluster_metric(partial_configural()$configural, cluster_partial = "f =~ y1"),
+        "fixed or marker")
+    expect_identical(cluster_metric(partial_configural()$configural)$identification,
+        "automatic_marker")
+})
+
 test_that("ordinary partial metric profiles match joint lavaan ML", {
     dat <- partial_data()
     cfg <- partial_configural()
@@ -97,14 +217,45 @@ test_that("partial metric MD uses the marginal shared-ratio covariance", {
         expect_equal(fit$md$Q, q)
         expect_equal(fit$md$df, 6)
     }
-    expect_error(cluster_metric(robust, "y1", cluster_partial = "f =~ y4"),
-        "Partial metric profiles require ordinary ML Wishart")
-
     # A one-coordinate information matrix must stay a matrix throughout.
     one <- cluster_metric(partial_configural()$configural, "y1",
         cluster_partial = c("f =~ y2", "f =~ y3", "f =~ y4"))
     expect_equal(one$profile$likelihood_ratio$df, 2)
     expect_identical(names(one$common$final), "y5")
+})
+
+test_that("partial metric MLM profiles match joint lavaan SB2001", {
+    dat <- partial_data()
+    # Increase heterogeneity in a shared loading so the absolute index is
+    # positive rather than merely agreeing with lavaan after truncation.
+    dat$y2 <- dat$y2 + 0.14 * dat$site * dat$y1
+    dat$y2[c(2, 405, 900)] <- NA_real_
+    distributed <- cluster_invariance(dat, "site", partial_model,
+        cluster_equal = "loadings", marker = "y1", cluster_partial = "f =~ y4",
+        estimator = "MLM", likelihood = "wishart", swain_correction = FALSE, max_steps = 0)
+    joint <- list(model = partial_model, data = dat, group = "site",
+        meanstructure = TRUE, estimator = "MLM", likelihood = "wishart", missing = "listwise")
+    configural <- do.call(lavaan::cfa, joint)
+    target <- do.call(lavaan::cfa, c(joint, list(group.equal = "loadings",
+        group.partial = "f =~ y4")))
+    comparison <- lavaan::lavTestLRT(configural, target, method = "satorra.bentler.2001")
+    sb_trace <- function(fit) lavaan::lavInspect(fit, "test")$satorra.bentler$trace.UGamma
+
+    p <- distributed$result$profile
+    expect_null(p[["likelihood_ratio"]])
+    scaled <- p$likelihood_ratio_scaled
+    expect_identical(scaled$status, "ok")
+    expect_equal(scaled$df, 6)
+    expect_equal(scaled$statistic, comparison$`Chisq diff`[2], tolerance = 1e-6)
+    expect_equal(scaled$p_value, comparison$`Pr(>Chisq)`[2], tolerance = 1e-5)
+    expect_equal(scaled$configural_trace, sb_trace(configural), tolerance = 1e-6)
+    expect_equal(scaled$metric_trace, sb_trace(target), tolerance = 1e-6)
+    expect_equal(scaled$joint_metric_chisq, unname(lavaan::fitMeasures(target, "chisq")),
+        tolerance = 1e-6)
+    expect_identical(distributed$result$cluster, c("1", "2", "3"))
+    expect_gt(p$fit_indices$rmsea_robust, 0)
+    expect_equal(p$fit_indices$rmsea_robust, unname(lavaan::fitMeasures(target, "rmsea.robust")),
+        tolerance = 1e-6)
 })
 
 test_that("partial scope and cluster_equal compatibility are explicit", {

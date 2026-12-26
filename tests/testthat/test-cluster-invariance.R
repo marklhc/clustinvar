@@ -654,7 +654,7 @@ test_that("cluster_invariance input validation", {
     expect_error(cluster_invariance(dat, cluster = "country", model = model,
         cluster.equal = "lv.variances"), "cluster.equal")
     expect_error(cluster_invariance(dat, cluster = "country", model = model,
-        cluster.equal = "loadings"), "marker")
+        cluster.equal = "loadings", method = "md"), "marker")
     expect_error(cluster_invariance(model = model, sample.cov = covs,
         sample.nobs = sizes, cluster.equal = c("loadings", "intercepts"),
         marker = "y1"), "mean")

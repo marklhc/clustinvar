@@ -1,10 +1,21 @@
 # clustinvar 0.1.0.9000 (development version)
 
+* `cluster_invariance(std.lv = TRUE)` requests fixed-factor identification
+  for fresh raw-data or covariance-moment configural fits. Full and partial
+  metric profiles now accept `marker = NULL` (the default) and report the
+  shared internal marker used for estimates and conditional fits. Regular
+  likelihood endpoints leave relative factor variances free across clusters.
+  This is not a fixed-factor parameterization of the metric estimates.
+  MD Wald reporting and scalar models still require an explicit marker.
 * `cluster_invariance()` uses `cluster_equal`; the old `cluster.equal` name
   and the existing positional interface still work. `cluster_invariance()`
   and `cluster_metric()` support partial metric invariance through
   `cluster_partial = "f =~ y4"` (ordinary or robust MD, or ordinary ML
-  Wishart profiles). `anova()` compares nested ordinary profiles, including
+  and MLM Wishart profiles). Verified MLM profiles report a distributed
+  Satorra–Bentler (2001) test against configural invariance, even if the
+  auxiliary nominal profile did not produce an LR. Robust partial-to-full
+  tests and optional CFI, Swain, and e20 profile indices for partial metric
+  are deferred. `anova()` compares nested ordinary profiles, including
   configural, partial metric, and full metric endpoints.
 * `cluster_fit(constraint = "loadings")` accepts the same loading exceptions
   for ordinary listwise ML with marker-identified single-factor references.

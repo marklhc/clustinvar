@@ -32,7 +32,8 @@ cluster_invariance(
   fit_measures = NULL,
   profile_e20 = FALSE,
   cluster_partial = NULL,
-  cluster_equal = "none"
+  cluster_equal = "none",
+  std.lv = NULL
 )
 }
 \arguments{
@@ -59,7 +60,9 @@ data to wide format before fitting an ordinary repeated-measures CFA.}
 supply both names, even if their values agree.}
 
 \item{marker}{For metric and scalar models, the observed indicator that
-normalizes the common loading (and intercept) pattern.}
+normalizes the common loading (and intercept) pattern. \code{NULL} lets a
+metric profile choose an internal marker; scalar models and metric MD
+require an explicit marker. See \code{\link[=cluster_metric]{cluster_metric()}}.}
 
 \item{method}{For metric and scalar models, \code{"profile"} (default) or \code{"md"};
 see \code{\link[=cluster_metric]{cluster_metric()}}.}
@@ -174,7 +177,9 @@ interior endpoints. Conditional lavaan fits need not be returned.}
 \item{cluster_partial}{Optional loading exceptions for a metric model,
 e.g., \code{"f =~ y4"}. The same exceptions apply to every selected cluster;
 see \code{\link[=cluster_metric]{cluster_metric()}} for validation and method support. Nonempty
-exceptions are not supported for configural or scalar models.}
+exceptions are not supported for configural or scalar models. For MLM
+Wishart profiles, the scaled test compares configural against partial
+metric; robust partial-to-full comparisons and \code{anova()} are unsupported.}
 
 \item{cluster_equal}{Character vector selecting the invariance level:
 \code{character(0)} or \code{"none"} (configural), \code{"loadings"} (metric), or
@@ -183,6 +188,14 @@ exceptions are not supported for configural or scalar models.}
 passing them to single-cluster fits cannot impose equality across
 clusters. Additional \code{group.equal} values such as \code{"residuals"} are not
 yet supported and are rejected with an error.}
+
+\item{std.lv}{Configural identification for fresh raw-data or covariance-moment
+input. \code{TRUE} requests lavaan's fixed-factor scaling separately in each
+cluster; \code{NULL} (default) or \code{FALSE} uses lavaan's default identification.
+Omit this option with stored fits; their identification is reused as is.
+This does not change the parameterization of metric or scalar results.
+For a metric profile releasing the default first indicator, use
+\code{std.lv = TRUE} with a model that leaves all loadings free.}
 }
 \value{
 A list of class \code{cluster_invariance} with elements \code{call} (the
