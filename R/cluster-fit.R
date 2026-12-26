@@ -190,13 +190,15 @@
 #' @param verify_zero_df Logical. Whether to check that a zero-df covariance
 #'   model spans the full covariance moment space.
 #' @param check_identification Logical. Whether to verify local identification
-#'   of the conditional scalar model.
+#'   of the conditional constrained model.
 #' @param check_yuan2005 Logical. Whether to collect eligibility and dimensions
 #'   for public Yuan 2005 from the effective fit.
 #' @param check_yuan2015 Logical. Whether to verify the effective local test
 #'   for the Yuan, Tian, and Yanagihara (2015) correction.
 #' @param check_yuan2017 Logical. Whether to retain the optional SB-FIML
 #'   spectrum for the complete-data Yuan 2017 correction.
+#' @param check_reference_partial Logical. Whether to verify effective
+#'   options before extracting statistics from a partial reference fit.
 #'
 #' @return A list with:
 #'   * `fm`: Named numeric vector of fit measures (or `NULL` if fitting failed).
@@ -234,7 +236,8 @@
     check_identification = FALSE,
     check_yuan2005 = FALSE,
     check_yuan2015 = FALSE,
-    check_yuan2017 = FALSE
+    check_yuan2017 = FALSE,
+    check_reference_partial = FALSE
 ) {
     n_j <- nrow(data_j)
     fiml_sb_test <- identical(chisq_family$family, "fiml.sb")
@@ -308,6 +311,11 @@
     )
     custom_scope <- length(.custom_lavaan_fitter_formals(fit_function)) > 0L
     if (custom_scope) .reject_unsupported_lavaan_scope(fit = cluster_result)
+    if (check_reference_partial && inherits(cluster_result, "lavaan")) {
+        .check_reference_partial_options(lavaan::lavInspect(cluster_result, "options"),
+            expected_likelihood = if (is_wishart) "wishart" else "normal",
+            pt = lavaan::parTable(cluster_result))
+    }
 
     fallback_triggered <- FALSE
     if (!.is_valid_cluster_fit(cluster_result, is_scaled) &&
@@ -348,7 +356,7 @@
             qr(derivative)$rank == ncol(derivative)
         }, error = function(e) FALSE)
         if (!identified) {
-            reason <- "Local identification could not be verified for the scalar model"
+            reason <- "Local identification could not be verified for the constrained model"
             return(list(
                 fm = NULL,
                 fit = cluster_result,

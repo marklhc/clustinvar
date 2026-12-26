@@ -35,8 +35,22 @@
 #'   covariance fit, with means handled subject to the reference restrictions).
 #'   Supply one level rather than a combination. To estimate a common scalar
 #'   pattern across clusters, use [cluster_invariance()] with
-#'   `cluster.equal = c("loadings", "intercepts")`. Covariance-moment input
+#'   `cluster_equal = c("loadings", "intercepts")`. Covariance-moment input
 #'   currently supports only `"none"`.
+#' @param cluster_partial Optional character vector of loading exceptions, such
+#'   as `"f =~ y4"`, applied to every cluster with `constraint = "loadings"`.
+#'   The listed loadings are estimated locally; the remaining loadings are
+#'   fixed to reference estimates (not jointly estimated across clusters).
+#'   Requires a continuous, untied, marker-identified single-factor CFA and
+#'   ordinary listwise ML without reference or local parameter bounds.
+#'   Keep at least one free reference loading constrained,
+#'   in addition to the fixed marker. `NULL` or `character(0)` leaves the full
+#'   constraint unchanged. Partial scalar, moment input, and reference-based
+#'   partial metric pooling and nested LRTs are unsupported. Per-cluster
+#'   reference tails treat reused estimates as fixed (conditional diagnostics).
+#'   For these fits, omitting `likelihood` uses the package's Wishart default;
+#'   explicitly passing `"default"` uses lavaan's default for the chosen
+#'   `mimic` option.
 #' @param fit_measures Character vector of fit measures to extract. If `NULL`,
 #'   defaults to unscaled measures (`chisq`, `df`, `pvalue`, `rmsea`) for standard
 #'   estimators, or scaled measures (`chisq.scaled`, `df.scaled`, `pvalue.scaled`,
@@ -516,9 +530,12 @@ cluster_fit.lavaan <- function(
     adjust = "BH",
     return_lavaan = FALSE,
     ...,
-    small_sample_correction = "swain"
+    small_sample_correction = "swain",
+    cluster_partial = NULL
 ) {
     constraint <- match.arg(constraint)
+    cluster_partial <- .normalize_cluster_partial(cluster_partial)
+    .check_reference_partial_scope(cluster_partial, constraint)
     correction <- .resolve_small_sample_correction(small_sample_correction,
         swain_correction, !missing(swain_correction), !missing(small_sample_correction))
     yuan2005_requested <- identical(correction, "yuan2005")
@@ -526,6 +543,7 @@ cluster_fit.lavaan <- function(
     yuan2017_requested <- identical(correction, "yuan2017")
     .validate_adjust(adjust)
     dots <- .normalize_lavaan_args(list(...), lavaan::lavaan)
+    if (length(cluster_partial)) .check_reference_partial_bounds(dots)
     .reject_unsupported_lavaan_scope(dots, fit = x)
     .reject_cluster_weights(dots, x)
     fiml_sb_test <- .requests_fiml_sb(dots)
@@ -552,6 +570,10 @@ cluster_fit.lavaan <- function(
     P <- length(vars)
 
     lav_opts <- .clean_lavaan_options(x)
+    if (length(cluster_partial)) {
+        if (fiml_sb_test) stop("Reference `cluster_partial` does not support SB-FIML.", call. = FALSE)
+        dots <- .reference_partial_overrides(dots, lav_opts)
+    }
     # Changing the local option cannot undo standardization that already
     # changed the observations stored by the reference fit.
     verify_yuan2015_input <- yuan2015_requested && identical(lav_opts$std.ov, FALSE)
@@ -568,6 +590,7 @@ cluster_fit.lavaan <- function(
     )
     fit_measures <- resolved$fit_measures
     lav_opts <- resolved$lav_opts
+    if (length(cluster_partial)) .check_reference_partial_options(lav_opts, pending = TRUE)
     chisq_family <- resolved$chisq_family
     swain_enabled <- resolved$swain_enabled
     is_wishart <- resolved$is_wishart
@@ -575,7 +598,8 @@ cluster_fit.lavaan <- function(
     missing_policy <- .cluster_missing_policy(x, lav_opts)
 
     partable_result <- .prepare_cluster_partable(x, constraint, vars, lv_names,
-                                                fiml_sb_test = fiml_sb_test)
+                                                fiml_sb_test = fiml_sb_test,
+                                                cluster_partial = cluster_partial)
     pta_within <- partable_result$pta
     run_do_fit <- partable_result$run_do_fit
     int_idx <- partable_result$int_idx
@@ -636,10 +660,12 @@ cluster_fit.lavaan <- function(
             complete_data = complete_data,
             check_swain = swain_enabled,
             verify_zero_df = constraint == "none" && (!is_scaled || yuan2005_requested),
-            check_identification = constraint %in% c("intercepts", "lv.means"),
+            check_identification = constraint %in% c("intercepts", "lv.means") ||
+                length(cluster_partial) > 0L,
             check_yuan2005 = yuan2005_requested && constraint == "none",
             check_yuan2015 = verify_yuan2015_input,
-            check_yuan2017 = yuan2017_requested && fiml_sb_test
+            check_yuan2017 = yuan2017_requested && fiml_sb_test,
+            check_reference_partial = length(cluster_partial) > 0L
         )
 
         row <- c(list(cluster = cl, n_j = cluster_result$n_j %||% n_j), as.list(cluster_result$fm))
@@ -712,6 +738,7 @@ cluster_fit.lavaan <- function(
     attr(out, "reference_prior_row_loss") <- prior_row_loss
     attr(out, "reference_df_issue") <- partable_result$reference_df_issue
     attr(out, "reference_source") <- "fitted_reference"
+    if (length(cluster_partial)) attr(out, "cluster_partial") <- cluster_partial
     out
 }
 
@@ -723,7 +750,12 @@ cluster_fit.default <- function(x = NULL, model = NULL, sample.cov = NULL,
                                 constraint = "none", fit_measures = NULL,
                                 swain_correction = TRUE, adjust = "BH",
                                 return_lavaan = FALSE, ...,
-                                small_sample_correction = "swain") {
+                                small_sample_correction = "swain",
+                                cluster_partial = NULL) {
+    if (length(.normalize_cluster_partial(cluster_partial))) {
+        stop("Covariance-moment `cluster_fit()` does not support `cluster_partial`.",
+             call. = FALSE)
+    }
     correction <- .resolve_small_sample_correction(small_sample_correction,
         swain_correction, !missing(swain_correction), !missing(small_sample_correction))
     .validate_adjust(adjust)

@@ -11,7 +11,7 @@
 }
 \value{
 Logical indicating whether any baseline-relative indices (cfi, tli,
-nfi, rfi, ifi, rni) are present.
+nfi, nnfi, pnfi, rfi, ifi, rni) are present.
 }
 \description{
 Detect if baseline fit measures are requested

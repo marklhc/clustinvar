@@ -9,7 +9,7 @@
 #'
 #' @param data A data frame containing the observed variables and cluster IDs;
 #'   an existing configural [cluster_fit()] object (`constraint = "none"`, with
-#'   lavaan fits retained via `return_lavaan = TRUE` when `cluster.equal`
+#'   lavaan fits retained via `return_lavaan = TRUE` when `cluster_equal`
 #'   requests metric or scalar models; `cluster`, `model`, and the moment
 #'   arguments must then be `NULL`); or `NULL` when supplying the
 #'   covariance-moment arguments (leave `cluster` unspecified and supply
@@ -23,15 +23,25 @@
 #'   single-factor CFA. The lavaan model and data restrictions described in
 #'   [cluster_fit()] also apply here; in particular, reshape long repeated-measures
 #'   data to wide format before fitting an ordinary repeated-measures CFA.
-#' @param cluster.equal Character vector selecting the invariance level:
+#' @param cluster_equal Character vector selecting the invariance level:
 #'   `character(0)` or `"none"` (configural), `"loadings"` (metric), or
 #'   `c("loadings", "intercepts")` (scalar). Names follow lavaan's
 #'   `group.equal` vocabulary but are interpreted by this package, because
 #'   passing them to single-cluster fits cannot impose equality across
 #'   clusters. Additional `group.equal` values such as `"residuals"` are not
 #'   yet supported and are rejected with an error.
+#' @param cluster.equal Legacy alias for `cluster_equal`. Do not
+#'   supply both names, even if their values agree.
+#' @param cluster_partial Optional loading exceptions for a metric model,
+#'   e.g., `"f =~ y4"`. The same exceptions apply to every selected cluster;
+#'   see [cluster_metric()] for validation and method support. Nonempty
+#'   exceptions are not supported for configural or scalar models. For MLM
+#'   Wishart profiles, the scaled test compares configural against partial
+#'   metric; robust partial-to-full comparisons and `anova()` are unsupported.
 #' @param marker For metric and scalar models, the observed indicator that
-#'   normalizes the common loading (and intercept) pattern.
+#'   normalizes the common loading (and intercept) pattern. `NULL` lets a
+#'   metric profile choose an internal marker; scalar models and metric MD
+#'   require an explicit marker. See [cluster_metric()].
 #' @param method For metric and scalar models, `"profile"` (default) or `"md"`;
 #'   see [cluster_metric()].
 #' @param clusters Optional character or numeric vector of cluster IDs to
@@ -57,6 +67,13 @@
 #'   position otherwise.
 #' @param sample.cov.rescale Logical passed with lavaan-style moment input;
 #'   see [cluster_fit()].
+#' @param std.lv Configural identification for fresh raw-data or covariance-moment
+#'   input. `TRUE` requests lavaan's fixed-factor scaling separately in each
+#'   cluster; `NULL` (default) or `FALSE` uses lavaan's default identification.
+#'   Omit this option with stored fits; their identification is reused as is.
+#'   This does not change the parameterization of metric or scalar results.
+#'   For a metric profile releasing the default first indicator, use
+#'   `std.lv = TRUE` with a model that leaves all loadings free.
 #' @param swain_correction,adjust Applied to the configural-stage results; for
 #'   moment input they are passed to [cluster_fit()]. Swain is on by default
 #'   for fresh ordinary-ML fits and off by default for fresh robust fits.
@@ -87,11 +104,21 @@
 #'   a Yuan selector requires stored columns and records for that version
 #'   without refitting or readjusting. Explicit `"swain"` follows the legacy
 #'   `TRUE` behavior. Yuan corrections affect configural fit statistics only.
-#' @param fit_measures Optional character vector of local Yuan 2017 fit indices
-#'   for `$configural`: `rmsea.scaled.yuan2017`, `rmsea.robust.yuan2017`,
-#'   `cfi.scaled.yuan2017`, and `cfi.robust.yuan2017`. Requires
-#'   `small_sample_correction = "yuan2017"` and adds to the default configural
-#'   measures. For stored input, any requested indices must already be present.
+#' @param fit_measures Optional character vector of additional local lavaan fit
+#'   measures for `$configural`, such as `srmr`, `cfi`, or `tli`. The default
+#'   columns are kept. Baseline-relative requests also store the required
+#'   independence-model statistics. For fresh fits, scaled and robust measures
+#'   (such as `rmsea.robust` and `cfi.robust`) require a robust estimator and
+#'   raw data; moment input supports ordinary ML only. With
+#'   `small_sample_correction = "yuan2017"`, you can also request
+#'   `rmsea.scaled.yuan2017`, `rmsea.robust.yuan2017`,
+#'   `cfi.scaled.yuan2017`, or `cfi.robust.yuan2017`. Names are matched
+#'   case-insensitively, duplicates are ignored, and names that R would rewrite
+#'   when creating columns are rejected. Measures omitted by lavaan are
+#'   stored as `NA` and noted per cluster; a named `NA` returned by lavaan
+#'   does not itself add an omission note. For stored input, any requested
+#'   columns must already be present, even if their values are `NA`. No
+#'   models are refitted or missing pooling components restored.
 #' @param metric_rmsea_swain Logical. Request the experimental Swain-adjusted
 #'   absolute robust metric RMSEA for a verified MLM Wishart metric profile.
 #'   Default `FALSE`; independent of the configural `swain_correction` setting.
@@ -103,7 +130,7 @@
 #'   eligibility and the limits of this extrapolation to mean restrictions.
 #' @inheritParams cluster_metric
 #' @param ... Reserved; additional arguments are not accepted. Use
-#'   `cluster.equal`, not lavaan's `group.equal`, to select the invariance level.
+#'   `cluster_equal`, not lavaan's `group.equal`, to select the invariance level.
 #'
 #' @details
 #' Raw-data input fits the model separately within each cluster (Wishart
@@ -186,6 +213,13 @@
 #' The configural omnibus uses the base statistics;
 #' the correction does not enter metric or scalar tests.
 #'
+#' For pooled fit indices, first request the necessary local measures here,
+#' then pass `$configural` to [filter_clusters()] to select the clusters to
+#' include. Pass the filtered result to [pool_cluster_chisq()] and specify
+#' the pooled indices with `fit_indices`. For example, request `srmr` locally
+#' for pooled `srmr.rms`. The stored measures and their components can be used
+#' for pooling even with `return_lavaan = FALSE`.
+#'
 #' Inference assumes independent clusters, regular locally identified models
 #' with interior parameters, and common observed units and origins. Retained
 #' `std.ov = TRUE` is unsupported: cluster-specific standardization/centering
@@ -266,15 +300,15 @@
 #' \dontrun{
 #' cfg <- cluster_invariance(dat, cluster = "country", model = model)
 #' metric <- cluster_invariance(cfg$configural,
-#'   cluster.equal = "loadings", marker = "item1")
+#'   cluster_equal = "loadings", marker = "item1")
 #' scalar <- cluster_invariance(dat, cluster = "country", model = model,
-#'   cluster.equal = c("loadings", "intercepts"), marker = "item1")
+#'   cluster_equal = c("loadings", "intercepts"), marker = "item1")
 #' anova(metric, scalar)
 #' anova(cfg, metric, scalar)
 #' # Covariance-moment input
 #' moment_fit <- cluster_invariance(model = model,
 #'   sample.cov = covariances, sample.mean = means, sample.nobs = sizes,
-#'   cluster.equal = "loadings", marker = "item1")
+#'   cluster_equal = "loadings", marker = "item1")
 #' }
 #' @export
 cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
@@ -290,8 +324,18 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
                                small_sample_correction = "swain",
                                metric_rmsea_swain = FALSE, scalar_rmsea_swain = FALSE,
                                cfi_robust = FALSE, cfi_robust_swain = FALSE,
-                               fit_measures = NULL, profile_e20 = FALSE) {
+                               fit_measures = NULL, profile_e20 = FALSE,
+                               cluster_partial = NULL, cluster_equal = "none",
+                               std.lv = NULL) {
     call <- match.call(expand.dots = FALSE)
+    legacy_equal <- !missing(cluster.equal)
+    if (legacy_equal && !missing(cluster_equal)) {
+        stop("Supply only `cluster_equal` or its legacy alias `cluster.equal`, not both.",
+             call. = FALSE)
+    }
+    if (legacy_equal) cluster_equal <- cluster.equal
+    equal_arg <- if (legacy_equal) "`cluster.equal`" else "`cluster_equal`"
+    cluster_partial <- .normalize_cluster_partial(cluster_partial)
     .reject_invariance_wrapper(data, "`data`", require_fits = FALSE)
     dots <- call[["..."]]
     if (length(dots)) {
@@ -302,7 +346,7 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         labels[quoted] <- paste0("`", labels[quoted], "`")
         labels[unnamed] <- paste0("unnamed `...` argument ", unnamed)
         stop("Unknown arguments: ", paste(labels, collapse = ", "),
-             ".", if (group_equal) " Use `cluster.equal` instead of `group.equal`.",
+             ".", if (group_equal) " Use `cluster_equal` instead of `group.equal`.",
              call. = FALSE)
     }
     method <- match.arg(method)
@@ -310,6 +354,13 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
     likelihood_supplied <- !missing(likelihood)
     .reject_fiml_sb_inference(data)
     .validate_logical_flag(return_lavaan, "return_lavaan")
+    if (!is.null(std.lv)) {
+        .validate_logical_flag(std.lv, "std.lv")
+        if (inherits(data, "cluster_fit")) {
+            stop("Omit `std.lv` with stored configural fits; their identification is reused.",
+                 call. = FALSE)
+        }
+    }
     legacy_supplied <- !missing(swain_correction)
     selector_supplied <- !missing(small_sample_correction)
     correction <- .resolve_small_sample_correction(small_sample_correction,
@@ -318,11 +369,29 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
     yuan2005_requested <- correction == "yuan2005"
     yuan2015_requested <- correction == "yuan2015"
     yuan2017_requested <- correction == "yuan2017"
+    if (is.character(fit_measures) && "srmr.rms" %in% tolower(fit_measures)) {
+        stop("`srmr.rms` is a pooled index. Request `srmr` in `fit_measures` ",
+             "and `fit_indices = \"srmr.rms\"` in `pool_cluster_chisq()`.", call. = FALSE)
+    }
     fit_request <- .prepare_fit_measure_request(fit_measures, yuan2017_requested = yuan2017_requested)
     yuan2017_indices <- fit_request$yuan2017_indices %||% character()
-    if (length(setdiff(tolower(fit_measures %||% character()), names(.yuan2017_index_columns)))) {
-        stop("`fit_measures` in `cluster_invariance()` supports only Yuan 2017 fit indices.",
-             call. = FALSE)
+    local_measures <- fit_request$measures %||% character()
+    # Result assembly uses data.frame name repair. Do not allow a request to
+    # acquire a different name there (e.g., "chisq-swain" -> "chisq.swain").
+    malformed <- local_measures[make.names(local_measures) != local_measures]
+    if (length(malformed)) {
+        stop("Invalid `fit_measures` names (would be changed when creating result columns): ",
+             paste(shQuote(malformed), collapse = ", "), ".", call. = FALSE)
+    }
+    unsupported <- setdiff(tolower(fit_measures %||% character()),
+                           c(local_measures, yuan2017_indices))
+    unsupported <- c(unsupported, grep(
+        "\\.sb\\.fiml(\\.|$)|\\.(adj|multigroup)$|^yuan(2005|2015|2017)_info$",
+        local_measures, value = TRUE))
+    if (length(unsupported)) {
+        stop("`fit_measures` in `cluster_invariance()` accepts local lavaan measures ",
+             "and the supported Yuan 2017 fit indices. Unsupported measure(s): ",
+             paste(unsupported, collapse = ", "), ".", call. = FALSE)
     }
     .validate_logical_flag(sample.cov.rescale, "sample.cov.rescale")
     for (arg in c("metric_rmsea_swain", "scalar_rmsea_swain")) {
@@ -330,21 +399,25 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
     }
     .validate_adjust(adjust)
 
-    # Resolve the invariance level from cluster.equal.
-    if (is.null(cluster.equal)) cluster.equal <- "none"
-    if (!is.character(cluster.equal) || anyNA(cluster.equal)) {
-        stop("`cluster.equal` must be a character vector without missing values.", call. = FALSE)
+    # Resolve the invariance level after handling the exact legacy alias.
+    if (is.null(cluster_equal)) cluster_equal <- "none"
+    if (!is.character(cluster_equal) || anyNA(cluster_equal)) {
+        stop(equal_arg, " must be a character vector without missing values.", call. = FALSE)
     }
-    cluster.equal <- if (length(cluster.equal) == 1L && cluster.equal == "none") character(0) else cluster.equal
-    if (!length(cluster.equal)) {
+    if (length(cluster_equal) == 1L && cluster_equal == "none") cluster_equal <- character()
+    if (!length(cluster_equal)) {
         level <- "configural"
-    } else if (length(cluster.equal) == 1L && identical(cluster.equal, "loadings")) {
+    } else if (length(cluster_equal) == 1L && identical(cluster_equal, "loadings")) {
         level <- "metric"
-    } else if (length(cluster.equal) == 2L && identical(sort(cluster.equal),
+    } else if (length(cluster_equal) == 2L && identical(sort(cluster_equal),
             c("intercepts", "loadings"))) {
         level <- "scalar"
     } else {
-        stop("`cluster.equal` must be \"none\"/character(0) (configural), \"loadings\" (metric), or c(\"loadings\", \"intercepts\") (scalar).", call. = FALSE)
+        stop(equal_arg, " must be \"none\"/character(0) (configural), \"loadings\" (metric), or c(\"loadings\", \"intercepts\") (scalar).", call. = FALSE)
+    }
+    if (length(cluster_partial) && level != "metric") {
+        stop('`cluster_partial` requires `cluster_equal = "loadings"`; ',
+             "partial scalar models are unsupported.", call. = FALSE)
     }
 
     if (metric_rmsea_swain && (level != "metric" || method != "profile")) {
@@ -357,9 +430,11 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
     }
     .profile_validate_cfi(cfi_robust, cfi_robust_swain, method, level)
     .profile_validate_e20(profile_e20, method, level)
-    if (level != "configural" &&
+    auto_metric <- level == "metric" && method == "profile" && is.null(marker)
+    if (level != "configural" && !auto_metric &&
         (!is.character(marker) || length(marker) != 1L || is.na(marker) || !nzchar(marker))) {
-        stop("`marker` is required for metric and scalar models.", call. = FALSE)
+        stop("Supply an observed-indicator `marker` for scalar models and metric MD; ",
+             "metric profiles also accept `marker = NULL`.", call. = FALSE)
     }
     transient_configural <- profile_e20 && !inherits(data, "cluster_fit") &&
         is.null(sample.cov) && !return_lavaan
@@ -381,6 +456,12 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         }
         selected <- .select_cluster_rows(data, clusters)
         .check_invariance_cluster_count(nrow(selected), clusters)
+        missing_measures <- setdiff(local_measures, names(selected))
+        if (length(missing_measures)) {
+            stop("Stored configural fits do not contain the requested fit measures: ",
+                 paste(missing_measures, collapse = ", "),
+                 ". Refit with these measures in `fit_measures`.", call. = FALSE)
+        }
         selected
     } else if (!is.null(sample.cov)) {
         if (!is.null(data) || !is.null(cluster)) {
@@ -393,6 +474,7 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         .resolve_invariance_estimator(
             estimator = estimator, likelihood = likelihood, moments = TRUE
         )
+        .check_invariance_ml_measures(local_measures, moments = TRUE)
         moments <- .align_cluster_moments(sample.cov, sample.mean, sample.nobs)
         moments <- moments[.cluster_selection(names(moments), clusters)]
         .check_invariance_cluster_count(length(moments), clusters)
@@ -401,8 +483,10 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
             stop("`sample.mean` is required for every selected cluster in scalar models with moment input.", call. = FALSE)
         }
         .cluster_fit_moments(moments, model = model,
+            fit_measures = if (length(local_measures))
+                unique(c(.default_fit_measures(FALSE), local_measures)),
             sample.cov.rescale = sample.cov.rescale, swain_correction = correction == "swain",
-            adjust = adjust, return_lavaan = return_lavaan, call = call,
+            adjust = adjust, return_lavaan = return_lavaan, call = call, std.lv = isTRUE(std.lv),
              yuan2005_requested = yuan2005_requested, yuan2015_requested = yuan2015_requested)
     } else if (is.null(data)) {
         stop("Supply `data` with `cluster` and `model`, moment arguments (`sample.cov`, `sample.mean`, `sample.nobs`), or a configural cluster_fit object.", call. = FALSE)
@@ -413,6 +497,7 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         resolved <- .resolve_invariance_estimator(
             estimator = estimator, likelihood = likelihood, moments = FALSE
         )
+        if (!resolved$robust) .check_invariance_ml_measures(local_measures)
         if (resolved$robust && yuan2005_requested) {
             stop('`small_sample_correction = "', correction, '"` requires ordinary ML; ',
                  "scaled lavaan tests are not supported.", call. = FALSE)
@@ -434,10 +519,10 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
         .cluster_invariance_configural(data = data, cluster = cluster,
             model = model, clusters = clusters, return_lavaan = return_lavaan || transient_configural,
             swain_correction = if (resolved$robust) swain_requested else correction == "swain",
-            resolved = resolved,
+            resolved = resolved, std.lv = isTRUE(std.lv),
             adjust = adjust, call = call, yuan2005_requested = yuan2005_requested,
             yuan2015_requested = yuan2015_requested, yuan2017_requested = yuan2017_requested,
-            yuan2017_indices = yuan2017_indices)
+            yuan2017_indices = yuan2017_indices, local_measures = local_measures)
     }
 
     if (inherits(data, "cluster_fit") && (estimator_supplied || likelihood_supplied)) {
@@ -482,7 +567,8 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
             max_steps = max_steps, control = control,
             return_lavaan = return_lavaan && method == "profile",
             metric_rmsea_swain = metric_rmsea_swain,
-            cfi_robust = cfi_robust, cfi_robust_swain = cfi_robust_swain, profile_e20 = profile_e20)
+            cfi_robust = cfi_robust, cfi_robust_swain = cfi_robust_swain, profile_e20 = profile_e20,
+            cluster_partial = cluster_partial)
     } else {
         cluster_scalar(configural, marker = marker, method = method,
             max_steps = max_steps, control = control,
@@ -509,7 +595,8 @@ cluster_invariance <- function(data = NULL, cluster = NULL, model = NULL,
 #' @return Invisibly returns `x`.
 #' @export
 print.cluster_invariance <- function(x, ...) {
-    cat("<cluster_invariance>", x$level, "model")
+    level <- if (length(x$result[["cluster_partial"]])) "partial metric" else x$level
+    cat("<cluster_invariance>", level, "model")
     if (x$level != "configural") cat(";", x$method, "method")
     cat("; ", nrow(x$configural), "clusters\n", sep = "")
     print(x$configural)
@@ -542,8 +629,10 @@ summary.cluster_invariance <- function(object, ...) object
 #'
 #' @param object The least restricted [cluster_invariance()] result.
 #' @param ... One or two more `cluster_invariance` results, in order of
-#'   increasing restriction: configural, metric, scalar. Levels may be
-#'   skipped, so configural versus scalar is also supported.
+#'   increasing restriction: configural, partial metric, full metric, scalar.
+#'   Levels may be skipped. Two metric models must have strictly nested sets
+#'   of shared loadings; comparisons involving partial metric require the
+#'   same normalization marker at constrained endpoints.
 #'
 #' @details All endpoints must have retained, admissible ordinary ML
 #'   Wishart configural fits for the same cluster IDs, supported single-factor
@@ -558,7 +647,7 @@ summary.cluster_invariance <- function(object, ...) object
 #'   MD, robust ML, and unrestricted sensitivity profiles are not supported.
 #'   Conditional fits need not be retained for
 #'   profiles that recorded final-fit interiority. Different normalization
-#'   markers are allowed if both fitted loading patterns can be expressed
+#'   markers are allowed for full metric/scalar fits if both loading patterns can be expressed
 #'   stably using either marker.
 #'
 #'   The test subtracts consecutive unrounded global discrepancies and
@@ -581,8 +670,9 @@ anova.cluster_invariance <- function(object, ...) {
     }
     levels <- vapply(models, function(x) x$level %||% "", character(1))
     ranks <- match(levels, c("configural", "metric", "scalar"))
-    if (anyNA(ranks) || any(diff(ranks) <= 0L)) {
-        stop("Supply nested models in increasing restriction: configural, metric, scalar.",
+    if (anyNA(ranks) || any(diff(ranks) < 0L) ||
+        anyDuplicated(levels[levels != "metric"])) {
+        stop("Supply nested models in increasing restriction: configural, partial metric, metric, scalar.",
              call. = FALSE)
     }
     ids <- lapply(models, function(x) .pool_cluster_ids(x$configural))
@@ -599,11 +689,16 @@ anova.cluster_invariance <- function(object, ...) {
             models[[i]]$result$marker
         .invariance_anova_endpoint(models[[i]], ids, marker)
     })
+    labels <- vapply(models, function(x) {
+        exceptions <- x$result[["cluster_partial"]]
+        if (!length(exceptions)) return(x$level)
+        paste0("partial metric (", paste(sort(exceptions), collapse = ", "), ")")
+    }, character(1))
     tab <- data.frame(
         Df = vapply(endpoints, `[[`, numeric(1), "df"),
         Chisq = vapply(endpoints, `[[`, numeric(1), "chisq"),
         "Chisq diff" = NA_real_, "Df diff" = NA_real_, "Pr(>Chisq)" = NA_real_,
-        check.names = FALSE, row.names = levels
+        check.names = FALSE, row.names = make.unique(labels)
     )
     for (i in seq.int(2L, length(models))) {
         less <- endpoints[[i - 1L]]
@@ -665,7 +760,10 @@ anova.cluster_invariance <- function(object, ...) {
         }, logical(1)))) {
         stop("The endpoints do not have compatible indicators and marker.", call. = FALSE)
     }
-    summaries <- .metric_collect(cfg, marker, profile = TRUE)$summaries[ids]
+    exceptions <- .normalize_cluster_partial(r[["cluster_partial"]])
+    if (length(exceptions) && !identical(x$level, "metric")) fail_profile()
+    summaries <- .metric_collect(cfg, marker, profile = TRUE,
+                                 cluster_partial = exceptions)$summaries[ids]
     dfs <- vapply(ids, function(id) {
         fit <- fits[[id]]
         z <- summaries[[id]]
@@ -693,12 +791,15 @@ anova.cluster_invariance <- function(object, ...) {
         interior <- all(ids %in% names(r$lavaan_fits)) &&
             all(vapply(r$lavaan_fits[ids], .profile_fit_interior, logical(1)))
     }
-    ncommon <- length(r$indicators) - 1L
+    local <- summaries[[1L]]$partial_items %||% character()
+    shared_items <- setdiff(r$indicators, c(marker, local))
+    ncommon <- length(shared_items)
     if (x$level == "scalar") ncommon <- 2L * ncommon
     pattern <- r$common$final
     if (!isTRUE(interior) || !identical(unname(r$indicators[1L]), marker) ||
         !setequal(r$indicators, summaries[[1L]]$indicators) ||
         length(pattern) != ncommon ||
+        (length(local) && !identical(names(pattern), shared_items)) ||
         any(!is.finite(pattern)) ||
         !.invariance_anova_information(p$expected_profile_information, ncommon) ||
         !isTRUE(lr$df == ncommon * (length(ids) - 1L)) ||
@@ -719,8 +820,10 @@ anova.cluster_invariance <- function(object, ...) {
     # conditional free counts plus the common parameters, counted once.
     endpoint$df <- endpoint$df + lr$df
     endpoint$marker <- marker
-    endpoint$loading <- stats::setNames(c(1, pattern[seq_len(length(r$indicators) - 1L)]),
-                                        r$indicators)
+    endpoint$loading <- stats::setNames(c(1, pattern[seq_along(shared_items)]),
+                                        c(marker, shared_items))
+    endpoint$local <- local
+    endpoint$level <- x$level
     endpoint
 }
 
@@ -776,6 +879,17 @@ anova.cluster_invariance <- function(object, ...) {
             }
         }
     }
+    if (!is.null(less$marker) && (length(less$local) || length(more$local))) {
+        if (!identical(less$marker, more$marker)) {
+            stop("Partial metric comparisons require the same normalization marker.",
+                 call. = FALSE)
+        }
+    }
+    if (identical(less$level, "metric") && identical(more$level, "metric") &&
+        (length(more$local) >= length(less$local) || !all(more$local %in% less$local))) {
+        stop("Metric endpoints must have strictly nested sets of shared loadings ",
+             "in increasing restriction.", call. = FALSE)
+    }
     if (!is.null(less$marker) && !identical(less$marker, more$marker)) {
         # Reparameterization is harmless only where both marker charts are
         # valid at the fitted models.
@@ -802,6 +916,16 @@ anova.cluster_invariance <- function(object, ...) {
     }
 }
 
+.check_invariance_ml_measures <- function(measures, moments = FALSE) {
+    robust <- grep("(^|\\.)(scaled|robust|scaling\\.factor|shift\\.parameter)(\\.|$)",
+                   measures, value = TRUE)
+    if (length(robust)) {
+        stop("Robust or scaled `fit_measures` require a robust estimator",
+             if (moments) " and raw data; moment input supports ordinary ML only",
+             ": ", paste(robust, collapse = ", "), ".", call. = FALSE)
+    }
+}
+
 # Direct raw-data configural fitting, without a pooled reference. Use a mean
 # structure so these fits can also be reused for scalar analysis.
 .cluster_invariance_configural <- function(data, cluster, model, clusters,
@@ -813,7 +937,9 @@ anova.cluster_invariance <- function(object, ...) {
                                             yuan2005_requested = FALSE,
                                             yuan2015_requested = FALSE,
                                             yuan2017_requested = FALSE,
-                                            yuan2017_indices = character()) {
+                                            yuan2017_indices = character(),
+                                            local_measures = character(),
+                                            std.lv = FALSE) {
     is_robust <- resolved$robust
 
     if (is.null(data) || is.null(cluster) || is.null(model)) {
@@ -846,6 +972,12 @@ anova.cluster_invariance <- function(object, ...) {
         chisq_family <- as.list(stats::setNames(scaled_measures, measures))
         measures <- c(measures, scaled_measures, "chisq.scaling.factor")
     }
+    core_measures <- measures
+    measures <- unique(c(core_measures, local_measures))
+    measures <- .inject_dependent_fit_measures(measures, is_scaled = is_robust)
+    measures <- .inject_baseline_measures(measures, is_scaled = is_robust)
+    extra_measures <- setdiff(measures, core_measures)
+    needs_baseline <- .needs_baseline_measures(measures)
     swain_enabled <- swain_correction
     keep_components <- identical(resolved$estimator, "MLMVS")
     cluster_list <- function() stats::setNames(vector("list", length(ids)), ids)
@@ -861,7 +993,7 @@ anova.cluster_invariance <- function(object, ...) {
         data_j <- data[grouped_rows[[i]], , drop = FALSE]
         fit_args <- list(
             model = model, data = data_j,
-            meanstructure = TRUE,
+            meanstructure = TRUE, std.lv = std.lv,
             estimator = resolved$estimator,
             likelihood = resolved$likelihood,
             store.vcov = TRUE,
@@ -872,6 +1004,7 @@ anova.cluster_invariance <- function(object, ...) {
             fit_args$se <- "standard"
             fit_args$information <- "expected"
         }
+        if (needs_baseline) fit_args$baseline <- TRUE
         fit <- tryCatch(do.call(lavaan::cfa, fit_args), error = function(e) e)
         if (inherits(fit, "error")) {
             stop("Cluster '", id, "' fit failed: ", conditionMessage(fit), call. = FALSE)
@@ -881,9 +1014,18 @@ anova.cluster_invariance <- function(object, ...) {
         if (is.null(P)) P <- length(observed)
         nobs <- lavaan::lavInspect(fit, "nobs")
         n_j <- if (length(nobs)) as.numeric(nobs)[1L] else nrow(data_j)
-        fm <- tryCatch(suppressWarnings(lavaan::fitMeasures(fit, measures)),
-            error = function(e) NULL)
-        fm <- .normalize_fit_measures(fm, measures)
+        extract <- function(request) {
+            tryCatch(suppressWarnings(.extract_lavaan_fit_measures(fit, request)),
+                     error = function(e) NULL)
+        }
+        extracted <- extract(measures)
+        if (is.null(extracted) && length(extra_measures)) {
+            # An optional failure must not drop the core test or other
+            # optional indices and their pooling components.
+            extracted <- do.call(c, c(list(extract(core_measures)),
+                                      lapply(extra_measures, extract)))
+        }
+        fm <- .normalize_fit_measures(extracted, measures)
         post_check <- tryCatch(suppressWarnings(lavaan::lavInspect(fit, "post.check")),
             error = function(e) FALSE)
         converged <- isTRUE(lavaan::lavInspect(fit, "converged"))
@@ -903,11 +1045,12 @@ anova.cluster_invariance <- function(object, ...) {
         rows[[i]] <- c(
             list(cluster = id, n_j = n_j),
             as.list(fm),
-            list(note = note,
+            list(note = .append_fit_note(note, .fit_measure_note(extracted, extra_measures)),
                  swain_issue = if (swain_enabled && converged)
                      .ordinary_swain_issue(fit, verify_zero_df = !is_robust),
                  yuan2005_info = if (yuan2005_requested && converged)
-                     .yuan2005_fit_info(fit, provenance[[i]], is_wishart, verify_zero_df = TRUE),
+                     .yuan2005_fit_info(fit, provenance[[i]], is_wishart,
+                         verify_zero_df = TRUE, fm = fm),
                  yuan2015_info = if (yuan2015_requested)
                      .yuan2015_fit_info(fit, provenance[[i]], admissible, data = data_j),
                  yuan2017_info = if (yuan2017_requested)

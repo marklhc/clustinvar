@@ -672,22 +672,32 @@
     if (admissibility != "require") {
         return(unavailable("Unrestricted sensitivity profiles do not support the scaled test."))
     }
-    issue <- .profile_mlm_issue(profiling)
-    if (!is.null(issue)) return(unavailable(issue))
+    n_local <- length(summaries[[1L]]$partial_items)
+    if (!n_local) {
+        issue <- .profile_mlm_issue(profiling)
+        if (!is.null(issue)) return(unavailable(issue))
+    }
     fits <- .stored_cluster_lavaan_fits(cfg)[names(summaries)]
     vars <- summaries[[1L]]$indicators
     n <- vapply(summaries, function(z) z$moments$n, numeric(1))
     gammas <- .profile_mlm_gammas(fits, summaries, profile_e20)
     if (identical(gammas$status, "unavailable")) return(unavailable(gammas$reason, gammas$issues))
     cov_gammas <- Map(.profile_mlm_cov_gamma, gammas, summaries)
-    fit <- .profile_index_guard(.metric_mlm_endpoint(cfg, summaries, profiling$ratios, cov_gammas,
-        initial_state = profiling$state, profile_e20 = profile_e20))
+    fit <- if (n_local) {
+        .metric_mlm_partial_endpoint(cfg, summaries, profiling, cov_gammas)
+    } else {
+        .profile_index_guard(.metric_mlm_endpoint(cfg, summaries, profiling$ratios, cov_gammas,
+            initial_state = profiling$state, profile_e20 = profile_e20))
+    }
     if (identical(fit$status, "unavailable")) return(unavailable(fit$reason))
     metric <- fit$stats
 
     configural <- .profile_index_guard(.profile_mlm_configural_endpoint(fits, summaries, gammas))
+    expected_df <- if (n_local) {
+        (length(vars) - 1L - n_local) * (length(n) - 1L)
+    } else profiling$lr$df
     scaled <- if (identical(configural$status, "unavailable")) configural else
-        .profile_index_guard(.metric_mlm_sb(configural, metric, profiling$lr$df, n))
+        .profile_index_guard(.metric_mlm_sb(configural, metric, expected_df, n))
     if (identical(scaled$status, "ok")) scaled$endpoint <- fit$endpoint
     indices <- .profile_mlm_absolute_rmsea(metric, n, "metric")
     difference <- if (identical(scaled$status, "unavailable")) scaled else
@@ -734,18 +744,66 @@
     out
 }
 
-.metric_mlm_endpoint <- function(cfg, summaries, start, gammas, initial_state = NULL,
-                                 profile_e20 = FALSE) {
+.metric_mlm_partial_endpoint <- function(cfg, summaries, profiling, gammas) {
+    fit <- .profile_index_guard({
+        if (is.null(profiling$ratios)) stop("No usable partial metric starting ratios.", call. = FALSE)
+        .metric_mlm_endpoint(cfg, summaries, profiling$ratios, gammas,
+                             initial_state = profiling$state)
+    })
+    if (!identical(fit$status, "unavailable")) {
+        fit$endpoint$start_source <- "nominal partial profile"
+        return(fit)
+    }
+
+    # Retry from a certified distributed full-metric fit at the same marker.
+    # Its shared ratios are only starting values; all released loadings are
+    # re-estimated under the partial model, using exactly the same clusters.
+    retry <- .profile_index_guard({
+        full <- Map(function(s, id) {
+            ratios <- .metric_ratio_summary(s$loadings, s[["loading_covariance"]] %||%
+                simpleError("Configural loading covariance unavailable."),
+                s$marker, id, optional = TRUE)
+            s$md_note <- NULL
+            s[names(ratios)] <- ratios
+            s$partial_items <- NULL
+            s
+        }, summaries, names(summaries))
+        start <- .metric_md(full, covariance_source = NULL, optional = TRUE)$ratios
+        if (is.null(start)) {
+            start <- .metric_median_ratios(full)
+        }
+        if (is.null(start)) stop("No usable full-metric starting ratios.", call. = FALSE)
+        full_fit <- .metric_mlm_polish(cfg, full, start)
+        s <- summaries[[1L]]
+        shared <- setdiff(s$indicators, c(s$marker, s$partial_items))
+        .metric_mlm_endpoint(cfg, summaries, full_fit$ratios[shared], gammas)
+    })
+    if (identical(retry$status, "unavailable")) {
+        return(.profile_index_unavailable(paste0(fit$reason,
+            " Full-metric start retry unavailable: ", retry$reason)))
+    }
+    retry$endpoint$start_source <- "certified full metric profile"
+    retry
+}
+
+.metric_mlm_polish <- function(cfg, summaries, start, initial_state = NULL) {
     polished <- .metric_run_profile(start, summaries, cfg,
         max_steps = .profile_mlm_polish_steps("metric"),
         control = .profile_mlm_polish_control(), baseline = FALSE, initial_state = initial_state,
         n_weighted = TRUE)
     .profile_mlm_certify_polish(polished, "metric")
+    polished
+}
+
+.metric_mlm_endpoint <- function(cfg, summaries, start, gammas, initial_state = NULL,
+                                 profile_e20 = FALSE) {
+    polished <- .metric_mlm_polish(cfg, summaries, start, initial_state)
     blocks <- Map(function(fit, s, gamma) {
         if (!.metric_mlm_at_sample_means(fit, s)) {
             stop("The metric endpoint does not reproduce the unrestricted observed means.", call. = FALSE)
         }
-        block <- .metric_mlm_trace_block(fit, s, polished$ratios, gamma)
+        block <- .metric_mlm_trace_block(fit, s, polished$ratios, gamma,
+                                         partial_items = s$partial_items %||% character())
         if (!isTRUE(lavaan::lavInspect(fit, "test")$standard$df == block$df)) {
             stop("Conditional metric degrees of freedom do not match the covariance tangent.", call. = FALSE)
         }
@@ -783,10 +841,11 @@
 # vanish, including contributions from Gamma's mean/covariance cross block.
 # In covariance-vech coordinates, W = D' (K x K) D / 2 (D duplicates the
 # symmetric entries). P removes each cluster's own nuisance directions.
-.metric_mlm_trace_block <- function(fit, summary, ratios, gamma, marker_scale = 1) {
+.metric_mlm_trace_block <- function(fit, summary, ratios, gamma, marker_scale = 1,
+                                    partial_items = character()) {
     vars <- summary$indicators
-    tangent <- .metric_cov_tangent(ratios, fit, summary$factor, vars,
-                                   summary$residual_pair_names, marker_scale)
+    tangent <- .metric_conditional_tangent(ratios, fit, summary$factor, vars,
+        summary$residual_pair_names, partial_items, marker_scale)
     lower <- lower.tri(tangent$sigma, diag = TRUE)
     W <- .profile_mlm_cov_weight(tangent$precision, lower)
     D <- vapply(tangent$derivatives, function(d) d[lower], numeric(sum(lower)))
@@ -905,6 +964,8 @@
     gamma <- .profile_mlm_cov_gamma(gamma, s)
     ratios <- .metric_ratios(s$loadings, s$marker)
     if (is.null(ratios)) fail("Configural loading ratios are not verified at the requested marker")
+    # All nonmarker loading directions are free at this reference, regardless
+    # of which ones are shared at the target.
     local <- .metric_mlm_trace_block(fit, s, ratios, gamma, s$loadings[[s$marker]])
     df <- local$df - length(ratios)
     reconstructed <- local$trace - sum(diag(.metric_mlm_solve(local$information, local$meat)))

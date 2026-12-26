@@ -13,6 +13,7 @@
 #' @param lv_names Character vector of latent variable names, or `NULL`.
 #' @param fiml_sb_test Whether the local fit requires a mean structure even
 #'   if the reference was fitted without one.
+#' @param cluster_partial Canonical loading exceptions for partial metric fits.
 #'
 #' @return A list with:
 #'   * `pta`: The cleaned parameter table ready for fitting.
@@ -25,7 +26,8 @@
 #'     or `NULL`.
 #' @keywords internal
 .prepare_cluster_partable <- function(fit, constraint, vars, lv_names = NULL,
-                                      fiml_sb_test = FALSE) {
+                                      fiml_sb_test = FALSE,
+                                      cluster_partial = character()) {
     if (constraint != "none" && !isTRUE(lavaan::lavInspect(fit, "converged"))) {
         stop("Reference model did not converge; constrained fits require converged estimates.")
     }
@@ -75,6 +77,15 @@
 
     if (multilevel) {
         pta <- pta[pta$level == 1, ]
+    }
+
+    partial_rows <- integer()
+    if (length(cluster_partial)) {
+        partial_rows <- .reference_partial_rows(fit, pta, vars, categorical, cluster_partial)
+        reference_df_issue <- paste(
+            "Pooled inference for partial metric reference fits is unavailable;",
+            "use `cluster_invariance()` for a distributed partial metric test."
+        )
     }
 
     added_means <- integer(0)
@@ -144,7 +155,7 @@
     if (constraint == "none") {
         pta$est <- pta$start <- pta$se <- NULL
     } else if (constraint == "loadings" || constrain_means) {
-        load_idx <- which(pta$op == "=~")
+        load_idx <- setdiff(which(pta$op == "=~"), partial_rows)
         pta$free[load_idx] <- 0
         pta$ustart[load_idx] <- pta$est[load_idx]
 
@@ -299,6 +310,137 @@
         n_constrained = n_constrained,
         reference_df_issue = reference_df_issue
     )
+}
+
+.normalize_cluster_partial <- function(x) {
+    if (is.null(x)) return(character())
+    if (!is.character(x) || !is.null(dim(x)) || anyNA(x) ||
+        any(!grepl("^[[:blank:]]*[^[:space:]+*~=]+[[:blank:]]*=~[[:blank:]]*[^[:space:]+*~=]+[[:blank:]]*$", x))) {
+        stop("`cluster_partial` must contain individual loading terms such as 'f =~ y4'.",
+             call. = FALSE)
+    }
+    x <- gsub("[[:blank:]]*=~[[:blank:]]*", " =~ ", trimws(x))
+    if (anyDuplicated(x)) stop("`cluster_partial` contains duplicate loading terms.", call. = FALSE)
+    unname(x)
+}
+
+.cluster_partial_rows <- function(pt, exceptions, marker = NULL) {
+    rows <- which(pt$op == "=~")
+    keys <- paste(pt$lhs[rows], "=~", pt$rhs[rows])
+    unknown <- setdiff(exceptions, keys)
+    if (length(unknown)) {
+        stop("Unknown `cluster_partial` loading(s): ", paste(unknown, collapse = ", "),
+             ".", call. = FALSE)
+    }
+    local <- rows[match(exceptions, keys)]
+    if (any(pt$rhs[local] %in% marker | pt$free[local] == 0L)) {
+        stop("`cluster_partial` cannot release a fixed or marker loading.", call. = FALSE)
+    }
+    if (!any(!pt$rhs[rows] %in% marker & !rows %in% local)) {
+        stop("`cluster_partial` must leave at least one shared nonmarker loading; ",
+             "use a configural model instead.", call. = FALSE)
+    }
+    local
+}
+
+.reference_partial_rows <- function(fit, pt, vars, categorical, exceptions) {
+    loads <- which(pt$op == "=~")
+    fixed <- loads[pt$free[loads] == 0L]
+    lv <- unique(pt$lhs[loads])
+    variance <- which(pt$op == "~~" & pt$lhs %in% lv & pt$lhs == pt$rhs)
+    opts <- lavaan::lavInspect(fit, "options")
+    .check_reference_partial_options(opts, pt = pt)
+    source <- lavaan::parTable(fit)
+    labels <- source$label[!is.na(source$label) & nzchar(source$label)]
+    free <- pt$free[pt$free > 0L]
+    if (length(categorical) || length(lv) != 1L ||
+        anyDuplicated(pt$rhs[loads]) || !setequal(pt$rhs[loads], vars) ||
+        any(!pt$op %in% c("=~", "~~", "~1")) ||
+        any(source$op %in% c("==", "<", ">", ":=")) ||
+        ("efa" %in% names(pt) && any(!is.na(pt$efa[loads]) & nzchar(pt$efa[loads]))) ||
+        anyDuplicated(labels) || anyDuplicated(free)) {
+        stop("Reference `cluster_partial` requires a continuous single-factor CFA ",
+             "without structural regressions, EFA, or parameter ties/constraints.",
+             call. = FALSE)
+    }
+    if (length(fixed) != 1L || !isTRUE(abs(pt$est[fixed]) >= sqrt(.Machine$double.eps)) ||
+        length(variance) != 1L || pt$free[variance] == 0L) {
+        stop("Reference `cluster_partial` requires one fixed nonzero marker loading ",
+             "and a free factor variance; fixed-variance identification is unsupported.",
+             call. = FALSE)
+    }
+    .cluster_partial_rows(pt, exceptions, marker = pt$rhs[fixed])
+}
+
+.check_reference_partial_scope <- function(cluster_partial, constraint) {
+    if (!length(cluster_partial)) return(invisible(NULL))
+    if (!identical(constraint, "loadings")) {
+        stop('Reference `cluster_partial` requires `constraint = "loadings"`; ',
+             "partial scalar and other reference constraints are unsupported.",
+             call. = FALSE)
+    }
+}
+
+.reference_partial_overrides <- function(explicit, inherited) {
+    # Unlike an omitted likelihood (package default: Wishart), an explicit
+    # lavaan "default" uses the mimic's ML default. Resolve it before the
+    # dispatcher sets likelihood metadata and sample.cov.rescale.
+    if (identical(tolower(explicit[["likelihood"]]), "default")) {
+        mimic <- tolower(explicit[["mimic"]] %||% inherited[["mimic"]])
+        if (length(mimic) == 1L && mimic %in% c("lavaan", "mplus", "eqs", "lisrel")) {
+            explicit$likelihood <- if (mimic %in% c("eqs", "lisrel")) "wishart" else "normal"
+        }
+    }
+    explicit
+}
+
+.check_reference_partial_bounds <- function(opts, pt = NULL) {
+    bounds <- opts[["bounds"]]
+    optim_bounds <- opts[["optim.bounds"]]
+    bound_sides <- if (is.list(optim_bounds)) optim_bounds[c("lower", "upper")] else optim_bounds
+    if ((!is.null(bounds) && !identical(tolower(bounds), "none")) ||
+        any(lengths(bound_sides) > 0L) ||
+        any(vapply(intersect(c("lower", "upper"), names(pt)), function(key) {
+            any(is.finite(pt[[key]][pt$free > 0L]))
+        }, logical(1)))) {
+        stop("Reference `cluster_partial` does not support parameter bounds ",
+             "in the reference or local fits (`bounds`, `optim.bounds`, or finite parameter bounds).",
+             call. = FALSE)
+    }
+}
+
+.check_reference_partial_options <- function(opts, pending = FALSE, expected_likelihood = NULL,
+                                             pt = NULL) {
+    .check_reference_partial_bounds(opts, pt)
+    estimator <- tolower(opts$estimator.orig %||% opts$estimator)
+    tests <- tolower(opts$test)
+    missing <- tolower(opts$missing)
+    likelihood <- tolower(opts$likelihood)
+    if (pending) {
+        # These exact defaults are conditional on the verified continuous CFA
+        # scope. Recheck lavaan's effective options after fitting, too.
+        if (identical(estimator, "default")) estimator <- "ml"
+        if (identical(tests, "default")) tests <- "standard"
+        mimic <- tolower(opts$mimic)
+        if (identical(missing, "default") && length(mimic) == 1L &&
+            mimic %in% c("lavaan", "eqs", "lisrel")) missing <- "listwise"
+    }
+    if (!identical(estimator, "ml") ||
+        (!pending && !identical(tolower(opts$estimator), "ml")) ||
+        !"standard" %in% tests || !all(tests %in% c("standard", .lavaan_browne_tests)) ||
+        !identical(tolower(opts$standard.test %||% "standard"), "standard") ||
+        !identical(tolower(opts$scaled.test %||% "standard"), "standard") ||
+        !identical(missing, "listwise") ||
+        isTRUE(opts$categorical) || isTRUE(opts$std.ov) || isTRUE(opts$correlation) ||
+        any(nzchar(opts$constraints))) {
+        stop("Reference `cluster_partial` requires ordinary listwise ML without ",
+             "standardizing observations or adding parameter constraints.", call. = FALSE)
+    }
+    if (length(likelihood) != 1L || !likelihood %in% c("normal", "wishart") ||
+        (!is.null(expected_likelihood) && !identical(likelihood, expected_likelihood))) {
+        stop("Reference `cluster_partial` requires a verified normal or Wishart ML likelihood ",
+             "matching the local fit settings.", call. = FALSE)
+    }
 }
 
 .align_between_latent_means <- function(pta, lv_names, vars, ref_means) {

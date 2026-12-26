@@ -30,13 +30,16 @@ cluster_invariance(
   cfi_robust = FALSE,
   cfi_robust_swain = FALSE,
   fit_measures = NULL,
-  profile_e20 = FALSE
+  profile_e20 = FALSE,
+  cluster_partial = NULL,
+  cluster_equal = "none",
+  std.lv = NULL
 )
 }
 \arguments{
 \item{data}{A data frame containing the observed variables and cluster IDs;
 an existing configural \code{\link[=cluster_fit]{cluster_fit()}} object (\code{constraint = "none"}, with
-lavaan fits retained via \code{return_lavaan = TRUE} when \code{cluster.equal}
+lavaan fits retained via \code{return_lavaan = TRUE} when \code{cluster_equal}
 requests metric or scalar models; \code{cluster}, \code{model}, and the moment
 arguments must then be \code{NULL}); or \code{NULL} when supplying the
 covariance-moment arguments (leave \code{cluster} unspecified and supply
@@ -53,16 +56,13 @@ single-factor CFA. The lavaan model and data restrictions described in
 \code{\link[=cluster_fit]{cluster_fit()}} also apply here; in particular, reshape long repeated-measures
 data to wide format before fitting an ordinary repeated-measures CFA.}
 
-\item{cluster.equal}{Character vector selecting the invariance level:
-\code{character(0)} or \code{"none"} (configural), \code{"loadings"} (metric), or
-\code{c("loadings", "intercepts")} (scalar). Names follow lavaan's
-\code{group.equal} vocabulary but are interpreted by this package, because
-passing them to single-cluster fits cannot impose equality across
-clusters. Additional \code{group.equal} values such as \code{"residuals"} are not
-yet supported and are rejected with an error.}
+\item{cluster.equal}{Legacy alias for \code{cluster_equal}. Do not
+supply both names, even if their values agree.}
 
 \item{marker}{For metric and scalar models, the observed indicator that
-normalizes the common loading (and intercept) pattern.}
+normalizes the common loading (and intercept) pattern. \code{NULL} lets a
+metric profile choose an internal marker; scalar models and metric MD
+require an explicit marker. See \code{\link[=cluster_metric]{cluster_metric()}}.}
 
 \item{method}{For metric and scalar models, \code{"profile"} (default) or \code{"md"};
 see \code{\link[=cluster_metric]{cluster_metric()}}.}
@@ -105,7 +105,7 @@ readjusted: existing Swain columns are preserved even with \code{FALSE}, and
 explicit \code{TRUE} requires a stored \code{chisq.scaled.swain} column for robust fits.}
 
 \item{...}{Reserved; additional arguments are not accepted. Use
-\code{cluster.equal}, not lavaan's \code{group.equal}, to select the invariance level.}
+\code{cluster_equal}, not lavaan's \code{group.equal}, to select the invariance level.}
 
 \item{estimator}{Optional estimator for raw-data configural fits. \code{NULL}
 (ordinary ML) preserves the current behavior. Supported robust aliases are
@@ -152,17 +152,50 @@ when \code{profile_e20 = TRUE}. Default \code{FALSE}.}
 separate experimental Swain sensitivity estimate. Default \code{FALSE}.
 Independent of the configural and absolute RMSEA Swain switches.}
 
-\item{fit_measures}{Optional character vector of local Yuan 2017 fit indices
-for \verb{$configural}: \code{rmsea.scaled.yuan2017}, \code{rmsea.robust.yuan2017},
-\code{cfi.scaled.yuan2017}, and \code{cfi.robust.yuan2017}. Requires
-\code{small_sample_correction = "yuan2017"} and adds to the default configural
-measures. For stored input, any requested indices must already be present.}
+\item{fit_measures}{Optional character vector of additional local lavaan fit
+measures for \verb{$configural}, such as \code{srmr}, \code{cfi}, or \code{tli}. The default
+columns are kept. Baseline-relative requests also store the required
+independence-model statistics. For fresh fits, scaled and robust measures
+(such as \code{rmsea.robust} and \code{cfi.robust}) require a robust estimator and
+raw data; moment input supports ordinary ML only. With
+\code{small_sample_correction = "yuan2017"}, you can also request
+\code{rmsea.scaled.yuan2017}, \code{rmsea.robust.yuan2017},
+\code{cfi.scaled.yuan2017}, or \code{cfi.robust.yuan2017}. Names are matched
+case-insensitively, duplicates are ignored, and names that R would rewrite
+when creating columns are rejected. Measures omitted by lavaan are
+stored as \code{NA} and noted per cluster; a named \code{NA} returned by lavaan
+does not itself add an omission note. For stored input, any requested
+columns must already be present, even if their values are \code{NA}. No
+models are refitted or missing pooling components restored.}
 
 \item{profile_e20}{Logical. Request experimental Yuan, Yang, and Jiang
 (2017) e20 profile diagnostics. Default \code{FALSE}. Requires a metric or
 scalar profile; available for verified continuous, unweighted, listwise
 MLM Wishart fits with retained configural cases and score-converged,
 interior endpoints. Conditional lavaan fits need not be returned.}
+
+\item{cluster_partial}{Optional loading exceptions for a metric model,
+e.g., \code{"f =~ y4"}. The same exceptions apply to every selected cluster;
+see \code{\link[=cluster_metric]{cluster_metric()}} for validation and method support. Nonempty
+exceptions are not supported for configural or scalar models. For MLM
+Wishart profiles, the scaled test compares configural against partial
+metric; robust partial-to-full comparisons and \code{anova()} are unsupported.}
+
+\item{cluster_equal}{Character vector selecting the invariance level:
+\code{character(0)} or \code{"none"} (configural), \code{"loadings"} (metric), or
+\code{c("loadings", "intercepts")} (scalar). Names follow lavaan's
+\code{group.equal} vocabulary but are interpreted by this package, because
+passing them to single-cluster fits cannot impose equality across
+clusters. Additional \code{group.equal} values such as \code{"residuals"} are not
+yet supported and are rejected with an error.}
+
+\item{std.lv}{Configural identification for fresh raw-data or covariance-moment
+input. \code{TRUE} requests lavaan's fixed-factor scaling separately in each
+cluster; \code{NULL} (default) or \code{FALSE} uses lavaan's default identification.
+Omit this option with stored fits; their identification is reused as is.
+This does not change the parameterization of metric or scalar results.
+For a metric profile releasing the default first indicator, use
+\code{std.lv = TRUE} with a model that leaves all loadings free.}
 }
 \value{
 A list of class \code{cluster_invariance} with elements \code{call} (the
@@ -263,6 +296,13 @@ sensitivity indices requested through \code{fit_measures}.
 The configural omnibus uses the base statistics;
 the correction does not enter metric or scalar tests.
 
+For pooled fit indices, first request the necessary local measures here,
+then pass \verb{$configural} to \code{\link[=filter_clusters]{filter_clusters()}} to select the clusters to
+include. Pass the filtered result to \code{\link[=pool_cluster_chisq]{pool_cluster_chisq()}} and specify
+the pooled indices with \code{fit_indices}. For example, request \code{srmr} locally
+for pooled \code{srmr.rms}. The stored measures and their components can be used
+for pooling even with \code{return_lavaan = FALSE}.
+
 Inference assumes independent clusters, regular locally identified models
 with interior parameters, and common observed units and origins. Retained
 \code{std.ov = TRUE} is unsupported: cluster-specific standardization/centering
@@ -334,14 +374,14 @@ versus scalar.
 \dontrun{
 cfg <- cluster_invariance(dat, cluster = "country", model = model)
 metric <- cluster_invariance(cfg$configural,
-  cluster.equal = "loadings", marker = "item1")
+  cluster_equal = "loadings", marker = "item1")
 scalar <- cluster_invariance(dat, cluster = "country", model = model,
-  cluster.equal = c("loadings", "intercepts"), marker = "item1")
+  cluster_equal = c("loadings", "intercepts"), marker = "item1")
 anova(metric, scalar)
 anova(cfg, metric, scalar)
 # Covariance-moment input
 moment_fit <- cluster_invariance(model = model,
   sample.cov = covariances, sample.mean = means, sample.nobs = sizes,
-  cluster.equal = "loadings", marker = "item1")
+  cluster_equal = "loadings", marker = "item1")
 }
 }

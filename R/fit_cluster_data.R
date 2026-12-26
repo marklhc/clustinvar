@@ -45,9 +45,12 @@ cluster_fit.data.frame <- function(
     return_lavaan = FALSE,
     fit_function_args = list(),
     ...,
-    small_sample_correction = "swain"
+    small_sample_correction = "swain",
+    cluster_partial = NULL
 ) {
     constraint <- match.arg(constraint)
+    cluster_partial <- .normalize_cluster_partial(cluster_partial)
+    .check_reference_partial_scope(cluster_partial, constraint)
     correction <- .resolve_small_sample_correction(small_sample_correction,
         swain_correction, !missing(swain_correction), !missing(small_sample_correction))
     yuan2005_requested <- identical(correction, "yuan2005")
@@ -113,6 +116,7 @@ cluster_fit.data.frame <- function(
     } else {
         utils::modifyList(fit_function_args, dots, keep.null = TRUE)
     }
+    if (length(cluster_partial)) .check_reference_partial_bounds(explicit)
     .reject_unsupported_lavaan_scope(explicit, model, fitter = fit_function)
     .reject_cluster_weights(explicit)
     if (inherits(model, "lavaan")) {
@@ -152,6 +156,10 @@ cluster_fit.data.frame <- function(
         tabulate(input_groups[!input_complete], nbins = length(input_clusters)) == 0L
 
     lav_opts <- .clean_lavaan_options(ref_fit)
+    if (length(cluster_partial)) {
+        if (fiml_sb_test) stop("Reference `cluster_partial` does not support SB-FIML.", call. = FALSE)
+        explicit <- .reference_partial_overrides(explicit, lav_opts)
+    }
 
     resolved <- .resolve_fit_measures(
         fit_measures = fit_measures,
@@ -165,6 +173,7 @@ cluster_fit.data.frame <- function(
     )
     fit_measures <- resolved$fit_measures
     lav_opts <- resolved$lav_opts
+    if (length(cluster_partial)) .check_reference_partial_options(lav_opts, pending = TRUE)
     chisq_family <- resolved$chisq_family
     swain_enabled <- resolved$swain_enabled
     is_wishart <- resolved$is_wishart
@@ -201,7 +210,8 @@ cluster_fit.data.frame <- function(
         int_idx <- integer(0)
     } else {
         partable_result <- .prepare_cluster_partable(ref_fit, constraint, vars, lv_names,
-                                                    fiml_sb_test = fiml_sb_test)
+                                                    fiml_sb_test = fiml_sb_test,
+                                                    cluster_partial = cluster_partial)
         pta_within <- partable_result$pta
         run_do_fit <- partable_result$run_do_fit
         int_idx <- partable_result$int_idx
@@ -249,10 +259,12 @@ cluster_fit.data.frame <- function(
             complete_data = complete_data,
             check_swain = swain_enabled,
             verify_zero_df = constraint == "none" && (!is_scaled || yuan2005_requested),
-            check_identification = constraint %in% c("intercepts", "lv.means"),
+            check_identification = constraint %in% c("intercepts", "lv.means") ||
+                length(cluster_partial) > 0L,
             check_yuan2005 = yuan2005_requested && constraint == "none",
             check_yuan2015 = yuan2015_requested,
-            check_yuan2017 = yuan2017_requested && fiml_sb_test
+            check_yuan2017 = yuan2017_requested && fiml_sb_test,
+            check_reference_partial = length(cluster_partial) > 0L
         )
 
         provenance <- cluster_result$provenance
@@ -330,5 +342,6 @@ cluster_fit.data.frame <- function(
     attr(out, "omitted_clusters") <- omitted_clusters
     attr(out, "reference_df_issue") <- reference_df_issue
     attr(out, "reference_source") <- if (inherits(model, "lavaan")) "external" else "input"
+    if (length(cluster_partial)) attr(out, "cluster_partial") <- cluster_partial
     out
 }

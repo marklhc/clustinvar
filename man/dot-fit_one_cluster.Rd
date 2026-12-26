@@ -23,7 +23,8 @@
   check_identification = FALSE,
   check_yuan2005 = FALSE,
   check_yuan2015 = FALSE,
-  check_yuan2017 = FALSE
+  check_yuan2017 = FALSE,
+  check_reference_partial = FALSE
 )
 }
 \arguments{
@@ -74,7 +75,7 @@ using the effective local fit.}
 model spans the full covariance moment space.}
 
 \item{check_identification}{Logical. Whether to verify local identification
-of the conditional scalar model.}
+of the conditional constrained model.}
 
 \item{check_yuan2005}{Logical. Whether to collect eligibility and dimensions
 for public Yuan 2005 from the effective fit.}
@@ -84,6 +85,9 @@ for the Yuan, Tian, and Yanagihara (2015) correction.}
 
 \item{check_yuan2017}{Logical. Whether to retain the optional SB-FIML
 spectrum for the complete-data Yuan 2017 correction.}
+
+\item{check_reference_partial}{Logical. Whether to verify effective
+options before extracting statistics from a partial reference fit.}
 }
 \value{
 A list with:

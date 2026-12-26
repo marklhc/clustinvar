@@ -6,7 +6,7 @@
 \usage{
 cluster_metric(
   x,
-  marker,
+  marker = NULL,
   method = c("profile", "md"),
   clusters = NULL,
   max_steps = 10L,
@@ -17,13 +17,17 @@ cluster_metric(
   metric_rmsea_swain = FALSE,
   cfi_robust = FALSE,
   cfi_robust_swain = FALSE,
-  profile_e20 = FALSE
+  profile_e20 = FALSE,
+  cluster_partial = NULL
 )
 }
 \arguments{
 \item{x}{A configural \code{\link[=cluster_fit]{cluster_fit()}} result with stored lavaan fits.}
 
-\item{marker}{Observed indicator used to normalize the loading pattern.}
+\item{marker}{Observed indicator used to normalize the loading pattern.
+Required for \code{method = "md"}. For profiles, \code{NULL} (default) chooses
+an internal marker common to all selected clusters, excluding released
+loadings. At least two shared indicators must remain.}
 
 \item{method}{\code{"md"} or \code{"profile"}.}
 
@@ -74,6 +78,17 @@ Independent of the configural and absolute RMSEA Swain switches.}
 scalar profile; available for verified continuous, unweighted, listwise
 MLM Wishart fits with retained configural cases and score-converged,
 interior endpoints. Conditional lavaan fits need not be returned.}
+
+\item{cluster_partial}{Optional character vector of loading exceptions,
+such as \code{"f =~ y4"}. Every selected cluster estimates the listed loadings
+freely; only the remaining nonmarker ratios are compared and estimated
+in \code{common}. Each exception must name a free loading in every configural
+fit. The normalization marker cannot be released, and at least one shared
+nonmarker ratio must remain. \code{NULL} or \code{character(0)} fits full metric
+invariance. Partial metric supports ordinary and robust MD and ordinary
+ML or MLM Wishart profiles. \code{control$retry_markers}, the optional profile
+CFI, Swain, and e20 indices, and robust partial-to-full testing are not
+supported. \code{anova()} compares only ordinary ML profiles.}
 }
 \value{
 An object of class \code{cluster_metric}. \code{common} holds MD and final
@@ -92,6 +107,7 @@ With MLM, \code{profile$likelihood_ratio_scaled} separately reports
 ratios, and convergence diagnostics), or \code{status = "unavailable"} with
 a \code{reason}. The joint discrepancies are computed without a multigroup
 refit and can differ from the corresponding nominal profile discrepancies.
+Partial metric endpoints also record their \code{start_source}.
 For MLM profiles, \code{profile$fit_indices} contains \code{status = "ok"} with
 \code{rmsea_robust} (absolute metric fit) and, when available, a top-level
 \code{rmsea_diff_robust} (metric versus configural). The \code{vs_configural}
@@ -151,7 +167,7 @@ delta-method covariance matrices. The profile method starts at that MD
 estimate when available and refines it using separate conditional cluster fits. For a
 single entry point covering the configural, metric, and scalar stages, see
 \code{\link[=cluster_invariance]{cluster_invariance()}}; a
-\code{cluster_invariance(..., cluster.equal = "none")$configural} result is a
+\code{cluster_invariance(..., cluster_equal = "none")$configural} result is a
 valid \code{x}. For scalar invariance (common loadings and intercept contrasts),
 see \code{\link[=cluster_scalar]{cluster_scalar()}}.
 }
@@ -165,6 +181,27 @@ expected-information scoring. Finite-step profile discrepancies are
 optimization approximations; the metric-versus-configural likelihood-ratio
 test is included only at score convergence. Profile standard errors use the
 inverse expected efficient information and are not robust to misspecification.
+
+With \code{marker = NULL}, the profile selects the shared indicator with the
+largest minimum relative absolute configural loading across the selected
+clusters (relative to each cluster's largest absolute loading; ties use
+model order). A marker must have a numerically nonzero loading in every
+selected cluster. The result reports the chosen indicator in \code{marker} and
+sets \code{identification = "automatic_marker"}. \code{common}, profile uncertainty,
+and any retained conditional fits are in this marker's coordinates, not
+in a fixed-factor parameterization. For regular likelihood endpoints this
+is equivalent to fixing the factor variance to one in a single reference
+cluster and estimating it freely elsewhere, where the chosen loading is
+nonzero. It does not fix the variance in every cluster. A pooled MD
+pattern can initialize the optimizer, but no MD Wald
+test is reported for an automatically chosen marker; that test depends on
+the ratio coordinates. Specify \code{marker} explicitly to request it.
+A loading fixed in the configural fits cannot be released. To release
+lavaan's default first indicator, fit the configural model with free
+loadings, e.g. using \code{std.lv = TRUE} in \code{\link[=cluster_invariance]{cluster_invariance()}}.
+Automatic selection uses one chart, not a search over endpoints. If
+comparing nested partial profiles using \code{anova()}, supply the same
+explicit marker in both fits if automatic selection chose different ones.
 
 With \code{profile_e20 = TRUE}, the metric correction uses a covariance residual
 spectrum with the common loading ratios held fixed at the certified
@@ -286,6 +323,15 @@ when lavaan's zero-statistic override for a positive-df configural model
 would discard a nonzero endpoint trace. Relaxing \code{control} does not relax
 the robust inference checks. None of these requirements invalidate an
 otherwise available profile estimate or nominal LR.
+
+For partial metric MLM, the released loadings are fitted and projected out
+as cluster-specific nuisance directions. The scaled test compares the
+partial model against configural invariance, with difference df \code{q * (J - 1)}
+for \code{q} shared nonmarker ratios and \code{J} clusters. The n-weighted endpoint
+can be certified even when the nominal profile did not produce an LR; in
+that case the nominal LR stays unavailable. If the first robust attempt
+fails, a certified distributed full-metric fit at the same marker can
+supply an alternate start, not a comparison endpoint. No clusters are dropped.
 
 The same distributed endpoints and traces provide point estimates of absolute
 robust metric RMSEA and robust RMSEA-D for adding the loading constraints.

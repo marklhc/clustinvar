@@ -33,12 +33,10 @@ test_that("Yuan 2005 is an opt-in selector and preserves ordinary fit statistics
     for (bad in list(NULL, NA_character_, "y", "bartlett", c("swain", "none"))) {
         expect_error(fit(small_sample_correction = bad), "small_sample_correction.*must be")
     }
-    expect_identical(names(tail(formals(cluster_fit.data.frame), 2)),
-                     c("...", "small_sample_correction"))
-    expect_identical(names(tail(formals(cluster_fit.lavaan), 2)),
-                     c("...", "small_sample_correction"))
-    expect_identical(names(tail(formals(cluster_fit.default), 2)),
-                     c("...", "small_sample_correction"))
+    for (method in list(cluster_fit.data.frame, cluster_fit.lavaan, cluster_fit.default)) {
+        args <- names(formals(method))
+        expect_gt(match("small_sample_correction", args), match("...", args))
+    }
 
     got <- fit(small_sample_correction = "yuan2005")
     expect_identical(fit(small_sample_correction = "yuan2005", swain_correction = FALSE), got)

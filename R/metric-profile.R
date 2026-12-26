@@ -208,10 +208,22 @@
          derivatives = derivatives)
 }
 
+.metric_conditional_tangent <- function(ratios, fit, factor, indicators,
+                                        residual_pairs, partial_items = character(),
+                                        marker_scale = 1) {
+    # Put common loading derivatives first; local loadings join nuisance.
+    local <- if (length(partial_items)) {
+        lambda <- lavaan::lavInspect(fit, "est")$lambda
+        stats::setNames(lambda[partial_items, factor], partial_items)
+    }
+    .metric_cov_tangent(c(ratios, local), fit, factor, indicators, residual_pairs, marker_scale)
+}
+
 .metric_score_components <- function(ratios, fit, moments, factor, indicators,
-                                     residual_pairs) {
+                                     residual_pairs, partial_items = character()) {
     # Free observed means leave the covariance profile score unchanged.
-    tangent <- .metric_cov_tangent(ratios, fit, factor, indicators, residual_pairs)
+    tangent <- .metric_conditional_tangent(ratios, fit, factor, indicators,
+                                          residual_pairs, partial_items)
     precision <- tangent$precision
     derivatives <- tangent$derivatives
     d_sigma <- vapply(derivatives, as.vector, numeric(length(precision)))
@@ -236,8 +248,12 @@
         stop("Conditional nuisance decrement is invalid.", call. = FALSE)
     }
     if (any(!is.finite(i_profile)) || inherits(try(chol(i_profile), silent = TRUE), "try-error")) stop("Efficient profile information is not positive definite.", call. = FALSE)
+    profile_score <- score[seq_len(q)]
+    if (length(partial_items)) {
+        profile_score <- profile_score - drop(crossprod(i_eta_r, i_eta_inv_s))
+    }
     list(score = score, information = information,
-         profile_score = score[seq_len(q)], profile_information = i_profile,
+         profile_score = profile_score, profile_information = i_profile,
          nuisance_decrement = nuisance_decrement, sigma = tangent$sigma,
          psi = tangent$psi, theta = tangent$theta)
 }
@@ -290,12 +306,13 @@
     factors <- summaries[[1]]$factor
     indicators <- summaries[[1]]$indicators
     marker <- summaries[[1]]$marker
-    ratio_items <- setdiff(indicators, marker)
+    partial_items <- summaries[[1]]$partial_items %||% character()
+    ratio_items <- setdiff(indicators, c(marker, partial_items))
     loadings <- c(1, unname(ratios[ratio_items]))
     names(loadings) <- c(marker, ratio_items)
     fixed_loadings <- stats::setNames(formatC(loadings, digits = 17, format = "fg", flag = "#"),
                                      names(loadings))
-    terms <- paste0(fixed_loadings, "*", names(loadings))
+    terms <- c(paste0(fixed_loadings, "*", names(loadings)), partial_items)
     load_line <- paste0(factors, " =~ ", paste(terms, collapse = " + "))
     result_fits <- stats::setNames(vector("list", length(ids)), ids)
     components <- stats::setNames(vector("list", length(ids)), ids)
@@ -334,7 +351,7 @@
         }
         comp <- tryCatch(.metric_score_components(
             ratios, fit, summary$moments, factors, indicators,
-            summary$residual_pair_names
+            summary$residual_pair_names, partial_items
         ), error = function(e) e)
         if (inherits(comp, "error")) {
             failures[[id]] <- conditionMessage(comp)
@@ -413,10 +430,15 @@
     out
 }
 
+.metric_median_ratios <- function(summaries) {
+    usable <- Filter(Negate(is.null), lapply(summaries, `[[`, "ratios"))
+    if (length(usable)) apply(do.call(rbind, usable), 2L, stats::median)
+}
+
 .metric_profile_attempts <- function(md_ratios, summaries, cfg, max_steps, control,
                                      admissibility, baseline) {
     marker <- summaries[[1]]$marker
-    ratio_items <- setdiff(summaries[[1]]$indicators, marker)
+    ratio_items <- setdiff(summaries[[1]]$indicators, c(marker, summaries[[1]]$partial_items))
     attempts <- list()
     selected <- NULL
     selected_attempt <- NA_integer_
@@ -428,10 +450,8 @@
             ratios <- md_ratios
             if (is.null(ratios)) {
                 source <- "median"
-                usable <- Filter(Negate(is.null), lapply(summaries, `[[`, "ratios"))
-                if (length(usable)) {
-                    ratios <- apply(do.call(rbind, usable), 2L, stats::median)
-                } else {
+                ratios <- .metric_median_ratios(summaries)
+                if (is.null(ratios)) {
                     note <- "No usable requested-marker configural loading ratios."
                 }
             }

@@ -93,7 +93,14 @@ The overall fit is the starting point. Everything below asks how well this model
 
 The scalar levels require a continuous reference with a mean structure and freely estimated observed intercepts. In the two-level example above, these intercepts are taken from the between level. `"lv.means"` aligns estimated or nonzero between-level latent means to the within-level factor through a shared fixed marker. Use `"intercepts"` for per-cluster diagnostics; pooled inference is unavailable because local latent means can absorb some shared intercept differences. The subsections below illustrate configural, metric, and covariance constraints.
 
-`constraint` takes one value; `"intercepts"` already includes the loading constraint, and `"lv.variances"` and `"residuals"` each extend `"loadings"` rather than forming a ladder. Use `cluster_invariance(cluster.equal = c("loadings", "intercepts"))` to estimate a common scalar pattern from independent fits.
+`constraint` takes one value; `"intercepts"` already includes the loading constraint, and `"lv.variances"` and `"residuals"` each extend `"loadings"` rather than forming a ladder. Use `cluster_invariance(cluster_equal = c("loadings", "intercepts"))` to estimate a common scalar pattern from independent fits.
+
+With `constraint = "loadings"`, `cluster_partial = "f =~ y4"` (using the names
+in your model) leaves that loading free in every cluster. The rest are still
+fixed to their reference estimates. This requires an ordinary listwise ML,
+marker-identified single-factor CFA without parameter ties. The local fit
+statistics condition on the plug-in reference estimates; use
+`cluster_invariance()` instead for a distributed partial metric test.
 
 ### Configural invariance (`constraint = "none"`)
 

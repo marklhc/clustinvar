@@ -128,11 +128,11 @@
 #' @param fit_measures Character vector of requested fit measure names.
 #'
 #' @return Logical indicating whether any baseline-relative indices (cfi, tli,
-#'   nfi, rfi, ifi, rni) are present.
+#'   nfi, nnfi, pnfi, rfi, ifi, rni) are present.
 #' @keywords internal
 .needs_baseline_measures <- function(fit_measures) {
     any(grepl(
-        "^(cfi|tli|nfi|rfi|ifi|rni|baseline)(\\.|$)",
+        "^(cfi|tli|nfi|nnfi|pnfi|rfi|ifi|rni|baseline)(\\.|$)",
         fit_measures,
         ignore.case = TRUE
     ))

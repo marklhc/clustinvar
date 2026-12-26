@@ -1,5 +1,28 @@
 # clustinvar 0.1.0.9000 (development version)
 
+* `cluster_invariance(std.lv = TRUE)` requests fixed-factor identification
+  for fresh raw-data or covariance-moment configural fits. Full and partial
+  metric profiles now accept `marker = NULL` (the default) and report the
+  shared internal marker used for estimates and conditional fits. Regular
+  likelihood endpoints leave relative factor variances free across clusters.
+  This is not a fixed-factor parameterization of the metric estimates.
+  MD Wald reporting and scalar models still require an explicit marker.
+* `cluster_invariance()` uses `cluster_equal`; the old `cluster.equal` name
+  and the existing positional interface still work. `cluster_invariance()`
+  and `cluster_metric()` support partial metric invariance through
+  `cluster_partial = "f =~ y4"` (ordinary or robust MD, or ordinary ML
+  and MLM Wishart profiles). Verified MLM profiles report a distributed
+  Satorra–Bentler (2001) test against configural invariance, even if the
+  auxiliary nominal profile did not produce an LR. Robust partial-to-full
+  tests and optional CFI, Swain, and e20 profile indices for partial metric
+  are deferred. `anova()` compares nested ordinary profiles, including
+  configural, partial metric, and full metric endpoints.
+* `cluster_fit(constraint = "loadings")` accepts the same loading exceptions
+  for ordinary listwise ML with marker-identified single-factor references.
+  These fits use reference estimates as plug-ins, not jointly estimated
+  common loadings; pooling and nested LRTs for these reference fits are not
+  supported. Partial scalar invariance is not yet implemented.
+
 * `profile_e20 = TRUE` adds experimental same-cohort metric–configural
   and scalar–metric e20 diagnostics for eligible MLM Wishart profiles.
   The differences are signed and have nominal chi-square tails only for
@@ -9,6 +32,14 @@
   robust RMSEA and, with `cfi_robust = TRUE`, absolute robust CFI. Both use
   the corrected target on the raw Wishart scale and the unchanged joint MLM
   trace. Only CFI uses the uncorrected same-case independence baseline.
+* `cluster_invariance(fit_measures = ...)` now adds ordinary lavaan fit
+  measures and their pooling components to the configural output, without
+  changing its defaults. This supports workflows that filter `$configural`
+  before requesting pooled indices with `pool_cluster_chisq(fit_indices = ...)`.
+  Names that R would rewrite as result columns are rejected. A failed
+  optional extraction no longer drops other available measures, and verified
+  ordinary independence baselines support pooled Yuan 2005 CFI/TLI for fresh
+  raw-data fits as well as moment fits.
 * `cluster_fit()` and the configural stage of `cluster_invariance()` accept
   `small_sample_correction = "yuan2017"` for eligible raw-data MLM Wishart
   fits. The Yuan, Yang, and Jiang `e20` adjustment adds local Satorra–Bentler

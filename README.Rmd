@@ -39,7 +39,7 @@ pak::pak("marklhc/clustinvar")
 | Function | What it does |
 |---|---|
 | `cluster_fit()` | Fits reference models separately within each cluster under configural, metric, scalar, equal latent means, fixed latent variances, fixed residuals, or implied-fit constraints; also accepts lavaan-style `sample.cov`/`sample.mean`/`sample.nobs` moment input |
-| `cluster_invariance()` | Single entry point for separate-cluster invariance: runs the configural stage and, via `cluster.equal`, the distributed metric and scalar analyses |
+| `cluster_invariance()` | Single entry point for separate-cluster invariance: runs the configural stage and, via `cluster_equal`, the distributed metric and scalar analyses |
 | `pool_cluster_chisq()` | Pools per-cluster chi-square statistics into a single omnibus test, with support for both standard (ML) and robust (MLR) estimators |
 | `cluster_lrt()` | Performs cluster-level likelihood ratio tests comparing two nested models |
 
@@ -139,7 +139,7 @@ pool_cluster_chisq(config_fit)
 
 Supply one `constraint` level; `"intercepts"` already includes the loading
 constraint. To estimate a common scalar pattern across clusters, use
-`cluster_invariance(cluster.equal = c("loadings", "intercepts"))`.
+`cluster_invariance(cluster_equal = c("loadings", "intercepts"))`.
 `"lv.variances"` and `"residuals"` each extend `"loadings"` independently of
 the scalar levels.
 

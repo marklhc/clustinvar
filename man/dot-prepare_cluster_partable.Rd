@@ -9,7 +9,8 @@
   constraint,
   vars,
   lv_names = NULL,
-  fiml_sb_test = FALSE
+  fiml_sb_test = FALSE,
+  cluster_partial = character()
 )
 }
 \arguments{
@@ -25,6 +26,8 @@ resolved to a single string (e.g. via \code{match.arg()} in the caller).}
 
 \item{fiml_sb_test}{Whether the local fit requires a mean structure even
 if the reference was fitted without one.}
+
+\item{cluster_partial}{Canonical loading exceptions for partial metric fits.}
 }
 \value{
 A list with:
